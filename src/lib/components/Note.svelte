@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { repost, repostedEvent } from '../nostr/actions';
-	import type { ChannelInfo } from '../nostr/channels.svelte';
+	import { channels, loadChannel, type ChannelInfo } from '../nostr/channels.svelte';
 	import { putEvent } from '../nostr/cache.svelte';
 	import { neventOf } from '../nostr/nip19';
-	import { replyInfo } from '../nostr/tags';
+	import { channelRef, replyInfo } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote, openReply } from '../stores/composer.svelte';
@@ -43,11 +43,26 @@
 		if (inner) putEvent(inner);
 	});
 
+	// チャンネルへの書き込み（kind:42）をホームなどで出すときは、どのチャンネルかを添える
+	const channelPointer = $derived(event.kind === 42 && !channel ? channelRef(event) : undefined);
+	$effect(() => {
+		const p = channelPointer;
+		if (p) void loadChannel(p.id, p.relay ? [p.relay] : []);
+	});
+	const ownChannel = $derived(channel ?? (channelPointer ? channels.get(channelPointer.id) : undefined));
+
+	function openChannel() {
+		const p = channelPointer;
+		if (p) openView({ type: 'channel', id: p.id, relays: p.relay ? [p.relay] : [] });
+	}
+
 	const reply = $derived(event.kind === 1 ? replyInfo(event).reply : undefined);
 	const mine = $derived(!!auth.pubkey && event.pubkey === auth.pubkey);
 	const deleted = $derived(isDeleted(event));
 	// eHagaki がリプライできるのは kind:1（→kind:1）と kind:1111（→NIP-22 の kind:1111）。チャンネルは kind:42
-	const canReply = $derived(event.kind === 1 || event.kind === 1111 || (event.kind === 42 && !!channel));
+	const canReply = $derived(
+		event.kind === 1 || event.kind === 1111 || (event.kind === 42 && !!ownChannel)
+	);
 	let moreOpen = $state(false);
 	const replyTo = $derived(
 		[...new Set(event.tags.filter((t) => t[0] === 'p').map((t) => t[1]))].slice(0, 3)
@@ -135,6 +150,11 @@
 					{relativeTime(event.created_at, clock.now)}
 				</button>
 			</header>
+			{#if channelPointer}
+				<button type="button" class="channel-chip" onclick={openChannel}>
+					#{ownChannel?.name ?? 'チャンネル'}
+				</button>
+			{/if}
 			{#if event.kind === 1111}
 				<CommentTarget {event} />
 			{:else if reply}
@@ -146,7 +166,7 @@
 			{#if auth.pubkey}
 				<footer>
 					{#if canReply}
-						<button type="button" aria-label="リプライ" title="リプライ" onclick={() => openReply(event, channel)}
+						<button type="button" aria-label="リプライ" title="リプライ" onclick={() => openReply(event, ownChannel)}
 							><Icon name="reply" /></button
 						>
 					{/if}
@@ -256,6 +276,26 @@
 	}
 	.reply-to :global(.name) {
 		font-weight: 500;
+	}
+	.channel-chip {
+		all: unset;
+		display: inline-block;
+		max-width: 100%;
+		font-size: 0.78rem;
+		color: var(--accent);
+		background: var(--accent-soft);
+		border-radius: 999px;
+		padding: 0.05rem 0.55rem;
+		margin: 0.1rem 0 0.25rem;
+		cursor: pointer;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		box-sizing: border-box;
+	}
+	.channel-chip:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	footer {
 		display: flex;

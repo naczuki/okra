@@ -1,0 +1,95 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import FeedList from './FeedList.svelte';
+	import Note from './Note.svelte';
+	import { channels, loadChannel } from '../nostr/channels.svelte';
+	import { Feed } from '../nostr/feed.svelte';
+	import { session } from '../nostr/session.svelte';
+	import type { NostrEvent } from '../nostr/types';
+
+	// チャンネル（NIP-28）1つ分のタイムライン。ピン留めのタブと、一覧から開く画面で使う
+	let {
+		id,
+		relays = [],
+		active,
+		notFoundHint = '',
+		actions
+	}: {
+		id: string;
+		relays?: string[];
+		active: boolean;
+		/** チャンネルが見つからなかったときに添える案内 */
+		notFoundHint?: string;
+		/** チャンネルの説明の下に出すボタンなど */
+		actions?: Snippet;
+	} = $props();
+
+	const info = $derived(channels.get(id));
+
+	let notFound = $state(false);
+	$effect(() => {
+		loadChannel(id, relays).then((c) => (notFound = !c));
+	});
+
+	// NIP-28：kind:42 のうち、このチャンネル（kind:40）を root にしているもの
+	const feed = new Feed(() => [{ kinds: [42], '#e': [id] }], {
+		relays: () => {
+			const rs = [...new Set([...(channels.get(id)?.relays ?? []), ...relays])];
+			return rs.length ? rs : undefined;
+		},
+		withDefault: true,
+		accept: (e) => e.tags.some((t) => t[0] === 'e' && t[1] === id && (t[3] === 'root' || !t[3]))
+	});
+
+	$effect(() => {
+		if (active && session.ready && info) void feed.start();
+	});
+	$effect(() => () => feed.stop());
+</script>
+
+{#if notFound}
+	<div class="about">
+		<p>チャンネル（kind:40）が見つかりませんでした。{notFoundHint}</p>
+		{@render actions?.()}
+	</div>
+{:else if info}
+	<div class="about">
+		<strong>{info.name}</strong>
+		{#if info.about}<p>{info.about}</p>{/if}
+		{#if actions}<div class="actions">{@render actions()}</div>{/if}
+	</div>
+{/if}
+
+<FeedList
+	{feed}
+	items={feed.items}
+	loading={feed.loading || (!info && !notFound)}
+	exhausted={feed.exhausted}
+	onmore={() => feed.loadMore()}
+	empty="まだ発言がありません"
+>
+	{#snippet item(event: NostrEvent)}
+		<Note {event} channel={info} />
+	{/snippet}
+</FeedList>
+
+<style>
+	.about {
+		padding: 0.6rem 1rem;
+		border-bottom: 1px solid var(--border);
+		font-size: 0.88rem;
+	}
+	.about p {
+		margin: 0.2rem 0 0;
+		color: var(--muted);
+		white-space: pre-wrap;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		line-clamp: 2;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+	}
+	.actions {
+		margin-top: 0.5rem;
+	}
+</style>

@@ -17,6 +17,10 @@ export const DEFAULT_INDEX_RELAYS = ['wss://directory.yabu.me', 'wss://purplepag
 export interface Settings {
 	/** true＝モバイル用（通信量を抑える）、false＝WiFi用（全部表示） */
 	dataSaver: boolean;
+	/** モバイル用でもカスタム絵文字を表示する（false ならショートコードを文字で出す） */
+	customEmojiInDataSaver: boolean;
+	/** 表示しないタブ（タブの key。ピン留めチャンネルは channel:ID） */
+	hiddenTabs: string[];
 	searchRelays: string[];
 	fallbackRelays: string[];
 	indexRelays: string[];
@@ -30,6 +34,8 @@ const KEY = 'nosmado.settings.v1';
 
 const defaults: Settings = {
 	dataSaver: false,
+	customEmojiInDataSaver: true,
+	hiddenTabs: [],
 	searchRelays: DEFAULT_SEARCH_RELAYS,
 	fallbackRelays: DEFAULT_FALLBACK_RELAYS,
 	indexRelays: DEFAULT_INDEX_RELAYS,
@@ -49,4 +55,9 @@ $effect.root(() => {
 
 export function toggleDataSaver() {
 	settings.dataSaver = !settings.dataSaver;
+}
+
+/** カスタム絵文字を画像で出すか（モバイル用で止めているときは、ショートコードを文字で出す） */
+export function showCustomEmoji(): boolean {
+	return !settings.dataSaver || settings.customEmojiInDataSaver;
 }

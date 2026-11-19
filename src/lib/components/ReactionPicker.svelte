@@ -4,6 +4,7 @@
 	import ReactionContent from './ReactionContent.svelte';
 	import { closePicker, errorText, picker, toast } from '../stores/ui.svelte';
 	import EmojiCreator from './EmojiCreator.svelte';
+	import { showCustomEmoji } from '../stores/settings.svelte';
 
 	let dialog = $state<HTMLDialogElement>();
 	let query = $state('');
@@ -24,6 +25,8 @@
 	});
 
 	const emojis = $derived(customEmojis());
+	// モバイル用でカスタム絵文字を止めているときは、画像の代わりにショートコードを並べる
+	const emojiImages = $derived(showCustomEmoji());
 	const filtered = $derived(
 		query ? emojis.filter((e) => e.shortcode.toLowerCase().includes(query.toLowerCase())) : emojis
 	);
@@ -121,17 +124,21 @@
 						<button type="button" onclick={() => (picker.mode = 'create')}>＋ 作る</button>
 					{/if}
 				</div>
-				<ul class="grid">
+				<ul class="grid" class:codes={!emojiImages}>
 					{#each filtered as e (e.shortcode + e.url)}
 						<li>
 							<button
 								type="button"
-								class="emoji-btn"
+								class={emojiImages ? 'emoji-btn' : 'code-btn'}
 								title=":{e.shortcode}:"
 								disabled={sending}
 								onclick={() => send({ content: `:${e.shortcode}:`, emoji: e })}
 							>
-								<img src={e.url} alt=":{e.shortcode}:" loading="lazy" referrerpolicy="no-referrer" />
+								{#if emojiImages}
+									<img src={e.url} alt=":{e.shortcode}:" loading="lazy" referrerpolicy="no-referrer" />
+								{:else}
+									:{e.shortcode}:
+								{/if}
 							</button>
 						</li>
 					{:else}
@@ -225,6 +232,21 @@
 		gap: 0.3rem;
 		max-height: 240px;
 		overflow-y: auto;
+	}
+	.grid.codes {
+		display: flex;
+		flex-wrap: wrap;
+		align-content: flex-start;
+	}
+	.code-btn {
+		font-size: 0.82rem;
+		padding: 0.2rem 0.55rem;
+		min-height: 34px;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		border-color: var(--border);
 	}
 	.current {
 		margin: 0;

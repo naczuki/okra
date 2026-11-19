@@ -7,6 +7,7 @@ import {
 	streamEvents,
 	writeRelays
 } from './client';
+import { parseRelayList, relayListTags } from './relays';
 import { putProfileEvent, requestProfile } from './cache.svelte';
 import { addressOf, dTag, emojiTags, isSafeUrl, SHORTCODE_RE, tagValues } from './tags';
 import type { CustomEmoji, NostrEvent, ReactionChoice, RelayConfig } from './types';
@@ -148,17 +149,6 @@ export function customEmojis(): CustomEmoji[] {
 	return out;
 }
 
-function parseRelayList(event: NostrEvent | undefined): RelayConfig[] {
-	if (!event) return [];
-	const map = new Map<string, RelayConfig>();
-	for (const t of event.tags) {
-		if (t[0] !== 'r' || !t[1]?.startsWith('ws')) continue;
-		const mode = t[2];
-		map.set(t[1], { url: t[1], read: !mode || mode === 'read', write: !mode || mode === 'write' });
-	}
-	return [...map.values()];
-}
-
 function latestBy(events: NostrEvent[], kind: number): NostrEvent | undefined {
 	return events.filter((e) => e.kind === kind).sort((a, b) => b.created_at - a.created_at)[0];
 }
@@ -263,14 +253,7 @@ export async function startSession(pubkey: string) {
 		const relayList = latestBy(events, 10002);
 		if (!relayList) return;
 		gotRelays = true;
-		if (relayList.created_at <= relayListAt) return;
-		relayListAt = relayList.created_at;
-		const relays = parseRelayList(relayList);
-		if (relays.length > 0) {
-			session.relaysFromList = true;
-			session.relays = relays;
-			setRelays(relays);
-		}
+		applyRelayListEvent(relayList);
 	};
 	const useFallbackRelays = () => {
 		if (session.relays.length > 0) return;
@@ -325,6 +308,19 @@ export async function startSession(pubkey: string) {
 	// 3. 絵文字リストが参照している絵文字セット
 	await loadReferencedEmojiSets();
 	saveCache(pubkey);
+}
+
+/** 自分のリレーリスト（kind:10002）。手元より新しいときだけ反映する */
+function applyRelayListEvent(relayList: NostrEvent): boolean {
+	if (relayList.created_at <= relayListAt) return false;
+	relayListAt = relayList.created_at;
+	const relays = parseRelayList(relayList);
+	if (relays.length > 0) {
+		session.relaysFromList = true;
+		session.relays = relays;
+		setRelays(relays);
+	}
+	return true;
 }
 
 /** 自分のプロフィールとフォロー。新しいものだけ反映し、フォローが変わったら合図を出す */
@@ -411,6 +407,89 @@ export async function updatePinnedChannels(
 		created_at: replaceableCreatedAt(latest)
 	});
 	session.pinnedChannels = next;
+	saveCache(pubkey);
+}
+
+// ---- 参加中のチャンネル（NIP-51 kind:10005 公開チャットリスト） ----
+
+/**
+ * 公開チャットリスト（kind:10005）にチャンネルを足す／外す。
+ * 丸ごと置き換わる形式なので、必ず最新版を取得してから変える。
+ * content（非公開項目の暗号文）とほかのタグはそのまま残す。
+ */
+export async function updatePublicChats(change: {
+	add?: { id: string; relay?: string };
+	remove?: string;
+}): Promise<void> {
+	const pubkey = session.pubkey;
+	if (!pubkey) throw new Error('ログインしていません');
+	const latest = await fetchLatest(
+		{ kinds: [10005], authors: [pubkey] },
+		{ ...ownDataRelays(), timeout: 6000 }
+	);
+	if (!latest && session.publicChats.length > 0) {
+		// 取得に失敗した可能性があるので、上書きして消してしまわないよう止める
+		throw new Error('保存済みのチャンネル一覧（kind:10005）を取得できませんでした。時間をおいて試してください');
+	}
+	let tags = latest ? latest.tags.map((t) => [...t]) : [];
+	const remove = change.remove;
+	if (remove) tags = tags.filter((t) => !(t[0] === 'e' && t[1] === remove));
+	const add = change.add;
+	if (add && !tags.some((t) => t[0] === 'e' && t[1] === add.id)) {
+		tags.push(add.relay ? ['e', add.id, add.relay] : ['e', add.id]);
+	}
+	const event = await publish({
+		kind: 10005,
+		content: latest?.content ?? '',
+		tags,
+		created_at: replaceableCreatedAt(latest)
+	});
+	session.publicChats = tagValues(event, 'e');
+	saveCache(pubkey);
+}
+
+// ---- リレーリスト（NIP-65 kind:10002） ----
+
+/**
+ * リレーリストを保存する。最新版を取得してから、r タグだけを差し替える（ほかのタグと content は残す）。
+ * 読み込んだあとにほかの端末で変わっていたら、上書きせずに読み込み直して止める。
+ */
+export async function updateRelayList(next: RelayConfig[]): Promise<void> {
+	const pubkey = session.pubkey;
+	if (!pubkey) throw new Error('ログインしていません');
+	if (!next.some((r) => r.read) || !next.some((r) => r.write)) {
+		throw new Error('読み込みと書き込みのリレーを1つ以上ずつ入れてください');
+	}
+	const latest = await fetchLatest(
+		{ kinds: [10002], authors: [pubkey] },
+		{ ...ownDataRelays(), timeout: 6000 }
+	);
+	if (!latest && session.relaysFromList) {
+		throw new Error('保存済みのリレーリスト（kind:10002）を取得できませんでした。時間をおいて試してください');
+	}
+	if (latest && applyRelayListEvent(latest)) {
+		saveCache(pubkey);
+		throw new Error(
+			'ほかの端末でリレーリストが更新されていたので、読み込み直しました。確かめてからもう一度保存してください'
+		);
+	}
+	const others = latest ? latest.tags.filter((t) => t[0] !== 'r').map((t) => [...t]) : [];
+	const newWrite = next.filter((r) => r.write).map((r) => r.url);
+	// 今の書き込みリレー（publish の既定）に加えて、新しい書き込みリレーと、
+	// リレーリストを探しに来るインデックスリレーにも送る（NIP-65：なるべく広く配る）
+	const event = await publish(
+		{
+			kind: 10002,
+			content: latest?.content ?? '',
+			tags: [...relayListTags(next), ...others],
+			created_at: replaceableCreatedAt(latest)
+		},
+		{ relays: [...new Set([...newWrite, ...settings.indexRelays])] }
+	);
+	relayListAt = event.created_at;
+	session.relaysFromList = true;
+	session.relays = parseRelayList(event);
+	setRelays(session.relays);
 	saveCache(pubkey);
 }
 
