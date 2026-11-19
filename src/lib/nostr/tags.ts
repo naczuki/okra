@@ -1,0 +1,56 @@
+import type { CustomEmoji, NostrEvent } from './types';
+
+export const SHORTCODE_RE = /^[a-zA-Z0-9_-]+$/;
+
+export function tagValues(event: NostrEvent, name: string): string[] {
+	return event.tags.filter((t) => t[0] === name && t[1]).map((t) => t[1]);
+}
+
+export function firstTag(event: NostrEvent, name: string): string[] | undefined {
+	return event.tags.find((t) => t[0] === name);
+}
+
+export function dTag(event: NostrEvent): string {
+	return firstTag(event, 'd')?.[1] ?? '';
+}
+
+export function emojiTags(event: NostrEvent): CustomEmoji[] {
+	return event.tags
+		.filter((t) => t[0] === 'emoji' && t[1] && t[2] && SHORTCODE_RE.test(t[1]))
+		.map((t) => ({ shortcode: t[1], url: t[2], address: t[3] || undefined }));
+}
+
+/** NIP-25：対象イベントは最後の e タグ */
+export function reactionTarget(event: NostrEvent): string | undefined {
+	const es = event.tags.filter((t) => t[0] === 'e' && t[1]);
+	return es.at(-1)?.[1];
+}
+
+/** NIP-10：返信先（reply マーカー、なければ root、マーカーなしは最後の e） */
+export function replyInfo(event: NostrEvent): { root?: string; reply?: string } {
+	const es = event.tags.filter((t) => t[0] === 'e' && t[1]);
+	if (es.length === 0) return {};
+	const marked = es.filter((t) => t[3] === 'root' || t[3] === 'reply');
+	if (marked.length > 0) {
+		const root = marked.find((t) => t[3] === 'root')?.[1];
+		const reply = marked.find((t) => t[3] === 'reply')?.[1] ?? root;
+		return { root, reply };
+	}
+	// 非推奨の位置による e タグ（mention マーカー付きは除く）
+	const positional = es.filter((t) => !t[3]);
+	if (positional.length === 0) return {};
+	return { root: positional[0][1], reply: positional.at(-1)![1] };
+}
+
+/** 本文中の @ 宛先として表示する p タグ */
+export function mentionedPubkeys(event: NostrEvent): string[] {
+	return [...new Set(tagValues(event, 'p'))];
+}
+
+export function addressOf(event: NostrEvent): string {
+	return `${event.kind}:${event.pubkey}:${dTag(event)}`;
+}
+
+export function eventTitle(event: NostrEvent): string {
+	return firstTag(event, 'title')?.[1] || dTag(event) || '(名前なし)';
+}

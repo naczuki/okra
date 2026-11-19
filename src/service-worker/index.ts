@@ -1,0 +1,51 @@
+// アプリ本体（ビルド成果物と static）だけをキャッシュして、ホーム画面から素早く開けるようにする。
+// リレー（WebSocket）や画像・/api/ogp には触れない。
+import { self } from '$app/service-worker';
+import { assets, immutable, prerendered } from '$app/manifest';
+import { version } from '$app/env';
+
+const CACHE = `nosmado-${version}`;
+const FILES = [
+	...immutable.map((f) => f.path),
+	...assets.map((f) => f.path),
+	...prerendered.map((f) => f.path)
+];
+
+self.addEventListener('install', (event) => {
+	event.waitUntil(
+		caches
+			.open(CACHE)
+			.then((cache) => cache.addAll(FILES.map((p) => new URL(p, self.location.origin).href)))
+	);
+});
+
+self.addEventListener('activate', (event) => {
+	event.waitUntil(
+		caches
+			.keys()
+			.then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+	);
+});
+
+self.addEventListener('fetch', (event) => {
+	const request = event.request;
+	if (request.method !== 'GET') return;
+	const url = new URL(request.url);
+	if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+
+	const cachedPaths = new Set(FILES.map((p) => new URL(p, self.location.origin).pathname));
+
+	if (request.mode === 'navigate') {
+		// 画面はネット優先、つながらなければキャッシュ
+		event.respondWith(
+			fetch(request).catch(async () => (await caches.match('/')) ?? Response.error())
+		);
+		return;
+	}
+
+	if (cachedPaths.has(url.pathname)) {
+		event.respondWith(
+			caches.match(request).then((hit) => hit ?? fetch(request))
+		);
+	}
+});

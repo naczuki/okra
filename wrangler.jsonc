@@ -1,0 +1,15 @@
+{
+	// Cloudflare Workers ＋ Static Assets（@sveltejs/adapter-cloudflare の出力）。
+	// Worker の入口（main）と assets の置き場所はビルド時に adapter が設定するので書かない。
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "nosmado",
+	"compatibility_date": "2026-11-19",
+	"assets": {
+		"binding": "ASSETS"
+	},
+	"observability": {
+		"enabled": true
+	},
+	// ブランチごとのプレビュー（npx wrangler preview）に必須。今は本番と同じ設定でよいので空。
+	"previews": {}
+}

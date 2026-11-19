@@ -1,0 +1,47 @@
+import { loadJson, saveJson } from './storage';
+
+/** 検索リレーの初期値（仕様：search.nos.today と nostr.wine） */
+export const DEFAULT_SEARCH_RELAYS = ['wss://search.nos.today', 'wss://nostr.wine'];
+
+/** kind:10002 が見つからないときに使うリレー */
+export const DEFAULT_FALLBACK_RELAYS = ['wss://yabu.me', 'wss://nos.lol', 'wss://relay-jp.nostr.wirednet.jp'];
+
+/** kind:0 / kind:3 / kind:10002 を探しに行くリレー */
+export const DEFAULT_INDEX_RELAYS = ['wss://directory.yabu.me', 'wss://purplepag.es'];
+
+export interface Settings {
+	/** true＝モバイル用（通信量を抑える）、false＝WiFi用（全部表示） */
+	dataSaver: boolean;
+	searchRelays: string[];
+	fallbackRelays: string[];
+	indexRelays: string[];
+	/** ホームTLに自分宛ての通知を混ぜる */
+	mixNotificationsInHome: boolean;
+	/** リストタブで選んでいるフォローセット（kind:30000 の d タグ） */
+	selectedList: string;
+}
+
+const KEY = 'nosmado.settings.v1';
+
+const defaults: Settings = {
+	dataSaver: false,
+	searchRelays: DEFAULT_SEARCH_RELAYS,
+	fallbackRelays: DEFAULT_FALLBACK_RELAYS,
+	indexRelays: DEFAULT_INDEX_RELAYS,
+	mixNotificationsInHome: true,
+	selectedList: ''
+};
+
+export const settings = $state<Settings>(
+	typeof localStorage === 'undefined' ? defaults : loadJson(KEY, defaults)
+);
+
+$effect.root(() => {
+	$effect(() => {
+		saveJson(KEY, $state.snapshot(settings));
+	});
+});
+
+export function toggleDataSaver() {
+	settings.dataSaver = !settings.dataSaver;
+}

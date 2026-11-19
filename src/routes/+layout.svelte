@@ -1,0 +1,55 @@
+<script lang="ts">
+	import '../app.css';
+	import { untrack } from 'svelte';
+	import type { LayoutProps } from './$types';
+	import Composer from '#lib/components/Composer.svelte';
+	import ReactionPicker from '#lib/components/ReactionPicker.svelte';
+	import Toasts from '#lib/components/Toasts.svelte';
+	import { stopAllFeeds } from '#lib/nostr/feeds.svelte.js';
+	import { endSession, startSession } from '#lib/nostr/session.svelte.js';
+	import { auth, initAuth } from '#lib/stores/auth.svelte.js';
+	import { viewStack } from '#lib/stores/nav.svelte.js';
+	import ProfileView from '#lib/views/ProfileView.svelte';
+	import SearchView from '#lib/views/SearchView.svelte';
+	import SettingsView from '#lib/views/SettingsView.svelte';
+	import ThreadView from '#lib/views/ThreadView.svelte';
+
+	let { children }: LayoutProps = $props();
+
+	$effect(() => {
+		void initAuth();
+	});
+
+	// ログイン状態に合わせて読み込みを始める／止める
+	$effect(() => {
+		const pk = auth.pubkey;
+		untrack(() => {
+			stopAllFeeds();
+			if (pk) void startSession(pk);
+			else endSession();
+		});
+	});
+
+	const stack = $derived(viewStack());
+	const top = $derived(stack.at(-1));
+</script>
+
+{@render children()}
+
+{#if top}
+	{#key stack.length}
+		{#if top.type === 'profile'}
+			<ProfileView pubkey={top.pubkey} />
+		{:else if top.type === 'thread'}
+			<ThreadView id={top.id} relays={top.relays} />
+		{:else if top.type === 'search'}
+			<SearchView query={top.query} />
+		{:else if top.type === 'settings'}
+			<SettingsView />
+		{/if}
+	{/key}
+{/if}
+
+<Composer />
+<ReactionPicker />
+<Toasts />
