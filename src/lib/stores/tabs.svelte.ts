@@ -34,3 +34,24 @@ export function setTabVisible(key: string, visible: boolean) {
 	const hidden = settings.hiddenTabs.filter((k) => k !== key);
 	settings.hiddenTabs = visible ? hidden : [...hidden, key];
 }
+
+// ---- 開いていたタブを覚えておく（再読み込み・次に開いたときも同じタブから。端末ごと） ----
+
+const ACTIVE_TAB_KEY = 'nosmado.activeTab.v1';
+
+export function loadActiveTab(): string {
+	try {
+		if (typeof localStorage === 'undefined') return 'home';
+		return localStorage.getItem(ACTIVE_TAB_KEY) || 'home';
+	} catch {
+		return 'home';
+	}
+}
+
+export function saveActiveTab(key: string) {
+	try {
+		localStorage.setItem(ACTIVE_TAB_KEY, key);
+	} catch {
+		// 保存できなくても動作は続ける
+	}
+}

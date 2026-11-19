@@ -5,7 +5,7 @@
 	import { session } from '#lib/nostr/session.svelte.js';
 	import { auth, login } from '#lib/stores/auth.svelte.js';
 	import { composer, openNewPost, prefetchComposer } from '#lib/stores/composer.svelte.js';
-	import { visibleTabs, type TabDef } from '#lib/stores/tabs.svelte.js';
+	import { loadActiveTab, saveActiveTab, visibleTabs, type TabDef } from '#lib/stores/tabs.svelte.js';
 	import ChannelTab from '#lib/tabs/ChannelTab.svelte';
 	import ChannelsTab from '#lib/tabs/ChannelsTab.svelte';
 	import GlobalTab from '#lib/tabs/GlobalTab.svelte';
@@ -16,7 +16,18 @@
 	// ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ チャンネル一覧 → グローバル → リスト
 	// （設定で隠したタブは出さない）
 	const tabs = $derived<TabDef[]>(visibleTabs());
-	let active = $state('home');
+
+	// 開いていたタブを覚えておき、再読み込み（引っ張って更新を含む）や次に開いたときも同じタブから始める
+	let active = $state(loadActiveTab());
+	$effect(() => saveActiveTab(active));
+
+	// 覚えていたタブが無くなっていたら（設定で隠した・ピン留めを外した）先頭のタブにする。
+	// 起動直後はピン留めなどを読み込んでいる途中なので、読み終わるまで待つ
+	$effect(() => {
+		if (session.ready && !session.loading && tabs.length > 0 && !tabs.some((t) => t.key === active)) {
+			active = tabs[0].key;
+		}
+	});
 
 	// タイムラインが出てしばらくしてから eHagaki を読み込んでおく
 	let prefetched = false;

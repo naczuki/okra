@@ -16,12 +16,10 @@
 		header?: Snippet;
 	} = $props();
 
-	// 表示中のタブ。見つからない（設定で隠した・ピン留めを外した）ときは先頭のタブ
+	// 表示中のタブ。見つからない（設定で隠した・ピン留めを外した・まだ読み込み中）ときは先頭のタブを出す。
+	// active は書き換えない（覚えていたタブがあとから現れたら、そのタブを出すため）
 	const index = $derived(Math.max(0, tabs.findIndex((t) => t.key === active)));
 	const current = $derived(tabs[index]);
-	$effect(() => {
-		if (current && current.key !== active) active = current.key;
-	});
 
 	let tabbar = $state<HTMLElement>();
 	let topHeight = $state(0);
