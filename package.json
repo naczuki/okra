@@ -18,7 +18,8 @@
 		"cf:deploy": "npm run build && wrangler deploy",
 		"postinstall": "patch-package",
 		"test": "vitest run",
-		"test:watch": "vitest"
+		"test:watch": "vitest",
+		"cf:preview": "npm run build && wrangler preview"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-cloudflare": "^9.0.0",

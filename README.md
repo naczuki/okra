@@ -20,16 +20,17 @@ npm run preview  # ビルド結果の確認
 まとめたーと同じく Cloudflare Workers ＋ Static Assets（`@sveltejs/adapter-cloudflare`）。設定は `wrangler.jsonc`。
 Worker の入口と assets の置き場所はビルド時に adapter が `.svelte-kit/cloudflare/` に書き出し、`wrangler` はそれを読む。
 
-Workers Builds（Git 連携）の設定（**Settings** > **Build**）：
+Workers Builds（Git 連携）の設定（**Settings** > **Build**）。設定は「プロダクション」（`main` への push）と「プレビューのベース」（それ以外のブランチ＝PR のプレビュー）に分かれていて、**両方に** Build command が要る：
 
-| 項目 | 値 |
-| --- | --- |
-| Build command | `npm run build` |
-| Deploy command | `npx wrangler deploy`（既定のまま） |
-| Preview command | `npx wrangler preview`（既定のまま。`wrangler.jsonc` の `previews` が必須なので空で入れてある） |
+| 項目 | プロダクション | プレビューのベース |
+| --- | --- | --- |
+| Build command | `npm run build` | `npm run build` |
+| Deploy / Preview command | `npx wrangler deploy`（既定のまま） | `npx wrangler preview`（既定のまま。`wrangler.jsonc` の `previews` が必須なので空で入れてある） |
 
+- ビルドしないで wrangler を動かすと、`wrangler.jsonc` に assets の置き場所が無いので `The assets property … is missing the required directory property` などで失敗する（置き場所はビルド時に adapter が書き出す）。ビルドのログに `Executing user build command: npm run build` が出ているか確かめる。
+- Build command が効かないときは、コマンドを `npm run build && npx wrangler preview`（本番は `… && npx wrangler deploy`）にすれば必ずビルドしてから動く。
 - ダッシュボードの Worker 名と `wrangler.jsonc` の `name`（`nosmado`）は一致させる。
-- 手元で Worker として確かめるときは `npm run cf:dev`（ビルドして `wrangler dev`）。
+- 手元で Worker として確かめるときは `npm run cf:dev`（ビルドして `wrangler dev`）。ブランチのプレビューを手元から作るときは `npm run cf:preview`（ビルドして `wrangler preview`。Cloudflare へのログインが要る）。
 
 ## 構成
 
