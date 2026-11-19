@@ -1,11 +1,20 @@
 import { fetchEvents, fetchLatest, publish, replaceableCreatedAt, setRelays, writeRelays } from './client';
 import { putProfileEvent, requestProfile } from './cache.svelte';
-import { addressOf, dTag, emojiTags, tagValues } from './tags';
-import type { CustomEmoji, NostrEvent, RelayConfig } from './types';
+import { addressOf, dTag, emojiTags, isSafeUrl, SHORTCODE_RE, tagValues } from './tags';
+import type { CustomEmoji, NostrEvent, ReactionChoice, RelayConfig } from './types';
 import { settings } from '../stores/settings.svelte';
 
 /** NIP-78 アプリ専用データの d タグ（チャンネルのピン留め） */
 export const PINNED_CHANNELS_D = 'nosmado/pinned-channels';
+/** NIP-78 アプリ専用データの d タグ（端末間で同期する設定。今はデフォルトのリアクション） */
+export const APP_SETTINGS_D = 'nosmado/settings';
+
+/** デフォルトのリアクションの初期値（NIP-25 の「+」） */
+export const DEFAULT_REACTION: ReactionChoice = { content: '+' };
+
+export interface AppSettings {
+	defaultReaction: ReactionChoice;
+}
 
 export interface PinnedChannel {
 	id: string;
@@ -30,7 +39,9 @@ export const session = $state({
 	/** kind:30078 に保存したピン留めチャンネル */
 	pinnedChannels: [] as PinnedChannel[],
 	/** kind:30000 フォローセット */
-	followSets: [] as NostrEvent[]
+	followSets: [] as NostrEvent[],
+	/** kind:30078 に保存した、端末間で同期する設定 */
+	appSettings: { defaultReaction: DEFAULT_REACTION } as AppSettings
 });
 
 /** リアクションで選べるカスタム絵文字（重複は除く） */
@@ -92,6 +103,45 @@ export function parsePinned(event: NostrEvent | undefined): PinnedChannel[] {
 	}
 }
 
+export function parseAppSettings(event: NostrEvent | undefined): AppSettings {
+	const out: AppSettings = { defaultReaction: DEFAULT_REACTION };
+	if (!event) return out;
+	try {
+		const json = JSON.parse(event.content) as { defaultReaction?: unknown };
+		const r = json.defaultReaction as { content?: unknown; emoji?: Record<string, unknown> } | undefined;
+		if (r && typeof r.content === 'string' && r.content.length > 0 && r.content.length <= 64) {
+			const e = r.emoji;
+			if (
+				e &&
+				typeof e.shortcode === 'string' &&
+				SHORTCODE_RE.test(e.shortcode) &&
+				typeof e.url === 'string' &&
+				isSafeUrl(e.url)
+			) {
+				out.defaultReaction = {
+					content: `:${e.shortcode}:`,
+					emoji: {
+						shortcode: e.shortcode,
+						url: e.url,
+						address: typeof e.address === 'string' ? e.address : undefined
+					}
+				};
+			} else if (!/^:[a-zA-Z0-9_-]+:$/.test(r.content)) {
+				out.defaultReaction = { content: r.content };
+			}
+		}
+	} catch {
+		// 読めなければ初期値
+	}
+	return out;
+}
+
+function latestWithD(events: NostrEvent[], kind: number, d: string): NostrEvent | undefined {
+	return events
+		.filter((e) => e.kind === kind && dTag(e) === d)
+		.sort((a, b) => b.created_at - a.created_at)[0];
+}
+
 /** 自分のデータ（置き換え可能イベント）を探すリレー：インデックス＋自分の書き込みリレー＋既定の読み込みリレー */
 function ownDataRelays() {
 	return { relays: [...new Set([...settings.indexRelays, ...writeRelays()])], withDefault: true };
@@ -122,7 +172,7 @@ export async function startSession(pubkey: string) {
 	const events = await fetchEvents(
 		[
 			{ kinds: [0, 3, 10030, 10005], authors: [pubkey] },
-			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D] },
+			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D, APP_SETTINGS_D] },
 			{ kinds: [30000, 30030], authors: [pubkey] }
 		],
 		{ ...ownDataRelays(), timeout: 8000 }
@@ -138,7 +188,8 @@ export async function startSession(pubkey: string) {
 	session.emojiList = latestBy(events, 10030);
 	const chats = latestBy(events, 10005);
 	session.publicChats = chats ? tagValues(chats, 'e') : [];
-	session.pinnedChannels = parsePinned(latestBy(events, 30078));
+	session.pinnedChannels = parsePinned(latestWithD(events, 30078, PINNED_CHANNELS_D));
+	session.appSettings = parseAppSettings(latestWithD(events, 30078, APP_SETTINGS_D));
 	session.followSets = latestPerD(events, 30000).filter((e) => e.tags.some((t) => t[0] === 'p'));
 	session.myEmojiSets = latestPerD(events, 30030);
 
@@ -185,6 +236,7 @@ export function endSession() {
 	session.publicChats = [];
 	session.pinnedChannels = [];
 	session.followSets = [];
+	session.appSettings = { defaultReaction: DEFAULT_REACTION };
 }
 
 // ---- チャンネルのピン留め（NIP-78 kind:30078） ----
@@ -210,6 +262,33 @@ export async function updatePinnedChannels(
 		created_at: replaceableCreatedAt(latest)
 	});
 	session.pinnedChannels = next;
+}
+
+// ---- 端末間で同期する設定（NIP-78 kind:30078） ----
+
+/** 最新版を取り直してから変更を当てて保存する（暗号化はしない） */
+export async function updateAppSettings(change: (current: AppSettings) => AppSettings): Promise<void> {
+	const pubkey = session.pubkey;
+	if (!pubkey) throw new Error('ログインしていません');
+	const latest = await fetchLatest(
+		{ kinds: [30078], authors: [pubkey], '#d': [APP_SETTINGS_D] },
+		{ ...ownDataRelays(), timeout: 6000 }
+	);
+	const next = change(parseAppSettings(latest));
+	// 知らない項目も残すため、元の JSON に上書きする
+	let base: Record<string, unknown> = {};
+	try {
+		base = latest ? (JSON.parse(latest.content) as Record<string, unknown>) : {};
+	} catch {
+		base = {};
+	}
+	await publish({
+		kind: 30078,
+		content: JSON.stringify({ ...base, version: 1, defaultReaction: next.defaultReaction }),
+		tags: [['d', APP_SETTINGS_D]],
+		created_at: replaceableCreatedAt(latest)
+	});
+	session.appSettings = next;
 }
 
 // ---- 絵文字の追加（kind:10030 / kind:30030） ----

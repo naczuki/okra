@@ -1,6 +1,12 @@
 import { untrack } from 'svelte';
 import { fetchEvents, subscribe, type LazyFilter, type Subscription } from './client';
+import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
+
+/** 同じものとみなすキー：記事などアドレス指定のイベントは版が違っても同じ記事 */
+function feedKey(event: NostrEvent): string {
+	return isAddressable(event) ? addressOf(event) : event.id;
+}
 
 export interface FeedOptions {
 	/** 問い合わせ先（未指定なら既定の読み込みリレー） */
@@ -22,7 +28,8 @@ export class Feed {
 	exhausted = $state(false);
 	started = $state(false);
 
-	#ids = new Set<string>();
+	/** feedKey -> 取り込んだイベント */
+	#ids = new Map<string, NostrEvent>();
 	#sub?: Subscription;
 	#makeFilters: () => LazyFilter[] | null;
 	#opts: FeedOptions;
@@ -112,26 +119,42 @@ export class Feed {
 	}
 
 	add(event: NostrEvent) {
-		if (this.#ids.has(event.id)) return;
+		const key = feedKey(event);
+		const existing = this.#ids.get(key);
+		if (existing && existing.created_at >= event.created_at) return;
 		if (this.#opts.accept && !this.#opts.accept(event)) return;
-		this.#ids.add(event.id);
 		const items = this.items;
+		if (existing) {
+			// 記事が書き直された：古い版を外す
+			const at = items.indexOf(existing);
+			if (at >= 0) items.splice(at, 1);
+		}
+		this.#ids.set(key, event);
 		// 新しい順を保って挿入
 		let i = 0;
 		while (i < items.length && items[i].created_at > event.created_at) i++;
 		items.splice(i, 0, event);
 		const max = this.#opts.maxItems ?? 1500;
 		if (items.length > max) {
-			for (const e of items.splice(max)) this.#ids.delete(e.id);
+			for (const e of items.splice(max)) this.#ids.delete(feedKey(e));
 		}
 	}
 
 	addMany(events: NostrEvent[]) {
-		const fresh = events.filter(
-			(e) => !this.#ids.has(e.id) && (!this.#opts.accept || this.#opts.accept(e))
-		);
-		for (const e of fresh) this.#ids.add(e.id);
-		this.items = [...this.items, ...fresh].sort((a, b) => b.created_at - a.created_at);
+		const replaced = new Set<NostrEvent>();
+		const fresh: NostrEvent[] = [];
+		for (const e of events) {
+			if (this.#opts.accept && !this.#opts.accept(e)) continue;
+			const key = feedKey(e);
+			const existing = this.#ids.get(key);
+			if (existing && existing.created_at >= e.created_at) continue;
+			if (existing) replaced.add(existing);
+			this.#ids.set(key, e);
+			fresh.push(e);
+		}
+		const kept = replaced.size ? this.items.filter((e) => !replaced.has(e)) : this.items;
+		const unique = fresh.filter((e) => this.#ids.get(feedKey(e)) === e);
+		this.items = [...kept, ...unique].sort((a, b) => b.created_at - a.created_at);
 	}
 }
 

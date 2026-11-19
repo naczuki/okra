@@ -1,5 +1,6 @@
 import { verifyEvent } from 'nostr-tools/pure';
 import { publish, relayHint } from './client';
+import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
 
 /** NIP-18：kind:1 は kind:6、それ以外は kind:16 でリポスト */
@@ -11,6 +12,8 @@ export async function repost(target: NostrEvent): Promise<NostrEvent> {
 	];
 	const kind = target.kind === 1 ? 6 : 16;
 	if (kind === 16) tags.push(['k', String(target.kind)]);
+	// 記事など置き換えられるイベントは a タグも付ける（NIP-18）
+	if (isAddressable(target)) tags.push(['a', addressOf(target), hint]);
 	return publish({ kind, content: JSON.stringify(target), tags });
 }
 

@@ -39,15 +39,30 @@ export function errorText(e: unknown): string {
 
 // ---- リアクションピッカー ----
 export const picker = $state({
+	open: false,
+	/** リアクションする相手（purpose が 'default' のときは null） */
 	target: null as NostrEvent | null,
-	mode: 'pick' as 'pick' | 'create'
+	mode: 'pick' as 'pick' | 'create',
+	/** react＝リアクションを送る、default＝デフォルトのリアクションを選ぶ */
+	purpose: 'react' as 'react' | 'default'
 });
 
 export function openPicker(target: NostrEvent, mode: 'pick' | 'create' = 'pick') {
 	picker.target = target;
 	picker.mode = mode;
+	picker.purpose = 'react';
+	picker.open = true;
+}
+
+/** 設定画面から：デフォルトのリアクションを選ぶ */
+export function openDefaultReactionPicker() {
+	picker.target = null;
+	picker.mode = 'pick';
+	picker.purpose = 'default';
+	picker.open = true;
 }
 
 export function closePicker() {
+	picker.open = false;
 	picker.target = null;
 }

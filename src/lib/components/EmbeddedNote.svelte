@@ -5,6 +5,7 @@
 	import { clock, relativeTime } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import NoteContent from './NoteContent.svelte';
+	import ArticleCard from './ArticleCard.svelte';
 	import UserName from './UserName.svelte';
 
 	let {
@@ -22,6 +23,9 @@
 	const event = $derived(given ?? eventCache.get(id));
 </script>
 
+{#if event?.kind === 30023}
+	<ArticleCard {event} compact {relays} />
+{:else}
 <div
 	class="embed"
 	role="link"
@@ -47,6 +51,7 @@
 		<span class="muted">投稿を読み込み中…</span>
 	{/if}
 </div>
+{/if}
 
 <style>
 	.embed {

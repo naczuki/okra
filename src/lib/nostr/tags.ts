@@ -58,6 +58,11 @@ export function mentionedPubkeys(event: NostrEvent): string[] {
 	return [...new Set(tagValues(event, 'p'))];
 }
 
+/** NIP-01 のアドレス指定イベント（kind 30000〜39999） */
+export function isAddressable(event: { kind: number }): boolean {
+	return event.kind >= 30000 && event.kind < 40000;
+}
+
 export function addressOf(event: NostrEvent): string {
 	return `${event.kind}:${event.pubkey}:${dTag(event)}`;
 }

@@ -2,7 +2,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { fetchEvents } from './client';
 import type { NostrEvent, Profile } from './types';
 import { settings } from '../stores/settings.svelte';
-import { emojiTags, isSafeUrl } from './tags';
+import { addressOf, emojiTags, isSafeUrl } from './tags';
 
 // ---- プロフィール（kind:0） ----
 
@@ -106,23 +106,7 @@ async function flushEvents() {
 	// 見つからなかったもの：作者の書き込みリレーを探す
 	const notFound = queue.filter((q) => !eventCache.has(q.id));
 	const authors = [...new Set(notFound.map((q) => q.author).filter((a): a is string => !!a))];
-	const writeRelaysOf = new Map<string, string[]>();
-	if (authors.length > 0) {
-		const lists = await fetchEvents(
-			{ kinds: [10002], authors },
-			{ relays: settings.indexRelays, withDefault: true, timeout: 6000 }
-		);
-		for (const list of lists.sort((a, b) => a.created_at - b.created_at)) {
-			writeRelaysOf.set(
-				list.pubkey,
-				wsOnly(
-					list.tags
-						.filter((t) => t[0] === 'r' && t[1] && (!t[2] || t[2] === 'write'))
-						.map((t) => t[1])
-				).slice(0, 5)
-			);
-		}
-	}
+	const writeRelaysOf = await authorWriteRelays(authors);
 	for (const author of authors) {
 		const relays = writeRelaysOf.get(author) ?? [];
 		if (relays.length === 0) continue;
@@ -132,5 +116,90 @@ async function flushEvents() {
 	}
 	for (const q of notFound) {
 		if (!eventCache.has(q.id)) missingEvents.add(q.id);
+	}
+}
+
+/** 作者ごとの書き込みリレー（NIP-65 kind:10002、最大5つ） */
+async function authorWriteRelays(authors: string[]): Promise<Map<string, string[]>> {
+	const out = new Map<string, string[]>();
+	if (authors.length === 0) return out;
+	const lists = await fetchEvents(
+		{ kinds: [10002], authors },
+		{ relays: settings.indexRelays, withDefault: true, timeout: 6000 }
+	);
+	for (const list of lists.sort((a, b) => a.created_at - b.created_at)) {
+		out.set(
+			list.pubkey,
+			wsOnly(
+				list.tags
+					.filter((t) => t[0] === 'r' && t[1] && (!t[2] || t[2] === 'write'))
+					.map((t) => t[1])
+			).slice(0, 5)
+		);
+	}
+	return out;
+}
+
+// ---- アドレス指定のイベント（記事など。kind:pubkey:d で最新版） ----
+
+export const addressCache = new SvelteMap<string, NostrEvent>();
+export const missingAddresses = new SvelteSet<string>();
+const requestedAddresses = new Set<string>();
+let addressQueue: { kind: number; pubkey: string; identifier: string; relays: string[] }[] = [];
+let addressTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function addressKey(kind: number, pubkey: string, identifier: string): string {
+	return `${kind}:${pubkey}:${identifier}`;
+}
+
+/** 新しい版のときだけ入れ替える */
+export function putAddressable(event: NostrEvent) {
+	const key = addressOf(event);
+	const current = addressCache.get(key);
+	if (!current || current.created_at < event.created_at) addressCache.set(key, event);
+	missingAddresses.delete(key);
+	putEvent(event);
+}
+
+export function requestAddress(kind: number, pubkey: string, identifier: string, relays: string[] = []) {
+	const key = addressKey(kind, pubkey, identifier);
+	if (addressCache.has(key) || requestedAddresses.has(key)) return;
+	requestedAddresses.add(key);
+	addressQueue.push({ kind, pubkey, identifier, relays });
+	clearTimeout(addressTimer);
+	addressTimer = setTimeout(flushAddresses, 100);
+}
+
+async function flushAddresses() {
+	const queue = addressQueue;
+	addressQueue = [];
+	const hints = [...new Set(wsOnly(queue.flatMap((q) => q.relays)))];
+	const filterOf = (q: (typeof queue)[number]) => ({
+		kinds: [q.kind],
+		authors: [q.pubkey],
+		'#d': [q.identifier]
+	});
+	for (let i = 0; i < queue.length; i += 30) {
+		const events = await fetchEvents(queue.slice(i, i + 30).map(filterOf), {
+			relays: hints,
+			withDefault: true,
+			timeout: 8000
+		});
+		for (const e of events) putAddressable(e);
+	}
+	// 見つからなかったものは作者の書き込みリレーを探す
+	const notFound = queue.filter((q) => !addressCache.has(addressKey(q.kind, q.pubkey, q.identifier)));
+	const writeRelaysOf = await authorWriteRelays([...new Set(notFound.map((q) => q.pubkey))]);
+	for (const [author, relays] of writeRelaysOf) {
+		if (relays.length === 0) continue;
+		const events = await fetchEvents(
+			notFound.filter((q) => q.pubkey === author).map(filterOf),
+			{ relays, timeout: 8000 }
+		);
+		for (const e of events) putAddressable(e);
+	}
+	for (const q of notFound) {
+		const key = addressKey(q.kind, q.pubkey, q.identifier);
+		if (!addressCache.has(key)) missingAddresses.add(key);
 	}
 }

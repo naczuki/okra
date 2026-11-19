@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { react, type ReactionChoice } from '../nostr/reactions.svelte';
-	import { customEmojis } from '../nostr/session.svelte';
+	import { customEmojis, session, updateAppSettings } from '../nostr/session.svelte';
+	import ReactionContent from './ReactionContent.svelte';
 	import { closePicker, errorText, picker, toast } from '../stores/ui.svelte';
 	import EmojiCreator from './EmojiCreator.svelte';
 
@@ -13,11 +14,11 @@
 
 	$effect(() => {
 		if (!dialog) return;
-		if (picker.target && !dialog.open) {
+		if (picker.open && !dialog.open) {
 			query = '';
 			text = '';
 			dialog.showModal();
-		} else if (!picker.target && dialog.open) {
+		} else if (!picker.open && dialog.open) {
 			dialog.close();
 		}
 	});
@@ -37,12 +38,22 @@
 		if (!inside) dialog.close();
 	}
 
+	const isDefault = $derived(picker.purpose === 'default');
+	const current = $derived(session.appSettings.defaultReaction);
+
 	async function send(choice: ReactionChoice) {
+		if (sending) return;
 		const target = picker.target;
-		if (!target || sending) return;
+		if (!isDefault && !target) return;
 		sending = true;
 		try {
-			await react(target, choice);
+			if (isDefault) {
+				// デフォルトのリアクションを変える（NIP-78 に保存して端末間で同期）
+				await updateAppSettings((s) => ({ ...s, defaultReaction: choice }));
+				toast('デフォルトのリアクションを変えました');
+			} else if (target) {
+				await react(target, choice);
+			}
 			closePicker();
 		} catch (e) {
 			toast(errorText(e), true);
@@ -60,15 +71,27 @@
 	onclose={closePicker}
 	onclick={lightDismissFallback}
 >
-	{#if picker.target}
-		{#if picker.mode === 'create'}
+	{#if picker.open}
+		{#if picker.mode === 'create' && picker.target}
 			<EmojiCreator target={picker.target} onback={() => (picker.mode = 'pick')} />
 		{:else}
 			<div class="inner">
 				<div class="row head">
-					<strong>リアクション{picker.target.kind === 7 ? '（リアクションへ）' : ''}</strong>
+					<strong>
+						{#if isDefault}
+							デフォルトのリアクションを選ぶ
+						{:else}
+							リアクション{picker.target?.kind === 7 ? '（リアクションへ）' : ''}
+						{/if}
+					</strong>
 					<button type="button" class="ghost" onclick={closePicker}>閉じる</button>
 				</div>
+				{#if isDefault}
+					<p class="current">
+						今のデフォルト：<ReactionContent content={current.content} emojiUrl={current.emoji?.url} />
+					</p>
+				{/if}
+
 				<div class="row quick">
 					{#each QUICK as q (q)}
 						<button type="button" class="emoji-btn" disabled={sending} onclick={() => send({ content: q })}>
@@ -94,7 +117,9 @@
 				</form>
 				<div class="row">
 					<input type="search" bind:value={query} placeholder="カスタム絵文字を探す" aria-label="カスタム絵文字を探す" />
-					<button type="button" onclick={() => (picker.mode = 'create')}>＋ 作る</button>
+					{#if !isDefault}
+						<button type="button" onclick={() => (picker.mode = 'create')}>＋ 作る</button>
+					{/if}
 				</div>
 				<ul class="grid">
 					{#each filtered as e (e.shortcode + e.url)}
@@ -200,6 +225,14 @@
 		gap: 0.3rem;
 		max-height: 240px;
 		overflow-y: auto;
+	}
+	.current {
+		margin: 0;
+		font-size: 0.9rem;
+		color: var(--muted);
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
 	}
 	.muted {
 		grid-column: 1 / -1;

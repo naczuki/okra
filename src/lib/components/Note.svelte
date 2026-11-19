@@ -10,7 +10,10 @@
 	import { openView } from '../stores/nav.svelte';
 	import { clock, errorText, fullTime, relativeTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
+	import ArticleCard from './ArticleCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
+	import NaddrEmbed from './NaddrEmbed.svelte';
+	import { parseAddress } from '../nostr/article';
 	import NoteContent from './NoteContent.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
@@ -25,6 +28,13 @@
 	const isRepost = $derived(event.kind === 6 || event.kind === 16);
 	const inner = $derived(isRepost ? repostedEvent(event) : undefined);
 	const innerId = $derived(isRepost ? event.tags.find((t) => t[0] === 'e')?.[1] : undefined);
+	// 記事などのリポスト（kind:16）は a タグで最新版を引く
+	const innerAddress = $derived.by(() => {
+		if (!isRepost) return undefined;
+		const a = event.tags.find((t) => t[0] === 'a' && t[1]);
+		const parsed = a ? parseAddress(a[1]) : undefined;
+		return parsed ? { type: 'address' as const, ...parsed, relays: a?.[2] ? [a[2]] : [] } : undefined;
+	});
 	$effect(() => {
 		if (inner) putEvent(inner);
 	});
@@ -60,7 +70,9 @@
 	}
 </script>
 
-{#if isRepost}
+{#if event.kind === 30023}
+	<ArticleCard {event} />
+{:else if isRepost}
 	<article class="note repost">
 		<div class="repost-head">
 			<span aria-hidden="true">🔁</span>
@@ -71,6 +83,8 @@
 		</div>
 		{#if inner}
 			<Note event={inner} />
+		{:else if innerAddress}
+			<div class="repost-embed"><NaddrEmbed pointer={innerAddress} /></div>
 		{:else if innerId}
 			<EmbeddedNote
 				id={innerId}
@@ -141,6 +155,9 @@
 	}
 	.repost :global(.note) {
 		border-bottom: none;
+	}
+	.repost-embed {
+		padding: 0 1rem 0.5rem;
 	}
 	.repost-head {
 		display: flex;

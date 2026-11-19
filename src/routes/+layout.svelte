@@ -9,6 +9,7 @@
 	import { endSession, startSession } from '#lib/nostr/session.svelte.js';
 	import { auth, initAuth } from '#lib/stores/auth.svelte.js';
 	import { viewStack } from '#lib/stores/nav.svelte.js';
+	import ArticleView from '#lib/views/ArticleView.svelte';
 	import ProfileView from '#lib/views/ProfileView.svelte';
 	import SearchView from '#lib/views/SearchView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
@@ -46,6 +47,8 @@
 			<SearchView query={top.query} />
 		{:else if top.type === 'settings'}
 			<SettingsView />
+		{:else if top.type === 'article'}
+			<ArticleView address={top.address} relays={top.relays} />
 		{/if}
 	{/key}
 {/if}

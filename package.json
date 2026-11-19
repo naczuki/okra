@@ -35,6 +35,8 @@
 	"dependencies": {
 		"@konemono/nostr-login": "^1.16.1",
 		"@rx-nostr/crypto": "^3.1.6",
+		"dompurify": "^3.4.18",
+		"marked": "^18.2.1",
 		"nostr-tools": "^2.26.1",
 		"rx-nostr": "^3.7.8",
 		"rxjs": "^7.8.2"

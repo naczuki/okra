@@ -10,7 +10,8 @@
 		DEFAULT_SEARCH_RELAYS,
 		settings
 	} from '../stores/settings.svelte';
-	import { errorText, toast } from '../stores/ui.svelte';
+	import { errorText, openDefaultReactionPicker, toast } from '../stores/ui.svelte';
+	import ReactionContent from '../components/ReactionContent.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 
 	// ---- リレー設定 ----
@@ -143,6 +144,27 @@
 					<small>リアクション・リプライ・メンション・リポスト・引用・ザップをホームの中にも出します。</small>
 				</span>
 			</label>
+		</section>
+
+		<section>
+			<h3>リアクション</h3>
+			{#if !auth.pubkey}
+				<p class="muted">ログインすると使えます。</p>
+			{:else}
+				<div class="row default-reaction">
+					<span>デフォルトのリアクション</span>
+					<span class="current"
+						><ReactionContent
+							content={session.appSettings.defaultReaction.content}
+							emojiUrl={session.appSettings.defaultReaction.emoji?.url}
+						/></span
+					>
+					<button type="button" onclick={openDefaultReactionPicker}>変更</button>
+				</div>
+				<p class="muted small">
+					リアクションのボタンを押すと、1タップでこれを送ります。横の ▾ でほかの絵文字を選べます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
+				</p>
+			{/if}
 		</section>
 
 		<section>
@@ -346,6 +368,16 @@
 	}
 	.ghost {
 		border-color: transparent;
+	}
+	.default-reaction {
+		align-items: center;
+	}
+	.default-reaction .current {
+		font-size: 1.4rem;
+		margin-left: auto;
+	}
+	.default-reaction .current :global(.custom-emoji) {
+		height: 1.6rem;
 	}
 	.npub {
 		font-family: ui-monospace, monospace;
