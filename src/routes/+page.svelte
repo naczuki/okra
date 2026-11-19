@@ -50,7 +50,7 @@
 	{#if !auth.pubkey}
 		<main class="welcome">
 			<h2>のすまど。</h2>
-			<p>自分専用のNostrクライアントです。拡張機能（NIP-07）かNostr Connect（NIP-46）でログインしてください。</p>
+			<p>自分専用のNostrクライアントです。拡張機能（NIP-07）・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインしてください。</p>
 			<button type="button" onclick={login} disabled={!auth.initialized}>ログイン</button>
 		</main>
 	{:else if !session.ready}

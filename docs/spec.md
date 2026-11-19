@@ -13,7 +13,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - Webアプリとして作る方向（端末通知がいらず、投稿はeHagakiを埋め込むため）
 - 端末通知は使わない。通知はnostterのようにタイムラインの中に出す（ホームTLに自分宛ての通知を混ぜる。設定でオフにできる）。別に通知タブも置く
 - 投稿画面はeHagakiのFull Web Componentを埋め込み、auto-loginを使う。eHagakiは投稿画面を初めて開いたとき（またはタイムラインが出てしばらくしてから）読み込む
-- ログインはnostr-loginで行う（拡張機能とNIP-46）。nsecの直接入力は出さない。Androidの署名アプリ連携（NIP-55）は後回し
+- ログインはnostr-loginで行う（拡張機能・NIP-46・nsecの直接入力）。nsecのボタンはまとめたーと同じく目立たない色にする。Androidの署名アプリ連携（NIP-55）は後回し
 - 左右スワイプで切り替えるタブ：ホーム（フォローTL）、通知、ピン留めチャンネル（1チャンネル1タブ）、グローバル、リスト（タブの中でフォローセットkind:30000を選ぶ）
 - 通知に出すもの：リアクション、リプライ・メンション、リポスト・引用、ザップ、NIP-22コメント（kind:1111）
 - 通信量を抑えるモードで止めるもの：画像・動画（タップしたときだけ読み込む）、アイコン、リンクプレビュー、記事のサムネイル。カスタム絵文字は止めない
@@ -77,7 +77,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 | --- | --- | --- |
 | フレームワーク | SvelteKit 3＋Svelte 5（SSRなしのSPA、トップは事前生成） | — |
 | Nostr通信 | rx-nostr＋@rx-nostr/crypto（署名検証） | まとめたーで使用。eHagakiも使っている |
-| ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login） | window.nostrを用意し、拡張機能（NIP-07）とNIP-46をまとめて扱う。まとめたーと同じパッチ（QR接続を取り消したあとAmberなどで接続できなくなる問題）を当て、画面を日本語化する。NIP-55は後回し |
+| ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login） | window.nostrを用意し、拡張機能（NIP-07）・NIP-46・nsecの直接入力をまとめて扱う。まとめたーと同じパッチ（QR接続を取り消したあとAmberなどで接続できなくなる問題）を当て、画面を日本語化する。NIP-55は後回し |
 | 投稿 | eHagaki Full Web Component＋auto-login | eHagakiは自分側のwindow.nostrでログインするので、ログインは1回。アップロード・画像管理・送信はeHagaki |
 | 長文記事の表示 | marked＋DOMPurify | まとめたーと同じ |
 | ホスティング | Cloudflare Workers＋Static Assets（@sveltejs/adapter-cloudflare、wrangler.jsonc） | まとめたーと同じ。SvelteKitのドキュメントでは、adapter-cloudflareはWorkers Static Assets向けに出力する（Pagesからの移行手順も載っている）。リンクプレビューのOGP取得はWorker上のサーバールート（/api/ogp） |
