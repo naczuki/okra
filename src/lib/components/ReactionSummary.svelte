@@ -127,11 +127,10 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="breakdown" onclick={(e) => e.stopPropagation()}>
 		<section>
+			<!-- 件数は読み込み終わってから出す（0件なら「0」） -->
 			<h4>リアクション {loaded ? list.length : ''}</h4>
 			{#if !loaded}
 				<p class="muted">読み込み中…</p>
-			{:else if groups.length === 0}
-				<p class="muted">まだありません</p>
 			{/if}
 			{#each groups as g (g.key)}
 				<div class="group">
@@ -165,9 +164,9 @@
 			{/each}
 		</section>
 		<section>
-			<h4>リポスト {repostList.length > 0 ? repostList.length : ''}</h4>
-			{#if repostList.length === 0}
-				<p class="muted">{reposts.has(key) ? 'まだありません' : '読み込み中…'}</p>
+			<h4>リポスト {reposts.has(key) ? repostList.length : ''}</h4>
+			{#if !reposts.has(key)}
+				<p class="muted">読み込み中…</p>
 			{/if}
 			<ul>
 				{#each repostList as r (r.id)}

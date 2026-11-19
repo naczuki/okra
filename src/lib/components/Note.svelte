@@ -10,6 +10,7 @@
 	import { openView } from '../stores/nav.svelte';
 	import { clock, errorText, fullTime, relativeTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
+	import Icon from './Icon.svelte';
 	import ArticleCard from './ArticleCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import NaddrEmbed from './NaddrEmbed.svelte';
@@ -103,7 +104,7 @@
 {:else if isRepost}
 	<article class="note repost">
 		<div class="repost-head">
-			<span aria-hidden="true">🔁</span>
+			<Icon name="repost" size={16} />
 			<Avatar pubkey={event.pubkey} size={18} />
 			<UserName pubkey={event.pubkey} />
 			<span>がリポスト</span>
@@ -145,13 +146,16 @@
 			{#if auth.pubkey}
 				<footer>
 					{#if canReply}
-						<button type="button" aria-label="リプライ" onclick={() => openReply(event, channel)}>💬</button>
+						<button type="button" aria-label="リプライ" title="リプライ" onclick={() => openReply(event, channel)}
+							><Icon name="reply" /></button
+						>
 					{/if}
 					<button
 						type="button"
 						aria-label="リポスト・引用"
+						title="リポスト・引用"
 						aria-expanded={menuOpen}
-						onclick={() => ((menuOpen = !menuOpen), (moreOpen = false))}>🔁</button
+						onclick={() => ((menuOpen = !menuOpen), (moreOpen = false))}><Icon name="repost" /></button
 					>
 					<ReactionSummary {event} />
 					<button
@@ -262,6 +266,8 @@
 	}
 	footer > button,
 	.menu button {
+		display: inline-flex;
+		align-items: center;
 		font: inherit;
 		background: none;
 		border: 1px solid transparent;

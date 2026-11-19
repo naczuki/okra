@@ -5,6 +5,7 @@
 	import { clock, fullTime, relativeTime } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
+	import Icon from './Icon.svelte';
 	import Note from './Note.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
@@ -18,11 +19,10 @@
 		const m = /^:([a-zA-Z0-9_-]+):$/.exec(event.content);
 		return m ? emojiTags(event).find((t) => t.shortcode === m[1])?.url : undefined;
 	});
+	// リポストとリプライはSVGのアイコン（Icon.svelte）、ほかは文字
 	const icon: Record<string, string> = {
 		reaction: '☺︎',
-		repost: '🔁',
 		zap: '⚡',
-		reply: '💬',
 		mention: '@',
 		quote: '❝'
 	};
@@ -31,12 +31,17 @@
 {#if info}
 	{#if info.type === 'reply' || info.type === 'mention' || info.type === 'quote'}
 		<div class="wrap" class:inline>
-			<div class="badge">{icon[info.type]} {NOTIFICATION_LABEL[info.type]}</div>
+			<div class="badge">
+				{#if info.type === 'reply'}<Icon name="reply" size="1.15em" />{:else}{icon[info.type]}{/if}
+				{NOTIFICATION_LABEL[info.type]}
+			</div>
 			<Note {event} highlight={inline} />
 		</div>
 	{:else}
 		<div class="row" class:inline>
-			<span class="icon" aria-hidden="true">{icon[info.type]}</span>
+			<span class="icon" aria-hidden="true"
+				>{#if info.type === 'repost'}<Icon name="repost" size="1.05em" />{:else}{icon[info.type]}{/if}</span
+			>
 			<div class="main">
 				<div class="line">
 					<Avatar pubkey={info.actor} size={22} />
