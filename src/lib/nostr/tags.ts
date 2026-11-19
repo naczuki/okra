@@ -2,6 +2,17 @@ import type { CustomEmoji, NostrEvent } from './types';
 
 export const SHORTCODE_RE = /^[a-zA-Z0-9_-]+$/;
 
+/** 画像などに使ってよい URL か（http / https だけ） */
+export function isSafeUrl(url: string | undefined): url is string {
+	if (!url) return false;
+	try {
+		const { protocol } = new URL(url);
+		return protocol === 'http:' || protocol === 'https:';
+	} catch {
+		return false;
+	}
+}
+
 export function tagValues(event: NostrEvent, name: string): string[] {
 	return event.tags.filter((t) => t[0] === name && t[1]).map((t) => t[1]);
 }
@@ -16,7 +27,7 @@ export function dTag(event: NostrEvent): string {
 
 export function emojiTags(event: NostrEvent): CustomEmoji[] {
 	return event.tags
-		.filter((t) => t[0] === 'emoji' && t[1] && t[2] && SHORTCODE_RE.test(t[1]))
+		.filter((t) => t[0] === 'emoji' && t[1] && SHORTCODE_RE.test(t[1]) && isSafeUrl(t[2]))
 		.map((t) => ({ shortcode: t[1], url: t[2], address: t[3] || undefined }));
 }
 

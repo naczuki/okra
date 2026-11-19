@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import * as nip19 from 'nostr-tools/nip19';
+import { bolt11Sats, classify } from './notifications';
+import type { NostrEvent } from './types';
+
+const ME = '1'.repeat(64);
+const YOU = '2'.repeat(64);
+const MY_NOTE = 'a'.repeat(64);
+
+function ev(kind: number, tags: string[][] = [], content = '', pubkey = YOU): NostrEvent {
+	return { id: 'f'.repeat(64), pubkey, created_at: 0, kind, tags, content, sig: '' };
+}
+
+describe('bolt11Sats', () => {
+	it('金額の単位を sats に直す', () => {
+		expect(bolt11Sats('lnbc10u1pxxxx')).toBe(1000);
+		expect(bolt11Sats('lnbc2m1pxxxx')).toBe(200000);
+		expect(bolt11Sats('lnbc1500n1pxxxx')).toBe(150);
+	});
+	it('金額が無い・形式が違うものは undefined', () => {
+		expect(bolt11Sats('lnbc1pxxxx')).toBeUndefined();
+		expect(bolt11Sats('hello')).toBeUndefined();
+	});
+});
+
+describe('classify', () => {
+	it('自分の投稿は通知にしない', () => {
+		expect(classify(ev(7, [['e', MY_NOTE]], '+', ME), ME)).toBeUndefined();
+	});
+
+	it('リアクションの対象は最後の e タグ', () => {
+		const info = classify(ev(7, [['e', 'b'.repeat(64)], ['e', MY_NOTE], ['p', ME]], '+'), ME);
+		expect(info).toEqual({ type: 'reaction', actor: YOU, targetId: MY_NOTE });
+	});
+
+	it('リポスト（kind:6 / 16）', () => {
+		expect(classify(ev(6, [['e', MY_NOTE], ['p', ME]]), ME)).toMatchObject({
+			type: 'repost',
+			targetId: MY_NOTE
+		});
+		expect(classify(ev(16, [['e', MY_NOTE], ['p', ME], ['k', '42']]), ME)?.type).toBe('repost');
+	});
+
+	it('返信・引用・メンションを分ける', () => {
+		expect(classify(ev(1, [['e', MY_NOTE, '', 'root'], ['p', ME]]), ME)).toMatchObject({
+			type: 'reply',
+			targetId: MY_NOTE
+		});
+		expect(classify(ev(1, [['q', MY_NOTE], ['p', ME]]), ME)).toMatchObject({
+			type: 'quote',
+			targetId: MY_NOTE
+		});
+		const note = nip19.noteEncode(MY_NOTE);
+		expect(classify(ev(1, [['p', ME]], `nostr:${note}`), ME)?.type).toBe('quote');
+		expect(classify(ev(1, [['p', ME]], 'hi'), ME)?.type).toBe('mention');
+	});
+
+	it('ザップは zap request の P / amount / content を使う', () => {
+		const request = {
+			pubkey: YOU,
+			kind: 9734,
+			content: 'ありがとう',
+			tags: [['amount', '21000']]
+		};
+		const zap = ev(9735, [
+			['p', ME],
+			['P', YOU],
+			['e', MY_NOTE],
+			['bolt11', 'lnbc210n1pxxxx'],
+			['description', JSON.stringify(request)]
+		], '', 'c'.repeat(64));
+		expect(classify(zap, ME)).toEqual({
+			type: 'zap',
+			actor: YOU,
+			targetId: MY_NOTE,
+			sats: 21,
+			comment: 'ありがとう'
+		});
+	});
+
+	it('自分が送ったザップは通知にしない', () => {
+		const zap = ev(9735, [['p', YOU], ['P', ME], ['description', '{}']], '', 'c'.repeat(64));
+		expect(classify(zap, ME)).toBeUndefined();
+	});
+});

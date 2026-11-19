@@ -1,4 +1,4 @@
-import { fetchEvents, fetchLatest, publish, setRelays } from './client';
+import { fetchEvents, fetchLatest, publish, replaceableCreatedAt, setRelays, writeRelays } from './client';
 import { putProfileEvent, requestProfile } from './cache.svelte';
 import { addressOf, dTag, emojiTags, tagValues } from './tags';
 import type { CustomEmoji, NostrEvent, RelayConfig } from './types';
@@ -92,6 +92,11 @@ export function parsePinned(event: NostrEvent | undefined): PinnedChannel[] {
 	}
 }
 
+/** 自分のデータ（置き換え可能イベント）を探すリレー：インデックス＋自分の書き込みリレー＋既定の読み込みリレー */
+function ownDataRelays() {
+	return { relays: [...new Set([...settings.indexRelays, ...writeRelays()])], withDefault: true };
+}
+
 export async function startSession(pubkey: string) {
 	session.pubkey = pubkey;
 	session.loading = true;
@@ -120,7 +125,7 @@ export async function startSession(pubkey: string) {
 			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D] },
 			{ kinds: [30000, 30030], authors: [pubkey] }
 		],
-		{ relays: settings.indexRelays, withDefault: true, timeout: 8000 }
+		{ ...ownDataRelays(), timeout: 8000 }
 	);
 	if (session.pubkey !== pubkey) return;
 
@@ -192,7 +197,7 @@ export async function updatePinnedChannels(
 	if (!pubkey) throw new Error('ログインしていません');
 	const latest = await fetchLatest(
 		{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D] },
-		{ timeout: 6000 }
+		{ ...ownDataRelays(), timeout: 6000 }
 	);
 	if (!latest && session.pinnedChannels.length > 0) {
 		throw new Error('保存済みのピン留めを取得できませんでした。時間をおいて試してください');
@@ -201,7 +206,8 @@ export async function updatePinnedChannels(
 	await publish({
 		kind: 30078,
 		content: JSON.stringify({ version: 1, channels: next }),
-		tags: [['d', PINNED_CHANNELS_D]]
+		tags: [['d', PINNED_CHANNELS_D]],
+		created_at: replaceableCreatedAt(latest)
 	});
 	session.pinnedChannels = next;
 }
@@ -222,11 +228,7 @@ export async function addEmojiTo(dest: EmojiDestination, emoji: CustomEmoji): Pr
 		dest.kind === 10030
 			? { kinds: [10030], authors: [pubkey] }
 			: { kinds: [30030], authors: [pubkey], '#d': [dest.d] };
-	const latest = await fetchLatest(filter, {
-		relays: settings.indexRelays,
-		withDefault: true,
-		timeout: 8000
-	});
+	const latest = await fetchLatest(filter, { ...ownDataRelays(), timeout: 8000 });
 
 	const known =
 		dest.kind === 10030 ? !!session.emojiList : session.myEmojiSets.some((e) => dTag(e) === dest.d);
@@ -241,7 +243,12 @@ export async function addEmojiTo(dest: EmojiDestination, emoji: CustomEmoji): Pr
 	}
 	tags.push(['emoji', emoji.shortcode, emoji.url]);
 
-	const event = await publish({ kind: dest.kind, content: latest?.content ?? '', tags });
+	const event = await publish({
+		kind: dest.kind,
+		content: latest?.content ?? '',
+		tags,
+		created_at: replaceableCreatedAt(latest)
+	});
 	if (dest.kind === 10030) {
 		session.emojiList = event;
 	} else {

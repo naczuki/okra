@@ -72,7 +72,11 @@
 		{#if inner}
 			<Note event={inner} />
 		{:else if innerId}
-			<EmbeddedNote id={innerId} relays={[event.tags.find((t) => t[0] === 'e')?.[2] ?? ''].filter(Boolean)} />
+			<EmbeddedNote
+				id={innerId}
+				relays={[event.tags.find((t) => t[0] === 'e')?.[2] ?? ''].filter(Boolean)}
+				author={event.tags.find((t) => t[0] === 'p')?.[1]}
+			/>
 		{/if}
 	</article>
 {:else}

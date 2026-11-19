@@ -1,3 +1,4 @@
+import * as nip19 from 'nostr-tools/nip19';
 import { decodePointer, type Pointer } from './nip19';
 import { emojiTags } from './tags';
 import type { NostrEvent } from './types';
@@ -52,8 +53,44 @@ function mediaType(url: string, imeta: Map<string, string>): 'image' | 'video' |
 	return undefined;
 }
 
+const RELAY_URL_RE = /^wss?:\/\//i;
+
+/**
+ * NIP-08（廃止）の #[N] を、その投稿自身の tags[N] で nostr: 形式に直す。
+ * e タグ → nevent（リレーヒント付き）、p タグ → npub、それ以外は消す。（まとめたーと同じ扱い）
+ */
+export function resolveTagRefs(content: string, tags: string[][]): string {
+	return content.replace(/#\[(\d+)\]/g, (_m, index: string) => {
+		const tag = tags[Number(index)];
+		if (!tag?.[1]) return '';
+		try {
+			if (tag[0] === 'e') {
+				const relays = tag[2] && RELAY_URL_RE.test(tag[2]) ? [tag[2]] : undefined;
+				return `nostr:${nip19.neventEncode({ id: tag[1], relays })}`;
+			}
+			if (tag[0] === 'p') return `nostr:${nip19.npubEncode(tag[1])}`;
+		} catch {
+			return '';
+		}
+		return '';
+	});
+}
+
+/** 引用のリレーヒントと作者を、nevent に加えて q タグ（NIP-18）からも補う */
+function withQuoteHints(pointer: Pointer, tags: string[][]): Pointer {
+	if (pointer.type !== 'event') return pointer;
+	const relays = [...pointer.relays];
+	let author = pointer.author;
+	for (const t of tags) {
+		if (t[0] !== 'q' || t[1] !== pointer.id) continue;
+		if (t[2] && RELAY_URL_RE.test(t[2]) && !relays.includes(t[2])) relays.push(t[2]);
+		if (!author && t[3] && /^[0-9a-f]{64}$/.test(t[3])) author = t[3];
+	}
+	return { ...pointer, relays, author };
+}
+
 export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> = {}): Token[] {
-	const content = event.content;
+	const content = resolveTagRefs(event.content, event.tags);
 	const emojis: Record<string, string> = { ...extraEmojis };
 	for (const e of emojiTags(event)) emojis[e.shortcode] = e.url;
 	const imeta = imetaTypes(event);
@@ -78,7 +115,7 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 			tokens.push(media ? { type: media, url } : { type: 'link', url });
 		} else if (m[2]) {
 			const pointer = decodePointer(m[2]);
-			if (pointer) tokens.push({ type: 'nostr', raw: m[2], pointer });
+			if (pointer) tokens.push({ type: 'nostr', raw: m[2], pointer: withQuoteHints(pointer, event.tags) });
 			else pushText(m[2]);
 		} else if (m[3]) {
 			const code = m[3].slice(1, -1);

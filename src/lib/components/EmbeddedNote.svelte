@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { eventCache, requestEvent } from '../nostr/cache.svelte';
+	import { eventCache, missingEvents, requestEvent } from '../nostr/cache.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { openView } from '../stores/nav.svelte';
 	import { clock, relativeTime } from '../stores/ui.svelte';
@@ -10,12 +10,14 @@
 	let {
 		id,
 		relays = [],
+		author,
 		depth = 1,
 		event: given
-	}: { id: string; relays?: string[]; depth?: number; event?: NostrEvent } = $props();
+	}: { id: string; relays?: string[]; author?: string; depth?: number; event?: NostrEvent } =
+		$props();
 
 	$effect(() => {
-		if (!given) requestEvent(id, relays);
+		if (!given) requestEvent(id, relays, author);
 	});
 	const event = $derived(given ?? eventCache.get(id));
 </script>
@@ -39,6 +41,8 @@
 			<time>{relativeTime(event.created_at, clock.now)}</time>
 		</div>
 		<div class="body"><NoteContent {event} {depth} /></div>
+	{:else if missingEvents.has(id)}
+		<span class="muted">投稿が見つかりませんでした</span>
 	{:else}
 		<span class="muted">投稿を読み込み中…</span>
 	{/if}

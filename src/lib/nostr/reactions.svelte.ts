@@ -1,5 +1,5 @@
 import { SvelteMap } from 'svelte/reactivity';
-import { fetchEvents, relayHint, publish, subscribe, type Subscription } from './client';
+import { fetchEventsWithStats, relayHint, publish, subscribe, type Subscription } from './client';
 import { emojiTags, reactionTarget } from './tags';
 import type { CustomEmoji, NostrEvent } from './types';
 
@@ -32,14 +32,38 @@ export function trackReactions(id: string) {
 	timer = setTimeout(flush, 300);
 }
 
+/** 1回の問い合わせで受け取る件数。多くのリレーの上限より小さくして「全部返したか」を見分ける */
+const PAGE_LIMIT = 300;
+const BATCH = 50;
+const MAX_PAGES = 10;
+
 async function flush() {
 	const batch = queue;
 	queue = [];
 	updateLive();
-	for (let i = 0; i < batch.length; i += 150) {
-		const ids = batch.slice(i, i + 150);
-		const events = await fetchEvents({ kinds: [7], '#e': ids, limit: 2000 }, { timeout: 8000 });
+	for (let i = 0; i < batch.length; i += BATCH) {
+		await fetchAllReactions(batch.slice(i, i + BATCH));
+	}
+}
+
+/**
+ * リアクションを取り切る。リレーが上限ぴったり返してきたら続きがあるとみなして遡る。
+ * 遡るのは「上限まで返したリレーの最古時刻のうち最も新しいもの（watermark）」まで。
+ * 一番古いところまで一気に飛ぶと、件数の多いリレーの途中が抜けるため（まとめたーで分かった問題）。
+ */
+async function fetchAllReactions(ids: string[]) {
+	let until: number | undefined;
+	for (let page = 0; page < MAX_PAGES; page++) {
+		const { events, stats } = await fetchEventsWithStats(
+			{ kinds: [7], '#e': ids, limit: PAGE_LIMIT, ...(until ? { until } : {}) },
+			{ timeout: 8000 }
+		);
 		for (const e of events) addReaction(e);
+		const full = [...stats.values()].filter((st) => st.count >= PAGE_LIMIT);
+		if (full.length === 0) return;
+		const watermark = Math.max(...full.map((st) => st.oldest));
+		// 同じ秒に上限以上あると進めなくなるので、そのときは1秒だけ戻す
+		until = until !== undefined && watermark >= until ? until - 1 : watermark;
 	}
 }
 

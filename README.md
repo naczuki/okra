@@ -10,6 +10,7 @@ Node.js 22.17 以上（SvelteKit 3 の要件）。
 npm install
 npm run dev      # 開発サーバー
 npm run check    # 型チェック（svelte-check）
+npm test         # テスト（vitest）
 npm run build    # build/ に静的出力
 npm run preview  # ビルド結果の確認
 ```
@@ -69,10 +70,23 @@ src/
 
 ### 決めたこと（仕様に書かれていなかった部分）
 
-- kind:10002 が見つからないときのリレー：`wss://yabu.me`、`wss://nos.lol`、`wss://relay-jp.nostr.wirednet.jp`（設定で変更可）
+- kind:10002 が見つからないときのリレー：まとめたーの既定と同じ `wss://yabu.me`、`wss://r.kojira.io`、`wss://nos.lol`、`wss://relay.primal.net`（設定で変更可）
 - kind:0 / kind:3 / kind:10002 を探すリレー：`wss://directory.yabu.me`、`wss://purplepag.es`（設定で変更可）
 - チャンネルのタブは他のタブと同じく新しい順
 - eHagaki は公開配布物の最新版をそのまま読み込む（バージョン固定なし）
+
+### まとめたーから取り入れたこと
+
+- `patches/`：nostr-login のパッチ（QR 接続を取り消したあとに Amber などのボタンから接続できなくなる問題の修正）。`npm install` のときに patch-package が当てる
+- nostr-login の画面の日本語化と見た目合わせ（`src/lib/stores/nostrLoginUi.ts`）。仕様にない nsec ログインのボタンは隠す
+- 検索リレーで見つけた投稿は、リレーヒントに検索リレーを使わない（ID 指定の取得に応じないことがあるため）
+- 置き換え可能イベント（kind:30078・10030・30030）は、取得した最新版より新しい created_at で保存し、自分の書き込みリレーからも最新版を探す
+- 引用が既定リレー＋ヒントで見つからなければ、作者の書き込みリレー（NIP-65）も探す。見つからなければ「見つかりませんでした」と出す
+- 本文の NIP-08 形式（`#[N]`）を展開し、引用のヒントを q タグからも補う。絵文字・アイコンの URL は http(s) だけ使う
+- リアクションが多い投稿は、上限まで返したリレーの最古時刻（watermark）まで遡って取り切る
+- 「+」のリアクションは ⭐ で表示（まとめたーと同じ lumilumi 準拠）
+- 送信しないお試しモード：ブラウザの開発者ツールで `localStorage.setItem('debug:dryrun', '1')` にすると、署名だけして送信しない（戻すときは `removeItem`）
+- vitest のテスト（`src/**/*.test.ts`）
 
 ### まだ確認できていないこと・未対応
 

@@ -54,7 +54,7 @@
 				</div>
 				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
 				{#if info.targetId}
-					<EmbeddedNote id={info.targetId} />
+					<EmbeddedNote id={info.targetId} author={me} />
 				{/if}
 				{#if info.type === 'reaction'}
 					<!-- リアクション（kind:7）そのものへのリアクション -->

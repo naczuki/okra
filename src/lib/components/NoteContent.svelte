@@ -54,6 +54,7 @@
 				/>{:else if t.pointer.type === 'event' && depth < 2}<EmbeddedNote
 					id={t.pointer.id}
 					relays={t.pointer.relays}
+					author={t.pointer.author}
 					depth={depth + 1}
 				/>{:else}<a
 					href="https://njump.me/{t.raw.replace(/^nostr:/, '')}"

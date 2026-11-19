@@ -72,7 +72,7 @@
 				<div class="row quick">
 					{#each QUICK as q (q)}
 						<button type="button" class="emoji-btn" disabled={sending} onclick={() => send({ content: q })}>
-							{q === '+' ? '👍' : q}
+							{q === '+' ? '⭐' : q}
 						</button>
 					{/each}
 				</div>
