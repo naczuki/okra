@@ -1,6 +1,6 @@
 # 自分専用Nostrクライアント 仕様メモ
 
-Nov 19, 2026 · @なつき
+Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の実装に合わせて）
 
 ## 目的
 
@@ -11,55 +11,79 @@ Nov 19, 2026 · @なつき
 アプリ名は「のすまど。」（仮）、リポジトリ名は nosmado。
 
 - Webアプリとして作る方向（端末通知がいらず、投稿はeHagakiを埋め込むため）
-- 端末通知は使わない。通知はnostterのようにタイムラインの中に出す
-- 投稿画面はeHagakiのFull Web Componentを埋め込み、auto-loginを使う
-- ログインはnostr-loginで行う（拡張機能とNIP-46）。Androidの署名アプリ連携（NIP-55）は後回し
-- 左右スワイプで切り替えるタブ：ホーム（フォローTL）、通知、ピン留めチャンネル（1チャンネル1タブ）、グローバル・リスト
-- 通知に出すもの：リアクション、リプライ・メンション、リポスト・引用、ザップ
-- 通信量を抑えるモードで止めるもの：画像・動画（タップしたときだけ読み込む）、アイコン、リンクプレビュー。カスタム絵文字は止めない
-- 通信量モードの切り替えは、ヘッダーに常設したボタンで1タップ
-- リアクション数：合計を表示し、タップで内訳を出す
-- チャンネルのピン留めは、アプリ専用データ（[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)、kind:30078）に保存して端末間で同期する
-- その場で作った絵文字の追加先は、その都度選ぶ（既存の絵文字セットkind:30030か、自分の絵文字リストkind:10030）
+- 端末通知は使わない。通知はnostterのようにタイムラインの中に出す（ホームTLに自分宛ての通知を混ぜる。設定でオフにできる）。別に通知タブも置く
+- 投稿画面はeHagakiのFull Web Componentを埋め込み、auto-loginを使う。eHagakiは投稿画面を初めて開いたとき（またはタイムラインが出てしばらくしてから）読み込む
+- ログインはnostr-loginで行う（拡張機能とNIP-46）。nsecの直接入力は出さない。Androidの署名アプリ連携（NIP-55）は後回し
+- 左右スワイプで切り替えるタブ：ホーム（フォローTL）、通知、ピン留めチャンネル（1チャンネル1タブ）、グローバル、リスト（タブの中でフォローセットkind:30000を選ぶ）
+- 通知に出すもの：リアクション、リプライ・メンション、リポスト・引用、ザップ、NIP-22コメント（kind:1111）
+- 通信量を抑えるモードで止めるもの：画像・動画（タップしたときだけ読み込む）、アイコン、リンクプレビュー、記事のサムネイル。カスタム絵文字は止めない
+- 通信量モードの切り替えは、ヘッダーに常設したボタンで1タップ。設定は端末ごと
+- リアクション数：各ポストでは最初は出さない。▽でリアクション（絵文字ごとの数と誰が付けたか）とリポスト（誰か）の一覧を開く。一覧は開いたときだけ取得する
+- リアクションのボタンは「デフォルトの絵文字（1タップで送信、付けてあれば取り消し）」「＋（ピッカー）」「▽（一覧）」の3つ。「+」のリアクションは⭐で表示（まとめたーと同じ、るみるみ準拠）
+- デフォルトのリアクションは設定画面でピッカーから選ぶ（カスタム絵文字も可）。アプリ専用データ（[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)、kind:30078、`d`＝`nosmado/settings`）に保存して端末間で同期する。初期値は「+」
+- チャンネルのピン留めは、アプリ専用データ（[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)、kind:30078、`d`＝`nosmado/pinned-channels`）に保存して端末間で同期する。候補は参加中のチャンネル（kind:10005）か、nevent／note／IDの入力
+- アプリ専用データは暗号化しない（JSON のまま）
+- その場で作った絵文字の追加先は、その都度選ぶ（既存の絵文字セットkind:30030か、自分の絵文字リストkind:10030）。画像はeHagakiの`uploadFile()`でアップロードするか、URLを入力する
 - 検索リレーは設定で変えられるようにする。初期値はsearch.nos.todayとnostr.wine
+- kind:10002が見つからないときのリレーは、まとめたーと同じyabu.me・r.kojira.io・nos.lol・relay.primal.net。プロフィール・フォロー・リレーリストはdirectory.yabu.meとpurplepag.esにも探しに行く（どちらも設定で変えられる）
+- 長文記事（[NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md)、kind:30023）は、タイムライン（ホーム・リスト・グローバル・プロフィール）と引用（naddr）にカードで出し、タップで全文をMarkdownで表示する。プロフィールには「記事」タブを置く
+- NIP-22コメント（kind:1111）は、タイムライン・通知・スレッド・記事のコメント欄に出し、何へのコメントか（記事・投稿・URL）を添える。kind:1にもkind:1111で返信するクライアントがあるので、スレッドの返信にも含める
+- 削除（[NIP-09](https://github.com/nostr-protocol/nips/blob/master/09.md)、kind:5）は、自分の投稿・リポスト・記事・リアクションでできる。確認してから送る
+- タイムラインは1本200件まで。古い方を読み込むと新しい方を外し、上に「最新に戻る」を出す
+- 前回の内容（リレー・フォロー・絵文字・ピン留め・設定など）を端末に覚えておき、次に開いたときはすぐ表示して裏で最新にする
 
 ## 機能一覧
 
-欲しい機能は11個。どれも仕様の上ではWebで作れる。
+最初に挙げた11個に、あとから4つ足して15個。
 
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
 | タイムライン内の通知 | 通知をタイムラインの中に表示する（端末通知なし） | nostter | — |
-| リアクションへのリアクション | リアクション（kind:7）そのものにリアクションする | るみるみ | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
-| リアクション数の表示 | リアクションの数を数字で出す | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
+| リアクションへのリアクション | リアクション（kind:7）そのものにリアクションする（通知のリアクション行と、▽の一覧から） | るみるみ | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
+| リアクション数の表示 | ▽で開いた一覧に、絵文字ごとの数と誰が付けたかを出す（最初は非表示） | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
 | フォロー内検索 | フォローしている人の投稿だけから検索する | るみるみ | [NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)（authorsにフォロー一覧） |
 | 個人ページ内検索 | その人のページから、その人の投稿だけを検索する | Twitter | [NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)（authorsにその人） |
 | 画像・動画の圧縮投稿 | 圧縮してから投稿する | eHagaki | eHagaki埋め込み |
 | 画像の管理・削除 | アップロードした画像を管理・削除する | eHagaki | eHagaki埋め込み、[BUD-12](https://github.com/hzrd149/blossom/blob/master/buds/12.md) |
-| チャンネルのピン留め | チャンネルを使いやすくピン留めする | — | [NIP-28](https://github.com/nostr-protocol/nips/blob/master/28.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10005 |
+| チャンネルのピン留め | チャンネルを使いやすくピン留めする | — | [NIP-28](https://github.com/nostr-protocol/nips/blob/master/28.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10005、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
 | スワイプでタブ切替 | 左右スワイプでタブを切り替える | streets | — |
 | カスタム絵文字をその場で作る | その場で作って送り、そのまま絵文字リストにも追加する | streets | [NIP-30](https://github.com/nostr-protocol/nips/blob/master/30.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10030 / 30030 |
 | 通信量モード切替 | WiFi用（画像など全部表示）とモバイル用（通信量を抑える）をすぐ切り替える | — | — |
+| デフォルトリアクション | 決めておいた絵文字を1タップで送る。端末間で同期 | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md)、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
+| 長文記事のMarkdown表示 | 長文記事をカードで出し、全文をMarkdownで読む | — | [NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md) |
+| NIP-22コメントの表示 | kind:1111をタイムライン・通知・スレッド・記事のコメント欄に出す | — | [NIP-22](https://github.com/nostr-protocol/nips/blob/master/22.md) |
+| 削除 | 自分の投稿・リポスト・記事・リアクションを削除する | — | [NIP-09](https://github.com/nostr-protocol/nips/blob/master/09.md) |
 
 作るときの注意：
 
-- フォロー内検索と個人ページ内検索は同じ仕組み。authorsに入れるのが全員か1人かの違いだけ。ただし、検索リレーが実際にauthorsで絞るかは要確認。
-- 自分の絵文字リスト（kind:10030）は丸ごと置き換わる形式。最新版を取ってから追記しないと、今ある絵文字が消える。
+- フォロー内検索と個人ページ内検索は同じ仕組み。authorsに入れるのが全員か1人かの違いだけ。リレーが絞らなかったときに備えて、手元でも絞り直す。
+- 自分の絵文字リスト（kind:10030）は丸ごと置き換わる形式。最新版を取ってから追記しないと、今ある絵文字が消える。content（非公開項目の暗号文）と既存のタグはそのまま残す。
+- 置き換え可能イベント（kind:30078・10030・30030）は、取得した最新版より新しいcreated_atで保存する（端末の時計がずれていても上書きが負けないように）。
 - Blossomのアップロード一覧（/list）は「任意・非推奨」。画像管理を自作する場合は、上げた画像の記録を自分で持つ必要がある。
 - チャンネルの仕様（NIP-28）には「NIP-29を推奨」という注記がある。
+- 長文記事（NIP-23）は「MarkdownにHTMLを混ぜない」ので、本文中のHTMLは文字として出す。表示前にDOMPurifyでも消毒する。書き直された記事は最新版だけを残す。
+- 長文記事への返信はNIP-22のkind:1111と決まっている（NIP-23）。eHagakiは記事へのリプライを受け付けないので、記事にはリプライのボタンを出さない。
+- eHagakiは、リプライ先がkind:1ならkind:1、kind:7かkind:1111ならNIP-22のkind:1111で送る（配布コードで確認）。
+- 削除要求（NIP-09）は、要求の作者と対象の作者が同じものだけ「削除された」とみなす（NIP-09のMUST）。今は自分の削除要求だけを読み込み、ほかの端末での削除も購読して反映する。
+- リアクションが多い投稿は、リレーの1回の上限で途中までしか返ってこない。上限まで返したリレーの最古時刻（watermark）まで遡って取り切る（まとめたーで分かった問題）。
+- 検索リレーで見つけた投稿は、リレーヒントに検索リレーを使わない（ID指定の取得に応じないことがあるため。まとめたーと同じ）。
+- 引用が既定リレー＋ヒントで見つからなければ、作者の書き込みリレー（[NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md)）も探す。
 
-## 技術構成（案）
+## 技術構成
 
-まとめたーと同じ構成を軸にする案。経験をそのまま活かせる。
+まとめたーと同じ構成を軸にした。
 
 | 項目 | 構成 | メモ |
 | --- | --- | --- |
-| フレームワーク | SvelteKit（静的出力）（案） | まとめたーと同じ |
-| Nostr通信 | rx-nostr（案） | まとめたーで使用。eHagakiも使っている |
-| ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login）（決定） | window.nostrを用意し、拡張機能（NIP-07）とNIP-46をまとめて扱う。まとめたーと同じ。NIP-55は後回し |
-| 投稿 | eHagaki Full Web Component＋auto-login（決定） | eHagakiは自分側のwindow.nostrでログインするので、ログインは1回。アップロード・画像管理・送信はeHagaki |
-| ホスティング | Cloudflare Pages（案） | まとめたーと同じ |
-| 形式 | PWA（案） | ホーム画面からアプリのように開ける |
+| フレームワーク | SvelteKit 3＋Svelte 5（SSRなしのSPA、トップは事前生成） | — |
+| Nostr通信 | rx-nostr＋@rx-nostr/crypto（署名検証） | まとめたーで使用。eHagakiも使っている |
+| ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login） | window.nostrを用意し、拡張機能（NIP-07）とNIP-46をまとめて扱う。まとめたーと同じパッチ（QR接続を取り消したあとAmberなどで接続できなくなる問題）を当て、画面を日本語化する。NIP-55は後回し |
+| 投稿 | eHagaki Full Web Component＋auto-login | eHagakiは自分側のwindow.nostrでログインするので、ログインは1回。アップロード・画像管理・送信はeHagaki |
+| 長文記事の表示 | marked＋DOMPurify | まとめたーと同じ |
+| ホスティング | Cloudflare Workers＋Static Assets（@sveltejs/adapter-cloudflare、wrangler.jsonc） | まとめたーと同じ。SvelteKitのドキュメントでは、adapter-cloudflareはWorkers Static Assets向けに出力する（Pagesからの移行手順も載っている）。リンクプレビューのOGP取得はWorker上のサーバールート（/api/ogp） |
+| デプロイ | Workers Builds（Git連携） | `main`へのpushで本番、それ以外のブランチはプレビュー（PRにプレビューURL）。設定の注意はREADMEに書いた |
+| 形式 | PWA | ホーム画面からアプリのように開ける |
+| テスト | vitest | まとめたーと同じ |
 
 検索リレーの確認結果（2026-11-19、この作業環境から「nostr」で検索＋authorsで絞り込み）：
 
@@ -82,26 +106,47 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 
 ## 未決事項
 
-今のところなし。
+- 長文記事への新しいコメント（kind:1111）をどう書くか。eHagakiは記事へのリプライを受け付けないので、自前で作るかどうか
+- ほかの人の削除要求をどこまで反映するか（今は自分の削除要求だけ）
+- [NIP-42](https://github.com/nostr-protocol/nips/blob/master/42.md)のAUTHに対応するか。NIP-78はkind:30078の読み書きにAUTHを求めることを勧めている（SHOULD）ので、そうしているリレーではピン留め・設定が読み書きできない
+
+## まだ確認できていないこと
+
+- 実機でのログインと、投稿・リアクション・削除・デフォルトリアクションの保存・絵文字作成などの書き込み（開発環境に署名手段がないため。確かめるときは`localStorage`の`debug:dryrun`を`1`にすると、署名だけして送らない）
+- 設定ページのはみ出し（開発環境では再現せず、iPhoneの入力欄の拡大が原因と見て対策した）
+- 💬でkind:1111に返信したとき、eHagakiがkind:1111で送ること（配布コードを読んだだけで、実際には送っていない）
 
 ## 出典
 
 - [NIP-07（window.nostr）](https://github.com/nostr-protocol/nips/blob/master/07.md) — nostr-protocol/nips（GitHub）
+- [NIP-09 Event Deletion Request](https://github.com/nostr-protocol/nips/blob/master/09.md) — nostr-protocol/nips（GitHub）
+- [NIP-10 Text Notes and Threads](https://github.com/nostr-protocol/nips/blob/master/10.md) — nostr-protocol/nips（GitHub）
+- [NIP-18 Reposts](https://github.com/nostr-protocol/nips/blob/master/18.md) — nostr-protocol/nips（GitHub）
+- [NIP-22 Comment](https://github.com/nostr-protocol/nips/blob/master/22.md) — nostr-protocol/nips（GitHub）
+- [NIP-23 Long-form Content](https://github.com/nostr-protocol/nips/blob/master/23.md) — nostr-protocol/nips（GitHub）
 - [NIP-25 Reactions](https://github.com/nostr-protocol/nips/blob/master/25.md) — nostr-protocol/nips（GitHub）
 - [NIP-28 Public Chat](https://github.com/nostr-protocol/nips/blob/master/28.md) — nostr-protocol/nips（GitHub）
 - [NIP-30 Custom Emoji](https://github.com/nostr-protocol/nips/blob/master/30.md) — nostr-protocol/nips（GitHub）
+- [NIP-42 Authentication of clients to relays](https://github.com/nostr-protocol/nips/blob/master/42.md) — nostr-protocol/nips（GitHub）
 - [NIP-46 Nostr Remote Signing](https://github.com/nostr-protocol/nips/blob/master/46.md) — nostr-protocol/nips（GitHub）
 - [NIP-50 Search Capability](https://github.com/nostr-protocol/nips/blob/master/50.md) — nostr-protocol/nips（GitHub）
 - [NIP-51 Lists](https://github.com/nostr-protocol/nips/blob/master/51.md) — nostr-protocol/nips（GitHub）
 - [NIP-55 Android Signer Application](https://github.com/nostr-protocol/nips/blob/master/55.md) — nostr-protocol/nips（GitHub）
+- [NIP-57 Lightning Zaps](https://github.com/nostr-protocol/nips/blob/master/57.md) — nostr-protocol/nips（GitHub）
+- [NIP-65 Relay List Metadata](https://github.com/nostr-protocol/nips/blob/master/65.md) — nostr-protocol/nips（GitHub）
+- [NIP-78 Arbitrary custom app data](https://github.com/nostr-protocol/nips/blob/master/78.md) — nostr-protocol/nips（GitHub）
 - [BUD-12 Blob management endpoints](https://github.com/hzrd149/blossom/blob/master/buds/12.md) — hzrd149/blossom（GitHub）
 - [eHagaki README](https://github.com/Lokuyow/ehagaki) — Lokuyow/ehagaki（GitHub）
 - [eHagaki 埋め込み・統合ガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/EMBEDDING.md) — Lokuyow/ehagaki（GitHub）
+- [eHagaki Web Component API（auto-login、uploadFile）](https://github.com/Lokuyow/ehagaki/blob/main/docs/WEB_COMPONENT.md) — Lokuyow/ehagaki（GitHub）
+- [eHagaki iframe埋め込みガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/IFRAME_EMBEDDING.md) — Lokuyow/ehagaki（GitHub）
 - [PR #321 Add uploaded media management](https://github.com/Lokuyow/ehagaki/pull/321) — Lokuyow/ehagaki（GitHub）。マージ日はリポジトリのコミット履歴で確認
-
-* [eHagaki Web Component API（auto-login）](https://github.com/Lokuyow/ehagaki/blob/main/docs/WEB_COMPONENT.md) — Lokuyow/ehagaki（GitHub）
-* [eHagaki iframe埋め込みガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/IFRAME_EMBEDDING.md) — Lokuyow/ehagaki（GitHub）
-* [@konemono/nostr-login](https://www.npmjs.com/package/@konemono/nostr-login) — npm。READMEはnpmレジストリから取得して確認（リポジトリ：[TsukemonoGit/nostr-login](https://github.com/TsukemonoGit/nostr-login)）
-
-- [NIP-78 Arbitrary custom app data](https://github.com/nostr-protocol/nips/blob/master/78.md) — nostr-protocol/nips（GitHub）
+- eHagakiのリプライ先の種類と送るkind — <https://lokuyow.github.io/ehagaki/web-component/>の配布物（Web Componentのassets）を2026-11-19に取得して確認。掲載ページ（ドキュメント）では確認できていない
+- [@konemono/nostr-login](https://www.npmjs.com/package/@konemono/nostr-login) — npm。READMEはnpmレジストリから取得して確認（リポジトリ：[TsukemonoGit/nostr-login](https://github.com/TsukemonoGit/nostr-login)）
+- [まとめたー（matometr）](https://github.com/naczuki/matometr) — naczuki/matometr（GitHub）。nostr-loginのパッチ・日本語化、既定リレー、リアクションの取り切り方、設定の同期などを参考にした
 - [るみるみ src/lib/func/constants.ts（検索リレー一覧と開発者コメント）](https://github.com/TsukemonoGit/lumilumi/blob/main/src/lib/func/constants.ts) — TsukemonoGit/lumilumi（GitHub）。2026-11-19時点のmainブランチで確認
+- [Cloudflare（SvelteKit Docs › Adapters）](https://svelte.dev/docs/kit/adapter-cloudflare) — Svelte（svelte.dev）。2026-11-20に確認
+- [Configuration（Workers › CI/CD › Builds）](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) — Cloudflare Workers docs（Cloudflare）。2026-11-20に確認
+- [Build branches（Workers › CI/CD › Builds）](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/) — Cloudflare Workers docs（Cloudflare）。2026-11-20に確認
+- [Troubleshooting builds（Workers › CI/CD › Builds）](https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/) — Cloudflare Workers docs（Cloudflare）。2026-11-20に確認
+- [Previews（Workers）](https://developers.cloudflare.com/workers/previews/) — Cloudflare Workers docs（Cloudflare）。2026-11-20に確認
