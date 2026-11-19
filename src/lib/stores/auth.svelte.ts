@@ -1,4 +1,4 @@
-// ログインは nostr-login（拡張機能 NIP-07 と NIP-46）。window.nostr を用意する。
+// ログインは nostr-login（拡張機能 NIP-07・NIP-46・秘密鍵 nsec）。window.nostr を用意する。
 import { setupNostrLoginUi } from './nostrLoginUi';
 interface AuthDetail {
 	type: 'login' | 'signup' | 'logout';
@@ -42,9 +42,10 @@ export async function initAuth() {
 	await init({
 		noBanner: true,
 		darkMode: dark.matches,
-		methods: ['connect', 'extension'],
+		// まとめたーと同じ。1.16.1 は methods に関係なく nsec のボタンを出す
+		methods: ['connect', 'extension', 'nsec'],
 		title: 'のすまど。',
-		description: '拡張機能かNostr Connect（NIP-46）でログインします',
+		description: '拡張機能・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインします',
 		// 投稿・リポスト・リアクション・チャンネル投稿・削除・絵文字・ピン留めと、
 		// eHagaki のアップロード認証（Blossom kind:24242 / NIP-98 kind:27235）
 		perms: [1, 5, 6, 7, 16, 42, 10030, 24242, 27235, 30030, 30078]

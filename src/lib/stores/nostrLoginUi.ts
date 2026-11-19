@@ -46,6 +46,17 @@ const NOSTR_LOGIN_CSS = `
     white-space: normal !important;
     height: auto !important;
   }
+  /* 秘密鍵(nsec)のボタンは、おすすめのログイン方法より目立たせない */
+  .nl-button--nsec {
+    border: 1.5px solid var(--border-strong) !important;
+    background-color: var(--surface) !important;
+    color: var(--muted) !important;
+  }
+  .nl-button--nsec:hover {
+    border-color: var(--muted) !important;
+    background-color: var(--bg) !important;
+    color: var(--text) !important;
+  }
   .nl-footer {
     display: none !important;
   }
@@ -73,9 +84,6 @@ const NOSTR_LOGIN_CSS = `
     box-shadow: none !important;
     --tw-ring-color: transparent !important;
   }
-  .nl-hidden {
-    display: none !important;
-  }
 `;
 
 const DICT: Record<string, string> = {
@@ -84,6 +92,7 @@ const DICT: Record<string, string> = {
 	Connect: '接続',
 	'Read only': '見るだけ(npub)',
 	'With extension': 'ブラウザ拡張(NIP-07)',
+	'With nsec': '秘密鍵(nsec)',
 	"If you don't have a profile please": 'アカウントをお持ちでない方は',
 	'If you already have a profile please': 'すでにアカウントをお持ちの方は',
 	'sign up': '新規登録',
@@ -104,6 +113,15 @@ const DICT: Record<string, string> = {
 	'Try Alby, nos2x or Nostore': 'nos2x（Chrome）、nos2x-fox（Firefox）、Nostash（iOS）など',
 	'Scan or copy the connection string with key store app':
 		'サイナーアプリでコードをスキャンまたはURLをコピーしてください',
+	'Login with nsec': '秘密鍵（nsec）でログイン',
+	'Enter your private key (nsec) to log in.': 'nsec1から始まる文字列を入れてください',
+	'Use at your own risk': 'お知らせ',
+	'Entering your private key directly is not recommended. We suggest migrating to a key store service for better security.':
+		'秘密鍵のセキュリティのために、ブラウザ拡張かキーストアの使用をおすすめします。',
+	'Please enter your nsec': '秘密鍵（nsec）を入力してください',
+	'Invalid nsec format': '無効なnsec形式',
+	'Invalid key type, expected nsec': 'nsec1から始まる秘密鍵を入れてください',
+	'Secret key (nsec)': '秘密鍵(nsec)',
 	Login: 'ログイン',
 	Back: '戻る',
 	Close: '閉じる',
@@ -124,23 +142,34 @@ const DICT: Record<string, string> = {
 	'Copy to clipboard': 'クリップボードにコピー'
 };
 
-/** 出さないボタン（titleBtn は属性に出ないので、要素のプロパティで見分ける） */
-const HIDDEN_BUTTONS = new Set([
-	// 仕様のログイン方法は拡張機能と NIP-46 だけ。この版は methods に関係なく nsec ボタンを出す
-	'With nsec'
-]);
-
 function translate(sr: ShadowRoot): void {
-	sr.querySelectorAll<HTMLElement & { titleBtn?: string }>('button-base').forEach((btn) => {
-		if (btn.titleBtn && HIDDEN_BUTTONS.has(btn.titleBtn)) btn.classList.add('nl-hidden');
-	});
 	const walker = document.createTreeWalker(sr, NodeFilter.SHOW_TEXT);
 	let node: Node | null;
 	while ((node = walker.nextNode())) {
 		const text = node.textContent?.trim() ?? '';
 		const ja = DICT[text];
-		if (ja) node.textContent = ja;
+		if (ja) {
+			node.textContent = ja;
+			continue;
+		}
+		// エラーは Error オブジェクトを文字列にした「Error: 〜」の形で出る
+		const err = /^Error: (.+)$/.exec(text);
+		if (err && DICT[err[1]]) node.textContent = `エラー：${DICT[err[1]]}`;
 	}
+	sr.querySelectorAll('input').forEach((input) => {
+		// 読み上げ用の名前（nsec 欄の「Secret key (nsec)」）も訳す
+		const label = input.getAttribute('aria-label')?.trim() ?? '';
+		if (DICT[label]) input.setAttribute('aria-label', DICT[label]);
+		// nsec 欄は type="password" なので、ブラウザのパスワードマネージャに保存され、
+		// ほかの入力欄で候補に出てしまう。保存しないと宣言する
+		// （observer は属性の変化を見ていないので再発火しない）
+		if (!input.hasAttribute('autocomplete')) input.setAttribute('autocomplete', 'off');
+	});
+	// 秘密鍵(nsec)のボタンに目立たせない色を付ける
+	sr.querySelectorAll<HTMLElement>('.nl-button').forEach((btn) => {
+		const text = btn.textContent ?? '';
+		btn.classList.toggle('nl-button--nsec', text.includes('nsec') || text.includes('秘密鍵'));
+	});
 	// <summary> は ▶ が混ざるので部分一致で訳す
 	sr.querySelectorAll('summary').forEach((summary) => {
 		const text = summary.textContent ?? '';

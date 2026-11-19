@@ -39,7 +39,7 @@ Workers Builds（Git 連携）の設定（**Settings** > **Build**）。設定�
 | --- | --- |
 | フレームワーク | SvelteKit 3（SSRなしのSPA、トップは事前生成）＋ Svelte 5 |
 | Nostr 通信 | rx-nostr ＋ @rx-nostr/crypto（署名検証） |
-| ログイン・署名 | @konemono/nostr-login（拡張機能 NIP-07 と NIP-46）。`window.nostr` を用意する |
+| ログイン・署名 | @konemono/nostr-login（拡張機能 NIP-07・NIP-46・秘密鍵 nsec）。`window.nostr` を用意する |
 | 投稿 | eHagaki Full Web Component（`auto-login`）。`https://lokuyow.github.io/ehagaki/web-component/` から読み込む |
 | PWA | `static/manifest.webmanifest` と `src/service-worker/`（アプリ本体だけキャッシュ） |
 | ホスティング | Cloudflare Workers ＋ Static Assets（`@sveltejs/adapter-cloudflare`、`wrangler.jsonc`） |
@@ -91,7 +91,7 @@ src/
 ### まとめたーから取り入れたこと
 
 - `patches/`：nostr-login のパッチ（QR 接続を取り消したあとに Amber などのボタンから接続できなくなる問題の修正）。`npm install` のときに patch-package が当てる
-- nostr-login の画面の日本語化と見た目合わせ（`src/lib/stores/nostrLoginUi.ts`）。仕様にない nsec ログインのボタンは隠す
+- nostr-login の画面の日本語化と見た目合わせ（`src/lib/stores/nostrLoginUi.ts`）。秘密鍵（nsec）のボタンは目立たない色にし、入力欄はブラウザのパスワード保存の対象外にする
 - 検索リレーで見つけた投稿は、リレーヒントに検索リレーを使わない（ID 指定の取得に応じないことがあるため）
 - 置き換え可能イベント（kind:30078・10030・30030）は、取得した最新版より新しい created_at で保存し、自分の書き込みリレーからも最新版を探す
 - 引用が既定リレー＋ヒントで見つからなければ、作者の書き込みリレー（NIP-65）も探す。見つからなければ「見つかりませんでした」と出す
@@ -103,6 +103,6 @@ src/
 
 ### まだ確認できていないこと・未対応
 
-- 実際のログイン（拡張機能・NIP-46）と、投稿・リアクション送信・絵文字作成・ピン留め保存の書き込み系は、開発環境に署名手段がないため未確認
+- 実際のログイン（拡張機能・NIP-46）と、投稿・リアクション送信・絵文字作成・ピン留め保存の書き込み系は、開発環境に署名手段がないため未確認。nsec のログインは、使い捨ての鍵で `window.nostr` から公開鍵が取れるところまで開発環境で確認した
 - NIP-42 の AUTH には対応していない。NIP-78 にはリレーが kind:30078 の読み書きに AUTH を求めるべき（SHOULD）とあるため、そうしたリレーではピン留めが読み書きできない
 - NIP-55（Android の署名アプリ）は後回し
