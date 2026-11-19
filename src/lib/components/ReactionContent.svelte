@@ -1,6 +1,7 @@
 <script lang="ts">
 	let { content, emojiUrl }: { content: string; emojiUrl?: string } = $props();
-	const label = $derived(content === '+' || content === '' ? '👍' : content === '-' ? '👎' : content);
+	// NIP-25：「+」と空は「いいね」。まとめたー（lumilumi 準拠）と同じく ⭐ で表示する
+	const label = $derived(content === '+' || content === '' ? '⭐' : content === '-' ? '👎' : content);
 </script>
 
 {#if emojiUrl}<img

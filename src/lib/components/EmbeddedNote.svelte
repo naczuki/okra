@@ -1,25 +1,32 @@
 <script lang="ts">
-	import { eventCache, requestEvent } from '../nostr/cache.svelte';
+	import { eventCache, missingEvents, requestEvent } from '../nostr/cache.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { openView } from '../stores/nav.svelte';
 	import { clock, relativeTime } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import NoteContent from './NoteContent.svelte';
+	import ArticleCard from './ArticleCard.svelte';
+	import { isDeleted } from '../nostr/deletions.svelte';
 	import UserName from './UserName.svelte';
 
 	let {
 		id,
 		relays = [],
+		author,
 		depth = 1,
 		event: given
-	}: { id: string; relays?: string[]; depth?: number; event?: NostrEvent } = $props();
+	}: { id: string; relays?: string[]; author?: string; depth?: number; event?: NostrEvent } =
+		$props();
 
 	$effect(() => {
-		if (!given) requestEvent(id, relays);
+		if (!given) requestEvent(id, relays, author);
 	});
 	const event = $derived(given ?? eventCache.get(id));
 </script>
 
+{#if event?.kind === 30023 && !isDeleted(event)}
+	<ArticleCard {event} compact {relays} />
+{:else}
 <div
 	class="embed"
 	role="link"
@@ -32,17 +39,22 @@
 		if (e.key === 'Enter') openView({ type: 'thread', id, relays });
 	}}
 >
-	{#if event}
+	{#if event && isDeleted(event)}
+		<span class="muted">削除された投稿です</span>
+	{:else if event}
 		<div class="head">
 			<Avatar pubkey={event.pubkey} size={20} />
 			<UserName pubkey={event.pubkey} />
 			<time>{relativeTime(event.created_at, clock.now)}</time>
 		</div>
 		<div class="body"><NoteContent {event} {depth} /></div>
+	{:else if missingEvents.has(id)}
+		<span class="muted">投稿が見つかりませんでした</span>
 	{:else}
 		<span class="muted">投稿を読み込み中…</span>
 	{/if}
 </div>
+{/if}
 
 <style>
 	.embed {

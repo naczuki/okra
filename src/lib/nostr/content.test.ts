@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import * as nip19 from 'nostr-tools/nip19';
+import { emojify, resolveTagRefs, tokenize, type Token } from './content';
+import type { NostrEvent } from './types';
+
+const ID = 'a'.repeat(64);
+const PK = 'b'.repeat(64);
+
+function ev(content: string, tags: string[][] = []): NostrEvent {
+	return { id: ID, pubkey: PK, created_at: 0, kind: 1, tags, content, sig: '' };
+}
+
+const types = (tokens: Token[]) => tokens.map((t) => t.type);
+
+describe('tokenize：URL', () => {
+	it('拡張子で画像・動画・リンクを分ける', () => {
+		const t = tokenize(ev('a https://x.test/a.png b https://x.test/v.mp4 c https://x.test/page'));
+		expect(types(t)).toEqual(['text', 'image', 'text', 'video', 'text', 'link']);
+	});
+
+	it('拡張子が無くても imeta の m で画像と分かる', () => {
+		const url = 'https://x.test/blob/abc';
+		const t = tokenize(ev(url, [['imeta', `url ${url}`, 'm image/webp']]));
+		expect(t).toEqual([{ type: 'image', url }]);
+	});
+
+	it('文末の句読点や閉じかっこは URL に含めない', () => {
+		const t = tokenize(ev('見て https://x.test/page。'));
+		expect(t[1]).toEqual({ type: 'link', url: 'https://x.test/page' });
+		expect(t[2]).toEqual({ type: 'text', text: '。' });
+	});
+});
+
+describe('tokenize：nostr: と絵文字・ハッシュタグ', () => {
+	it('npub はメンション、nevent は引用になる', () => {
+		const npub = nip19.npubEncode(PK);
+		const nevent = nip19.neventEncode({ id: ID, relays: ['wss://r.test'] });
+		const t = tokenize(ev(`nostr:${npub} nostr:${nevent}`));
+		expect(t[0]).toMatchObject({ type: 'nostr', pointer: { type: 'profile', pubkey: PK } });
+		expect(t[2]).toMatchObject({
+			type: 'nostr',
+			pointer: { type: 'event', id: ID, relays: ['wss://r.test'] }
+		});
+	});
+
+	it('引用のリレーヒントと作者を q タグから補う', () => {
+		const note = nip19.noteEncode(ID);
+		const t = tokenize(ev(`nostr:${note}`, [['q', ID, 'wss://q.test', PK]]));
+		expect(t[0]).toMatchObject({
+			type: 'nostr',
+			pointer: { type: 'event', id: ID, relays: ['wss://q.test'], author: PK }
+		});
+	});
+
+	it('emoji タグにある :shortcode: だけ絵文字にする', () => {
+		const t = tokenize(ev(':ok: :ng:', [['emoji', 'ok', 'https://x.test/ok.png']]));
+		expect(t[0]).toEqual({ type: 'emoji', shortcode: 'ok', url: 'https://x.test/ok.png' });
+		expect(t[1]).toEqual({ type: 'text', text: ' :ng:' });
+	});
+
+	it('emoji タグの URL が http(s) でなければ絵文字にしない', () => {
+		const t = tokenize(ev(':x:', [['emoji', 'x', 'javascript:alert(1)']]));
+		expect(t).toEqual([{ type: 'text', text: ':x:' }]);
+	});
+
+	it('行頭・空白のあとの # をハッシュタグにする', () => {
+		const t = tokenize(ev('#nostr と a#b'));
+		expect(t[0]).toEqual({ type: 'hashtag', tag: 'nostr' });
+		expect(types(t)).toEqual(['hashtag', 'text']);
+	});
+});
+
+describe('resolveTagRefs（NIP-08 の #[N]）', () => {
+	it('e タグは nevent、p タグは npub に直し、それ以外は消す', () => {
+		const out = resolveTagRefs('#[0] #[1] #[2] #[9]', [
+			['e', ID, 'wss://r.test'],
+			['p', PK],
+			['t', 'tag']
+		]);
+		const [e, p, t, missing] = out.split(' ');
+		expect(nip19.decode(e.replace('nostr:', ''))).toMatchObject({
+			type: 'nevent',
+			data: { id: ID, relays: ['wss://r.test'] }
+		});
+		expect(p).toBe(`nostr:${nip19.npubEncode(PK)}`);
+		expect(t).toBe('');
+		expect(missing).toBe('');
+	});
+});
+
+describe('emojify', () => {
+	it('名前の中の :shortcode: を絵文字にする', () => {
+		expect(emojify('a :x: b', { x: 'https://x.test/x.png' })).toEqual([
+			{ type: 'text', text: 'a ' },
+			{ type: 'emoji', shortcode: 'x', url: 'https://x.test/x.png' },
+			{ type: 'text', text: ' b' }
+		]);
+	});
+});

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { NostrEvent } from '../nostr/types';
+	import type { Feed } from '../nostr/feed.svelte';
 
 	let {
 		items,
@@ -8,7 +9,8 @@
 		exhausted,
 		onmore,
 		item,
-		empty = 'まだ何もありません'
+		empty = 'まだ何もありません',
+		feed
 	}: {
 		items: NostrEvent[];
 		loading: boolean;
@@ -16,7 +18,16 @@
 		onmore: () => void;
 		item: Snippet<[NostrEvent]>;
 		empty?: string;
+		/** 件数の上限で新しい方を外したときに「最新に戻る」を出す */
+		feed?: Feed;
 	} = $props();
+
+	let top = $state<HTMLElement>();
+
+	function backToLatest() {
+		top?.closest('.panel, .body')?.scrollTo({ top: 0 });
+		void feed?.restart();
+	}
 
 	let sentinel = $state<HTMLElement>();
 	const PAGE = 60;
@@ -38,6 +49,13 @@
 	});
 </script>
 
+<div class="top" bind:this={top}></div>
+{#if feed?.trimmedNewer}
+	<button type="button" class="latest" onclick={backToLatest}>
+		↑ 最新に戻る{feed.pendingNewer > 0 ? `（新着 ${feed.pendingNewer} 件）` : ''}
+	</button>
+{/if}
+
 {#each visible as event (event.id)}
 	{@render item(event)}
 {/each}
@@ -55,6 +73,22 @@
 </div>
 
 <style>
+	.latest {
+		position: sticky;
+		top: 0.5rem;
+		z-index: 5;
+		display: block;
+		margin: 0.5rem auto;
+		font: inherit;
+		font-size: 0.9rem;
+		padding: 0.4rem 1rem;
+		border-radius: 999px;
+		border: none;
+		background: var(--accent);
+		color: var(--on-accent);
+		box-shadow: 0 3px 10px rgb(0 0 0 / 0.2);
+		cursor: pointer;
+	}
 	.foot {
 		padding: 1.25rem 1rem 6rem;
 		text-align: center;

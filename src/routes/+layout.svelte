@@ -3,12 +3,14 @@
 	import { untrack } from 'svelte';
 	import type { LayoutProps } from './$types';
 	import Composer from '#lib/components/Composer.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ReactionPicker from '#lib/components/ReactionPicker.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
-	import { stopAllFeeds } from '#lib/nostr/feeds.svelte.js';
-	import { endSession, startSession } from '#lib/nostr/session.svelte.js';
+	import { homeFeed, stopAllFeeds } from '#lib/nostr/feeds.svelte.js';
+	import { endSession, session, startSession } from '#lib/nostr/session.svelte.js';
 	import { auth, initAuth } from '#lib/stores/auth.svelte.js';
 	import { viewStack } from '#lib/stores/nav.svelte.js';
+	import ArticleView from '#lib/views/ArticleView.svelte';
 	import ProfileView from '#lib/views/ProfileView.svelte';
 	import SearchView from '#lib/views/SearchView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
@@ -30,6 +32,14 @@
 		});
 	});
 
+	// 前回の内容で先に表示したあと、フォローが変わっていたらホームを読み直す
+	$effect(() => {
+		void session.followsVersion;
+		untrack(() => {
+			if (homeFeed.started) void homeFeed.restart();
+		});
+	});
+
 	const stack = $derived(viewStack());
 	const top = $derived(stack.at(-1));
 </script>
@@ -46,10 +56,13 @@
 			<SearchView query={top.query} />
 		{:else if top.type === 'settings'}
 			<SettingsView />
+		{:else if top.type === 'article'}
+			<ArticleView address={top.address} relays={top.relays} />
 		{/if}
 	{/key}
 {/if}
 
 <Composer />
 <ReactionPicker />
+<ConfirmDialog />
 <Toasts />

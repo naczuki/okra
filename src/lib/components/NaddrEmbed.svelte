@@ -1,0 +1,47 @@
+<script lang="ts">
+	// naddr（アドレス指定のイベント）の引用。記事（kind:30023）はカードにする
+	import { addressCache, addressKey, missingAddresses, requestAddress } from '../nostr/cache.svelte';
+	import type { Pointer } from '../nostr/nip19';
+	import * as nip19 from 'nostr-tools/nip19';
+	import ArticleCard from './ArticleCard.svelte';
+
+	let { pointer }: { pointer: Extract<Pointer, { type: 'address' }> } = $props();
+
+	const key = $derived(addressKey(pointer.kind, pointer.pubkey, pointer.identifier));
+	$effect(() => {
+		requestAddress(pointer.kind, pointer.pubkey, pointer.identifier, pointer.relays);
+	});
+	const event = $derived(addressCache.get(key));
+	const naddr = $derived(
+		nip19.naddrEncode({
+			kind: pointer.kind,
+			pubkey: pointer.pubkey,
+			identifier: pointer.identifier,
+			relays: pointer.relays.slice(0, 2)
+		})
+	);
+</script>
+
+{#if event && event.kind === 30023}
+	<ArticleCard {event} compact relays={pointer.relays} />
+{:else if event || missingAddresses.has(key)}
+	<a class="fallback" href="https://njump.me/{naddr}" target="_blank" rel="noopener noreferrer">
+		{missingAddresses.has(key) ? '見つかりませんでした' : `kind:${pointer.kind} のイベント`}（njump で開く）
+	</a>
+{:else}
+	<p class="loading">読み込み中…</p>
+{/if}
+
+<style>
+	.fallback,
+	.loading {
+		display: block;
+		margin: 0.4rem 0;
+		padding: 0.5rem 0.65rem;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface-2);
+		color: var(--muted);
+		font-size: 0.9em;
+	}
+</style>

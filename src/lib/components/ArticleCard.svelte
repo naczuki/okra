@@ -1,0 +1,251 @@
+<script lang="ts">
+	// 長文記事（NIP-23 kind:30023）のカード。タップで全文を開く
+	import { repost } from '../nostr/actions';
+	import { articleMeta, naddrOf } from '../nostr/article';
+	import { putAddressable } from '../nostr/cache.svelte';
+	import type { NostrEvent } from '../nostr/types';
+	import { auth } from '../stores/auth.svelte';
+	import { openQuote } from '../stores/composer.svelte';
+	import { openView } from '../stores/nav.svelte';
+	import { settings } from '../stores/settings.svelte';
+	import { clock, errorText, fullTime, relativeTime, toast } from '../stores/ui.svelte';
+	import Avatar from './Avatar.svelte';
+	import ReactionSummary from './ReactionSummary.svelte';
+	import UserName from './UserName.svelte';
+	import { deleteEvents } from '../nostr/deletions.svelte';
+	import { confirmAction } from '../stores/confirm.svelte';
+
+	let {
+		event,
+		compact = false,
+		relays = []
+	}: { event: NostrEvent; compact?: boolean; relays?: string[] } = $props();
+
+	const meta = $derived(articleMeta(event));
+	$effect(() => putAddressable(event));
+	let menuOpen = $state(false);
+
+	function open() {
+		openView({ type: 'article', address: meta.address, relays });
+	}
+
+	async function doRepost() {
+		menuOpen = false;
+		try {
+			await repost(event);
+			toast('リポストしました');
+		} catch (e) {
+			toast(errorText(e), true);
+		}
+	}
+
+	async function remove() {
+		menuOpen = false;
+		const ok = await confirmAction({
+			title: 'この記事を削除しますか？',
+			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
+			okLabel: '削除する',
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			await deleteEvents([event]);
+			toast('記事を削除しました');
+		} catch (e) {
+			toast(errorText(e), true);
+		}
+	}
+
+	async function copyLink() {
+		menuOpen = false;
+		try {
+			await navigator.clipboard.writeText(`nostr:${naddrOf(event)}`);
+			toast('naddr をコピーしました');
+		} catch {
+			toast('コピーできませんでした', true);
+		}
+	}
+</script>
+
+<article class="card" class:compact>
+	<header>
+		<Avatar pubkey={event.pubkey} size={compact ? 20 : 32} />
+		<UserName pubkey={event.pubkey} />
+		<time title={fullTime(meta.publishedAt)}>{relativeTime(meta.publishedAt, clock.now)}</time>
+	</header>
+	<div
+		class="body"
+		role="link"
+		tabindex="0"
+		onclick={(e) => {
+			e.stopPropagation();
+			open();
+		}}
+		onkeydown={(e) => {
+			if (e.key === 'Enter') open();
+		}}
+	>
+		{#if meta.image && !settings.dataSaver}
+			<img class="thumb" src={meta.image} alt="" loading="lazy" referrerpolicy="no-referrer" />
+		{/if}
+		<div class="text">
+			<span class="label">📄 長文記事</span>
+			<strong class="title">{meta.title}</strong>
+			{#if meta.summary}<p class="summary">{meta.summary}</p>{/if}
+			{#if meta.topics.length > 0}
+				<p class="topics">{meta.topics.map((t) => `#${t}`).join(' ')}</p>
+			{/if}
+		</div>
+	</div>
+	{#if !compact && auth.pubkey}
+		<footer>
+			<button
+				type="button"
+				aria-label="リポスト・引用"
+				aria-expanded={menuOpen}
+				onclick={() => (menuOpen = !menuOpen)}>🔁</button
+			>
+			<ReactionSummary {event} />
+		</footer>
+		{#if menuOpen}
+			<div class="menu">
+				<button type="button" onclick={doRepost}>リポスト</button>
+				<button
+					type="button"
+					onclick={() => {
+						menuOpen = false;
+						openQuote(event);
+					}}>引用</button
+				>
+				<button type="button" onclick={copyLink}>naddr をコピー</button>
+				{#if event.pubkey === auth.pubkey}
+					<button type="button" class="danger" onclick={remove}>削除</button>
+				{/if}
+			</div>
+		{/if}
+	{/if}
+</article>
+
+<style>
+	.card {
+		padding: 0.75rem 1rem;
+		border-bottom: 1px solid var(--border);
+	}
+	.card.compact {
+		margin: 0.4rem 0;
+		padding: 0.5rem 0.65rem;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface-2);
+		font-size: 0.92em;
+	}
+	header {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		min-width: 0;
+		margin-bottom: 0.4rem;
+	}
+	time {
+		margin-left: auto;
+		flex: none;
+		color: var(--muted);
+		font-size: 0.8rem;
+	}
+	.body {
+		display: flex;
+		gap: 0.7rem;
+		cursor: pointer;
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		overflow: hidden;
+		background: var(--surface);
+	}
+	.compact .body {
+		border: none;
+		background: none;
+	}
+	.thumb {
+		width: 96px;
+		min-height: 96px;
+		object-fit: cover;
+		flex: none;
+		background: var(--surface-2);
+	}
+	.compact .thumb {
+		width: 64px;
+		min-height: 64px;
+		border-radius: 8px;
+	}
+	.text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		min-width: 0;
+		padding: 0.6rem 0.7rem 0.6rem 0;
+	}
+	.body > .text:first-child {
+		padding-left: 0.7rem;
+	}
+	.compact .text {
+		padding: 0;
+	}
+	.label {
+		font-size: 0.75rem;
+		color: var(--accent);
+		font-weight: 600;
+	}
+	.title {
+		font-size: 1.02rem;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+	.summary,
+	.topics {
+		margin: 0;
+		color: var(--muted);
+		font-size: 0.85rem;
+		overflow: hidden;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		line-clamp: 3;
+		-webkit-line-clamp: 3;
+	}
+	.topics {
+		color: var(--link);
+		line-clamp: 1;
+		-webkit-line-clamp: 1;
+	}
+	footer {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		margin-top: 0.35rem;
+		flex-wrap: wrap;
+	}
+	footer > button,
+	.menu button {
+		font: inherit;
+		background: none;
+		border: 1px solid transparent;
+		border-radius: 999px;
+		padding: 0.15rem 0.55rem;
+		min-height: 32px;
+		cursor: pointer;
+		color: var(--muted);
+	}
+	.menu {
+		display: flex;
+		gap: 0.4rem;
+		flex-wrap: wrap;
+		margin-top: 0.3rem;
+	}
+	.menu button {
+		border-color: var(--border);
+		color: var(--text);
+	}
+	.menu button.danger {
+		color: var(--danger);
+		border-color: var(--danger);
+	}
+</style>

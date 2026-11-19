@@ -21,9 +21,17 @@
 
 	// その人の書き込みリレー（NIP-65）も使って投稿を探す
 	let writeRelays: string[] = [];
-	const feed = new Feed(() => [{ kinds: [1, 6, 16], authors: [pubkey] }], {
+	const feedOpts = {
 		relays: () => (writeRelays.length ? writeRelays : undefined),
 		withDefault: true
+	};
+	const feed = new Feed(() => [{ kinds: [1, 6, 16, 30023], authors: [pubkey] }], feedOpts);
+	// 「記事」タブ：その人の長文記事（NIP-23 kind:30023）だけ
+	const articles = new Feed(() => [{ kinds: [30023], authors: [pubkey] }], feedOpts);
+	let tab = $state<'notes' | 'articles'>('notes');
+	let relaysReady = $state(false);
+	$effect(() => {
+		if (tab === 'articles' && relaysReady) void articles.start();
 	});
 
 	$effect(() => {
@@ -37,11 +45,14 @@
 					.slice(0, 4);
 			})
 			.finally(() => {
-				if (alive) void feed.start();
+				if (!alive) return;
+				relaysReady = true;
+				void feed.start();
 			});
 		return () => {
 			alive = false;
 			feed.stop();
+			articles.stop();
 		};
 	});
 
@@ -107,6 +118,13 @@
 			{/if}
 		</form>
 
+		<div class="tabs" role="tablist" aria-label="表示するもの">
+			<button type="button" role="tab" aria-selected={tab === 'notes'} onclick={() => (tab = 'notes')}>投稿</button>
+			<button type="button" role="tab" aria-selected={tab === 'articles'} onclick={() => (tab = 'articles')}>
+				記事
+			</button>
+		</div>
+
 		{#if results}
 			{#if results.length === 0}
 				<p class="msg">見つかりませんでした</p>
@@ -115,11 +133,14 @@
 				<Note {event} />
 			{/each}
 		{:else}
+			{@const current = tab === 'notes' ? feed : articles}
 			<FeedList
-				items={feed.items}
-				loading={feed.loading}
-				exhausted={feed.exhausted}
-				onmore={() => feed.loadMore()}
+				feed={current}
+				items={current.items}
+				loading={current.loading || (tab === 'articles' && !current.started)}
+				exhausted={current.exhausted}
+				onmore={() => current.loadMore()}
+				empty={tab === 'articles' ? '長文記事はまだありません' : 'まだ何もありません'}
 			>
 				{#snippet item(event: NostrEvent)}
 					<Note {event} />
@@ -201,6 +222,25 @@
 		background: none;
 		color: var(--text);
 		border: 1px solid var(--border-strong);
+	}
+	.tabs {
+		display: flex;
+		border-bottom: 1px solid var(--border);
+	}
+	.tabs button {
+		flex: 1;
+		font: inherit;
+		padding: 0.55rem;
+		background: none;
+		border: none;
+		border-bottom: 2px solid transparent;
+		color: var(--muted);
+		cursor: pointer;
+	}
+	.tabs button[aria-selected='true'] {
+		color: var(--text);
+		font-weight: 600;
+		border-bottom-color: var(--accent);
 	}
 	.msg {
 		padding: 1rem;

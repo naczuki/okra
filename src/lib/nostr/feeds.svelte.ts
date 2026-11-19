@@ -4,12 +4,15 @@ import { classify, NOTIFICATION_KINDS } from './notifications';
 import { session } from './session.svelte';
 import { dTag, tagValues } from './tags';
 
+/** タイムラインに出す種類：投稿・リポスト・NIP-22 コメント・長文記事（NIP-23） */
+export const FEED_KINDS = [1, 6, 16, 1111, 30023];
+
 /** ホーム（フォローTL）：フォローしている人＋自分 */
 export const homeFeed = new Feed(() => {
 	const me = session.pubkey;
 	if (!me) return null;
 	const authors = [...new Set([...session.follows, me])];
-	return chunkAuthors(authors, { kinds: [1, 6, 16] });
+	return chunkAuthors(authors, { kinds: FEED_KINDS });
 });
 
 /** 通知：自分宛ての p タグが付いたもの（リアクション・リプライ・メンション・リポスト・引用・ザップ） */
@@ -17,7 +20,11 @@ export const notificationFeed = new Feed(
 	() => {
 		const me = session.pubkey;
 		if (!me) return null;
-		return [{ kinds: NOTIFICATION_KINDS, '#p': [me] }];
+		// NIP-22 コメントは、スレッドの元の作者（P）が自分のものも
+		return [
+			{ kinds: NOTIFICATION_KINDS, '#p': [me] },
+			{ kinds: [1111], '#P': [me] }
+		];
 	},
 	{
 		accept: (e) => !!session.pubkey && classify(e, session.pubkey) !== undefined,
@@ -26,7 +33,7 @@ export const notificationFeed = new Feed(
 );
 
 /** グローバル：読み込みリレーに流れてくる全部 */
-export const globalFeed = new Feed(() => [{ kinds: [1, 6, 16] }], { maxItems: 800 });
+export const globalFeed = new Feed(() => [{ kinds: FEED_KINDS }]);
 
 /** リスト：選んでいるフォローセット（kind:30000） */
 let listD = '';
@@ -35,7 +42,7 @@ export const listFeed = new Feed(() => {
 	if (!set) return null;
 	const authors = [...new Set(tagValues(set, 'p'))];
 	if (authors.length === 0) return null;
-	return chunkAuthors(authors, { kinds: [1, 6, 16] });
+	return chunkAuthors(authors, { kinds: FEED_KINDS });
 });
 
 export function selectList(d: string) {

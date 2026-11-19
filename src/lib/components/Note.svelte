@@ -10,11 +10,17 @@
 	import { openView } from '../stores/nav.svelte';
 	import { clock, errorText, fullTime, relativeTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
+	import ArticleCard from './ArticleCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
+	import NaddrEmbed from './NaddrEmbed.svelte';
+	import { parseAddress } from '../nostr/article';
 	import NoteContent from './NoteContent.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
 	import Note from './Note.svelte';
+	import CommentTarget from './CommentTarget.svelte';
+	import { deleteEvents, isDeleted } from '../nostr/deletions.svelte';
+	import { confirmAction } from '../stores/confirm.svelte';
 
 	let {
 		event,
@@ -25,11 +31,23 @@
 	const isRepost = $derived(event.kind === 6 || event.kind === 16);
 	const inner = $derived(isRepost ? repostedEvent(event) : undefined);
 	const innerId = $derived(isRepost ? event.tags.find((t) => t[0] === 'e')?.[1] : undefined);
+	// 記事などのリポスト（kind:16）は a タグで最新版を引く
+	const innerAddress = $derived.by(() => {
+		if (!isRepost) return undefined;
+		const a = event.tags.find((t) => t[0] === 'a' && t[1]);
+		const parsed = a ? parseAddress(a[1]) : undefined;
+		return parsed ? { type: 'address' as const, ...parsed, relays: a?.[2] ? [a[2]] : [] } : undefined;
+	});
 	$effect(() => {
 		if (inner) putEvent(inner);
 	});
 
 	const reply = $derived(event.kind === 1 ? replyInfo(event).reply : undefined);
+	const mine = $derived(!!auth.pubkey && event.pubkey === auth.pubkey);
+	const deleted = $derived(isDeleted(event));
+	// eHagaki がリプライできるのは kind:1（→kind:1）と kind:1111（→NIP-22 の kind:1111）。チャンネルは kind:42
+	const canReply = $derived(event.kind === 1 || event.kind === 1111 || (event.kind === 42 && !!channel));
+	let moreOpen = $state(false);
 	const replyTo = $derived(
 		[...new Set(event.tags.filter((t) => t[0] === 'p').map((t) => t[1]))].slice(0, 3)
 	);
@@ -49,8 +67,26 @@
 		}
 	}
 
+	async function remove() {
+		moreOpen = false;
+		const label = isRepost ? 'リポスト' : '投稿';
+		const ok = await confirmAction({
+			title: `この${label}を削除しますか？`,
+			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
+			okLabel: '削除する',
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			await deleteEvents([event]);
+			toast(`${label}を削除しました`);
+		} catch (e) {
+			toast(errorText(e), true);
+		}
+	}
+
 	async function copyLink() {
-		menuOpen = false;
+		moreOpen = false;
 		try {
 			await navigator.clipboard.writeText(`nostr:${neventOf(event)}`);
 			toast('nevent をコピーしました');
@@ -60,7 +96,11 @@
 	}
 </script>
 
-{#if isRepost}
+{#if deleted}
+	<!-- 削除要求（NIP-09）が出ているものは出さない -->
+{:else if event.kind === 30023}
+	<ArticleCard {event} />
+{:else if isRepost}
 	<article class="note repost">
 		<div class="repost-head">
 			<span aria-hidden="true">🔁</span>
@@ -68,11 +108,20 @@
 			<UserName pubkey={event.pubkey} />
 			<span>がリポスト</span>
 			<time title={fullTime(event.created_at)}>{relativeTime(event.created_at, clock.now)}</time>
+			{#if mine}
+				<button type="button" class="undo" onclick={remove}>取り消す</button>
+			{/if}
 		</div>
 		{#if inner}
 			<Note event={inner} />
+		{:else if innerAddress}
+			<div class="repost-embed"><NaddrEmbed pointer={innerAddress} /></div>
 		{:else if innerId}
-			<EmbeddedNote id={innerId} relays={[event.tags.find((t) => t[0] === 'e')?.[2] ?? ''].filter(Boolean)} />
+			<EmbeddedNote
+				id={innerId}
+				relays={[event.tags.find((t) => t[0] === 'e')?.[2] ?? ''].filter(Boolean)}
+				author={event.tags.find((t) => t[0] === 'p')?.[1]}
+			/>
 		{/if}
 	</article>
 {:else}
@@ -85,7 +134,9 @@
 					{relativeTime(event.created_at, clock.now)}
 				</button>
 			</header>
-			{#if reply}
+			{#if event.kind === 1111}
+				<CommentTarget {event} />
+			{:else if reply}
 				<button type="button" class="reply-to" onclick={() => openView({ type: 'thread', id: reply })}>
 					↩︎ {#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} への返信
 				</button>
@@ -93,14 +144,23 @@
 			<NoteContent {event} />
 			{#if auth.pubkey}
 				<footer>
-					<button type="button" aria-label="リプライ" onclick={() => openReply(event, channel)}>💬</button>
+					{#if canReply}
+						<button type="button" aria-label="リプライ" onclick={() => openReply(event, channel)}>💬</button>
+					{/if}
 					<button
 						type="button"
 						aria-label="リポスト・引用"
 						aria-expanded={menuOpen}
-						onclick={() => (menuOpen = !menuOpen)}>🔁</button
+						onclick={() => ((menuOpen = !menuOpen), (moreOpen = false))}>🔁</button
 					>
 					<ReactionSummary {event} />
+					<button
+						type="button"
+						class="more"
+						aria-label="その他"
+						aria-expanded={moreOpen}
+						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}>⋯</button
+					>
 				</footer>
 				{#if menuOpen}
 					<div class="menu">
@@ -112,7 +172,14 @@
 								openQuote(event);
 							}}>引用</button
 						>
+					</div>
+				{/if}
+				{#if moreOpen}
+					<div class="menu">
 						<button type="button" onclick={copyLink}>nevent をコピー</button>
+						{#if mine}
+							<button type="button" class="danger" onclick={remove}>削除</button>
+						{/if}
 					</div>
 				{/if}
 			{/if}
@@ -137,6 +204,9 @@
 	}
 	.repost :global(.note) {
 		border-bottom: none;
+	}
+	.repost-embed {
+		padding: 0 1rem 0.5rem;
 	}
 	.repost-head {
 		display: flex;
@@ -214,5 +284,22 @@
 	.menu button {
 		border-color: var(--border);
 		color: var(--text);
+	}
+	.menu button.danger {
+		color: var(--danger);
+		border-color: var(--danger);
+	}
+	footer > .more {
+		margin-left: auto;
+	}
+	.undo {
+		font: inherit;
+		font-size: 0.75rem;
+		padding: 0.05rem 0.5rem;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
 	}
 </style>

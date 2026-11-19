@@ -36,6 +36,12 @@ export interface CustomEmoji {
 	address?: string;
 }
 
+/** 送るリアクション（content と、カスタム絵文字ならその絵文字） */
+export interface ReactionChoice {
+	content: string;
+	emoji?: CustomEmoji;
+}
+
 export interface RelayConfig {
 	url: string;
 	read: boolean;

@@ -1,0 +1,102 @@
+<script lang="ts">
+	// NIP-22 コメント（kind:1111）の「何へのコメントか」の表示
+	import { parseAddress } from '../nostr/article';
+	import { addressCache, requestAddress } from '../nostr/cache.svelte';
+	import { commentInfo, firstTag, isSafeUrl } from '../nostr/tags';
+	import type { NostrEvent } from '../nostr/types';
+	import { openView } from '../stores/nav.svelte';
+	import UserName from './UserName.svelte';
+
+	let { event }: { event: NostrEvent } = $props();
+
+	const info = $derived(commentInfo(event));
+	/** 直接の返信先が記事（kind:30023） */
+	const parentArticle = $derived(
+		info.parentAddress?.startsWith('30023:') ? info.parentAddress : undefined
+	);
+	/** スレッドの元が記事で、直接の返信先は別のコメント */
+	const rootArticle = $derived(
+		!parentArticle && info.rootAddress?.startsWith('30023:') ? info.rootAddress : undefined
+	);
+	const article = $derived(parentArticle ?? rootArticle);
+	const external = $derived(info.parentExternal ?? '');
+	const externalIsUrl = $derived(isSafeUrl(external));
+
+	$effect(() => {
+		const parsed = article ? parseAddress(article) : undefined;
+		if (parsed) requestAddress(parsed.kind, parsed.pubkey, parsed.identifier);
+	});
+	const articleTitle = $derived.by(() => {
+		const e = article ? addressCache.get(article) : undefined;
+		return e ? (firstTag(e, 'title')?.[1] ?? '') : '';
+	});
+
+	function openArticle(e: MouseEvent) {
+		e.stopPropagation();
+		if (article) openView({ type: 'article', address: article });
+	}
+</script>
+
+<div class="target">
+	{#if parentArticle}
+		<button type="button" onclick={openArticle}>
+			💬 📄 記事{articleTitle ? `「${articleTitle}」` : ''}へのコメント
+		</button>
+	{:else if info.parentId}
+		<button
+			type="button"
+			onclick={(e) => {
+				e.stopPropagation();
+				if (info.parentId) openView({ type: 'thread', id: info.parentId });
+			}}
+		>
+			💬 {#if info.parentPubkey}<UserName pubkey={info.parentPubkey} at />{:else}投稿{/if} へのコメント
+		</button>
+		{#if rootArticle}
+			<button type="button" class="sub" onclick={openArticle}>
+				📄 記事{articleTitle ? `「${articleTitle}」` : ''}のコメント欄
+			</button>
+		{/if}
+	{:else if external}
+		{#if externalIsUrl}
+			<a href={external} target="_blank" rel="noopener noreferrer" onclick={(e) => e.stopPropagation()}>
+				💬 🔗 {external.replace(/^https?:\/\//, '').slice(0, 40)} へのコメント
+			</a>
+		{:else}
+			<span>💬 {external.slice(0, 40)} へのコメント</span>
+		{/if}
+	{:else}
+		<span>💬 コメント</span>
+	{/if}
+</div>
+
+<style>
+	.target {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		margin: 0.1rem 0 0.25rem;
+		font-size: 0.8rem;
+		color: var(--muted);
+		min-width: 0;
+	}
+	button,
+	a,
+	span {
+		all: unset;
+		cursor: pointer;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--muted);
+	}
+	span {
+		cursor: default;
+	}
+	.sub {
+		font-size: 0.75rem;
+	}
+	.target :global(.name) {
+		font-weight: 500;
+	}
+</style>

@@ -2,6 +2,17 @@ import type { CustomEmoji, NostrEvent } from './types';
 
 export const SHORTCODE_RE = /^[a-zA-Z0-9_-]+$/;
 
+/** 画像などに使ってよい URL か（http / https だけ） */
+export function isSafeUrl(url: string | undefined): url is string {
+	if (!url) return false;
+	try {
+		const { protocol } = new URL(url);
+		return protocol === 'http:' || protocol === 'https:';
+	} catch {
+		return false;
+	}
+}
+
 export function tagValues(event: NostrEvent, name: string): string[] {
 	return event.tags.filter((t) => t[0] === name && t[1]).map((t) => t[1]);
 }
@@ -16,7 +27,7 @@ export function dTag(event: NostrEvent): string {
 
 export function emojiTags(event: NostrEvent): CustomEmoji[] {
 	return event.tags
-		.filter((t) => t[0] === 'emoji' && t[1] && t[2] && SHORTCODE_RE.test(t[1]))
+		.filter((t) => t[0] === 'emoji' && t[1] && SHORTCODE_RE.test(t[1]) && isSafeUrl(t[2]))
 		.map((t) => ({ shortcode: t[1], url: t[2], address: t[3] || undefined }));
 }
 
@@ -47,10 +58,48 @@ export function mentionedPubkeys(event: NostrEvent): string[] {
 	return [...new Set(tagValues(event, 'p'))];
 }
 
+/** NIP-01 のアドレス指定イベント（kind 30000〜39999） */
+export function isAddressable(event: { kind: number }): boolean {
+	return event.kind >= 30000 && event.kind < 40000;
+}
+
 export function addressOf(event: NostrEvent): string {
 	return `${event.kind}:${event.pubkey}:${dTag(event)}`;
 }
 
 export function eventTitle(event: NostrEvent): string {
 	return firstTag(event, 'title')?.[1] || dTag(event) || '(名前なし)';
+}
+
+/** NIP-22 コメント（kind:1111）の参照先。大文字＝スレッドの元（root）、小文字＝直接の返信先（parent） */
+export interface CommentInfo {
+	rootId?: string;
+	rootAddress?: string;
+	/** I タグ（URL・ハッシュタグなど外部の識別子） */
+	rootExternal?: string;
+	rootKind?: string;
+	rootPubkey?: string;
+	parentId?: string;
+	parentAddress?: string;
+	parentExternal?: string;
+	parentKind?: string;
+	parentPubkey?: string;
+}
+
+export function commentInfo(event: NostrEvent): CommentInfo {
+	const get = (name: string) => event.tags.find((t) => t[0] === name && t[1]);
+	const E = get('E');
+	const e = get('e');
+	return {
+		rootId: E?.[1],
+		rootAddress: get('A')?.[1],
+		rootExternal: get('I')?.[1],
+		rootKind: get('K')?.[1],
+		rootPubkey: get('P')?.[1] ?? E?.[3],
+		parentId: e?.[1],
+		parentAddress: get('a')?.[1],
+		parentExternal: get('i')?.[1],
+		parentKind: get('k')?.[1],
+		parentPubkey: get('p')?.[1] ?? e?.[3]
+	};
 }

@@ -43,6 +43,7 @@
 {/if}
 
 <FeedList
+	{feed}
 	items={feed.items}
 	loading={feed.loading || (!info && !notFound)}
 	exhausted={feed.exhausted}

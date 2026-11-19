@@ -38,6 +38,7 @@
 		</label>
 	</div>
 	<FeedList
+		feed={listFeed}
 		items={listFeed.items}
 		loading={listFeed.loading}
 		exhausted={listFeed.exhausted}

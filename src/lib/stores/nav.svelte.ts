@@ -6,6 +6,7 @@ export type View =
 	| { type: 'profile'; pubkey: string }
 	| { type: 'thread'; id: string; relays?: string[] }
 	| { type: 'search'; query?: string }
+	| { type: 'article'; address: string; relays?: string[] }
 	| { type: 'settings' };
 
 export function viewStack(): View[] {

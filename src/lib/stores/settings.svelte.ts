@@ -3,8 +3,13 @@ import { loadJson, saveJson } from './storage';
 /** 検索リレーの初期値（仕様：search.nos.today と nostr.wine） */
 export const DEFAULT_SEARCH_RELAYS = ['wss://search.nos.today', 'wss://nostr.wine'];
 
-/** kind:10002 が見つからないときに使うリレー */
-export const DEFAULT_FALLBACK_RELAYS = ['wss://yabu.me', 'wss://nos.lol', 'wss://relay-jp.nostr.wirednet.jp'];
+/** kind:10002 が見つからないときに使うリレー（まとめたーの既定と同じ：日本向け＋グローバル） */
+export const DEFAULT_FALLBACK_RELAYS = [
+	'wss://yabu.me',
+	'wss://r.kojira.io',
+	'wss://nos.lol',
+	'wss://relay.primal.net'
+];
 
 /** kind:0 / kind:3 / kind:10002 を探しに行くリレー */
 export const DEFAULT_INDEX_RELAYS = ['wss://directory.yabu.me', 'wss://purplepag.es'];

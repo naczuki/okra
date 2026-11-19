@@ -3,7 +3,7 @@
 	import { addEmojiTo, session, type EmojiDestination } from '../nostr/session.svelte';
 	import { dTag, eventTitle, SHORTCODE_RE } from '../nostr/tags';
 	import type { CustomEmoji, NostrEvent } from '../nostr/types';
-	import { getComposerElement } from '../stores/composer.svelte';
+	import { ensureComposer } from '../stores/composer.svelte';
 	import { closePicker, errorText, toast } from '../stores/ui.svelte';
 
 	let { target, onback }: { target: NostrEvent; onback: () => void } = $props();
@@ -47,9 +47,10 @@
 			// 1. 画像（ファイルなら eHagaki の uploadFile でアップロード）
 			let imageUrl = url.trim();
 			if (file) {
-				const composer = getComposerElement();
-				if (!composer || typeof composer.uploadFile !== 'function') {
-					throw new Error('画像のアップロードには投稿画面（eHagaki）の準備が必要です。少し待ってから試してください');
+				message = '投稿画面（eHagaki）を準備しています…';
+				const composer = await ensureComposer();
+				if (typeof composer.uploadFile !== 'function') {
+					throw new Error('この版の eHagaki では画像のアップロードを使えません');
 				}
 				message = 'アップロード中…';
 				imageUrl = (await composer.uploadFile(file)).url;

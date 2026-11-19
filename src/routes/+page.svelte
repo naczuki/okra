@@ -4,7 +4,7 @@
 	import { channels } from '#lib/nostr/channels.svelte.js';
 	import { session } from '#lib/nostr/session.svelte.js';
 	import { auth, login } from '#lib/stores/auth.svelte.js';
-	import { composer, openNewPost } from '#lib/stores/composer.svelte.js';
+	import { composer, openNewPost, prefetchComposer } from '#lib/stores/composer.svelte.js';
 	import ChannelTab from '#lib/tabs/ChannelTab.svelte';
 	import GlobalTab from '#lib/tabs/GlobalTab.svelte';
 	import HomeTab from '#lib/tabs/HomeTab.svelte';
@@ -23,6 +23,15 @@
 		{ key: 'list', label: 'リスト' }
 	]);
 	let index = $state(0);
+
+	// タイムラインが出てしばらくしてから eHagaki を読み込んでおく
+	let prefetched = false;
+	$effect(() => {
+		if (session.ready && !prefetched) {
+			prefetched = true;
+			prefetchComposer();
+		}
+	});
 	const current = $derived(tabs[index]);
 
 	function newPost() {

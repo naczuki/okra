@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { emojiTags, isSafeUrl, reactionTarget, replyInfo } from './tags';
+import { groupReactions } from './reactions.svelte';
+import { replaceableCreatedAt } from './client';
+import type { NostrEvent } from './types';
+
+const A = 'a'.repeat(64);
+const B = 'b'.repeat(64);
+const C = 'c'.repeat(64);
+
+function ev(tags: string[][], content = '', kind = 1, pubkey = '1'.repeat(64)): NostrEvent {
+	return { id: Math.random().toString(16).slice(2), pubkey, created_at: 0, kind, tags, content, sig: '' };
+}
+
+describe('isSafeUrl', () => {
+	it('http / https だけ通す', () => {
+		expect(isSafeUrl('https://x.test/a.png')).toBe(true);
+		expect(isSafeUrl('http://x.test')).toBe(true);
+		expect(isSafeUrl('javascript:alert(1)')).toBe(false);
+		expect(isSafeUrl('data:image/png;base64,AAAA')).toBe(false);
+		expect(isSafeUrl('not a url')).toBe(false);
+		expect(isSafeUrl(undefined)).toBe(false);
+	});
+});
+
+describe('emojiTags', () => {
+	it('ショートコードが不正なもの・URL が危険なものは除く', () => {
+		const e = ev([
+			['emoji', 'ok', 'https://x.test/ok.png', `30030:${A}:set`],
+			['emoji', 'bad code', 'https://x.test/x.png'],
+			['emoji', 'js', 'javascript:alert(1)']
+		]);
+		expect(emojiTags(e)).toEqual([
+			{ shortcode: 'ok', url: 'https://x.test/ok.png', address: `30030:${A}:set` }
+		]);
+	});
+});
+
+describe('replyInfo（NIP-10）', () => {
+	it('マーカー付き：root と reply', () => {
+		expect(replyInfo(ev([['e', A, '', 'root'], ['e', B, '', 'reply']]))).toEqual({ root: A, reply: B });
+	});
+	it('root だけなら root への直接の返信', () => {
+		expect(replyInfo(ev([['e', A, '', 'root']]))).toEqual({ root: A, reply: A });
+	});
+	it('マーカー無し（非推奨）：最初が root、最後が reply', () => {
+		expect(replyInfo(ev([['e', A], ['e', C], ['e', B]]))).toEqual({ root: A, reply: B });
+	});
+	it('e タグが無ければ返信ではない', () => {
+		expect(replyInfo(ev([['p', A]]))).toEqual({});
+	});
+});
+
+describe('reactionTarget（NIP-25）', () => {
+	it('最後の e タグが対象', () => {
+		expect(reactionTarget(ev([['e', A], ['e', B]], '+', 7))).toBe(B);
+	});
+});
+
+describe('groupReactions', () => {
+	it('「+」と空は同じ、カスタム絵文字は URL ごとに分ける', () => {
+		const groups = groupReactions([
+			ev([['e', A]], '+', 7),
+			ev([['e', A]], '', 7),
+			ev([['e', A], ['emoji', 'x', 'https://x.test/1.png']], ':x:', 7),
+			ev([['e', A], ['emoji', 'x', 'https://x.test/2.png']], ':x:', 7),
+			ev([['e', A]], '🎉', 7)
+		]);
+		expect(groups.map((g) => [g.content, g.emojiUrl, g.events.length])).toEqual([
+			['+', undefined, 2],
+			[':x:', 'https://x.test/1.png', 1],
+			[':x:', 'https://x.test/2.png', 1],
+			['🎉', undefined, 1]
+		]);
+	});
+});
+
+describe('replaceableCreatedAt', () => {
+	it('最新版より必ず新しい時刻にする', () => {
+		const now = Math.floor(Date.now() / 1000);
+		expect(replaceableCreatedAt()).toBeGreaterThanOrEqual(now);
+		expect(replaceableCreatedAt({ created_at: now + 100 })).toBe(now + 101);
+	});
+});

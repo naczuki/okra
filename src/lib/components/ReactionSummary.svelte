@@ -1,74 +1,184 @@
 <script lang="ts">
-	import { groupReactions, reactions, trackReactions } from '../nostr/reactions.svelte';
+	// 各ポストのリアクション：1タップでデフォルト、＋でピッカー、▽ でリアクション・リポストの一覧。
+	// 件数は最初は出さず、▽ を開いたときだけ取りに行く（通信量と初期表示の軽さのため）
+	import { deleteEvents, isDeleted } from '../nostr/deletions.svelte';
+	import {
+		fullyLoaded,
+		groupReactions,
+		loadReposts,
+		react,
+		reactionKey,
+		reactions,
+		reposts,
+		sameReaction,
+		trackMyReactions,
+		trackReactions
+	} from '../nostr/reactions.svelte';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
-	import { openPicker } from '../stores/ui.svelte';
+	import { confirmAction } from '../stores/confirm.svelte';
+	import { clock, errorText, openPicker, relativeTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import UserName from './UserName.svelte';
-	import ReactionSummary from './ReactionSummary.svelte';
 
 	let { event }: { event: NostrEvent } = $props();
 
-	$effect(() => trackReactions(event.id));
+	const key = $derived(reactionKey(event));
+	const me = $derived(session.pubkey);
 
-	const list = $derived(reactions.get(event.id) ?? []);
-	const groups = $derived(groupReactions(list));
-	const mine = $derived(!!session.pubkey && list.some((e) => e.pubkey === session.pubkey));
+	// 自分のリアクションだけは先に調べる（1タップのボタンを「付けた」表示にする）
+	$effect(() => {
+		if (me) trackMyReactions(key, me);
+	});
+
 	let expanded = $state(false);
+	let sending = $state(false);
+
+	const list = $derived((reactions.get(key) ?? []).filter((e) => !isDeleted(e)));
+	const groups = $derived(groupReactions(list));
+	const repostList = $derived((reposts.get(key) ?? []).filter((e) => !isDeleted(e)));
+	const loaded = $derived(fullyLoaded.has(key));
+	const defaultReaction = $derived(session.appSettings.defaultReaction);
+	const myDefault = $derived(
+		me ? list.filter((e) => e.pubkey === me && sameReaction(e, defaultReaction)) : []
+	);
+
+	function toggle(e: MouseEvent) {
+		e.stopPropagation();
+		expanded = !expanded;
+		if (expanded) {
+			trackReactions(key);
+			void loadReposts(event);
+		}
+	}
+
+	// 1タップでデフォルトのリアクション。付けてあれば取り消す
+	async function sendDefault(e: MouseEvent) {
+		e.stopPropagation();
+		if (sending) return;
+		if (myDefault.length > 0) {
+			await undo(myDefault);
+			return;
+		}
+		sending = true;
+		try {
+			await react(event, defaultReaction);
+		} catch (err) {
+			toast(errorText(err), true);
+		} finally {
+			sending = false;
+		}
+	}
+
+	async function undo(targets: NostrEvent[]) {
+		const ok = await confirmAction({
+			title: 'リアクションを取り消しますか？',
+			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
+			okLabel: '取り消す',
+			danger: true
+		});
+		if (!ok) return;
+		sending = true;
+		try {
+			await deleteEvents(targets);
+			toast('リアクションを取り消しました');
+		} catch (err) {
+			toast(errorText(err), true);
+		} finally {
+			sending = false;
+		}
+	}
 </script>
 
 <div class="summary">
-	<button
-		type="button"
-		class="react"
-		class:mine
-		aria-label="リアクションする"
-		onclick={(e) => {
-			e.stopPropagation();
-			openPicker(event);
-		}}>☺︎＋</button
-	>
-	{#if list.length > 0}
+	<span class="react-group" class:mine={myDefault.length > 0}>
 		<button
 			type="button"
-			class="count"
-			aria-expanded={expanded}
+			class="react"
+			class:sent={myDefault.length > 0}
+			aria-label={myDefault.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送る'}
+			title={myDefault.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送る'}
+			disabled={sending}
+			onclick={sendDefault}
+			><ReactionContent content={defaultReaction.content} emojiUrl={defaultReaction.emoji?.url} /></button
+		><button
+			type="button"
+			class="pick"
+			aria-label="ほかのリアクションを選ぶ"
+			title="ほかのリアクションを選ぶ"
 			onclick={(e) => {
 				e.stopPropagation();
-				expanded = !expanded;
-			}}
+				openPicker(event);
+			}}>＋</button
 		>
-			{#each groups.slice(0, 3) as g (g.key)}<ReactionContent
-					content={g.content}
-					emojiUrl={g.emojiUrl}
-				/>{/each}
-			<span class="total">{list.length}</span>
-		</button>
-	{/if}
+	</span>
+	<button
+		type="button"
+		class="toggle"
+		aria-expanded={expanded}
+		aria-label="リアクション・リポストの一覧"
+		title="リアクション・リポストの一覧"
+		onclick={toggle}>{expanded ? '△' : '▽'}</button
+	>
 </div>
 
-{#if expanded && list.length > 0}
-	<!-- リアクションの内訳。各リアクション（kind:7）にもリアクションできる -->
+{#if expanded}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="breakdown" onclick={(e) => e.stopPropagation()}>
-		{#each groups as g (g.key)}
-			<div class="group">
-				<div class="group-head">
-					<ReactionContent content={g.content} emojiUrl={g.emojiUrl} />
-					<span class="n">{g.events.length}</span>
+		<section>
+			<h4>リアクション {loaded ? list.length : ''}</h4>
+			{#if !loaded}
+				<p class="muted">読み込み中…</p>
+			{:else if groups.length === 0}
+				<p class="muted">まだありません</p>
+			{/if}
+			{#each groups as g (g.key)}
+				<div class="group">
+					<div class="group-head">
+						<ReactionContent content={g.content} emojiUrl={g.emojiUrl} />
+						<span class="n">{g.events.length}</span>
+					</div>
+					<ul>
+						{#each g.events as r (r.id)}
+							<li>
+								<Avatar pubkey={r.pubkey} size={20} />
+								<UserName pubkey={r.pubkey} />
+								{#if r.pubkey === me}
+									<button type="button" class="small danger" disabled={sending} onclick={() => undo([r])}>
+										取り消す
+									</button>
+								{:else if me}
+									<!-- リアクション（kind:7）そのものへのリアクション -->
+									<button
+										type="button"
+										class="small"
+										aria-label="このリアクションにリアクション"
+										title="このリアクションにリアクション"
+										onclick={() => openPicker(r)}>☺︎＋</button
+									>
+								{/if}
+							</li>
+						{/each}
+					</ul>
 				</div>
-				<ul>
-					{#each g.events as r (r.id)}
-						<li>
-							<Avatar pubkey={r.pubkey} size={20} />
-							<UserName pubkey={r.pubkey} />
-							<span class="sub"><ReactionSummary event={r} /></span>
-						</li>
-					{/each}
-				</ul>
-			</div>
-		{/each}
+			{/each}
+		</section>
+		<section>
+			<h4>リポスト {repostList.length > 0 ? repostList.length : ''}</h4>
+			{#if repostList.length === 0}
+				<p class="muted">{reposts.has(key) ? 'まだありません' : '読み込み中…'}</p>
+			{/if}
+			<ul>
+				{#each repostList as r (r.id)}
+					<li>
+						<Avatar pubkey={r.pubkey} size={20} />
+						<UserName pubkey={r.pubkey} />
+						<time class="muted">{relativeTime(r.created_at, clock.now)}</time>
+					</li>
+				{/each}
+			</ul>
+		</section>
 	</div>
 {/if}
 
@@ -95,29 +205,62 @@
 	button:hover {
 		background: var(--surface-2);
 	}
-	.react.mine {
-		color: var(--accent);
+	button:disabled {
+		opacity: 0.5;
 	}
-	.count {
-		border-color: var(--border);
-		color: var(--text);
-		max-width: 14rem;
-		overflow: hidden;
+	.react-group {
+		display: inline-flex;
+		align-items: center;
+		border: 1px solid var(--border);
+		border-radius: 999px;
 	}
-	.total {
-		font-variant-numeric: tabular-nums;
-		font-weight: 600;
-		margin-left: 0.15rem;
+	.react-group button {
+		border: none;
+		border-radius: 999px;
+	}
+	.react {
+		padding-right: 0.25rem;
+		filter: grayscale(0.6);
+		opacity: 0.75;
+	}
+	.react.sent,
+	.react:hover {
+		filter: none;
+		opacity: 1;
+	}
+	.react-group.mine {
+		border-color: var(--accent);
+	}
+	.react :global(.custom-emoji) {
+		height: 1.25em;
+	}
+	.pick {
+		padding-left: 0.3rem;
+	}
+	.toggle {
+		font-size: 0.8rem;
 	}
 	.breakdown {
 		margin-top: 0.4rem;
-		padding: 0.5rem;
+		padding: 0.5rem 0.6rem;
 		border: 1px solid var(--border);
 		border-radius: 10px;
 		background: var(--surface-2);
 		display: grid;
-		gap: 0.5rem;
+		gap: 0.6rem;
 		font-size: 0.9rem;
+		width: 100%;
+		/* 親（ポストの下のボタン列）の中で、ほかのボタンより後ろの行に出す */
+		order: 1;
+		flex-basis: 100%;
+	}
+	h4 {
+		margin: 0 0 0.3rem;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
+	.group + .group {
+		margin-top: 0.35rem;
 	}
 	.group-head {
 		display: flex;
@@ -142,9 +285,22 @@
 		gap: 0.35rem;
 		min-width: 0;
 	}
-	.sub {
+	li > :last-child:is(button, time) {
 		margin-left: auto;
 		flex: none;
+	}
+	.small {
+		font-size: 0.8rem;
+		min-height: 28px;
+		border-color: var(--border);
+	}
+	.small.danger {
+		color: var(--danger);
+		border-color: var(--danger);
+	}
+	.muted {
+		color: var(--muted);
+		margin: 0;
 		font-size: 0.85rem;
 	}
 </style>
