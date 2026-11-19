@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import {
+	autoLayout,
+	autoOutline,
+	defaultShortcode,
+	EMOJI_HEIGHT,
+	graphemes,
+	layoutOf,
+	placeRows,
+	PRESETS,
+	specKey,
+	styleOfPreset,
+	textProblem,
+	validStyle,
+	widthOf,
+	type EmojiSpec
+} from './textEmoji';
+import { SHORTCODE_RE } from '../nostr/tags';
+
+describe('graphemes', () => {
+	it('絵文字の組み合わせを途中で割らない', () => {
+		expect(graphemes('👍🏽あ👨‍👩‍👧')).toEqual(['👍🏽', 'あ', '👨‍👩‍👧']);
+	});
+});
+
+describe('autoLayout', () => {
+	it('1〜2字は正方形で伸ばす', () => {
+		expect(autoLayout('草')).toEqual({ lines: ['草'], shape: 'square', fit: 'stretch', align: 'center' });
+		expect(autoLayout('おk')).toMatchObject({ lines: ['おk'], shape: 'square' });
+	});
+	it('3字は2行・字の形を保って左寄せ', () => {
+		expect(autoLayout('えらい')).toEqual({ lines: ['えら', 'い'], shape: 'square', fit: 'keep', align: 'left' });
+	});
+	it('4字は2行の正方形、5〜6字は横長1行、7字以上は横長2行', () => {
+		expect(autoLayout('わかる？')).toMatchObject({ lines: ['わか', 'る？'], shape: 'square', fit: 'stretch' });
+		expect(autoLayout('ありがとう')).toMatchObject({ lines: ['ありがとう'], shape: 'wide' });
+		expect(autoLayout('おつかれさまです')).toMatchObject({ lines: ['おつかれ', 'さまです'], shape: 'wide' });
+	});
+	it('空白と改行は無視し、12字で切る', () => {
+		expect(autoLayout(' え ら\nい ')).toMatchObject({ lines: ['えら', 'い'] });
+		expect(autoLayout('あいうえおかきくけこさしすせそ').lines.join('')).toBe('あいうえおかきくけこさし');
+	});
+});
+
+describe('layoutOf（自動で改行しない）', () => {
+	it('打った行のとおりに並べ、行の字数で形を決める', () => {
+		expect(layoutOf('な\nるほど', false)).toEqual({
+			lines: ['な', 'るほど'],
+			shape: 'square',
+			fit: 'stretch',
+			align: 'center'
+		});
+		expect(layoutOf('なるほどね', false)).toMatchObject({ lines: ['なるほどね'], shape: 'wide' });
+	});
+	it('空の行は捨て、3行までにする', () => {
+		expect(layoutOf('あ\n\nい\nう\nえ', false).lines).toEqual(['あ', 'い', 'う']);
+	});
+});
+
+describe('textProblem', () => {
+	it('空・字数・行数を確かめる', () => {
+		expect(textProblem('  ', true)).toBeDefined();
+		expect(textProblem('あいうえおかきくけこさし', true)).toBeUndefined();
+		expect(textProblem('あいうえおかきくけこさしす', true)).toContain('12字');
+		expect(textProblem('あ\nい\nう\nえ', true)).toBeUndefined();
+		expect(textProblem('あ\nい\nう\nえ', false)).toContain('3行');
+	});
+});
+
+describe('widthOf', () => {
+	it('正方形は高さと同じ、横長は高さの2〜3倍', () => {
+		expect(widthOf(['草'], 'square')).toBe(EMOJI_HEIGHT);
+		expect(widthOf(['ありがとう'], 'wide')).toBe(EMOJI_HEIGHT * 3);
+		expect(widthOf(['おつかれ', 'さまです'], 'wide')).toBe(EMOJI_HEIGHT * 2);
+		expect(widthOf(['あいうえおかきくけこ'], 'wide')).toBe(EMOJI_HEIGHT * 3);
+		expect(widthOf(['あいうえ', 'おかき'], 'wide')).toBe(EMOJI_HEIGHT * 2);
+		expect(widthOf(['あいうえおか', 'きくけこさし'], 'wide')).toBe(6 * 64);
+		expect(widthOf(['あいうえ', 'おかき', 'くけこ'], 'wide')).toBe(EMOJI_HEIGHT * 2);
+	});
+});
+
+describe('autoOutline', () => {
+	it('明るい文字には暗い縁、暗い文字には白い縁', () => {
+		expect(autoOutline('#ffffff')).toBe('#1b1b1f');
+		expect(autoOutline('#3ee0f0')).toBe('#1b1b1f');
+		expect(autoOutline('#ff8fb8')).toBe('#1b1b1f');
+		expect(autoOutline('#222226')).toBe('#ffffff');
+		expect(autoOutline('#e5383b')).toBe('#ffffff');
+	});
+});
+
+describe('validStyle', () => {
+	it('保存してあった見た目のうち、壊れたものは捨てる', () => {
+		const s = styleOfPreset(PRESETS[0]);
+		expect(validStyle(s)).toEqual(s);
+		expect(validStyle({ ...s, outline: null })).toEqual({ ...s, outline: null });
+		expect(validStyle({ ...s, color: 'red' })).toBeUndefined();
+		expect(validStyle({ ...s, font: 'comic' })).toBeUndefined();
+		expect(validStyle({ ...s, outlineWidth: 100 })).toBeUndefined();
+		expect(validStyle(null)).toBeUndefined();
+	});
+});
+
+describe('placeRows', () => {
+	const base = { outline: '#000000', outlineWidth: 6 } as const;
+	const pad = 8;
+
+	it('伸ばすときは行ごとに枠いっぱい（縦横別々）', () => {
+		const [r] = placeRows([{ w: 50, h: 100 }], { ...base, fit: 'stretch', align: 'center' }, 128);
+		expect(r!.x).toBeCloseTo(pad);
+		expect(r!.y).toBeCloseTo(pad);
+		expect(r!.sx).toBeCloseTo((128 - pad * 2) / 50);
+		expect(r!.sy).toBeCloseTo((128 - pad * 2) / 100);
+	});
+
+	it('伸ばすときの2行は、上下に半分ずつ', () => {
+		const rows = placeRows(
+			[
+				{ w: 200, h: 100 },
+				{ w: 100, h: 90 }
+			],
+			{ ...base, fit: 'stretch', align: 'center' },
+			128
+		);
+		const cellH = (128 - pad * 2) / 2;
+		expect(rows[0]!.x).toBeCloseTo(pad);
+		expect(rows[0]!.y).toBeCloseTo(pad);
+		expect(rows[0]!.sy).toBeCloseTo(cellH / 100);
+		expect(rows[1]!.x).toBeCloseTo(pad);
+		expect(rows[1]!.y).toBeCloseTo(pad + cellH);
+		expect(rows[1]!.sy).toBeCloseTo(cellH / 90);
+	});
+
+	it('保つときは同じ倍率で、左寄せ・縦の真ん中', () => {
+		const rows = placeRows(
+			[
+				{ w: 200, h: 100 },
+				{ w: 100, h: 100 }
+			],
+			{ ...base, fit: 'keep', align: 'left' },
+			128
+		);
+		const cellW = 128 - pad * 2;
+		const cellH = cellW / 2;
+		const k = Math.min(cellW / 200, cellH / 100);
+		expect(rows[0]).toMatchObject({ x: pad, sx: k, sy: k });
+		expect(rows[1]).toMatchObject({ x: pad, sx: k, sy: k });
+		const blockH = 100 * k * 2;
+		expect(rows[0]!.y).toBeCloseTo(pad + (cellW - blockH) / 2);
+		expect(rows[1]!.y).toBeCloseTo(rows[0]!.y + 100 * k);
+	});
+
+	it('右寄せ', () => {
+		const [r] = placeRows([{ w: 100, h: 200 }], { ...base, fit: 'keep', align: 'right' }, 128);
+		expect(r!.x + 100 * r!.sx).toBeCloseTo(128 - pad);
+	});
+
+	it('縁なしなら余白は2px、インクの無い行は飛ばす', () => {
+		const rows = placeRows(
+			[
+				{ w: 0, h: 0 },
+				{ w: 100, h: 100 }
+			],
+			{ outline: null, outlineWidth: 6, fit: 'stretch', align: 'center' },
+			128
+		);
+		expect(rows[0]).toBeNull();
+		expect(rows[1]).toEqual({ x: 2, y: 2, sx: 124 / 100, sy: 124 / 100 });
+	});
+});
+
+describe('ショートコード', () => {
+	const spec: EmojiSpec = { ...styleOfPreset(PRESETS[0]), ...autoLayout('えらい') };
+
+	it('見た目が同じなら同じ名前（色の大小文字・伸ばすときの揃え・縁なしの太さは無視）', async () => {
+		const a = await defaultShortcode(spec);
+		expect(a).toMatch(/^nosmado_[0-9a-f]{6}$/);
+		expect(SHORTCODE_RE.test(a)).toBe(true);
+		expect(await defaultShortcode({ ...spec, color: spec.color.toUpperCase() })).toBe(a);
+		const stretch: EmojiSpec = { ...spec, fit: 'stretch', align: 'left' };
+		expect(specKey(stretch)).toBe(specKey({ ...stretch, align: 'right' }));
+		const none: EmojiSpec = { ...spec, outline: null };
+		expect(specKey(none)).toBe(specKey({ ...none, outlineWidth: 3 }));
+	});
+
+	it('文字や見た目が変われば別の名前', async () => {
+		const a = await defaultShortcode(spec);
+		expect(await defaultShortcode({ ...spec, lines: ['えら', 'く'] })).not.toBe(a);
+		expect(await defaultShortcode({ ...spec, font: 'serif' })).not.toBe(a);
+		expect(await defaultShortcode({ ...spec, fit: 'stretch' })).not.toBe(a);
+	});
+});

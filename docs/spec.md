@@ -23,7 +23,11 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - デフォルトのリアクションは設定画面でピッカーから選ぶ（カスタム絵文字も可）。アプリ専用データ（[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)、kind:30078、`d`＝`nosmado/settings`）に保存して端末間で同期する。初期値は「+」
 - チャンネルのピン留めは、アプリ専用データ（[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)、kind:30078、`d`＝`nosmado/pinned-channels`）に保存して端末間で同期する。候補は参加中のチャンネル（kind:10005）か、nevent／note／IDの入力
 - アプリ専用データは暗号化しない（JSON のまま）
-- その場で作った絵文字の追加先は、その都度選ぶ（既存の絵文字セットkind:30030か、自分の絵文字リストkind:10030）。画像はeHagakiの`uploadFile()`でアップロードするか、URLを入力する
+- カスタム絵文字は、文字から作るか、画像（ファイルかURL）から作る。どちらもeHagakiの`uploadFile()`でアップロードする
+- 文字から作るときは、ブラウザのcanvasで描く。高さ128px（正方形は128×128、横長は幅256〜384）、背景は透明。字数で並べ方を決め、プリセット（色・縁取り・書体）を選べる。並べ方とプリセットはstreetsに合わせる。書体はGoogle Fontsの3つ（ゴシック・丸ゴシック・明朝）で、使う字の分だけ読み込む。ピッカーの検索欄に入れた文字から作れる
+- ショートコードは、文字から作るときは付けなくてよい（`nosmado_`＋見た目のハッシュ6桁）。同じ見た目のものが自分の絵文字リスト・絵文字セットにあれば、アップロードせずにそれを使う
+- 表示は大きくても32pxなので、画像ファイルは高さ128px・幅384pxまでに縮めてから送る。PNG・WebP（・透明な部分が無ければJPEG）のうち小さいものにする。動く画像（GIF・APNG・動くWebP／AVIF）は縮めない
+- その場で作った絵文字の追加先は、その都度選ぶ。初期値は「追加しない（リアクションを送るだけ）」で、ほかに自分の絵文字リスト（kind:10030）か既存の絵文字セット（kind:30030）
 - 検索リレーは設定で変えられるようにする。初期値はsearch.nos.todayとnostr.wine
 - kind:10002が見つからないときのリレーは、まとめたーと同じyabu.me・r.kojira.io・nos.lol・relay.primal.net。プロフィール・フォロー・リレーリストはdirectory.yabu.meとpurplepag.esにも探しに行く（どちらも設定で変えられる）
 - 長文記事（[NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md)、kind:30023）は、タイムライン（ホーム・リスト・グローバル・プロフィール）と引用（naddr）にカードで出し、タップで全文をMarkdownで表示する。プロフィールには「記事」タブを置く
@@ -47,7 +51,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 | 画像の管理・削除 | アップロードした画像を管理・削除する | eHagaki | eHagaki埋め込み、[BUD-12](https://github.com/hzrd149/blossom/blob/master/buds/12.md) |
 | チャンネルのピン留め | チャンネルを使いやすくピン留めする | — | [NIP-28](https://github.com/nostr-protocol/nips/blob/master/28.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10005、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
 | スワイプでタブ切替 | 左右スワイプでタブを切り替える | streets | — |
-| カスタム絵文字をその場で作る | その場で作って送り、そのまま絵文字リストにも追加する | streets | [NIP-30](https://github.com/nostr-protocol/nips/blob/master/30.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10030 / 30030 |
+| カスタム絵文字をその場で作る | 文字や画像からその場で作って送る。選べば絵文字リストにも追加する | streets | [NIP-30](https://github.com/nostr-protocol/nips/blob/master/30.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10030 / 30030 |
 | 通信量モード切替 | WiFi用（画像など全部表示）とモバイル用（通信量を抑える）をすぐ切り替える | — | — |
 | デフォルトリアクション | 決めておいた絵文字を1タップで送る。端末間で同期 | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md)、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
 | 長文記事のMarkdown表示 | 長文記事をカードで出し、全文をMarkdownで読む | — | [NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md) |
@@ -113,6 +117,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 ## まだ確認できていないこと
 
 - 実機でのログインと、投稿・リアクション・削除・デフォルトリアクションの保存・絵文字作成などの書き込み（開発環境に署名手段がないため。確かめるときは`localStorage`の`debug:dryrun`を`1`にすると、署名だけして送らない）
+- 絵文字作成の実際のアップロード（開発環境では`uploadFile()`を差し替え、署名も偽物にして、送る内容までを確かめた）。Safari・Firefoxでの文字の描画と書き出し（WebPを書き出せないブラウザではPNGになる）
 - 設定ページのはみ出し（開発環境では再現せず、iPhoneの入力欄の拡大が原因と見て対策した）
 - スマホでキーボードを出したときの投稿画面（eHagaki）のはみ出し（投稿シートを見えている範囲＝visualViewportに合わせる対策をした。開発環境ではvisualViewportを差し替えて位置だけ確かめた。実機では未確認）
 - 💬でkind:1111に返信したとき、eHagakiがkind:1111で送ること（配布コードを読んだだけで、実際には送っていない）
