@@ -73,7 +73,11 @@
 >
 	{#if picker.open}
 		{#if picker.mode === 'create' && picker.target}
-			<EmojiCreator target={picker.target} onback={() => (picker.mode = 'pick')} />
+			<EmojiCreator
+				target={picker.target}
+				initialText={query.trim()}
+				onback={() => (picker.mode = 'pick')}
+			/>
 		{:else}
 			<div class="inner">
 				<div class="row head">
@@ -118,7 +122,12 @@
 				<div class="row">
 					<input type="search" bind:value={query} placeholder="カスタム絵文字を探す" aria-label="カスタム絵文字を探す" />
 					{#if !isDefault}
-						<button type="button" onclick={() => (picker.mode = 'create')}>＋ 作る</button>
+						<button
+							type="button"
+							class="create"
+							title={query.trim() ? `「${query.trim()}」から絵文字を作る` : 'カスタム絵文字を作る'}
+							onclick={() => (picker.mode = 'create')}>{query.trim() ? '＋ この文字で作る' : '＋ 作る'}</button
+						>
 					{/if}
 				</div>
 				<ul class="grid">
@@ -202,6 +211,9 @@
 	}
 	.ghost {
 		border-color: transparent;
+	}
+	.create {
+		white-space: nowrap;
 	}
 	.emoji-btn {
 		width: 44px;
