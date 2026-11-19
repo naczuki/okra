@@ -3,10 +3,11 @@
 	import { untrack } from 'svelte';
 	import type { LayoutProps } from './$types';
 	import Composer from '#lib/components/Composer.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ReactionPicker from '#lib/components/ReactionPicker.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
-	import { stopAllFeeds } from '#lib/nostr/feeds.svelte.js';
-	import { endSession, startSession } from '#lib/nostr/session.svelte.js';
+	import { homeFeed, stopAllFeeds } from '#lib/nostr/feeds.svelte.js';
+	import { endSession, session, startSession } from '#lib/nostr/session.svelte.js';
 	import { auth, initAuth } from '#lib/stores/auth.svelte.js';
 	import { viewStack } from '#lib/stores/nav.svelte.js';
 	import ArticleView from '#lib/views/ArticleView.svelte';
@@ -28,6 +29,14 @@
 			stopAllFeeds();
 			if (pk) void startSession(pk);
 			else endSession();
+		});
+	});
+
+	// 前回の内容で先に表示したあと、フォローが変わっていたらホームを読み直す
+	$effect(() => {
+		void session.followsVersion;
+		untrack(() => {
+			if (homeFeed.started) void homeFeed.restart();
 		});
 	});
 
@@ -55,4 +64,5 @@
 
 <Composer />
 <ReactionPicker />
+<ConfirmDialog />
 <Toasts />

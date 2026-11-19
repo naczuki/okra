@@ -30,6 +30,7 @@
 </div>
 
 <FeedList
+	feed={notificationFeed}
 	{items}
 	loading={notificationFeed.loading}
 	exhausted={notificationFeed.exhausted}

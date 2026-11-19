@@ -162,7 +162,7 @@
 					<button type="button" onclick={openDefaultReactionPicker}>変更</button>
 				</div>
 				<p class="muted small">
-					リアクションのボタンを押すと、1タップでこれを送ります。横の ▾ でほかの絵文字を選べます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
+					リアクションのボタンを押すと、1タップでこれを送ります（もう一度押すと取り消し）。横の ＋ でほかの絵文字、▽ でリアクション・リポストの一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
 				</p>
 			{/if}
 		</section>
@@ -262,6 +262,12 @@
 <style>
 	.settings {
 		padding: 0 1rem 4rem;
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
+	.settings :global(*) {
+		min-width: 0;
+		max-width: 100%;
 	}
 	section {
 		padding: 1rem 0;
@@ -320,6 +326,7 @@
 	}
 	.row {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		margin-top: 0.5rem;
 	}

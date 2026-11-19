@@ -17,6 +17,7 @@
 <p class="hint">読み込みリレー（{relays.map((r) => r.replace(/^wss:\/\//, '')).join('、')}）に流れている投稿</p>
 
 <FeedList
+	feed={globalFeed}
 	items={globalFeed.items}
 	loading={globalFeed.loading}
 	exhausted={globalFeed.exhausted}

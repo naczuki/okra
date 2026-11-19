@@ -2,7 +2,7 @@
 	import Note from '../components/Note.svelte';
 	import { eventCache, requestEvent } from '../nostr/cache.svelte';
 	import { Feed } from '../nostr/feed.svelte';
-	import { replyInfo } from '../nostr/tags';
+	import { commentInfo, replyInfo } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import ViewFrame from './ViewFrame.svelte';
 
@@ -14,6 +14,8 @@
 	function parentOf(e: NostrEvent): string | undefined {
 		if (e.kind === 42) return e.tags.find((t) => t[0] === 'e' && t[3] === 'reply')?.[1];
 		if (e.kind === 1) return replyInfo(e).reply;
+		// NIP-22 コメントは小文字の e が直接の返信先
+		if (e.kind === 1111) return commentInfo(e).parentId;
 		return undefined;
 	}
 
@@ -34,7 +36,8 @@
 		for (const a of ancestors) if (!a.event) requestEvent(a.id, relays);
 	});
 
-	const replies = new Feed(() => [{ kinds: [1, 42], '#e': [id] }], {
+	// kind:1 の返信だけでなく、NIP-22 コメント（kind:1111）で返信するクライアントもある
+	const replies = new Feed(() => [{ kinds: [1, 42, 1111], '#e': [id] }], {
 		relays: () => (relays.length ? relays : undefined),
 		withDefault: true,
 		pageSize: 100

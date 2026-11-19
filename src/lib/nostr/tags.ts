@@ -70,3 +70,36 @@ export function addressOf(event: NostrEvent): string {
 export function eventTitle(event: NostrEvent): string {
 	return firstTag(event, 'title')?.[1] || dTag(event) || '(名前なし)';
 }
+
+/** NIP-22 コメント（kind:1111）の参照先。大文字＝スレッドの元（root）、小文字＝直接の返信先（parent） */
+export interface CommentInfo {
+	rootId?: string;
+	rootAddress?: string;
+	/** I タグ（URL・ハッシュタグなど外部の識別子） */
+	rootExternal?: string;
+	rootKind?: string;
+	rootPubkey?: string;
+	parentId?: string;
+	parentAddress?: string;
+	parentExternal?: string;
+	parentKind?: string;
+	parentPubkey?: string;
+}
+
+export function commentInfo(event: NostrEvent): CommentInfo {
+	const get = (name: string) => event.tags.find((t) => t[0] === name && t[1]);
+	const E = get('E');
+	const e = get('e');
+	return {
+		rootId: E?.[1],
+		rootAddress: get('A')?.[1],
+		rootExternal: get('I')?.[1],
+		rootKind: get('K')?.[1],
+		rootPubkey: get('P')?.[1] ?? E?.[3],
+		parentId: e?.[1],
+		parentAddress: get('a')?.[1],
+		parentExternal: get('i')?.[1],
+		parentKind: get('k')?.[1],
+		parentPubkey: get('p')?.[1] ?? e?.[3]
+	};
+}

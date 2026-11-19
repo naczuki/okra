@@ -135,6 +135,7 @@
 		{:else}
 			{@const current = tab === 'notes' ? feed : articles}
 			<FeedList
+				feed={current}
 				items={current.items}
 				loading={current.loading || (tab === 'articles' && !current.started)}
 				exhausted={current.exhausted}

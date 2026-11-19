@@ -13,6 +13,10 @@
 	import { openView } from '../stores/nav.svelte';
 	import { errorText, fullTime, toast } from '../stores/ui.svelte';
 	import ViewFrame from './ViewFrame.svelte';
+	import Note from '../components/Note.svelte';
+	import { Feed } from '../nostr/feed.svelte';
+	import { deleteEvents, isDeleted } from '../nostr/deletions.svelte';
+	import { confirmAction } from '../stores/confirm.svelte';
 
 	let { address, relays = [] }: { address: string; relays?: string[] } = $props();
 
@@ -23,6 +27,36 @@
 	const event = $derived(addressCache.get(address));
 	const meta = $derived(event ? articleMeta(event) : undefined);
 	const updated = $derived(!!event && !!meta && event.created_at - meta.publishedAt > 60);
+	const mine = $derived(!!event && event.pubkey === auth.pubkey);
+
+	// コメント（NIP-22 kind:1111）：スレッドの元（A タグ）がこの記事のもの。古い順に出す
+	const comments = new Feed(() => [{ kinds: [1111], '#A': [address] }], {
+		relays: () => (relays.length ? relays : undefined),
+		withDefault: true,
+		pageSize: 200
+	});
+	$effect(() => {
+		void comments.start();
+		return () => comments.stop();
+	});
+	const commentList = $derived(comments.items.filter((c) => !isDeleted(c)).toReversed());
+
+	async function remove() {
+		if (!event) return;
+		const ok = await confirmAction({
+			title: 'この記事を削除しますか？',
+			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
+			okLabel: '削除する',
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			await deleteEvents([event]);
+			toast('記事を削除しました');
+		} catch (e) {
+			toast(errorText(e), true);
+		}
+	}
 
 	async function doRepost() {
 		if (!event) return;
@@ -47,7 +81,9 @@
 
 <ViewFrame title={meta?.title ?? '記事'}>
 	<div class="article">
-		{#if event && meta}
+		{#if event && isDeleted(event)}
+			<p class="msg">この記事は削除されました</p>
+		{:else if event && meta}
 			<h1>{meta.title}</h1>
 			<div class="byline">
 				<Avatar pubkey={event.pubkey} size={32} />
@@ -77,11 +113,22 @@
 					<button type="button" onclick={() => openQuote(event)}>引用</button>
 				{/if}
 				<button type="button" onclick={copyLink}>naddr をコピー</button>
+				{#if mine}
+					<button type="button" class="danger" onclick={remove}>削除</button>
+				{/if}
 				<a href="https://njump.me/{naddrOf(event)}" target="_blank" rel="noopener noreferrer">njump で開く</a>
 			</footer>
-			<p class="note">
-				記事へのコメント（NIP-22 kind:1111）の表示と投稿にはまだ対応していません。
-			</p>
+			<section class="comments" aria-label="コメント">
+				<h2>コメント {commentList.length > 0 ? commentList.length : ''}</h2>
+				{#each commentList as c (c.id)}
+					<Note event={c} />
+				{:else}
+					<p class="note">{comments.loading ? '読み込み中…' : 'まだコメントはありません'}</p>
+				{/each}
+				<p class="note">
+					記事への新しいコメントはまだ書けません（コメントへの返信は 💬 からできます）。
+				</p>
+			</section>
 		{:else if missingAddresses.has(address) || !parsed}
 			<p class="msg">記事が見つかりませんでした</p>
 		{:else}
@@ -154,6 +201,22 @@
 		color: var(--text);
 		cursor: pointer;
 		text-decoration: none;
+	}
+	footer > button.danger {
+		color: var(--danger);
+		border-color: var(--danger);
+	}
+	.comments {
+		margin: 1.5rem -1.1rem 0;
+		border-top: 1px solid var(--border);
+	}
+	.comments h2 {
+		margin: 0;
+		padding: 0.8rem 1.1rem 0.4rem;
+		font-size: 1rem;
+	}
+	.comments .note {
+		padding: 0 1.1rem;
 	}
 	.note,
 	.msg {

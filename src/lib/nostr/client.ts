@@ -84,10 +84,40 @@ export function fetchEvents(
 	return fetchEventsWithStats(filters, opts).then((r) => r.events);
 }
 
+/**
+ * fetchEvents と同じだが、届いたものを少しずつ onBatch に渡す（全リレーの返事を待たずに表示するため）
+ */
+export function streamEvents(
+	filters: LazyFilter | LazyFilter[],
+	onBatch: (events: NostrEvent[]) => void,
+	opts: QueryOptions = {}
+): Promise<NostrEvent[]> {
+	let buffer: NostrEvent[] = [];
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const flush = () => {
+		timer = undefined;
+		if (buffer.length === 0) return;
+		const batch = buffer;
+		buffer = [];
+		onBatch(batch);
+	};
+	return fetchEventsWithStats(filters, {
+		...opts,
+		onEvent: (e) => {
+			buffer.push(e);
+			timer ??= setTimeout(flush, 120);
+		}
+	}).then((r) => {
+		clearTimeout(timer);
+		flush();
+		return r.events;
+	});
+}
+
 /** fetchEvents と同じ。加えてリレーごとの件数・最古時刻を返す（ページングの判断用） */
 export function fetchEventsWithStats(
 	filters: LazyFilter | LazyFilter[],
-	opts: QueryOptions = {}
+	opts: QueryOptions & { onEvent?: (event: NostrEvent) => void } = {}
 ): Promise<{ events: NostrEvent[]; stats: RelayStats }> {
 	return new Promise((resolve) => {
 		const req = createRxBackwardReq();
@@ -109,7 +139,10 @@ export function fetchEventsWithStats(
 				st.count++;
 				st.oldest = Math.min(st.oldest, packet.event.created_at);
 				stats.set(packet.from, st);
-				if (!events.has(packet.event.id)) events.set(packet.event.id, packet.event as NostrEvent);
+				if (!events.has(packet.event.id)) {
+					events.set(packet.event.id, packet.event as NostrEvent);
+					opts.onEvent?.(packet.event as NostrEvent);
+				}
 			},
 			complete: finish,
 			error: finish

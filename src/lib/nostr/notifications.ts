@@ -1,5 +1,5 @@
 import { decodePointer } from './nip19';
-import { reactionTarget, replyInfo, tagValues } from './tags';
+import { commentInfo, reactionTarget, replyInfo, tagValues } from './tags';
 import type { NostrEvent } from './types';
 
 export type NotificationType = 'reaction' | 'reply' | 'mention' | 'repost' | 'quote' | 'zap';
@@ -17,7 +17,7 @@ export interface NotificationInfo {
 }
 
 /** 通知タブ・ホームTLに出す通知の種類 */
-export const NOTIFICATION_KINDS = [1, 6, 7, 16, 42, 9735];
+export const NOTIFICATION_KINDS = [1, 6, 7, 16, 42, 1111, 9735];
 
 export function quotedIds(event: NostrEvent): string[] {
 	const ids = new Set(tagValues(event, 'q').filter((v) => /^[0-9a-f]{64}$/.test(v)));
@@ -76,6 +76,21 @@ export function classify(event: NostrEvent, me: string): NotificationInfo | unde
 				actor: event.pubkey,
 				targetId: event.tags.find((t) => t[0] === 'e')?.[1]
 			};
+		case 1111: {
+			// NIP-22 コメント：直接の返信先（小文字）か、スレッドの元（大文字）の作者が自分ならリプライ
+			const c = commentInfo(event);
+			if (c.parentPubkey === me || c.rootPubkey === me) {
+				return {
+					type: 'reply',
+					actor: event.pubkey,
+					targetId: c.parentPubkey === me ? c.parentId : (c.rootId ?? c.parentId)
+				};
+			}
+			if (quotedIds(event).length > 0) {
+				return { type: 'quote', actor: event.pubkey, targetId: quotedIds(event)[0] };
+			}
+			return { type: 'mention', actor: event.pubkey };
+		}
 		case 1:
 		case 42: {
 			const quotes = quotedIds(event);

@@ -45,6 +45,8 @@ export interface EHagakiComposerElement extends HTMLElement {
 
 export const composer = $state({
 	open: false,
+	/** eHagaki を読み込む（初期表示を軽くするため、使うときか少し後まで読み込まない） */
+	wanted: false,
 	ready: false,
 	error: '',
 	/** 今の文脈の説明（「〇〇へのリプライ」など） */
@@ -60,6 +62,33 @@ export function setComposerElement(el: EHagakiComposerElement | null) {
 
 export function getComposerElement() {
 	return composer.ready ? element : null;
+}
+
+/** eHagaki の準備ができるまで待つ（画像アップロードなど、投稿画面を開かずに使うとき） */
+export function ensureComposer(timeoutMs = 30_000): Promise<EHagakiComposerElement> {
+	composer.wanted = true;
+	return new Promise((resolve, reject) => {
+		const started = Date.now();
+		const check = () => {
+			const el = getComposerElement();
+			if (el) return resolve(el);
+			if (composer.error) return reject(new Error(composer.error));
+			if (Date.now() - started > timeoutMs) {
+				return reject(new Error('投稿画面（eHagaki）の準備が終わりませんでした'));
+			}
+			setTimeout(check, 200);
+		};
+		check();
+	});
+}
+
+/** 手が空いたときに先に読み込んでおく */
+export function prefetchComposer(delayMs = 6000) {
+	setTimeout(() => {
+		const go = () => (composer.wanted = true);
+		if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 5000 });
+		else go();
+	}, delayMs);
 }
 
 function preload(events: NostrEvent[]): Pick<ComposerContext, 'preloadedEvents' | 'preloadedProfiles'> {
@@ -86,6 +115,14 @@ function channelContext(channel: ChannelInfo): ChannelContext {
 async function apply(context: ComposerContext, label: string) {
 	composer.open = true;
 	composer.label = label;
+	if (!composer.ready) {
+		try {
+			await ensureComposer();
+		} catch (e) {
+			composer.error = e instanceof Error ? e.message : String(e);
+			return;
+		}
+	}
 	if (!element) return;
 	try {
 		await element.setContext(context);

@@ -1,5 +1,12 @@
-import { SvelteMap } from 'svelte/reactivity';
-import { fetchEventsWithStats, relayHint, publish, subscribe, type Subscription } from './client';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import {
+	fetchEvents,
+	fetchEventsWithStats,
+	relayHint,
+	publish,
+	subscribe,
+	type Subscription
+} from './client';
 import { addressOf, emojiTags, isAddressable, reactionTarget } from './tags';
 import type { NostrEvent, ReactionChoice } from './types';
 
@@ -18,6 +25,62 @@ export function reactionKey(event: NostrEvent): string {
 }
 
 const isAddressKey = (key: string) => key.includes(':');
+
+/** 一覧（▽）を開いて全部取り終えたキー */
+export const fullyLoaded = new SvelteSet<string>();
+
+/** キー -> そのイベントのリポスト（kind:6 / 16） */
+export const reposts = new SvelteMap<string, NostrEvent[]>();
+const repostsRequested = new Set<string>();
+
+/** ▽ を開いたときにリポストを取る */
+export async function loadReposts(event: NostrEvent) {
+	const key = reactionKey(event);
+	if (repostsRequested.has(key)) return;
+	repostsRequested.add(key);
+	const filters: { kinds: number[]; '#e'?: string[]; '#a'?: string[] }[] = [
+		{ kinds: [6, 16], '#e': [event.id] }
+	];
+	if (isAddressable(event)) filters.push({ kinds: [16], '#a': [key] });
+	const events = await fetchEvents(filters, { timeout: 8000 });
+	const byId = new Map<string, NostrEvent>();
+	for (const e of [...(reposts.get(key) ?? []), ...events]) byId.set(e.id, e);
+	reposts.set(key, [...byId.values()].sort((a, b) => b.created_at - a.created_at));
+}
+
+// ---- 自分のリアクションだけ先に調べる（1タップのボタンを「付けた」表示にするため。軽い） ----
+const mineTracked = new Set<string>();
+let mineQueue: string[] = [];
+let mineTimer: ReturnType<typeof setTimeout> | undefined;
+let minePubkey = '';
+
+export function trackMyReactions(key: string, me: string) {
+	if (minePubkey !== me) {
+		minePubkey = me;
+		mineTracked.clear();
+	}
+	if (mineTracked.has(key) || tracked.has(key)) return;
+	mineTracked.add(key);
+	mineQueue.push(key);
+	clearTimeout(mineTimer);
+	mineTimer = setTimeout(flushMine, 400);
+}
+
+async function flushMine() {
+	const batch = mineQueue;
+	mineQueue = [];
+	const me = minePubkey;
+	const ids = batch.filter((k) => !isAddressKey(k));
+	const addresses = batch.filter(isAddressKey);
+	for (let i = 0; i < Math.max(ids.length, addresses.length); i += 200) {
+		const filters = [
+			...(ids.length > i ? [{ kinds: [7], authors: [me], '#e': ids.slice(i, i + 200) }] : []),
+			...(addresses.length > i ? [{ kinds: [7], authors: [me], '#a': addresses.slice(i, i + 200) }] : [])
+		];
+		const events = await fetchEvents(filters, { timeout: 6000 });
+		for (const e of events) addReaction(e);
+	}
+}
 
 const seen = new Set<string>();
 const tracked = new Set<string>();
@@ -48,7 +111,7 @@ export function trackReactions(key: string) {
 	trackedOrder.push(key);
 	queue.push(key);
 	clearTimeout(timer);
-	timer = setTimeout(flush, 300);
+	timer = setTimeout(flush, 50);
 }
 
 /** 1回の問い合わせで受け取る件数。多くのリレーの上限より小さくして「全部返したか」を見分ける */
@@ -68,6 +131,7 @@ async function flush() {
 	for (let i = 0; i < addresses.length; i += BATCH) {
 		await fetchAllReactions({ '#a': addresses.slice(i, i + BATCH) });
 	}
+	for (const k of batch) fullyLoaded.add(k);
 }
 
 /**

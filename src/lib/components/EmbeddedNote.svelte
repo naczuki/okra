@@ -6,6 +6,7 @@
 	import Avatar from './Avatar.svelte';
 	import NoteContent from './NoteContent.svelte';
 	import ArticleCard from './ArticleCard.svelte';
+	import { isDeleted } from '../nostr/deletions.svelte';
 	import UserName from './UserName.svelte';
 
 	let {
@@ -23,7 +24,7 @@
 	const event = $derived(given ?? eventCache.get(id));
 </script>
 
-{#if event?.kind === 30023}
+{#if event?.kind === 30023 && !isDeleted(event)}
 	<ArticleCard {event} compact {relays} />
 {:else}
 <div
@@ -38,7 +39,9 @@
 		if (e.key === 'Enter') openView({ type: 'thread', id, relays });
 	}}
 >
-	{#if event}
+	{#if event && isDeleted(event)}
+		<span class="muted">削除された投稿です</span>
+	{:else if event}
 		<div class="head">
 			<Avatar pubkey={event.pubkey} size={20} />
 			<UserName pubkey={event.pubkey} />

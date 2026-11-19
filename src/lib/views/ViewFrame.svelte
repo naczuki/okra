@@ -59,6 +59,9 @@
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
+		/* 長い URL などで横にはみ出さない */
+		overflow-x: clip;
+		overflow-wrap: anywhere;
 		overscroll-behavior-y: contain;
 	}
 	.body > :global(*) {

@@ -22,7 +22,7 @@
 			teardown();
 			return;
 		}
-		if (mountedFor === pk) return;
+		if (!composer.wanted || mountedFor === pk) return;
 		teardown();
 		void mount(pk, host);
 	});
@@ -67,6 +67,7 @@
 		mountedFor = null;
 		setComposerElement(null);
 		composer.open = false;
+		composer.wanted = false;
 	}
 
 	function onKeydown(e: KeyboardEvent) {

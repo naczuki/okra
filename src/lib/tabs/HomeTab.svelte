@@ -37,6 +37,7 @@
 {/if}
 
 <FeedList
+	feed={homeFeed}
 	{items}
 	loading={homeFeed.loading}
 	exhausted={homeFeed.exhausted}

@@ -12,6 +12,8 @@
 	import Avatar from './Avatar.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
+	import { deleteEvents } from '../nostr/deletions.svelte';
+	import { confirmAction } from '../stores/confirm.svelte';
 
 	let {
 		event,
@@ -32,6 +34,23 @@
 		try {
 			await repost(event);
 			toast('リポストしました');
+		} catch (e) {
+			toast(errorText(e), true);
+		}
+	}
+
+	async function remove() {
+		menuOpen = false;
+		const ok = await confirmAction({
+			title: 'この記事を削除しますか？',
+			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
+			okLabel: '削除する',
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			await deleteEvents([event]);
+			toast('記事を削除しました');
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -99,6 +118,9 @@
 					}}>引用</button
 				>
 				<button type="button" onclick={copyLink}>naddr をコピー</button>
+				{#if event.pubkey === auth.pubkey}
+					<button type="button" class="danger" onclick={remove}>削除</button>
+				{/if}
 			</div>
 		{/if}
 	{/if}
@@ -221,5 +243,9 @@
 	.menu button {
 		border-color: var(--border);
 		color: var(--text);
+	}
+	.menu button.danger {
+		color: var(--danger);
+		border-color: var(--danger);
 	}
 </style>
