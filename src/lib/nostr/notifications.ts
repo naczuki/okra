@@ -1,0 +1,103 @@
+import { decodePointer } from './nip19';
+import { reactionTarget, replyInfo, tagValues } from './tags';
+import type { NostrEvent } from './types';
+
+export type NotificationType = 'reaction' | 'reply' | 'mention' | 'repost' | 'quote' | 'zap';
+
+export interface NotificationInfo {
+	type: NotificationType;
+	/** 通知を起こした人（ザップは送り主） */
+	actor: string;
+	/** 対象になった自分のイベント */
+	targetId?: string;
+	/** ザップ額（sats） */
+	sats?: number;
+	/** ザップのコメント */
+	comment?: string;
+}
+
+/** 通知タブ・ホームTLに出す通知の種類 */
+export const NOTIFICATION_KINDS = [1, 6, 7, 16, 42, 9735];
+
+export function quotedIds(event: NostrEvent): string[] {
+	const ids = new Set(tagValues(event, 'q').filter((v) => /^[0-9a-f]{64}$/.test(v)));
+	for (const m of event.content.matchAll(/nostr:(note1|nevent1)[02-9ac-hj-np-z]+/g)) {
+		const p = decodePointer(m[0]);
+		if (p?.type === 'event') ids.add(p.id);
+	}
+	return [...ids];
+}
+
+/** bolt11 の金額部分（例：lnbc10u → 1000 sats） */
+export function bolt11Sats(invoice: string): number | undefined {
+	const m = /^ln(?:bc|tb|bcrt|tbs)(\d+)([munp]?)1/i.exec(invoice);
+	if (!m) return undefined;
+	const n = Number(m[1]);
+	const mult: Record<string, number> = { '': 1e8, m: 1e5, u: 100, n: 0.1, p: 0.0001 };
+	const sats = n * mult[m[2].toLowerCase()];
+	return Number.isFinite(sats) ? Math.floor(sats) : undefined;
+}
+
+function parseZap(event: NostrEvent): NotificationInfo {
+	const desc = event.tags.find((t) => t[0] === 'description')?.[1];
+	let request: NostrEvent | undefined;
+	try {
+		request = desc ? (JSON.parse(desc) as NostrEvent) : undefined;
+	} catch {
+		request = undefined;
+	}
+	const amountTag = request?.tags?.find((t) => t[0] === 'amount')?.[1];
+	const bolt11 = event.tags.find((t) => t[0] === 'bolt11')?.[1];
+	const sats = amountTag ? Math.floor(Number(amountTag) / 1000) : bolt11 ? bolt11Sats(bolt11) : undefined;
+	const sender = event.tags.find((t) => t[0] === 'P')?.[1] ?? request?.pubkey ?? event.pubkey;
+	return {
+		type: 'zap',
+		actor: sender,
+		targetId: event.tags.find((t) => t[0] === 'e')?.[1],
+		sats,
+		comment: request?.content || undefined
+	};
+}
+
+/** 自分宛てのイベントを通知の種類に分ける。自分の投稿は undefined */
+export function classify(event: NostrEvent, me: string): NotificationInfo | undefined {
+	if (event.kind === 9735) {
+		const info = parseZap(event);
+		return info.actor === me ? undefined : info;
+	}
+	if (event.pubkey === me) return undefined;
+	switch (event.kind) {
+		case 7:
+			return { type: 'reaction', actor: event.pubkey, targetId: reactionTarget(event) };
+		case 6:
+		case 16:
+			return {
+				type: 'repost',
+				actor: event.pubkey,
+				targetId: event.tags.find((t) => t[0] === 'e')?.[1]
+			};
+		case 1:
+		case 42: {
+			const quotes = quotedIds(event);
+			const reply = replyInfo(event).reply;
+			if (event.kind === 1 && reply) return { type: 'reply', actor: event.pubkey, targetId: reply };
+			if (quotes.length > 0) return { type: 'quote', actor: event.pubkey, targetId: quotes[0] };
+			if (event.kind === 42) {
+				// チャンネル内の返信（root 以外の e）
+				const r = event.tags.find((t) => t[0] === 'e' && t[3] === 'reply')?.[1];
+				if (r) return { type: 'reply', actor: event.pubkey, targetId: r };
+			}
+			return { type: 'mention', actor: event.pubkey };
+		}
+	}
+	return undefined;
+}
+
+export const NOTIFICATION_LABEL: Record<NotificationType, string> = {
+	reaction: 'リアクション',
+	reply: 'リプライ',
+	mention: 'メンション',
+	repost: 'リポスト',
+	quote: '引用',
+	zap: 'ザップ'
+};

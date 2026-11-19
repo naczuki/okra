@@ -1,0 +1,210 @@
+<script lang="ts">
+	import Avatar from '../components/Avatar.svelte';
+	import EmojiText from '../components/EmojiText.svelte';
+	import FeedList from '../components/FeedList.svelte';
+	import Note from '../components/Note.svelte';
+	import { displayName, profiles, requestProfile } from '../nostr/cache.svelte';
+	import { fetchLatest } from '../nostr/client';
+	import { Feed } from '../nostr/feed.svelte';
+	import { npubOf } from '../nostr/nip19';
+	import { searchNotes } from '../nostr/search';
+	import type { NostrEvent } from '../nostr/types';
+	import { settings } from '../stores/settings.svelte';
+	import { errorText, toast } from '../stores/ui.svelte';
+	import ViewFrame from './ViewFrame.svelte';
+
+	let { pubkey }: { pubkey: string } = $props();
+
+	$effect(() => requestProfile(pubkey));
+	const profile = $derived(profiles.get(pubkey));
+	const npub = $derived(npubOf(pubkey));
+
+	// その人の書き込みリレー（NIP-65）も使って投稿を探す
+	let writeRelays: string[] = [];
+	const feed = new Feed(() => [{ kinds: [1, 6, 16], authors: [pubkey] }], {
+		relays: () => (writeRelays.length ? writeRelays : undefined),
+		withDefault: true
+	});
+
+	$effect(() => {
+		let alive = true;
+		fetchLatest({ kinds: [10002], authors: [pubkey] }, { relays: settings.indexRelays, withDefault: true, timeout: 5000 })
+			.then((ev) => {
+				if (!alive) return;
+				writeRelays = (ev?.tags ?? [])
+					.filter((t) => t[0] === 'r' && t[1]?.startsWith('wss://') && (!t[2] || t[2] === 'write'))
+					.map((t) => t[1])
+					.slice(0, 4);
+			})
+			.finally(() => {
+				if (alive) void feed.start();
+			});
+		return () => {
+			alive = false;
+			feed.stop();
+		};
+	});
+
+	// 個人ページ内検索（NIP-50、authors にこの人だけ）
+	let query = $state('');
+	let results = $state<NostrEvent[] | null>(null);
+	let searching = $state(false);
+
+	async function search(e: SubmitEvent) {
+		e.preventDefault();
+		if (!query.trim()) {
+			results = null;
+			return;
+		}
+		searching = true;
+		try {
+			results = await searchNotes(query, [pubkey]);
+		} catch (err) {
+			toast(errorText(err), true);
+		} finally {
+			searching = false;
+		}
+	}
+
+	async function copyNpub() {
+		try {
+			await navigator.clipboard.writeText(npub);
+			toast('npub をコピーしました');
+		} catch {
+			toast('コピーできませんでした', true);
+		}
+	}
+</script>
+
+<ViewFrame title={displayName(pubkey)}>
+	<div>
+		{#if profile?.banner && !settings.dataSaver}
+			<img class="banner" src={profile.banner} alt="" referrerpolicy="no-referrer" />
+		{/if}
+		<div class="profile">
+			<Avatar {pubkey} size={72} />
+			<div class="names">
+				<strong><EmojiText text={displayName(pubkey)} emojis={profile?.emojis} /></strong>
+				{#if profile?.nip05}<span class="sub">{profile.nip05}</span>{/if}
+				<button type="button" class="npub" onclick={copyNpub} title="コピー">{npub.slice(0, 16)}…</button>
+			</div>
+		</div>
+		{#if profile?.about}
+			<p class="about"><EmojiText text={profile.about} emojis={profile.emojis} /></p>
+		{/if}
+
+		<form class="search" onsubmit={search}>
+			<input
+				type="search"
+				bind:value={query}
+				placeholder="この人の投稿から検索"
+				aria-label="この人の投稿から検索"
+				enterkeyhint="search"
+			/>
+			<button type="submit" disabled={searching}>検索</button>
+			{#if results}
+				<button type="button" class="ghost" onclick={() => ((results = null), (query = ''))}>戻す</button>
+			{/if}
+		</form>
+
+		{#if results}
+			{#if results.length === 0}
+				<p class="msg">見つかりませんでした</p>
+			{/if}
+			{#each results as event (event.id)}
+				<Note {event} />
+			{/each}
+		{:else}
+			<FeedList
+				items={feed.items}
+				loading={feed.loading}
+				exhausted={feed.exhausted}
+				onmore={() => feed.loadMore()}
+			>
+				{#snippet item(event: NostrEvent)}
+					<Note {event} />
+				{/snippet}
+			</FeedList>
+		{/if}
+	</div>
+</ViewFrame>
+
+<style>
+	.banner {
+		display: block;
+		width: 100%;
+		max-height: 160px;
+		object-fit: cover;
+	}
+	.profile {
+		display: flex;
+		gap: 0.8rem;
+		align-items: center;
+		padding: 0.8rem 1rem 0.4rem;
+	}
+	.names {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		gap: 0.1rem;
+	}
+	.names strong {
+		font-size: 1.1rem;
+		overflow-wrap: anywhere;
+	}
+	.sub {
+		color: var(--muted);
+		font-size: 0.85rem;
+		overflow-wrap: anywhere;
+	}
+	.npub {
+		all: unset;
+		cursor: pointer;
+		color: var(--muted);
+		font-size: 0.8rem;
+		font-family: ui-monospace, monospace;
+	}
+	.about {
+		margin: 0;
+		padding: 0.2rem 1rem 0.6rem;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		font-size: 0.92rem;
+	}
+	.search {
+		display: flex;
+		gap: 0.5rem;
+		padding: 0.5rem 1rem;
+		border-top: 1px solid var(--border);
+		border-bottom: 1px solid var(--border);
+	}
+	.search input {
+		flex: 1;
+		min-width: 0;
+		font: inherit;
+		padding: 0.4rem 0.7rem;
+		border-radius: 10px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+	}
+	.search button {
+		font: inherit;
+		padding: 0.4rem 0.9rem;
+		border-radius: 10px;
+		border: none;
+		background: var(--accent);
+		color: var(--on-accent);
+		cursor: pointer;
+	}
+	.search .ghost {
+		background: none;
+		color: var(--text);
+		border: 1px solid var(--border-strong);
+	}
+	.msg {
+		padding: 1rem;
+		margin: 0;
+		color: var(--muted);
+	}
+</style>

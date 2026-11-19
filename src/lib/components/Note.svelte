@@ -1,0 +1,218 @@
+<script lang="ts">
+	import { repost, repostedEvent } from '../nostr/actions';
+	import type { ChannelInfo } from '../nostr/channels.svelte';
+	import { putEvent } from '../nostr/cache.svelte';
+	import { neventOf } from '../nostr/nip19';
+	import { replyInfo } from '../nostr/tags';
+	import type { NostrEvent } from '../nostr/types';
+	import { auth } from '../stores/auth.svelte';
+	import { openQuote, openReply } from '../stores/composer.svelte';
+	import { openView } from '../stores/nav.svelte';
+	import { clock, errorText, fullTime, relativeTime, toast } from '../stores/ui.svelte';
+	import Avatar from './Avatar.svelte';
+	import EmbeddedNote from './EmbeddedNote.svelte';
+	import NoteContent from './NoteContent.svelte';
+	import ReactionSummary from './ReactionSummary.svelte';
+	import UserName from './UserName.svelte';
+	import Note from './Note.svelte';
+
+	let {
+		event,
+		channel,
+		highlight = false
+	}: { event: NostrEvent; channel?: ChannelInfo; highlight?: boolean } = $props();
+
+	const isRepost = $derived(event.kind === 6 || event.kind === 16);
+	const inner = $derived(isRepost ? repostedEvent(event) : undefined);
+	const innerId = $derived(isRepost ? event.tags.find((t) => t[0] === 'e')?.[1] : undefined);
+	$effect(() => {
+		if (inner) putEvent(inner);
+	});
+
+	const reply = $derived(event.kind === 1 ? replyInfo(event).reply : undefined);
+	const replyTo = $derived(
+		[...new Set(event.tags.filter((t) => t[0] === 'p').map((t) => t[1]))].slice(0, 3)
+	);
+	let menuOpen = $state(false);
+
+	function openThread() {
+		openView({ type: 'thread', id: event.id });
+	}
+
+	async function doRepost() {
+		menuOpen = false;
+		try {
+			await repost(event);
+			toast('リポストしました');
+		} catch (e) {
+			toast(errorText(e), true);
+		}
+	}
+
+	async function copyLink() {
+		menuOpen = false;
+		try {
+			await navigator.clipboard.writeText(`nostr:${neventOf(event)}`);
+			toast('nevent をコピーしました');
+		} catch {
+			toast('コピーできませんでした', true);
+		}
+	}
+</script>
+
+{#if isRepost}
+	<article class="note repost">
+		<div class="repost-head">
+			<span aria-hidden="true">🔁</span>
+			<Avatar pubkey={event.pubkey} size={18} />
+			<UserName pubkey={event.pubkey} />
+			<span>がリポスト</span>
+			<time title={fullTime(event.created_at)}>{relativeTime(event.created_at, clock.now)}</time>
+		</div>
+		{#if inner}
+			<Note event={inner} />
+		{:else if innerId}
+			<EmbeddedNote id={innerId} relays={[event.tags.find((t) => t[0] === 'e')?.[2] ?? ''].filter(Boolean)} />
+		{/if}
+	</article>
+{:else}
+	<article class="note" class:highlight>
+		<Avatar pubkey={event.pubkey} size={40} />
+		<div class="main">
+			<header>
+				<UserName pubkey={event.pubkey} />
+				<button type="button" class="time" title={fullTime(event.created_at)} onclick={openThread}>
+					{relativeTime(event.created_at, clock.now)}
+				</button>
+			</header>
+			{#if reply}
+				<button type="button" class="reply-to" onclick={() => openView({ type: 'thread', id: reply })}>
+					↩︎ {#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} への返信
+				</button>
+			{/if}
+			<NoteContent {event} />
+			{#if auth.pubkey}
+				<footer>
+					<button type="button" aria-label="リプライ" onclick={() => openReply(event, channel)}>💬</button>
+					<button
+						type="button"
+						aria-label="リポスト・引用"
+						aria-expanded={menuOpen}
+						onclick={() => (menuOpen = !menuOpen)}>🔁</button
+					>
+					<ReactionSummary {event} />
+				</footer>
+				{#if menuOpen}
+					<div class="menu">
+						<button type="button" onclick={doRepost}>リポスト</button>
+						<button
+							type="button"
+							onclick={() => {
+								menuOpen = false;
+								openQuote(event);
+							}}>引用</button
+						>
+						<button type="button" onclick={copyLink}>nevent をコピー</button>
+					</div>
+				{/if}
+			{/if}
+		</div>
+	</article>
+{/if}
+
+<style>
+	.note {
+		display: flex;
+		gap: 0.65rem;
+		padding: 0.75rem 1rem;
+		border-bottom: 1px solid var(--border);
+		min-width: 0;
+	}
+	.note.highlight {
+		background: var(--accent-soft);
+	}
+	.repost {
+		display: block;
+		padding: 0.5rem 0 0;
+	}
+	.repost :global(.note) {
+		border-bottom: none;
+	}
+	.repost-head {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0 1rem;
+		font-size: 0.85rem;
+		color: var(--muted);
+		min-width: 0;
+	}
+	.repost-head time {
+		margin-left: auto;
+		flex: none;
+	}
+	.main {
+		flex: 1;
+		min-width: 0;
+	}
+	header {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+		min-width: 0;
+	}
+	.time {
+		all: unset;
+		margin-left: auto;
+		flex: none;
+		color: var(--muted);
+		font-size: 0.8rem;
+		cursor: pointer;
+	}
+	.reply-to {
+		all: unset;
+		display: block;
+		font-size: 0.8rem;
+		color: var(--muted);
+		cursor: pointer;
+		margin: 0.1rem 0 0.2rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.reply-to :global(.name) {
+		font-weight: 500;
+	}
+	footer {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		margin-top: 0.35rem;
+		flex-wrap: wrap;
+	}
+	footer > button,
+	.menu button {
+		font: inherit;
+		background: none;
+		border: 1px solid transparent;
+		border-radius: 999px;
+		padding: 0.15rem 0.55rem;
+		min-height: 32px;
+		cursor: pointer;
+		color: var(--muted);
+	}
+	footer > button:hover,
+	.menu button:hover {
+		background: var(--surface-2);
+	}
+	.menu {
+		display: flex;
+		gap: 0.4rem;
+		flex-wrap: wrap;
+		margin-top: 0.3rem;
+	}
+	.menu button {
+		border-color: var(--border);
+		color: var(--text);
+	}
+</style>

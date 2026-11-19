@@ -1,0 +1,86 @@
+<script lang="ts">
+	import { tokenize } from '../nostr/content';
+	import type { NostrEvent } from '../nostr/types';
+	import { openView } from '../stores/nav.svelte';
+	import EmbeddedNote from './EmbeddedNote.svelte';
+	import LinkPreview from './LinkPreview.svelte';
+	import Media from './Media.svelte';
+	import UserName from './UserName.svelte';
+
+	let { event, depth = 0 }: { event: NostrEvent; depth?: number } = $props();
+
+	const tokens = $derived(tokenize(event));
+	const links = $derived(
+		[...new Set(tokens.filter((t) => t.type === 'link').map((t) => t.url))].slice(0, 2)
+	);
+
+	function shortUrl(url: string) {
+		try {
+			const u = new URL(url);
+			const s = u.host + u.pathname + u.search;
+			return s.length > 48 ? s.slice(0, 47) + '…' : s;
+		} catch {
+			return url;
+		}
+	}
+</script>
+
+<div class="content">
+	{#each tokens as t, i (i)}{#if t.type === 'text'}{t.text}{:else if t.type === 'emoji'}<img
+				class="custom-emoji"
+				src={t.url}
+				alt=":{t.shortcode}:"
+				title=":{t.shortcode}:"
+				loading="lazy"
+				referrerpolicy="no-referrer"
+			/>{:else if t.type === 'link'}<a
+				href={t.url}
+				target="_blank"
+				rel="noopener noreferrer"
+				onclick={(e) => e.stopPropagation()}>{shortUrl(t.url)}</a
+			>{:else if t.type === 'image' || t.type === 'video'}<Media
+				url={t.url}
+				type={t.type}
+			/>{:else if t.type === 'hashtag'}<button
+				type="button"
+				class="hashtag"
+				onclick={(e) => {
+					e.stopPropagation();
+					openView({ type: 'search', query: `#${t.tag}` });
+				}}>#{t.tag}</button
+			>{:else if t.type === 'nostr'}{#if t.pointer.type === 'profile'}<UserName
+					pubkey={t.pointer.pubkey}
+					at
+				/>{:else if t.pointer.type === 'event' && depth < 2}<EmbeddedNote
+					id={t.pointer.id}
+					relays={t.pointer.relays}
+					depth={depth + 1}
+				/>{:else}<a
+					href="https://njump.me/{t.raw.replace(/^nostr:/, '')}"
+					target="_blank"
+					rel="noopener noreferrer">{t.raw.slice(0, 24)}…</a
+				>{/if}{/if}{/each}
+</div>
+{#each links as url (url)}
+	<LinkPreview {url} />
+{/each}
+
+<style>
+	.content {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		line-height: 1.6;
+	}
+	.content a {
+		color: var(--link);
+	}
+	.hashtag {
+		all: unset;
+		color: var(--link);
+		cursor: pointer;
+	}
+	.content :global(.name) {
+		color: var(--link);
+		font-weight: 500;
+	}
+</style>

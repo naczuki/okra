@@ -1,0 +1,122 @@
+<script lang="ts">
+	import { classify, NOTIFICATION_LABEL } from '../nostr/notifications';
+	import { emojiTags } from '../nostr/tags';
+	import type { NostrEvent } from '../nostr/types';
+	import { clock, fullTime, relativeTime } from '../stores/ui.svelte';
+	import Avatar from './Avatar.svelte';
+	import EmbeddedNote from './EmbeddedNote.svelte';
+	import Note from './Note.svelte';
+	import ReactionContent from './ReactionContent.svelte';
+	import ReactionSummary from './ReactionSummary.svelte';
+	import UserName from './UserName.svelte';
+
+	let { event, me, inline = false }: { event: NostrEvent; me: string; inline?: boolean } = $props();
+
+	const info = $derived(classify(event, me));
+	const reactionEmoji = $derived.by(() => {
+		if (event.kind !== 7) return undefined;
+		const m = /^:([a-zA-Z0-9_-]+):$/.exec(event.content);
+		return m ? emojiTags(event).find((t) => t.shortcode === m[1])?.url : undefined;
+	});
+	const icon: Record<string, string> = {
+		reaction: '☺︎',
+		repost: '🔁',
+		zap: '⚡',
+		reply: '💬',
+		mention: '@',
+		quote: '❝'
+	};
+</script>
+
+{#if info}
+	{#if info.type === 'reply' || info.type === 'mention' || info.type === 'quote'}
+		<div class="wrap" class:inline>
+			<div class="badge">{icon[info.type]} {NOTIFICATION_LABEL[info.type]}</div>
+			<Note {event} highlight={inline} />
+		</div>
+	{:else}
+		<div class="row" class:inline>
+			<span class="icon" aria-hidden="true">{icon[info.type]}</span>
+			<div class="main">
+				<div class="line">
+					<Avatar pubkey={info.actor} size={22} />
+					<UserName pubkey={info.actor} />
+					<span class="what">
+						{#if info.type === 'reaction'}
+							が <ReactionContent content={event.content} emojiUrl={reactionEmoji} /> でリアクション
+						{:else if info.type === 'repost'}
+							がリポスト
+						{:else if info.type === 'zap'}
+							が {info.sats !== undefined ? `${info.sats.toLocaleString()} sats` : ''} ザップ
+						{/if}
+					</span>
+					<time title={fullTime(event.created_at)}>{relativeTime(event.created_at, clock.now)}</time>
+				</div>
+				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
+				{#if info.targetId}
+					<EmbeddedNote id={info.targetId} />
+				{/if}
+				{#if info.type === 'reaction'}
+					<!-- リアクション（kind:7）そのものへのリアクション -->
+					<div class="react-to-reaction"><ReactionSummary {event} /></div>
+				{/if}
+			</div>
+		</div>
+	{/if}
+{/if}
+
+<style>
+	.row {
+		display: flex;
+		gap: 0.6rem;
+		padding: 0.6rem 1rem;
+		border-bottom: 1px solid var(--border);
+		font-size: 0.92rem;
+	}
+	.row.inline,
+	.wrap.inline {
+		background: var(--accent-soft);
+	}
+	.icon {
+		width: 1.6rem;
+		text-align: center;
+		flex: none;
+		color: var(--accent);
+		font-size: 1.1rem;
+	}
+	.main {
+		flex: 1;
+		min-width: 0;
+	}
+	.line {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-width: 0;
+		flex-wrap: wrap;
+	}
+	.what {
+		color: var(--muted);
+	}
+	time {
+		margin-left: auto;
+		color: var(--muted);
+		font-size: 0.8rem;
+	}
+	.comment {
+		margin: 0.25rem 0 0;
+		white-space: pre-wrap;
+	}
+	.badge {
+		padding: 0.4rem 1rem 0;
+		font-size: 0.8rem;
+		color: var(--accent);
+		font-weight: 600;
+	}
+	.wrap :global(.note) {
+		padding-top: 0.35rem;
+	}
+	.react-to-reaction {
+		margin-top: 0.15rem;
+	}
+</style>

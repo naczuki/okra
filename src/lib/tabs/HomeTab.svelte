@@ -1,0 +1,62 @@
+<script lang="ts">
+	import FeedList from '../components/FeedList.svelte';
+	import Note from '../components/Note.svelte';
+	import NotificationItem from '../components/NotificationItem.svelte';
+	import { homeFeed, notificationFeed } from '../nostr/feeds.svelte';
+	import { session } from '../nostr/session.svelte';
+	import type { NostrEvent } from '../nostr/types';
+	import { settings } from '../stores/settings.svelte';
+
+	let { active }: { active: boolean } = $props();
+
+	$effect(() => {
+		if (active && session.ready) {
+			void homeFeed.start();
+			if (settings.mixNotificationsInHome) void notificationFeed.start();
+		}
+	});
+
+	// フォローTLに自分宛ての通知を混ぜる（nostter のようにTLの中で通知を見る）
+	const notifIds = $derived(
+		settings.mixNotificationsInHome ? new Set(notificationFeed.items.map((e) => e.id)) : new Set<string>()
+	);
+	const homeIds = $derived(new Set(homeFeed.items.map((e) => e.id)));
+	const items = $derived.by(() => {
+		if (!settings.mixNotificationsInHome) return homeFeed.items;
+		const oldest = homeFeed.exhausted ? 0 : (homeFeed.items.at(-1)?.created_at ?? Infinity);
+		const extra = notificationFeed.items.filter(
+			(e) => !homeIds.has(e.id) && e.created_at >= oldest
+		);
+		if (extra.length === 0) return homeFeed.items;
+		return [...homeFeed.items, ...extra].sort((a, b) => b.created_at - a.created_at);
+	});
+</script>
+
+{#if session.follows.length === 0 && session.ready}
+	<p class="hint">フォローが見つかりませんでした（kind:3）。自分の投稿だけを表示します。</p>
+{/if}
+
+<FeedList
+	{items}
+	loading={homeFeed.loading}
+	exhausted={homeFeed.exhausted}
+	onmore={() => homeFeed.loadMore()}
+>
+	{#snippet item(event: NostrEvent)}
+		{#if notifIds.has(event.id) && !homeIds.has(event.id)}
+			<NotificationItem {event} me={session.pubkey ?? ''} inline />
+		{:else}
+			<Note {event} highlight={notifIds.has(event.id)} />
+		{/if}
+	{/snippet}
+</FeedList>
+
+<style>
+	.hint {
+		margin: 0;
+		padding: 0.75rem 1rem;
+		color: var(--muted);
+		font-size: 0.85rem;
+		border-bottom: 1px solid var(--border);
+	}
+</style>
