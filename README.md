@@ -14,22 +14,32 @@ npm run build    # build/ に静的出力
 npm run preview  # ビルド結果の確認
 ```
 
-### Cloudflare Pages に置くとき
+### Cloudflare Workers に置く
 
-- ビルドコマンド：`npm run build`
-- 出力ディレクトリ：`build`
-- `functions/api/ogp.js` は Pages Functions としてそのまま使われる（リンクプレビュー用）。`npm run dev` / `npm run preview` には無いので、手元ではリンクプレビューは出ない。
-- ビルド環境の Node.js を 22.17 以上にする（環境変数 `NODE_VERSION` など）。
+まとめたーと同じく Cloudflare Workers ＋ Static Assets（`@sveltejs/adapter-cloudflare`）。設定は `wrangler.jsonc`。
+Worker の入口と assets の置き場所はビルド時に adapter が `.svelte-kit/cloudflare/` に書き出し、`wrangler` はそれを読む。
+
+Workers Builds（Git 連携）の設定（**Settings** > **Build**）：
+
+| 項目 | 値 |
+| --- | --- |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy`（既定のまま） |
+| Preview command | `npx wrangler preview`（既定のまま。`wrangler.jsonc` の `previews` が必須なので空で入れてある） |
+
+- ダッシュボードの Worker 名と `wrangler.jsonc` の `name`（`nosmado`）は一致させる。
+- 手元で Worker として確かめるときは `npm run cf:dev`（ビルドして `wrangler dev`）。
 
 ## 構成
 
 | 項目 | 使っているもの |
 | --- | --- |
-| フレームワーク | SvelteKit 3（adapter-static、SSRなしのSPA）＋ Svelte 5 |
+| フレームワーク | SvelteKit 3（SSRなしのSPA、トップは事前生成）＋ Svelte 5 |
 | Nostr 通信 | rx-nostr ＋ @rx-nostr/crypto（署名検証） |
 | ログイン・署名 | @konemono/nostr-login（拡張機能 NIP-07 と NIP-46）。`window.nostr` を用意する |
 | 投稿 | eHagaki Full Web Component（`auto-login`）。`https://lokuyow.github.io/ehagaki/web-component/` から読み込む |
 | PWA | `static/manifest.webmanifest` と `src/service-worker/`（アプリ本体だけキャッシュ） |
+| ホスティング | Cloudflare Workers ＋ Static Assets（`@sveltejs/adapter-cloudflare`、`wrangler.jsonc`） |
 
 ```
 src/
@@ -38,8 +48,8 @@ src/
   lib/components/   ノート・本文・リアクション・ピッカー・投稿シートなど
   lib/tabs/         ホーム／通知／チャンネル／グローバル／リスト
   lib/views/        プロフィール／スレッド／検索／設定（タブの上に重ねて開く）
+  routes/api/ogp/   リンクプレビュー用の OGP 取得（Worker 上で動くサーバールート）
   service-worker/   Service Worker
-functions/api/ogp.js  リンクプレビュー用の OGP 取得（Cloudflare Pages Functions）
 ```
 
 ## 機能と実装メモ

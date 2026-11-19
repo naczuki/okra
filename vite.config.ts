@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-static';
+import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
@@ -10,8 +10,8 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			// Cloudflare Pages に置く静的出力（build/）
-			adapter: adapter({ pages: 'build', assets: 'build', strict: true })
+			// Cloudflare Workers ＋ Static Assets（設定は wrangler.jsonc）
+			adapter: adapter()
 		})
 	]
 });
