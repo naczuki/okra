@@ -10,6 +10,7 @@
 	import { settings } from '../stores/settings.svelte';
 	import { clock, errorText, fullTime, relativeTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
+	import Icon from './Icon.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
 	import { deleteEvents } from '../nostr/deletions.svelte';
@@ -102,8 +103,9 @@
 			<button
 				type="button"
 				aria-label="リポスト・引用"
+				title="リポスト・引用"
 				aria-expanded={menuOpen}
-				onclick={() => (menuOpen = !menuOpen)}>🔁</button
+				onclick={() => (menuOpen = !menuOpen)}><Icon name="repost" /></button
 			>
 			<ReactionSummary {event} />
 		</footer>
@@ -225,6 +227,8 @@
 	}
 	footer > button,
 	.menu button {
+		display: inline-flex;
+		align-items: center;
 		font: inherit;
 		background: none;
 		border: 1px solid transparent;

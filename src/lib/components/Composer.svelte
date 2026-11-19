@@ -61,6 +61,46 @@
 		}
 	}
 
+	// スマホのキーボード対策。Android の Chrome（既定）も iPhone の Safari も、キーボードが出ると
+	// 見えている範囲（visualViewport）だけが縮み、fixed の基準（レイアウトビューポート）は縮まない。
+	// 下に固定したシートがそのままだと、キーボードに隠れるか、上側（「閉じる」と eHagaki の上部）が画面外に出る。
+	// そこで、開いている間はシートの下端を見えている範囲の下端に、高さを見えている高さ以下に合わせる。
+	// eHagaki（Web Component）は自分の枠の中でしかキーボードに合わせないので、枠をこちらで合わせる必要がある
+	let keyboardInset = $state(0);
+	let visibleHeight = $state<number | null>(null);
+
+	$effect(() => {
+		if (!composer.open) return;
+		const vv = window.visualViewport;
+		if (!vv) return;
+		let frame = 0;
+		const measure = () => {
+			frame = 0;
+			// ピンチで拡大しているときは合わせない（シートが縮んで見づらくなるため）
+			if (vv.scale > 1.01) {
+				keyboardInset = 0;
+				visibleHeight = null;
+				return;
+			}
+			const layoutHeight = document.documentElement.clientHeight;
+			keyboardInset = Math.max(0, Math.round(layoutHeight - (vv.offsetTop + vv.height)));
+			visibleHeight = Math.floor(vv.height);
+		};
+		const update = () => {
+			if (!frame) frame = requestAnimationFrame(measure);
+		};
+		measure();
+		vv.addEventListener('resize', update);
+		vv.addEventListener('scroll', update);
+		return () => {
+			if (frame) cancelAnimationFrame(frame);
+			vv.removeEventListener('resize', update);
+			vv.removeEventListener('scroll', update);
+			keyboardInset = 0;
+			visibleHeight = null;
+		};
+	});
+
 	function teardown() {
 		element?.remove();
 		element = null;
@@ -84,6 +124,9 @@
 <div
 	class="sheet"
 	class:open={composer.open}
+	class:keyboard={keyboardInset > 0}
+	style:--keyboard-inset="{keyboardInset}px"
+	style:--visible-height={visibleHeight === null ? null : `${visibleHeight}px`}
 	role="dialog"
 	aria-modal="true"
 	aria-label="投稿"
@@ -113,10 +156,11 @@
 		position: fixed;
 		left: 0;
 		right: 0;
-		bottom: 0;
+		bottom: var(--keyboard-inset, 0px);
 		margin: 0 auto;
 		max-width: 640px;
-		height: min(620px, 88dvh);
+		/* キーボードが出ている間は、見えている高さに収める */
+		height: min(620px, 88dvh, var(--visible-height, 100dvh));
 		display: flex;
 		flex-direction: column;
 		background: var(--surface);
@@ -129,6 +173,10 @@
 			transform 0.22s ease,
 			visibility 0s linear 0.22s;
 		padding-bottom: env(safe-area-inset-bottom);
+	}
+	.sheet.keyboard {
+		/* 下端はキーボードの上なので、ホームバーの分の余白はいらない */
+		padding-bottom: 0;
 	}
 	.sheet.open {
 		transform: none;

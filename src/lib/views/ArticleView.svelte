@@ -1,6 +1,7 @@
 <script lang="ts">
 	// 長文記事（NIP-23 kind:30023）の全文。本文は Markdown で表示する
 	import Avatar from '../components/Avatar.svelte';
+	import Icon from '../components/Icon.svelte';
 	import MarkdownBody from '../components/MarkdownBody.svelte';
 	import Media from '../components/Media.svelte';
 	import ReactionSummary from '../components/ReactionSummary.svelte';
@@ -109,7 +110,7 @@
 			<footer>
 				{#if auth.pubkey}
 					<ReactionSummary {event} />
-					<button type="button" onclick={doRepost}>🔁 リポスト</button>
+					<button type="button" class="with-icon" onclick={doRepost}><Icon name="repost" size="1.15em" /> リポスト</button>
 					<button type="button" onclick={() => openQuote(event)}>引用</button>
 				{/if}
 				<button type="button" onclick={copyLink}>naddr をコピー</button>
@@ -126,7 +127,8 @@
 					<p class="note">{comments.loading ? '読み込み中…' : 'まだコメントはありません'}</p>
 				{/each}
 				<p class="note">
-					記事への新しいコメントはまだ書けません（コメントへの返信は 💬 からできます）。
+					記事への新しいコメントはまだ書けません（コメントへの返信は、各コメントのリプライ
+					<Icon name="reply" size="1.1em" /> からできます）。
 				</p>
 			</section>
 		{:else if missingAddresses.has(address) || !parsed}
@@ -189,6 +191,11 @@
 		margin-top: 1.5rem;
 		padding-top: 0.8rem;
 		border-top: 1px solid var(--border);
+	}
+	footer > button.with-icon {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
 	}
 	footer > button,
 	footer > a {
