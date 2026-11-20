@@ -7,6 +7,7 @@
 	import ReactionPicker from '#lib/components/ReactionPicker.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
 	import ZapDialog from '#lib/components/ZapDialog.svelte';
+	import { watchRelayConnections } from '#lib/nostr/client.js';
 	import { homeFeed, stopAllFeeds } from '#lib/nostr/feeds.svelte.js';
 	import { endSession, session, startSession } from '#lib/nostr/session.svelte.js';
 	import { auth, initAuth } from '#lib/stores/auth.svelte.js';
@@ -24,6 +25,9 @@
 	$effect(() => {
 		void initAuth();
 	});
+
+	// つながらなくなったリレーを、画面に戻ったとき・通信が戻ったとき・定期的につなぎ直す
+	$effect(() => watchRelayConnections());
 
 	// ログイン状態に合わせて読み込みを始める／止める
 	$effect(() => {

@@ -43,7 +43,8 @@
 	const replies = new Feed(() => [{ kinds: [1, 42, 1111], '#e': [id] }], {
 		relays: () => (relays.length ? relays : undefined),
 		withDefault: true,
-		pageSize: 100
+		pageSize: 100,
+		noPaging: true
 	});
 	$effect(() => {
 		void replies.start();
