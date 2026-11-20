@@ -1,9 +1,19 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { channels, loadChannel } from '../nostr/channels.svelte';
-	import { readRelays, writeRelays } from '../nostr/client';
+	import { restartStartedFeeds } from '../nostr/feeds.svelte';
 	import { decodePointer, npubOf } from '../nostr/nip19';
-	import { session, updatePinnedChannels, type PinnedChannel } from '../nostr/session.svelte';
+	import { normalizeRelayUrl, relayKey } from '../nostr/relays';
+	import {
+		session,
+		updatePinnedChannels,
+		updateRelayList,
+		type PinnedChannel
+	} from '../nostr/session.svelte';
+	import type { RelayConfig } from '../nostr/types';
 	import { auth, login, logout } from '../stores/auth.svelte';
+	import { confirmAction } from '../stores/confirm.svelte';
+	import { allTabs, setTabVisible } from '../stores/tabs.svelte';
 	import {
 		DEFAULT_FALLBACK_RELAYS,
 		DEFAULT_INDEX_RELAYS,
@@ -141,8 +151,82 @@
 		return text.length > 60 ? `${text.slice(0, 60)}…` : text || '（本文なし）';
 	}
 
-	const reading = $derived(session.ready ? readRelays() : []);
-	const writing = $derived(session.ready ? writeRelays() : []);
+	// ---- タブの表示・非表示（この端末だけ） ----
+	const tabList = $derived(allTabs());
+	const hiddenTabs = $derived(new Set(settings.hiddenTabs));
+	const shownCount = $derived(tabList.filter((t) => !hiddenTabs.has(t.key)).length);
+
+	// ---- リレーリスト（NIP-65 kind:10002）の編集 ----
+	const cloneRelays = (rs: RelayConfig[]) => rs.map((r) => ({ url: r.url, read: r.read, write: r.write }));
+	let relayDraft = $state<RelayConfig[]>(cloneRelays(session.relays));
+	let relaysEdited = $state(false);
+	let relayInput = $state('');
+	let savingRelays = $state(false);
+
+	// 保存済みのリストが変わった（裏で最新になった）ときは、編集していなければ合わせる
+	$effect(() => {
+		const base = cloneRelays(session.relays);
+		if (!untrack(() => relaysEdited)) relayDraft = base;
+	});
+
+	const draftRead = $derived(relayDraft.filter((r) => r.read).length);
+	const draftWrite = $derived(relayDraft.filter((r) => r.write).length);
+
+	function addRelay(e: SubmitEvent) {
+		e.preventDefault();
+		const url = normalizeRelayUrl(relayInput);
+		if (!url) {
+			toast('wss:// で始まるリレーの URL を入れてください', true);
+			return;
+		}
+		if (relayDraft.some((r) => relayKey(r.url) === relayKey(url))) {
+			toast('そのリレーはもう入っています', true);
+			return;
+		}
+		relayDraft.push({ url, read: true, write: true });
+		relaysEdited = true;
+		relayInput = '';
+	}
+
+	function removeRelay(i: number) {
+		relayDraft.splice(i, 1);
+		relaysEdited = true;
+	}
+
+	function revertRelays() {
+		relayDraft = cloneRelays(session.relays);
+		relaysEdited = false;
+	}
+
+	async function saveRelayList() {
+		const next = relayDraft.filter((r) => r.read || r.write);
+		const ok = await confirmAction({
+			title: 'リレーリストを保存しますか？',
+			message: `リレーリスト（kind:10002）を送ります（読み込み ${next.filter((r) => r.read).length} 件・書き込み ${next.filter((r) => r.write).length} 件）。${
+				session.relaysFromList ? '' : 'いまは kind:10002 が見つかっていないので、新しく作ります。'
+			}ほかのクライアントでも、このリレーリストが使われます。`,
+			okLabel: '保存する'
+		});
+		if (!ok) return;
+		savingRelays = true;
+		const before = JSON.stringify(session.relays);
+		try {
+			await updateRelayList(next);
+			relayDraft = cloneRelays(session.relays);
+			relaysEdited = false;
+			restartStartedFeeds();
+			toast('リレーリストを保存しました');
+		} catch (err) {
+			// ほかの端末で変わっていて読み込み直したときは、編集中の内容をそれに合わせる
+			if (JSON.stringify(session.relays) !== before) {
+				relayDraft = cloneRelays(session.relays);
+				relaysEdited = false;
+			}
+			toast(errorText(err), true);
+		} finally {
+			savingRelays = false;
+		}
+	}
 </script>
 
 <ViewFrame title="設定">
@@ -153,7 +237,14 @@
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
 					モバイル用（通信量を抑える）
-					<small>画像・動画はタップしたときだけ読み込み、アイコンとリンクプレビューは止めます。カスタム絵文字は表示します。ヘッダーのボタンでも切り替えられます。</small>
+					<small>画像・動画はタップしたときだけ読み込み、アイコンとリンクプレビューは止めます。カスタム絵文字は下の設定に従います。ヘッダーのボタンでも切り替えられます。</small>
+				</span>
+			</label>
+			<label class="check sub">
+				<input type="checkbox" bind:checked={settings.customEmojiInDataSaver} />
+				<span>
+					モバイル用でもカスタム絵文字を表示する
+					<small>オフにすると、モバイル用のときはカスタム絵文字を画像で出さず、ショートコード（:name:）を文字で表示します。リアクションのピッカーもショートコードで並べます。</small>
 				</span>
 			</label>
 			<label class="check">
@@ -163,6 +254,27 @@
 					<small>リアクション・リプライ・メンション・リポスト・引用・ザップをホームの中にも出します。</small>
 				</span>
 			</label>
+		</section>
+
+		<section>
+			<h3>タブ</h3>
+			<p class="muted small">表示するタブを選びます（この端末だけの設定）。少なくとも1つは表示します。</p>
+			<ul class="list tabs">
+				{#each tabList as t (t.key)}
+					{@const shown = !hiddenTabs.has(t.key)}
+					<li>
+						<label class="check">
+							<input
+								type="checkbox"
+								checked={shown}
+								disabled={shown && shownCount <= 1}
+								onchange={(e) => setTabVisible(t.key, e.currentTarget.checked)}
+							/>
+							<span>{t.label}</span>
+						</label>
+					</li>
+				{/each}
+			</ul>
 		</section>
 
 		<section>
@@ -285,12 +397,47 @@
 
 		<section>
 			<h3>リレー</h3>
-			{#if session.ready}
+			{#if auth.pubkey && session.ready}
+				<h4>リレーリスト（NIP-65 kind:10002）</h4>
 				<p class="muted small">
-					使用中（{session.relaysFromList ? 'kind:10002 から' : 'kind:10002 が見つからないため代わりのリレー'}）<br />
-					読み込み：{reading.join('、')}<br />
-					書き込み：{writing.join('、')}
+					{session.relaysFromList
+						? '保存済みのリレーリストを使っています。'
+						: 'リレーリスト（kind:10002）が見つからないため、代わりのリレーを使っています。保存すると新しく作ります。'}
 				</p>
+				<ul class="list relay-list">
+					{#each relayDraft as r, i (r.url)}
+						<li>
+							<span class="url">{r.url}</span>
+							<span class="modes">
+								<label><input type="checkbox" bind:checked={r.read} onchange={() => (relaysEdited = true)} /> 読み込み</label>
+								<label><input type="checkbox" bind:checked={r.write} onchange={() => (relaysEdited = true)} /> 書き込み</label>
+								<button type="button" disabled={savingRelays} onclick={() => removeRelay(i)}>削除</button>
+							</span>
+						</li>
+					{:else}
+						<li class="muted">リレーがありません</li>
+					{/each}
+				</ul>
+				<form class="row" onsubmit={addRelay}>
+					<input type="text" bind:value={relayInput} placeholder="wss://…" aria-label="追加するリレーの URL" inputmode="url" autocapitalize="off" />
+					<button type="submit" disabled={savingRelays || !relayInput.trim()}>追加</button>
+				</form>
+				<div class="row">
+					<button
+						type="button"
+						class="primary"
+						disabled={savingRelays || !relaysEdited || draftRead === 0 || draftWrite === 0}
+						onclick={saveRelayList}>{savingRelays ? '保存中…' : 'リレーリストを保存'}</button
+					>
+					<button type="button" class="ghost" disabled={savingRelays || !relaysEdited} onclick={revertRelays}>元に戻す</button>
+				</div>
+				<p class="muted small">
+					読み込み {draftRead} 件・書き込み {draftWrite} 件。
+					{#if draftRead === 0 || draftWrite === 0}読み込みと書き込みのリレーを1つ以上ずつ入れてください。{/if}
+					{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}
+					保存するときは最新版を取り直してから r タグだけを置き換え、今と新しい書き込みリレー、プロフィール・フォロー・リレーリストを探すリレーに送ります。
+				</p>
+				<h4>そのほかのリレー（この端末だけ）</h4>
 			{/if}
 			<form class="relays" onsubmit={saveRelays}>
 				<label>
@@ -309,7 +456,7 @@
 					<button type="submit">保存</button>
 					<button type="button" class="ghost" onclick={resetRelays}>初期値に戻す</button>
 				</div>
-				<p class="muted small">読み込み・書き込みリレーの変更は次回ログイン時から反映されます。</p>
+				<p class="muted small">「kind:10002 が見つからないときに使うリレー」の変更は次回ログイン時から反映されます。</p>
 			</form>
 		</section>
 
@@ -442,6 +589,50 @@
 	}
 	.ghost {
 		border-color: transparent;
+	}
+	.primary {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--on-accent);
+		font-weight: 600;
+	}
+	.check.sub {
+		margin-left: 1.7rem;
+	}
+	.tabs .check {
+		margin: 0;
+		align-items: center;
+	}
+	.tabs .check input {
+		margin-top: 0;
+	}
+	.relay-list li {
+		display: grid;
+		gap: 0.2rem;
+		padding: 0.4rem 0;
+		border-bottom: 1px solid var(--border);
+	}
+	.relay-list .url {
+		font-family: ui-monospace, monospace;
+		font-size: 0.85rem;
+		overflow-wrap: anywhere;
+	}
+	.relay-list .modes {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+		font-size: 0.85rem;
+	}
+	.relay-list .modes label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	.relay-list .modes button {
+		margin-left: auto;
+		min-height: 32px;
+		padding: 0.2rem 0.7rem;
 	}
 	.default-reaction {
 		align-items: center;

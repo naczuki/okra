@@ -1,8 +1,8 @@
 <script lang="ts">
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
-	import { readRelays } from '../nostr/client';
 	import { globalFeed } from '../nostr/feeds.svelte';
+	import { normalizeRelayUrl, relayKey } from '../nostr/relays';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
@@ -14,10 +14,10 @@
 		if (active && session.ready) void globalFeed.start();
 	});
 
-	const relayKey = (url: string) => url.trim().toLowerCase().replace(/\/+$/, '');
 	const short = (url: string) => url.replace(/^wss:\/\//, '').replace(/\/+$/, '');
 
-	const reading = $derived(session.ready ? readRelays() : []);
+	// 読み込みリレー（設定でリレーリストを変えたらすぐ反映する）
+	const reading = $derived(session.relays.filter((r) => r.read).map((r) => r.url));
 	// 候補：読み込みリレー＋自分で足したリレー（選んでいるものも必ず入れる）
 	const candidates = $derived.by(() => {
 		const out: string[] = [];
@@ -61,15 +61,11 @@
 
 	function add(e: SubmitEvent) {
 		e.preventDefault();
-		let url = input.trim();
-		if (!url) return;
-		if (!/^[a-z]+:\/\//i.test(url)) url = `wss://${url}`;
-		try {
-			const u = new URL(url);
-			// https のページからは ws:// につなげないので wss:// だけ
-			if (u.protocol !== 'wss:') throw new Error();
-			url = u.href.replace(/\/+$/, '');
-		} catch {
+		const text = input.trim();
+		if (!text) return;
+		// https のページからは ws:// につなげないので wss:// だけ。wss:// を省いたときは補う
+		const url = normalizeRelayUrl(/^[a-z]+:\/\//i.test(text) ? text : `wss://${text}`);
+		if (!url || !url.startsWith('wss://')) {
 			toast('リレーの URL（wss://…）を入れてください', true);
 			return;
 		}

@@ -1,6 +1,6 @@
 # 自分専用Nostrクライアント 仕様メモ
 
-Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の実装と、ミュートなどの追加に合わせて）
+Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善、ミュートなどの追加に合わせて）
 
 ## 目的
 
@@ -14,14 +14,21 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - 端末通知は使わない。通知はnostterのようにタイムラインの中に出す（ホームTLに自分宛ての通知を混ぜる。設定でオフにできる）。別に通知タブも置く
 - 投稿画面はeHagakiのFull Web Componentを埋め込み、auto-loginを使う。eHagakiは投稿画面を初めて開いたとき（またはタイムラインが出てしばらくしてから）読み込む
 - ログインはnostr-loginで行う（拡張機能・NIP-46・nsecの直接入力）。nsecのボタンはまとめたーと同じく目立たない色にする。Androidの署名アプリ連携（NIP-55）は後回し
-- 左右スワイプで切り替えるタブ：ホーム（フォローTL）、通知、ピン留めチャンネル（1チャンネル1タブ）、グローバル、リスト（タブの中でフォローセットkind:30000を選ぶ）
+- 左右スワイプで切り替えるタブ：ホーム（フォローTL）、通知、ピン留めチャンネル（1チャンネル1タブ）、チャンネル一覧、グローバル、リスト（タブの中でフォローセットkind:30000を選ぶ）
+- タブはアニメーションなしでパッと切り替える（スワイプでも見出しを押しても）。タブごとのスクロール位置は覚えておいて戻す
+- 開いていたタブを端末に覚えておき、再読み込み（引っ張って更新を含む）や次に開いたときも同じタブから始める
+- 各タブ（ピン留めチャンネルも1つずつ）の表示・非表示を設定画面で切り替えられる。設定は端末ごと。少なくとも1つは表示する
+- ブラウザ標準の「引っ張って更新」を使えるようにする（タブの中身はページ自体をスクロールさせる。重ねた画面・投稿画面を開いている間はページを動かさない）
+- ホームTLには、フォローしている人のチャンネルへの書き込み（NIP-28 kind:42）も出す。どのチャンネルかを添え、タップでそのチャンネルを開く
+- チャンネル一覧のタブ：ピン留めと参加中のチャンネル（kind:10005）を並べ、タップでそのチャンネルを開く。検索（NIP-50）で探して、一覧（kind:10005）に追加・ピン留めできる
 - 通知に出すもの：リアクション、リプライ・メンション、リポスト・引用、ザップ、NIP-22コメント（kind:1111）
-- 通信量を抑えるモードで止めるもの：画像・動画（タップしたときだけ読み込む）、アイコン、リンクプレビュー、記事のサムネイル。カスタム絵文字は止めない
+- 通信量を抑えるモードで止めるもの：画像・動画（タップしたときだけ読み込む）、アイコン、リンクプレビュー、記事のサムネイル。カスタム絵文字は設定で止められる（初期値は止めない。止めたときはショートコードを文字で出す）
 - 通信量モードの切り替えは、ヘッダーに常設したボタンで1タップ。設定は端末ごと
 - リアクション数：各ポストでは最初は出さない。▽でリアクション（絵文字ごとの数と誰が付けたか）とリポスト（誰か）の一覧を開く。一覧は開いたときだけ取得する
 - リアクションのボタンは「デフォルトの絵文字（1タップで送信、付けてあれば取り消し）」「＋（ピッカー）」「▽（一覧）」の3つ。「+」のリアクションは⭐で表示（まとめたーと同じ、るみるみ準拠）
 - デフォルトのリアクションは設定画面でピッカーから選ぶ（カスタム絵文字も可）。アプリ専用データ（[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)、kind:30078、`d`＝`nosmado/settings`）に保存して端末間で同期する。初期値は「+」
-- チャンネルのピン留めは、アプリ専用データ（[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)、kind:30078、`d`＝`nosmado/pinned-channels`）に保存して端末間で同期する。候補は参加中のチャンネル（kind:10005）か、nevent／note／IDの入力
+- チャンネルのピン留めは、アプリ専用データ（[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)、kind:30078、`d`＝`nosmado/pinned-channels`）に保存して端末間で同期する。チャンネル一覧のタブ・チャンネルの画面、または設定画面（参加中のチャンネル（kind:10005）か、nevent／note／IDの入力）からピン留めする
+- リレーリスト（[NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md)、kind:10002）は設定画面で編集できる（読み込み・書き込みの切り替え・追加・削除）。確認してから送る
 - アプリ専用データは暗号化しない（JSON のまま）
 - カスタム絵文字は、文字から作るか、画像（ファイルかURL）から作る。どちらもeHagakiの`uploadFile()`でアップロードする
 - 文字から作るときは、ブラウザのcanvasで描く。高さ128px（正方形は128×128、横長は幅256〜384）、背景は透明。字数で並べ方を決め、プリセット（色・縁取り・書体）を選べる。並べ方とプリセットはstreetsに合わせる。書体はGoogle Fontsの3つ（ゴシック・丸ゴシック・明朝）で、使う字の分だけ読み込む。ピッカーの検索欄に入れた文字から作れる
@@ -44,7 +51,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 
 ## 機能一覧
 
-最初に挙げた11個に、あとから4つ、さらに6つ足して21個。
+最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ足して25個。
 
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
@@ -57,13 +64,17 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 | 画像・動画の圧縮投稿 | 圧縮してから投稿する | eHagaki | eHagaki埋め込み |
 | 画像の管理・削除 | アップロードした画像を管理・削除する | eHagaki | eHagaki埋め込み、[BUD-12](https://github.com/hzrd149/blossom/blob/master/buds/12.md) |
 | チャンネルのピン留め | チャンネルを使いやすくピン留めする | — | [NIP-28](https://github.com/nostr-protocol/nips/blob/master/28.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10005、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
-| スワイプでタブ切替 | 左右スワイプでタブを切り替える | streets | — |
+| スワイプでタブ切替 | 左右スワイプでタブを切り替える（アニメーションなし） | streets | — |
 | カスタム絵文字をその場で作る | 文字や画像からその場で作って送る。選べば絵文字リストにも追加する | streets | [NIP-30](https://github.com/nostr-protocol/nips/blob/master/30.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10030 / 30030 |
-| 通信量モード切替 | WiFi用（画像など全部表示）とモバイル用（通信量を抑える）をすぐ切り替える | — | — |
+| 通信量モード切替 | WiFi用（画像など全部表示）とモバイル用（通信量を抑える）をすぐ切り替える。モバイル用でカスタム絵文字を出すかは設定で選ぶ | — | — |
 | デフォルトリアクション | 決めておいた絵文字を1タップで送る。端末間で同期 | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md)、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
 | 長文記事のMarkdown表示 | 長文記事をカードで出し、全文をMarkdownで読む | — | [NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md) |
 | NIP-22コメントの表示 | kind:1111をタイムライン・通知・スレッド・記事のコメント欄に出す | — | [NIP-22](https://github.com/nostr-protocol/nips/blob/master/22.md) |
 | 削除 | 自分の投稿・リポスト・記事・リアクションを削除する | — | [NIP-09](https://github.com/nostr-protocol/nips/blob/master/09.md) |
+| チャンネル一覧 | ピン留め以外のチャンネルも見る。検索して一覧に追加する | — | [NIP-28](https://github.com/nostr-protocol/nips/blob/master/28.md)、[NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10005 |
+| ホームにチャンネルの書き込み | フォローしている人のチャンネルへの書き込みをホームTLに出す | — | [NIP-28](https://github.com/nostr-protocol/nips/blob/master/28.md) kind:42 |
+| タブの表示・非表示 | 使わないタブを隠す | — | — |
+| リレーリストの編集 | 読み込み・書き込みリレーを編集して保存する | — | [NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md) kind:10002 |
 | ミュート・ミュート解除 | ユーザーとスレッドをミュートする・解除する。端末・クライアント間で共有 | — | [NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10000、[NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md) |
 | アイコンからプロフィール | タイムラインのアイコンをタップしてもユーザーページを開く | — | — |
 | display_nameとnameの表示 | 両方出す（同じなら1つだけ） | — | [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md)・[NIP-24](https://github.com/nostr-protocol/nips/blob/master/24.md)（kind:0） |
@@ -84,6 +95,11 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - リアクションが多い投稿は、リレーの1回の上限で途中までしか返ってこない。上限まで返したリレーの最古時刻（watermark）まで遡って取り切る（まとめたーで分かった問題）。
 - 検索リレーで見つけた投稿は、リレーヒントに検索リレーを使わない（ID指定の取得に応じないことがあるため。まとめたーと同じ）。
 - 引用が既定リレー＋ヒントで見つからなければ、作者の書き込みリレー（[NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md)）も探す。
+- 公開チャットリスト（kind:10005）とリレーリスト（kind:10002）も丸ごと置き換わる形式。最新版を取ってから書き換え、content とほかのタグはそのまま残す。リレーリストは、読み込んだあとにほかの端末で変わっていたら上書きせずに読み込み直す。
+- NIP-65 は、kind:10002 をなるべく多くのリレー（リレーリストを探しに来るインデックスリレーなど）に配ること、各区分を2〜4個に抑えるよう利用者を導くことを勧めている（SHOULD）。保存先は今と新しい書き込みリレー＋インデックスリレーにし、4個を超えたら画面で知らせる。
+- NIP-28 では、チャンネルの更新（kind:41）は作成者（kind:40 の作者）以外のものを無視する（SHOULD）。kind:42 はどのチャンネルかを root マーカーの e タグで示す。
+- 検索リレー（search.nos.today・nostr.wine）が NIP-50 で kind:40／41 を返すことは、2026-11-20 にこの作業環境から「雑談」などで検索して確かめた。
+- Chrome の「引っ張って更新」は「ページの一番上で下にスワイプすると更新」で、止めるときはページ全体（多くは html か body）に overscroll-behavior を指定する（Chrome for Developers の記事）。内側のスクロール領域から起きるかは書かれていないので、タブの中身はページ自体をスクロールさせる形にした。
 - ミュートリスト（kind:10000）も丸ごと置き換わる形式。最新版を取って、非公開の項目を復号してから変える。復号できないまま保存すると非公開の項目が消えるので、そのときは保存しない。NIP-51では、非公開の項目はNIP-44で暗号化する（以前はNIP-04で、暗号文に「iv」があるかで見分ける）。追加は末尾に（SHOULD）。
 - NIP-46の署名アプリには、接続するときにミュートの保存（sign_event:10000）と暗号化・復号（nip44_encrypt・nip44_decrypt・nip04_decrypt）の権限も求める。
 
@@ -135,6 +151,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - 設定ページのはみ出し（開発環境では再現せず、iPhoneの入力欄の拡大が原因と見て対策した）
 - スマホでキーボードを出したときの投稿画面（eHagaki）のはみ出し（投稿シートを見えている範囲＝visualViewportに合わせる対策をした。開発環境ではvisualViewportを差し替えて位置だけ確かめた。実機では未確認）
 - 💬でkind:1111に返信したとき、eHagakiがkind:1111で送ること（配布コードを読んだだけで、実際には送っていない）
+- チャンネル一覧（kind:10005）の追加・削除とリレーリスト（kind:10002）の保存の書き込み（署名手段がないため）
+- 実機でのブラウザ標準の「引っ張って更新」とスワイプでのタブ切り替え（開発環境の Chromium で、ページ自体がスクロールしていること・縦の overscroll-behavior が auto であること・タッチのスワイプで切り替わることまで確かめた）。ホーム画面に追加したアプリ（PWA）で「引っ張って更新」が使えるかは確認できていない
 - ミュートの保存（非公開の項目の暗号化・復号を含む）と、リアクションのリポストの送信（リレーと署名を差し替えたテストと、表示の確認まで）
 
 ## 出典
@@ -174,3 +192,5 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [Build branches（Workers › CI/CD › Builds）](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/) — Cloudflare Workers docs（Cloudflare）。2026-11-20に確認
 - [Troubleshooting builds（Workers › CI/CD › Builds）](https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/) — Cloudflare Workers docs（Cloudflare）。2026-11-20に確認
 - [Previews（Workers）](https://developers.cloudflare.com/workers/previews/) — Cloudflare Workers docs（Cloudflare）。2026-11-20に確認
+- [Take control of your scroll - customizing pull-to-refresh and overflow effects](https://developer.chrome.com/blog/overscroll-behavior) — Chrome for Developers（Google）のブログ。2026-11-20に確認
+- [overscroll-behavior](https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior) — MDN Web Docs（Mozilla）。2026-11-20に確認

@@ -1,28 +1,33 @@
 <script lang="ts">
 	import Header from '#lib/components/Header.svelte';
-	import SwipeTabs, { type TabDef } from '#lib/components/SwipeTabs.svelte';
+	import SwipeTabs from '#lib/components/SwipeTabs.svelte';
 	import { channels } from '#lib/nostr/channels.svelte.js';
 	import { session } from '#lib/nostr/session.svelte.js';
 	import { auth, login } from '#lib/stores/auth.svelte.js';
 	import { composer, openNewPost, prefetchComposer } from '#lib/stores/composer.svelte.js';
+	import { loadActiveTab, saveActiveTab, visibleTabs, type TabDef } from '#lib/stores/tabs.svelte.js';
 	import ChannelTab from '#lib/tabs/ChannelTab.svelte';
+	import ChannelsTab from '#lib/tabs/ChannelsTab.svelte';
 	import GlobalTab from '#lib/tabs/GlobalTab.svelte';
 	import HomeTab from '#lib/tabs/HomeTab.svelte';
 	import ListTab from '#lib/tabs/ListTab.svelte';
 	import NotificationsTab from '#lib/tabs/NotificationsTab.svelte';
 
-	// ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ グローバル → リスト
-	const tabs = $derived<TabDef[]>([
-		{ key: 'home', label: 'ホーム' },
-		{ key: 'notifications', label: '通知' },
-		...session.pinnedChannels.map((p) => ({
-			key: `channel:${p.id}`,
-			label: `#${channels.get(p.id)?.name ?? 'チャンネル'}`
-		})),
-		{ key: 'global', label: 'グローバル' },
-		{ key: 'list', label: 'リスト' }
-	]);
-	let index = $state(0);
+	// ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ チャンネル一覧 → グローバル → リスト
+	// （設定で隠したタブは出さない）
+	const tabs = $derived<TabDef[]>(visibleTabs());
+
+	// 開いていたタブを覚えておき、再読み込み（引っ張って更新を含む）や次に開いたときも同じタブから始める
+	let active = $state(loadActiveTab());
+	$effect(() => saveActiveTab(active));
+
+	// 覚えていたタブが無くなっていたら（設定で隠した・ピン留めを外した）先頭のタブにする。
+	// 起動直後はピン留めなどを読み込んでいる途中なので、読み終わるまで待つ
+	$effect(() => {
+		if (session.ready && !session.loading && tabs.length > 0 && !tabs.some((t) => t.key === active)) {
+			active = tabs[0].key;
+		}
+	});
 
 	// タイムラインが出てしばらくしてから eHagaki を読み込んでおく
 	let prefetched = false;
@@ -32,7 +37,7 @@
 			prefetchComposer();
 		}
 	});
-	const current = $derived(tabs[index]);
+	const current = $derived(tabs.find((t) => t.key === active) ?? tabs[0]);
 
 	function newPost() {
 		const key = current?.key ?? '';
@@ -46,25 +51,31 @@
 </script>
 
 <div class="app">
-	<Header />
 	{#if !auth.pubkey}
+		<Header />
 		<main class="welcome">
 			<h2>のすまど。</h2>
 			<p>自分専用のNostrクライアントです。拡張機能（NIP-07）・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインしてください。</p>
 			<button type="button" onclick={login} disabled={!auth.initialized}>ログイン</button>
 		</main>
 	{:else if !session.ready}
+		<Header />
 		<main class="welcome">
 			<p>読み込み中…（リレーリスト・フォロー・絵文字・ピン留めを取得しています）</p>
 		</main>
 	{:else}
-		<SwipeTabs {tabs} bind:index>
+		<SwipeTabs {tabs} bind:active>
+			{#snippet header()}
+				<Header />
+			{/snippet}
 			{#snippet panel(tab: TabDef, visited: boolean)}
 				{#if visited}
 					{#if tab.key === 'home'}
 						<HomeTab active={visited} />
 					{:else if tab.key === 'notifications'}
 						<NotificationsTab active={visited} />
+					{:else if tab.key === 'channels'}
+						<ChannelsTab active={visited} />
 					{:else if tab.key === 'global'}
 						<GlobalTab active={visited} />
 					{:else if tab.key === 'list'}
@@ -88,14 +99,14 @@
 </div>
 
 <style>
+	/* ページ自体をスクロールさせる（ブラウザ標準の「引っ張って更新」が効くように） */
 	.app {
-		display: flex;
-		flex-direction: column;
-		height: 100dvh;
+		min-height: 100dvh;
 		max-width: 680px;
 		margin: 0 auto;
 		background: var(--surface);
 		border-inline: 1px solid var(--border);
+		overflow-x: clip;
 	}
 	.welcome {
 		padding: 2rem 1.25rem;

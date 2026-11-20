@@ -1,0 +1,55 @@
+<script lang="ts">
+	import ChannelActions from '../components/ChannelActions.svelte';
+	import ChannelTimeline from '../components/ChannelTimeline.svelte';
+	import { channels } from '../nostr/channels.svelte';
+	import { auth } from '../stores/auth.svelte';
+	import { composer, openNewPost } from '../stores/composer.svelte';
+	import ViewFrame from './ViewFrame.svelte';
+
+	// チャンネル一覧・タイムラインのチャンネル名から開くチャンネルの画面
+	let { id, relays = [] }: { id: string; relays?: string[] } = $props();
+
+	const info = $derived(channels.get(id));
+</script>
+
+<ViewFrame title={info ? `#${info.name}` : 'チャンネル'}>
+	<div>
+		<ChannelTimeline {id} {relays} active>
+			{#snippet actions()}
+				<ChannelActions {id} {relays} />
+			{/snippet}
+		</ChannelTimeline>
+	</div>
+</ViewFrame>
+
+{#if auth.pubkey && info}
+	<button
+		type="button"
+		class="fab"
+		class:hidden={composer.open}
+		aria-label="#{info.name} に投稿"
+		onclick={() => openNewPost(info)}>✎</button
+	>
+{/if}
+
+<style>
+	.fab {
+		position: fixed;
+		right: max(1.25rem, calc(50vw - 340px + 1.25rem));
+		bottom: calc(1.25rem + env(safe-area-inset-bottom));
+		width: 56px;
+		height: 56px;
+		border-radius: 50%;
+		border: none;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-size: 1.5rem;
+		box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+		cursor: pointer;
+		/* 重ねて開いた画面（z-index: 20）の上、投稿画面（40）の下 */
+		z-index: 21;
+	}
+	.fab.hidden {
+		visibility: hidden;
+	}
+</style>

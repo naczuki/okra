@@ -32,7 +32,10 @@
 	let top = $state<HTMLElement>();
 
 	function backToLatest() {
-		top?.closest('.panel, .body')?.scrollTo({ top: 0 });
+		// 重ねて開いた画面（ViewFrame）の中ならその中を、タブならページ自体を先頭へ
+		const frame = top?.closest('.body');
+		if (frame) frame.scrollTo({ top: 0 });
+		else window.scrollTo({ top: 0 });
 		void feed?.restart();
 	}
 
@@ -82,7 +85,8 @@
 <style>
 	.latest {
 		position: sticky;
-		top: 0.5rem;
+		/* タブではヘッダーとタブの見出しが上に固定されているので、その下に出す */
+		top: calc(var(--tabs-offset, 0px) + 0.5rem);
 		z-index: 5;
 		display: block;
 		margin: 0.5rem auto;
