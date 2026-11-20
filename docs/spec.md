@@ -1,6 +1,6 @@
 # 自分専用Nostrクライアント 仕様メモ
 
-Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善、ミュートなどの追加に合わせて）
+Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善、ミュートなどの追加、検索の絞り込み・設定の折りたたみ・カラーコードの色見本の追加に合わせて）
 
 ## 目的
 
@@ -48,10 +48,13 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - アイコンのタップでもプロフィールを開く。名前はdisplay_nameとnameの両方を出す（同じなら1つ）
 - グローバルタブでは見るリレーを選べる（端末ごと）。タイムラインには一番上に戻るボタンを出す
 - 長文記事の表示はまとめたーを踏襲する（本文中のnevent・naddrを段落の途中でもカードにする、見出しなどの見た目）。ただしNIP-23に従い、本文中のHTMLは文字として出す
+- 検索は種類（kind）と期間で絞り込める。種類は投稿（kind:1）・チャンネルの書き込み（kind:42）・コメント（kind:1111）・長文記事（kind:30023）から選び（初期値は投稿だけ）、ほかのkindも数字で入れられる。期間は日付で始まりと終わりを指定し（片方だけでも可）、端末の時刻での始まりの日の0時から終わりの日の終わりまでにする
+- 設定画面は項目ごとに折りたたむ。開いている項目は端末に覚えておく（初期値はすべて閉じる）
+- ハッシュタグがカラーコード（`#`＋16進6桁）なら、すぐ後ろにその色の丸を出す（nostterと同じ）
 
 ## 機能一覧
 
-最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ足して25個。
+最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ足して28個。
 
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
@@ -80,6 +83,9 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 | display_nameとnameの表示 | 両方出す（同じなら1つだけ） | — | [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md)・[NIP-24](https://github.com/nostr-protocol/nips/blob/master/24.md)（kind:0） |
 | グローバルのリレー選択 | グローバルタブで見るリレーを選ぶ | — | — |
 | 一番上に戻るボタン | タイムラインを下までスクロールしたときに、一番上に戻るボタンを出す | — | — |
+| 検索の絞り込み | 検索結果を種類（kind）と期間（日付）で絞り込む | — | [NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)、[NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md)（kinds・since・until） |
+| 設定の折りたたみ | 設定画面を項目ごとに折りたたむ | — | — |
+| カラーコードの色見本 | `#RRGGBB` のハッシュタグの後ろに、その色の丸を出す | nostter | — |
 
 作るときの注意：
 
@@ -102,6 +108,9 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - Chrome の「引っ張って更新」は「ページの一番上で下にスワイプすると更新」で、止めるときはページ全体（多くは html か body）に overscroll-behavior を指定する（Chrome for Developers の記事）。内側のスクロール領域から起きるかは書かれていないので、タブの中身はページ自体をスクロールさせる形にした。
 - ミュートリスト（kind:10000）も丸ごと置き換わる形式。最新版を取って、非公開の項目を復号してから変える。復号できないまま保存すると非公開の項目が消えるので、そのときは保存しない。NIP-51では、非公開の項目はNIP-44で暗号化する（以前はNIP-04で、暗号文に「iv」があるかで見分ける）。追加は末尾に（SHOULD）。
 - NIP-46の署名アプリには、接続するときにミュートの保存（sign_event:10000）と暗号化・復号（nip44_encrypt・nip44_decrypt・nip04_decrypt）の権限も求める。
+- NIP-01では、フィルタの since／until は `since <= created_at <= until` を満たすものが一致する。NIP-50には、検索のフィルタにも kinds などを入れて結果を絞れること、結果は検索の質の高い順に返すべき（SHOULD）ことが書かれている。
+- 検索リレーの kind・期間の扱いは、2026-11-20にこの作業環境から「nostr」で検索して確かめた。search.nos.today・nostr.wineとも since／until で絞った結果を返した。kind:1と42を1つのフィルタにまとめると、どちらも kind:1 だけで上限（limit）に達したので、kindごとにフィルタを分けて送る。search.nos.todayは kind:1111 の検索に EOSE を返さず（25秒待っても）、同じREQにほかのフィルタがあるとREQ全体のEOSEも来なかった（ほかのkindの結果は届く）。nostr.wineは kind:1111 も返した。そのため検索結果は届いた分から表示する。
+- nostterの色見本は、ハッシュタグ（`t` タグにあるもの）の文字が `#`＋16進6桁のときに、その色の丸（1rem）をハッシュタグの後ろに出す（2026-11-20時点のmainブランチで確認）。nostterはAGPL-3.0なのでコードは写さず、判定（16進6桁）と見た目だけ合わせた。のすまど。は本文から拾ったハッシュタグ全部が対象。
 
 ## 技術構成
 
@@ -154,6 +163,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - チャンネル一覧（kind:10005）の追加・削除とリレーリスト（kind:10002）の保存の書き込み（署名手段がないため）
 - 実機でのブラウザ標準の「引っ張って更新」とスワイプでのタブ切り替え（開発環境の Chromium で、ページ自体がスクロールしていること・縦の overscroll-behavior が auto であること・タッチのスワイプで切り替わることまで確かめた）。ホーム画面に追加したアプリ（PWA）で「引っ張って更新」が使えるかは確認できていない
 - ミュートの保存（非公開の項目の暗号化・復号を含む）と、リアクションのリポストの送信（リレーと署名を差し替えたテストと、表示の確認まで）
+- 実機（iPhoneのSafariなど）での検索の絞り込み（日付の入力欄）と設定の折りたたみ（開発環境のChromiumで、表示・期間で絞った結果・開いた項目を覚えることまで確かめた）
 
 ## 出典
 
@@ -186,6 +196,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - eHagakiのリプライ先の種類と送るkind — <https://lokuyow.github.io/ehagaki/web-component/>の配布物（Web Componentのassets）を2026-11-19に取得して確認。掲載ページ（ドキュメント）では確認できていない
 - [@konemono/nostr-login](https://www.npmjs.com/package/@konemono/nostr-login) — npm。READMEはnpmレジストリから取得して確認（リポジトリ：[TsukemonoGit/nostr-login](https://github.com/TsukemonoGit/nostr-login)）
 - [まとめたー（matometr）](https://github.com/naczuki/matometr) — naczuki/matometr（GitHub）。nostr-loginのパッチ・日本語化、既定リレー、リアクションの取り切り方、設定の同期などを参考にした
+- [nostter web/src/lib/components/content/Hashtag.svelte（カラーコードの色見本）](https://github.com/SnowCait/nostter/blob/main/web/src/lib/components/content/Hashtag.svelte) — SnowCait/nostter（GitHub）。2026-11-20時点のmainブランチで確認。ハッシュタグの判定は同じリポジトリの web/src/lib/Content.ts
 - [るみるみ src/lib/func/constants.ts（検索リレー一覧と開発者コメント）](https://github.com/TsukemonoGit/lumilumi/blob/main/src/lib/func/constants.ts) — TsukemonoGit/lumilumi（GitHub）。2026-11-19時点のmainブランチで確認
 - [Cloudflare（SvelteKit Docs › Adapters）](https://svelte.dev/docs/kit/adapter-cloudflare) — Svelte（svelte.dev）。2026-11-20に確認
 - [Configuration（Workers › CI/CD › Builds）](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) — Cloudflare Workers docs（Cloudflare）。2026-11-20に確認

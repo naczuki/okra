@@ -30,6 +30,15 @@
 	import { openView } from '../stores/nav.svelte';
 	import { unmuteThread, unmuteUser } from '../stores/mute';
 
+	// ---- 項目の折りたたみ（開いている項目をこの端末に覚えておく） ----
+	const openSections = $derived(new Set(settings.openSettingsSections));
+	function setSectionOpen(key: string, open: boolean) {
+		if (openSections.has(key) === open) return;
+		settings.openSettingsSections = open
+			? [...settings.openSettingsSections, key]
+			: settings.openSettingsSections.filter((k) => k !== key);
+	}
+
 	// ---- リレー設定 ----
 	function relaysToText(list: string[]) {
 		return list.join('\n');
@@ -231,8 +240,12 @@
 
 <ViewFrame title="設定">
 	<div class="settings">
-		<section>
-			<h3>表示</h3>
+		<details
+			class="disclosure section"
+			open={openSections.has('display')}
+			ontoggle={(e) => setSectionOpen('display', e.currentTarget.open)}
+		>
+			<summary>表示</summary>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
@@ -254,10 +267,14 @@
 					<small>リアクション・リプライ・メンション・リポスト・引用・ザップをホームの中にも出します。</small>
 				</span>
 			</label>
-		</section>
+		</details>
 
-		<section>
-			<h3>タブ</h3>
+		<details
+			class="disclosure section"
+			open={openSections.has('tabs')}
+			ontoggle={(e) => setSectionOpen('tabs', e.currentTarget.open)}
+		>
+			<summary>タブ</summary>
 			<p class="muted small">表示するタブを選びます（この端末だけの設定）。少なくとも1つは表示します。</p>
 			<ul class="list tabs">
 				{#each tabList as t (t.key)}
@@ -275,10 +292,14 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
+		</details>
 
-		<section>
-			<h3>リアクション</h3>
+		<details
+			class="disclosure section"
+			open={openSections.has('reaction')}
+			ontoggle={(e) => setSectionOpen('reaction', e.currentTarget.open)}
+		>
+			<summary>リアクション</summary>
 			{#if !auth.pubkey}
 				<p class="muted">ログインすると使えます。</p>
 			{:else}
@@ -296,10 +317,14 @@
 					リアクションのボタンを押すと、1タップでこれを送ります（もう一度押すと取り消し）。横の ＋ でほかの絵文字、▽ でリアクション・リポストの一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
 				</p>
 			{/if}
-		</section>
+		</details>
 
-		<section>
-			<h3>ミュート</h3>
+		<details
+			class="disclosure section"
+			open={openSections.has('mute')}
+			ontoggle={(e) => setSectionOpen('mute', e.currentTarget.open)}
+		>
+			<summary>ミュート</summary>
 			{#if !auth.pubkey}
 				<p class="muted">ログインすると使えます。</p>
 			{:else}
@@ -344,10 +369,14 @@
 					</p>
 				{/if}
 			{/if}
-		</section>
+		</details>
 
-		<section>
-			<h3>ピン留めチャンネル</h3>
+		<details
+			class="disclosure section"
+			open={openSections.has('channels')}
+			ontoggle={(e) => setSectionOpen('channels', e.currentTarget.open)}
+		>
+			<summary>ピン留めチャンネル</summary>
 			{#if !auth.pubkey}
 				<p class="muted">ログインすると使えます。</p>
 			{:else}
@@ -393,10 +422,14 @@
 				</form>
 				<p class="muted small">NIP-28 の仕様には「NIP-29を推奨」という注記があります（このアプリは NIP-28 のチャンネルを扱います）。</p>
 			{/if}
-		</section>
+		</details>
 
-		<section>
-			<h3>リレー</h3>
+		<details
+			class="disclosure section"
+			open={openSections.has('relays')}
+			ontoggle={(e) => setSectionOpen('relays', e.currentTarget.open)}
+		>
+			<summary>リレー</summary>
 			{#if auth.pubkey && session.ready}
 				<h4>リレーリスト（NIP-65 kind:10002）</h4>
 				<p class="muted small">
@@ -458,10 +491,14 @@
 				</div>
 				<p class="muted small">「kind:10002 が見つからないときに使うリレー」の変更は次回ログイン時から反映されます。</p>
 			</form>
-		</section>
+		</details>
 
-		<section>
-			<h3>アカウント</h3>
+		<details
+			class="disclosure section"
+			open={openSections.has('account')}
+			ontoggle={(e) => setSectionOpen('account', e.currentTarget.open)}
+		>
+			<summary>アカウント</summary>
 			{#if auth.pubkey}
 				<p class="npub">{npubOf(auth.pubkey)}</p>
 				<p class="muted small">ログイン方法：{auth.method || '不明'}（nostr-login）</p>
@@ -469,7 +506,7 @@
 			{:else}
 				<button type="button" onclick={login}>ログイン</button>
 			{/if}
-		</section>
+		</details>
 	</div>
 </ViewFrame>
 
@@ -483,13 +520,19 @@
 		min-width: 0;
 		max-width: 100%;
 	}
-	section {
-		padding: 1rem 0;
+	.section {
 		border-bottom: 1px solid var(--border);
 	}
-	h3 {
-		margin: 0 0 0.6rem;
-		font-size: 1rem;
+	.section[open] {
+		padding-bottom: 1rem;
+	}
+	.section > summary {
+		padding: 0.9rem 0;
+		min-height: 44px;
+		font-weight: 700;
+	}
+	.section[open] > summary {
+		padding-bottom: 0.5rem;
 	}
 	h4 {
 		margin: 0.8rem 0 0.4rem;

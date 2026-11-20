@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tokenize } from '../nostr/content';
+	import { hashtagColor, tokenize } from '../nostr/content';
 	import type { NostrEvent } from '../nostr/types';
 	import { openView } from '../stores/nav.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
@@ -51,7 +51,11 @@
 					e.stopPropagation();
 					openView({ type: 'search', query: `#${t.tag}` });
 				}}>#{t.tag}</button
-			>{:else if t.type === 'nostr'}{#if t.pointer.type === 'profile'}<UserName
+			>{#if hashtagColor(t.tag)}<span
+					class="color-swatch"
+					style:background-color={hashtagColor(t.tag)}
+					aria-hidden="true"
+				></span>{/if}{:else if t.type === 'nostr'}{#if t.pointer.type === 'profile'}<UserName
 					pubkey={t.pointer.pubkey}
 					at
 				/>{:else if t.pointer.type === 'event' && depth < 2}<EmbeddedNote
@@ -84,6 +88,16 @@
 		all: unset;
 		color: var(--link);
 		cursor: pointer;
+	}
+	/* カラーコードのハッシュタグ（#RRGGBB）の後ろに出す色見本（nostter と同じ） */
+	.color-swatch {
+		display: inline-block;
+		width: 1em;
+		height: 1em;
+		margin-left: 0.2em;
+		border: 1px solid var(--border-strong);
+		border-radius: 50%;
+		vertical-align: -0.15em;
 	}
 	.content :global(.name) {
 		color: var(--link);

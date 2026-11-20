@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { emojify, resolveTagRefs, tokenize, type Token } from './content';
+import { emojify, hashtagColor, resolveTagRefs, tokenize, type Token } from './content';
 import type { NostrEvent } from './types';
 
 const ID = 'a'.repeat(64);
@@ -95,5 +95,19 @@ describe('emojify', () => {
 			{ type: 'emoji', shortcode: 'x', url: 'https://x.test/x.png' },
 			{ type: 'text', text: ' b' }
 		]);
+	});
+});
+
+describe('hashtagColor', () => {
+	it('#RRGGBB のハッシュタグは色を返す（大文字・小文字どちらも）', () => {
+		const t = tokenize(ev('きょうの色 #ff8800 と #00FFaa'));
+		const tags = t.flatMap((x) => (x.type === 'hashtag' ? [x.tag] : []));
+		expect(tags).toEqual(['ff8800', '00FFaa']);
+		expect(tags.map(hashtagColor)).toEqual(['#ff8800', '#00FFaa']);
+	});
+	it('6桁の16進以外は色とみなさない', () => {
+		for (const tag of ['fff', 'ff880080', 'gg0000', 'ff8800の色', 'nostr', '']) {
+			expect(hashtagColor(tag)).toBeUndefined();
+		}
 	});
 });

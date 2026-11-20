@@ -1,0 +1,130 @@
+// 検索（NIP-50）の kind・期間の指定を、リレーを差し替えて確かめる
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NostrEvent } from './types';
+
+const relay = vi.hoisted(() => ({
+	filters: [] as Record<string, unknown>[],
+	relays: undefined as string[] | undefined,
+	events: [] as NostrEvent[]
+}));
+
+vi.mock('./client', () => ({
+	streamEvents: async (
+		filters: Record<string, unknown>[],
+		onBatch: (events: NostrEvent[]) => void,
+		opts: { relays?: string[] }
+	) => {
+		relay.filters = filters;
+		relay.relays = opts.relays;
+		onBatch(relay.events);
+		return relay.events;
+	}
+}));
+
+vi.mock('../stores/settings.svelte', () => ({
+	settings: { searchRelays: ['wss://search.example'] }
+}));
+
+const { dateToUnix, parseKinds, refineResults, searchNotes, todayInput } = await import('./search');
+
+const A = 'a'.repeat(64);
+const B = 'b'.repeat(64);
+
+function ev(id: string, kind: number, created_at: number, pubkey = A, tags: string[][] = []): NostrEvent {
+	return { id: id.padEnd(64, '0'), kind, created_at, pubkey, tags, content: '', sig: '' };
+}
+
+beforeEach(() => {
+	relay.filters = [];
+	relay.relays = undefined;
+	relay.events = [];
+});
+
+describe('parseKinds', () => {
+	it('数字だけを重複なしで取り出す', () => {
+		expect(parseKinds('1, 40 41、1')).toEqual([1, 40, 41]);
+	});
+	it('範囲外や数字でないものは捨てる', () => {
+		expect(parseKinds('65536 -1 abc 1.5 30023')).toEqual([30023]);
+		expect(parseKinds('')).toEqual([]);
+	});
+});
+
+describe('dateToUnix', () => {
+	it('端末のタイムゾーンでのその日の始まりと終わり', () => {
+		const start = dateToUnix('2026-11-20');
+		const end = dateToUnix('2026-11-20', true);
+		expect(start).toBe(new Date(2026, 10, 20).getTime() / 1000);
+		expect(end).toBe(new Date(2026, 10, 21).getTime() / 1000 - 1);
+	});
+	it('空や形が違うものは undefined', () => {
+		expect(dateToUnix('')).toBeUndefined();
+		expect(dateToUnix('2026/11/20')).toBeUndefined();
+	});
+	it('今日の日付を YYYY-MM-DD で返す', () => {
+		expect(todayInput(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+	});
+});
+
+describe('refineResults', () => {
+	it('kind・作者・期間で絞り直し、新しい順に並べる', () => {
+		const events = [
+			ev('1', 1, 100),
+			ev('2', 42, 300),
+			ev('3', 7, 200),
+			ev('4', 1, 250, B),
+			ev('5', 1, 50),
+			ev('6', 1, 400)
+		];
+		const out = refineResults(events, { kinds: [1, 42], authors: [A], since: 100, until: 300 });
+		expect(out.map((e) => e.id[0])).toEqual(['2', '1']);
+	});
+	it('長文記事は同じ記事の最新版だけ残す', () => {
+		const d = [['d', 'post']];
+		const events = [ev('1', 30023, 100, A, d), ev('2', 30023, 200, A, d), ev('3', 30023, 150, B, d)];
+		const out = refineResults(events, { kinds: [30023] });
+		expect(out.map((e) => e.id[0])).toEqual(['2', '3']);
+	});
+});
+
+describe('searchNotes', () => {
+	it('kind ごとにフィルタを分け、期間を付けて検索リレーに送る', async () => {
+		relay.events = [ev('1', 1, 150), ev('2', 42, 160), ev('3', 1, 999)];
+		const updates: string[][] = [];
+		const out = await searchNotes(' nostr ', undefined, {
+			kinds: [1, 42],
+			since: 100,
+			until: 200,
+			onUpdate: (events) => updates.push(events.map((e) => e.id[0]))
+		});
+		expect(relay.relays).toEqual(['wss://search.example']);
+		expect(relay.filters).toEqual([
+			{ kinds: [1], search: 'nostr', limit: 100, since: 100, until: 200 },
+			{ kinds: [42], search: 'nostr', limit: 100, since: 100, until: 200 }
+		]);
+		// リレーが期間で絞らなかったものは手元で外す
+		expect(out.map((e) => e.id[0])).toEqual(['2', '1']);
+		expect(updates).toEqual([['2', '1']]);
+	});
+
+	it('kind を指定しなければ kind:1 だけ・期間なし（これまでどおり）', async () => {
+		await searchNotes('nostr', [A]);
+		expect(relay.filters).toEqual([{ kinds: [1], search: 'nostr', limit: 100, authors: [A] }]);
+	});
+
+	it('authors が多いときは kind ごとに500人ずつ分ける', async () => {
+		const authors = Array.from({ length: 501 }, (_, i) => i.toString(16).padStart(64, '0'));
+		await searchNotes('nostr', authors, { kinds: [1, 1111] });
+		expect(relay.filters.map((f) => [(f.kinds as number[])[0], (f.authors as string[]).length])).toEqual([
+			[1, 500],
+			[1, 1],
+			[1111, 500],
+			[1111, 1]
+		]);
+	});
+
+	it('空の検索語では問い合わせない', async () => {
+		expect(await searchNotes('  ')).toEqual([]);
+		expect(relay.filters).toEqual([]);
+	});
+});
