@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { channels } from '../nostr/channels.svelte';
 	import { session, updatePinnedChannels, updatePublicChats } from '../nostr/session.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
@@ -61,14 +62,15 @@
 		aria-pressed={joined}
 		disabled={busy || !session.pubkey}
 		title={joined ? '公開チャットリスト（kind:10005）から外す' : '公開チャットリスト（kind:10005）に追加'}
-		onclick={toggleJoin}>{joined ? '一覧から外す' : '＋ 一覧に追加'}</button
+		onclick={toggleJoin}
+		>{#if !joined}<Icon name="plus" size="1.05em" />{/if}{joined ? '一覧から外す' : '一覧に追加'}</button
 	>
 	<button
 		type="button"
 		aria-pressed={pinned}
 		disabled={busy || !session.pubkey}
 		title={pinned ? 'ピン留めを外す' : 'ピン留めしてタブに出す'}
-		onclick={togglePin}>{pinned ? '📌 ピン留め中' : '📌 ピン留め'}</button
+		onclick={togglePin}><Icon name="pin" size="1.05em" />{pinned ? 'ピン留め中' : 'ピン留め'}</button
 	>
 </div>
 

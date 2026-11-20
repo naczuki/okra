@@ -91,7 +91,7 @@
 			<img class="thumb" src={meta.image} alt="" loading="lazy" referrerpolicy="no-referrer" />
 		{/if}
 		<div class="text">
-			<span class="label">📄 長文記事</span>
+			<span class="label"><Icon name="article" size="1.1em" /> 長文記事</span>
 			<strong class="title">{meta.title}</strong>
 			{#if meta.summary}<p class="summary">{meta.summary}</p>{/if}
 			{#if meta.topics.length > 0}

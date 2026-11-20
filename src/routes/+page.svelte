@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import Header from '#lib/components/Header.svelte';
 	import SwipeTabs from '#lib/components/SwipeTabs.svelte';
 	import { channels } from '#lib/nostr/channels.svelte.js';
@@ -93,7 +94,7 @@
 			class="fab"
 			class:hidden={composer.open}
 			aria-label={current?.key.startsWith('channel:') ? `${current.label} に投稿` : '投稿'}
-			onclick={newPost}>✎</button
+			onclick={newPost}><Icon name="pencil" size={24} /></button
 		>
 	{/if}
 </div>
@@ -133,6 +134,8 @@
 		height: 56px;
 		border-radius: 50%;
 		border: none;
+		display: grid;
+		place-items: center;
 		background: var(--accent);
 		color: var(--on-accent);
 		font-size: 1.5rem;

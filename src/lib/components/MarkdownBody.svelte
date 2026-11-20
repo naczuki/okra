@@ -6,6 +6,7 @@
 	import { openView } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import NostrEmbed from './NostrEmbed.svelte';
+	import { iconDataUrl } from './Icon.svelte';
 
 	let { content }: { content: string } = $props();
 
@@ -67,7 +68,15 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="markdown" bind:this={root} {onclick}>
+<div
+	class="markdown"
+	bind:this={root}
+	{onclick}
+	style:--md-icon-note={iconDataUrl('note')}
+	style:--md-icon-article={iconDataUrl('article')}
+	style:--md-icon-link={iconDataUrl('link')}
+	style:--md-icon-image={iconDataUrl('image')}
+>
 	{#each blocks as b, i (i)}
 		{#if b.type === 'html'}
 			<div class="md-block">{@html b.html}</div>
@@ -181,7 +190,29 @@
 	.markdown :global(li) {
 		margin: 0.25em 0;
 	}
+	/* 本文中の参照・画像の読み込みボタンのアイコン（絵文字ではなく SVG を mask で） */
+	.markdown :global(.md-ref)::before,
+	.markdown :global(.md-image-placeholder)::before {
+		content: '';
+		display: inline-block;
+		width: 1.05em;
+		height: 1.05em;
+		margin-right: 0.25em;
+		vertical-align: -0.18em;
+		background-color: currentColor;
+		mask: var(--md-icon) no-repeat center / contain;
+	}
+	.markdown :global(.md-ref-note) {
+		--md-icon: var(--md-icon-note);
+	}
+	.markdown :global(.md-ref-article) {
+		--md-icon: var(--md-icon-article);
+	}
+	.markdown :global(.md-ref-link) {
+		--md-icon: var(--md-icon-link);
+	}
 	.markdown :global(.md-image-placeholder) {
+		--md-icon: var(--md-icon-image);
 		display: block;
 		margin: 0.8em 0;
 		padding: 0.5rem 0.75rem;

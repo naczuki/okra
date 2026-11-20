@@ -1,11 +1,12 @@
 <script lang="ts">
-	// NIP-38 のステータス（general は 💭、music は 🎵）。名前の下に小さく出す
+	// NIP-38 のステータス（general は吹き出し、music は音符のアイコン）。名前の下に小さく出す
 	import { isActiveStatus, type StatusLink, type UserStatus } from '../nostr/status';
 	import { requestStatus, statuses } from '../nostr/statuses.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import { showStatuses } from '../stores/settings.svelte';
 	import { clock } from '../stores/ui.svelte';
 	import EmojiText from './EmojiText.svelte';
+	import Icon from './Icon.svelte';
 
 	let {
 		pubkey,
@@ -28,7 +29,7 @@
 		[entry?.general, entry?.music].filter((s): s is UserStatus => isActiveStatus(s, clock.now))
 	);
 
-	const ICON = { general: '💭', music: '🎵' } as const;
+	const ICON = { general: 'status', music: 'music' } as const;
 
 	/** アプリの中で開けるリンク（URL は新しいタブで開くので別扱い） */
 	function inAppTarget(link: StatusLink | undefined): (() => void) | undefined {
@@ -57,7 +58,7 @@
 	{@const open = inAppTarget(s.link)}
 	{@const label = s.type === 'music' ? '聴いている曲' : 'ステータス'}
 	<div class="status" class:wrap title={[label, expiresText(s)].filter(Boolean).join('・')}>
-		<span class="icon" aria-hidden="true">{ICON[s.type]}</span>
+		<span class="icon" aria-hidden="true"><Icon name={ICON[s.type]} size="1.05em" /></span>
 		<span class="visually-hidden">{label}：</span>
 		{#if s.link?.type === 'url'}
 			<a
@@ -83,7 +84,7 @@
 <style>
 	.status {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		gap: 0.3em;
 		min-width: 0;
 		font-size: 0.8rem;
@@ -93,7 +94,8 @@
 	}
 	.icon {
 		flex: none;
-		font-size: 0.9em;
+		display: inline-flex;
+		align-self: center;
 	}
 	.text,
 	a,

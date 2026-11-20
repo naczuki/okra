@@ -18,6 +18,7 @@
 	import UserStatus from '../components/UserStatus.svelte';
 	import StatusEditor from '../components/StatusEditor.svelte';
 	import ZapButton from '../components/ZapButton.svelte';
+	import Icon from '../components/Icon.svelte';
 	import { statuses } from '../nostr/statuses.svelte';
 	import { isActiveStatus } from '../nostr/status';
 	import { clock } from '../stores/ui.svelte';
@@ -137,7 +138,7 @@
 			<UserStatus {pubkey} always wrap />
 			{#if isMe}
 				<button type="button" class="edit-status" onclick={() => (statusEditorOpen = true)}>
-					{hasStatus ? 'ステータスを編集' : '＋ ステータスを設定'}
+					<Icon name={hasStatus ? 'pencil' : 'plus'} size="1.05em" />{hasStatus ? 'ステータスを編集' : 'ステータスを設定'}
 				</button>
 			{/if}
 		</div>
@@ -257,6 +258,9 @@
 		display: none;
 	}
 	.edit-status {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
 		font: inherit;
 		font-size: 0.8rem;
 		padding: 0.2rem 0.75rem;

@@ -14,6 +14,8 @@
 	import { closeZap, zapDialog } from '../stores/zap.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
+	import Icon from './Icon.svelte';
+	import QrCode from './QrCode.svelte';
 	import UserName from './UserName.svelte';
 
 	const PRESETS = [21, 100, 500, 1000, 5000];
@@ -136,7 +138,7 @@
 		stopWatch?.();
 		stopWatch = undefined;
 		step = 'done';
-		toast(`⚡ ${sats?.toLocaleString()} sats のザップが届きました`);
+		toast(`${sats?.toLocaleString()} sats のザップが届きました`);
 		const my = session;
 		setTimeout(() => {
 			if (my === session && zapDialog.open) closeZap();
@@ -197,7 +199,7 @@
 	{#if zapDialog.open}
 		<div class="inner">
 			<div class="head">
-				<h2 id="zap-title">⚡ ザップ</h2>
+				<h2 id="zap-title"><Icon name="zap" size="1.1em" />ザップ</h2>
 				<button type="button" class="ghost" onclick={() => dialog?.close()}>閉じる</button>
 			</div>
 
@@ -255,14 +257,22 @@
 				</form>
 			{:else if step === 'invoice'}
 				<p class="amount">{sats?.toLocaleString()} sats の請求書ができました</p>
+				<!-- BOLT 11：QR コードには大文字を使う（SHOULD）。大文字だと英数字モードになり、QR も小さくなる -->
+				<div class="qr-box">
+					<QrCode text={invoice.toUpperCase()} size={240} label="{sats?.toLocaleString()} sats の請求書の QR コード" />
+					<small>ほかの端末のウォレットで読み取って払えます</small>
+				</div>
 				<div class="pay">
 					{#if hasWebLN()}
 						<button type="button" class="ok" disabled={paying || paidByWebLN} onclick={payByWebLN}>
+							{#if paidByWebLN}<Icon name="check" />{:else}<Icon name="zap" />{/if}
 							{paying ? '支払い中…' : paidByWebLN ? '支払いました' : 'WebLN（拡張機能）で払う'}
 						</button>
 					{/if}
-					<a class="button" class:ok={!hasWebLN()} href="lightning:{invoice}">ウォレットアプリで開く</a>
-					<button type="button" onclick={copyInvoice}>請求書をコピー</button>
+					<a class="button" class:ok={!hasWebLN()} href="lightning:{invoice}"
+						><Icon name="external" />ウォレットアプリで開く</a
+					>
+					<button type="button" onclick={copyInvoice}><Icon name="copy" />請求書をコピー</button>
 				</div>
 				<code class="invoice" title={invoice}>{invoice}</code>
 				{#if plan?.pay.allowsNostr}
@@ -273,7 +283,7 @@
 					<p class="muted">この相手からは受領書が届かないので、払い終わったら閉じてください。</p>
 				{/if}
 			{:else if step === 'done'}
-				<p class="done">⚡ {sats?.toLocaleString()} sats を送りました</p>
+				<p class="done"><Icon name="check" />{sats?.toLocaleString()} sats を送りました</p>
 			{/if}
 		</div>
 	{/if}
@@ -306,6 +316,21 @@
 	h2 {
 		margin: 0;
 		font-size: 1.05rem;
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+	}
+	h2 :global(.icon) {
+		color: var(--warn);
+	}
+	.qr-box {
+		display: grid;
+		justify-items: center;
+		gap: 0.3rem;
+	}
+	.qr-box small {
+		color: var(--muted);
+		font-size: 0.8rem;
 	}
 	.who {
 		display: flex;
@@ -377,6 +402,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
+		gap: 0.35rem;
 	}
 	button:disabled {
 		opacity: 0.45;
@@ -412,6 +438,11 @@
 	.done {
 		margin: 0;
 		font-weight: 600;
+	}
+	.done {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
 	}
 	.muted {
 		margin: 0;

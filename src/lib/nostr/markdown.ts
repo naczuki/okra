@@ -53,9 +53,12 @@ function nostrLink(bech32: string, label?: string): string {
 		}
 		case 'note':
 		case 'nevent':
-			return `<a ${attrs} class="md-ref">${label ?? '📝 投稿'}</a>`;
+			// アイコンは MarkdownBody の CSS で付ける（md-ref-note など）
+			return `<a ${attrs} class="md-ref md-ref-note">${label ?? '投稿'}</a>`;
 		case 'naddr':
-			return `<a ${attrs} class="md-ref">${label ?? (decoded.data.kind === 30023 ? '📄 記事' : '🔗 リンク')}</a>`;
+			return decoded.data.kind === 30023
+				? `<a ${attrs} class="md-ref md-ref-article">${label ?? '記事'}</a>`
+				: `<a ${attrs} class="md-ref md-ref-link">${label ?? 'リンク'}</a>`;
 		default:
 			return escapeHtml(label ?? `nostr:${bech32}`);
 	}
@@ -97,7 +100,7 @@ function createMarked(opts: MarkdownOptions): Marked {
 			image({ href, text }) {
 				if (!isSafeUrl(href)) return escapeHtml(text);
 				if (opts.dataSaver) {
-					return `<button type="button" class="md-image-placeholder" data-src="${escapeHtml(href)}" data-alt="${escapeHtml(text)}">🖼 画像を読み込む</button>`;
+					return `<button type="button" class="md-image-placeholder" data-src="${escapeHtml(href)}" data-alt="${escapeHtml(text)}">画像を読み込む</button>`;
 				}
 				return false;
 			}

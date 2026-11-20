@@ -195,7 +195,7 @@
 						class="more"
 						aria-label="その他"
 						aria-expanded={moreOpen}
-						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}>⋯</button
+						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}><Icon name="more" /></button
 					>
 				</footer>
 				{#if menuOpen}
@@ -238,7 +238,7 @@
 				<CommentTarget {event} />
 			{:else if reply}
 				<button type="button" class="reply-to" onclick={() => openView({ type: 'thread', id: reply })}>
-					↩︎ {#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} への返信
+					<Icon name="reply-to" size="1.1em" /> {#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} への返信
 				</button>
 			{/if}
 			<NoteContent {event} />
@@ -263,7 +263,7 @@
 						class="more"
 						aria-label="その他"
 						aria-expanded={moreOpen}
-						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}>⋯</button
+						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}><Icon name="more" /></button
 					>
 				</footer>
 				{#if menuOpen}

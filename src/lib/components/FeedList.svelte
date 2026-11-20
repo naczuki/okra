@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import type { Snippet } from 'svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import type { Feed } from '../nostr/feed.svelte';
@@ -62,7 +63,7 @@
 <div class="top" bind:this={top}></div>
 {#if feed?.trimmedNewer}
 	<button type="button" class="latest" onclick={backToLatest}>
-		↑ 最新に戻る{feed.pendingNewer > 0 ? `（新着 ${feed.pendingNewer} 件）` : ''}
+		<Icon name="arrow-up" size="1.1em" /> 最新に戻る{feed.pendingNewer > 0 ? `（新着 ${feed.pendingNewer} 件）` : ''}
 	</button>
 {/if}
 

@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { classify, NOTIFICATION_LABEL } from '../nostr/notifications';
+	import { classify, NOTIFICATION_LABEL, type NotificationType } from '../nostr/notifications';
 	import { reactionEmojiUrl } from '../nostr/tags';
 	import { repostReaction } from '../stores/reactionRepost';
 	import type { NostrEvent } from '../nostr/types';
 	import { clock, fullTime, relativeTime } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
-	import Icon from './Icon.svelte';
+	import Icon, { type IconName } from './Icon.svelte';
 	import Note from './Note.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
@@ -22,12 +22,14 @@
 	const verified = $derived(event.kind !== 9735 || zapVerdict(event) === 'ok');
 	const info = $derived(verified ? classify(event, me) : undefined);
 	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiUrl(event) : undefined);
-	// リポストとリプライはSVGのアイコン（Icon.svelte）、ほかは文字
-	const icon: Record<string, string> = {
-		reaction: '☺︎',
-		zap: '⚡',
-		mention: '@',
-		quote: '❝'
+	// 通知の種類ごとのアイコン（Icon.svelte）
+	const icon: Record<NotificationType, IconName> = {
+		reaction: 'smile',
+		reply: 'reply',
+		mention: 'at',
+		repost: 'repost',
+		quote: 'quote',
+		zap: 'zap'
 	};
 </script>
 
@@ -35,7 +37,7 @@
 	{#if info.type === 'reply' || info.type === 'mention' || info.type === 'quote'}
 		<div class="wrap" class:inline>
 			<div class="badge">
-				{#if info.type === 'reply'}<Icon name="reply" size="1.15em" />{:else}{icon[info.type]}{/if}
+				<Icon name={icon[info.type]} size="1.15em" />
 				{NOTIFICATION_LABEL[info.type]}
 			</div>
 			<Note {event} highlight={inline} />
@@ -43,7 +45,7 @@
 	{:else}
 		<div class="row" class:inline>
 			<span class="icon" aria-hidden="true"
-				>{#if info.type === 'repost'}<Icon name="repost" size="1.05em" />{:else}{icon[info.type]}{/if}</span
+				><Icon name={icon[info.type]} size="1.1em" /></span
 			>
 			<div class="main">
 				<div class="line">
@@ -125,6 +127,9 @@
 		white-space: pre-wrap;
 	}
 	.badge {
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
 		padding: 0.4rem 1rem 0;
 		font-size: 0.8rem;
 		color: var(--accent);

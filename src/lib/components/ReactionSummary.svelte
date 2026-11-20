@@ -140,7 +140,7 @@
 			onclick={(e) => {
 				e.stopPropagation();
 				openPicker(event);
-			}}>＋</button
+			}}><Icon name="plus" size={16} /></button
 		>
 	</span>
 	<button
@@ -149,7 +149,7 @@
 		aria-expanded={expanded}
 		aria-label="リアクション・リポストの一覧"
 		title="リアクション・リポストの一覧"
-		onclick={toggle}>{expanded ? '△' : '▽'}</button
+		onclick={toggle}><Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} /></button
 	>
 </div>
 
@@ -195,7 +195,7 @@
 												class="small"
 												aria-label="このリアクションにリアクション"
 												title="このリアクションにリアクション"
-												onclick={() => openPicker(r)}>☺︎＋</button
+												onclick={() => openPicker(r)}><Icon name="smile-plus" size={16} /></button
 											>
 										</span>
 									{/if}
@@ -220,7 +220,7 @@
 					<li class="zap">
 						<Avatar pubkey={info.sender} size={20} link />
 						<UserName pubkey={info.sender} />
-						<span class="sats">⚡{Math.floor((info.msats ?? 0) / 1000).toLocaleString()}</span>
+						<span class="sats"><Icon name="zap" size="1em" />{Math.floor((info.msats ?? 0) / 1000).toLocaleString()}</span>
 						{#if info.comment}<span class="zap-comment">{info.comment}</span>{/if}
 						<time class="muted">{relativeTime(z.created_at, clock.now)}</time>
 					</li>
@@ -401,6 +401,9 @@
 		font-weight: 400;
 	}
 	.sats {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.1rem;
 		flex: none;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;

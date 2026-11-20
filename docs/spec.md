@@ -24,8 +24,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - 通知に出すもの：リアクション、リプライ・メンション、リポスト・引用、ザップ、NIP-22コメント（kind:1111）
 - 通信量を抑えるモードで止めるもの：画像・動画（タップしたときだけ読み込む）、アイコン、リンクプレビュー、記事のサムネイル。カスタム絵文字は設定で止められる（初期値は止めない。止めたときはショートコードを文字で出す）
 - 通信量モードの切り替えは、ヘッダーに常設したボタンで1タップ。設定は端末ごと
-- リアクション数：各ポストでは最初は出さない。▽でリアクション（絵文字ごとの数と誰が付けたか）とリポスト（誰か）の一覧を開く。一覧は開いたときだけ取得する
-- リアクションのボタンは「デフォルトの絵文字（1タップで送信、付けてあれば取り消し）」「＋（ピッカー）」「▽（一覧）」の3つ。「+」のリアクションは⭐で表示（まとめたーと同じ、るみるみ準拠）
+- リアクション数：各ポストでは最初は出さない。一覧のボタンでリアクション（絵文字ごとの数と誰が付けたか）とリポスト（誰か）の一覧を開く。一覧は開いたときだけ取得する
+- リアクションのボタンは「デフォルトの絵文字（1タップで送信、付けてあれば取り消し）」「プラスのアイコン（ピッカー）」「下向きの山形のアイコン（一覧）」の3つ。「+」のリアクションは星（SVGのアイコン）で表示（まとめたーと同じ、るみるみ準拠）
 - デフォルトのリアクションは設定画面でピッカーから選ぶ（カスタム絵文字も可）。アプリ専用データ（[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)、kind:30078、`d`＝`nosmado/settings`）に保存して端末間で同期する。初期値は「+」
 - チャンネルのピン留めは、アプリ専用データ（[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)、kind:30078、`d`＝`nosmado/pinned-channels`）に保存して端末間で同期する。チャンネル一覧のタブ・チャンネルの画面、または設定画面（参加中のチャンネル（kind:10005）か、nevent／note／IDの入力）からピン留めする
 - リレーリスト（[NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md)、kind:10002）は設定画面で編集できる（読み込み・書き込みの切り替え・追加・削除）。確認してから送る
@@ -51,10 +51,11 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - 検索は種類（kind）と期間で絞り込める。種類は投稿（kind:1）・チャンネルの書き込み（kind:42）・コメント（kind:1111）・長文記事（kind:30023）から選び（初期値は投稿だけ）、ほかのkindも数字で入れられる。期間は日付で始まりと終わりを指定し（片方だけでも可）、端末の時刻での始まりの日の0時から終わりの日の終わりまでにする
 - 設定画面は項目ごとに折りたたむ。開いている項目は端末に覚えておく（初期値はすべて閉じる）
 - ハッシュタグがカラーコード（`#`＋16進6桁）なら、すぐ後ろにその色の丸を出す（nostterと同じ）
+- UIには原則として絵文字・記号の文字を使わず、SVGのアイコンを使う（端末ごとに見た目が変わらないように）。例外は、リアクションとして送る・表示する絵文字そのものと、`@名前`・`#タグ`のような書き方
 - タイムラインの投稿の名前の下に、その人のステータス（[NIP-38](https://github.com/nostr-protocol/nips/blob/master/38.md)、kind:30315）を出す。設定でオン・オフでき（初期値オン）、モバイル用のときに出すかは別の設定（初期値オフ）。出さないときは取得もしない。プロフィール画面にはいつも出す
 - 自分のステータス（`d`＝`general`）は、自分のプロフィール画面から編集・消去する。ひとこと・リンク・期限（[NIP-40](https://github.com/nostr-protocol/nips/blob/master/40.md)）を付けられる。期限つきは、NIP-40に対応していると書いている書き込みリレーにだけ送る
-- ザップ（[NIP-57](https://github.com/nostr-protocol/nips/blob/master/57.md)）を、各投稿（⚡）と各ユーザー（プロフィール画面）に送れる。支払いはWebLN（拡張機能）か、請求書を「ウォレットアプリで開く」・コピー。NWC（NIP-47）は使わない（ウォレットを動かせる秘密の文字列を端末に置かないため）
-- ▽の一覧に、ザップ（誰がいくら・コメント）も並べる。受領書はNIP-57のとおり、受け取り手のLNURLサーバーの公開鍵と照合して、正しいものだけ出す（通知のザップも同じ）
+- ザップ（[NIP-57](https://github.com/nostr-protocol/nips/blob/master/57.md)）を、各投稿（稲妻のアイコン）と各ユーザー（プロフィール画面）に送れる。支払いは請求書のQRコード（ほかの端末のウォレットで読み取る）、WebLN（拡張機能）、請求書を「ウォレットアプリで開く」・コピー。NWC（NIP-47）は使わない（ウォレットを動かせる秘密の文字列を端末に置かないため）
+- リアクション・リポストの一覧に、ザップ（誰がいくら・コメント）も並べる。受領書はNIP-57のとおり、受け取り手のLNURLサーバーの公開鍵と照合して、正しいものだけ出す（通知のザップも同じ）
 
 ## 機能一覧
 
@@ -63,9 +64,9 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
 | タイムライン内の通知 | 通知をタイムラインの中に表示する（端末通知なし） | nostter | — |
-| リアクションへのリアクション | リアクション（kind:7）そのものにリアクションする（通知のリアクション行と、▽の一覧から） | るみるみ | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
-| リアクション数の表示 | ▽で開いた一覧に、絵文字ごとの数と誰が付けたかを出す（最初は非表示）。見た目が同じものはまとめ、付けた人は字下げして並べる | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
-| リアクションのリポスト | リアクション（kind:7）そのものをリポストする（通知のリアクション行と、▽の一覧から） | — | [NIP-18](https://github.com/nostr-protocol/nips/blob/master/18.md)（kind:16） |
+| リアクションへのリアクション | リアクション（kind:7）そのものにリアクションする（通知のリアクション行と、リアクションの一覧から） | るみるみ | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
+| リアクション数の表示 | 一覧のボタンで開いた一覧に、絵文字ごとの数と誰が付けたかを出す（最初は非表示）。見た目が同じものはまとめ、付けた人は字下げして並べる | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
+| リアクションのリポスト | リアクション（kind:7）そのものをリポストする（通知のリアクション行と、リアクションの一覧から） | — | [NIP-18](https://github.com/nostr-protocol/nips/blob/master/18.md)（kind:16） |
 | フォロー内検索 | フォローしている人の投稿だけから検索する | るみるみ | [NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)（authorsにフォロー一覧） |
 | 個人ページ内検索 | その人のページから、その人の投稿だけを検索する | Twitter | [NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)（authorsにその人） |
 | 画像・動画の圧縮投稿 | 圧縮してから投稿する | eHagaki | eHagaki埋め込み |
@@ -92,7 +93,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 | カラーコードの色見本 | `#RRGGBB` のハッシュタグの後ろに、その色の丸を出す | nostter | — |
 | ステータスの表示 | タイムラインの名前の下とプロフィール画面に、その人のステータスを出す（設定でオン・オフ。モバイル用では初期値オフ） | — | [NIP-38](https://github.com/nostr-protocol/nips/blob/master/38.md) kind:30315、[NIP-40](https://github.com/nostr-protocol/nips/blob/master/40.md) |
 | 自分のステータスの編集 | ひとこと・リンク・期限を付けて保存する。消す | — | [NIP-38](https://github.com/nostr-protocol/nips/blob/master/38.md)、[NIP-40](https://github.com/nostr-protocol/nips/blob/master/40.md)、[NIP-11](https://github.com/nostr-protocol/nips/blob/master/11.md) |
-| ザップ | 各投稿と各ユーザーにザップする。▽の一覧に受け取ったザップを出す | — | [NIP-57](https://github.com/nostr-protocol/nips/blob/master/57.md)、[LUD-06](https://github.com/lnurl/luds/blob/luds/06.md)・[LUD-16](https://github.com/lnurl/luds/blob/luds/16.md) |
+| ザップ | 各投稿と各ユーザーにザップする。リアクション・リポストの一覧に受け取ったザップを出す | — | [NIP-57](https://github.com/nostr-protocol/nips/blob/master/57.md)、[LUD-06](https://github.com/lnurl/luds/blob/luds/06.md)・[LUD-16](https://github.com/lnurl/luds/blob/luds/16.md) |
 
 作るときの注意：
 
@@ -136,6 +137,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 | ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login） | window.nostrを用意し、拡張機能（NIP-07）・NIP-46・nsecの直接入力をまとめて扱う。まとめたーと同じパッチ（QR接続を取り消したあとAmberなどで接続できなくなる問題）を当て、画面を日本語化する。NIP-55は後回し |
 | 投稿 | eHagaki Full Web Component＋auto-login | eHagakiは自分側のwindow.nostrでログインするので、ログインは1回。アップロード・画像管理・送信はeHagaki |
 | 長文記事の表示 | marked＋DOMPurify | まとめたーと同じ |
+| QRコード | uqr（MIT） | ザップの請求書のQR。BOLT 11のとおり大文字にして作り、白地に黒のSVGで描く |
 | ホスティング | Cloudflare Workers＋Static Assets（@sveltejs/adapter-cloudflare、wrangler.jsonc） | まとめたーと同じ。SvelteKitのドキュメントでは、adapter-cloudflareはWorkers Static Assets向けに出力する（Pagesからの移行手順も載っている）。リンクプレビューのOGP取得はWorker上のサーバールート（/api/ogp） |
 | デプロイ | Workers Builds（Git連携） | `main`へのpushで本番、それ以外のブランチはプレビュー（PRにプレビューURL）。設定の注意はREADMEに書いた |
 | 形式 | PWA | ホーム画面からアプリのように開ける |
@@ -165,7 +167,6 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - 長文記事への新しいコメント（kind:1111）をどう書くか。eHagakiは記事へのリプライを受け付けないので、自前で作るかどうか
 - ほかの人の削除要求をどこまで反映するか（今は自分の削除要求だけ）
 - [NIP-42](https://github.com/nostr-protocol/nips/blob/master/42.md)のAUTHに対応するか。NIP-78はkind:30078の読み書きにAUTHを求めることを勧めている（SHOULD）ので、そうしているリレーではピン留め・設定が読み書きできない
-- 請求書の QR コードを出すか（QR を作るライブラリ（uqr、MIT）を入れようとしたが、この作業環境の自動の権限判定で止められた。入れてよければ足す）
 - 分割ザップ（`zap` タグで受け取り手が複数）に対応するか
 
 ## まだ確認できていないこと
@@ -180,7 +181,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - ミュートの保存（非公開の項目の暗号化・復号を含む）と、リアクションのリポストの送信（リレーと署名を差し替えたテストと、表示の確認まで）
 - 実機（iPhoneのSafariなど）での検索の絞り込み（日付の入力欄）と設定の折りたたみ（開発環境のChromiumで、表示・期間で絞った結果・開いた項目を覚えることまで確かめた）
 - ステータスの保存（実際の署名で送ること）。開発環境では`debug:dryrun`で、期限つきのときにNIP-40対応のリレーだけを選ぶところと、保存・消したあとの表示までを確かめた
-- ザップの実際の支払いと、受領書が届いて画面が閉じるところ。開発環境では、署名と相手のLNURLサーバーの応答を差し替えて（実際のサーバーには請求書を作らせずに）、ザップリクエストの中身・callbackに送るパラメータ・金額が違う請求書で止まること・WebLN（偽物）で払うところまでを確かめた。▽の一覧のザップは、実際の受領書を受け取り手のLNURLサーバーの`nostrPubkey`と照合して出すところまで確かめた
+- 請求書のQRコードを実際のウォレットで読み取れるか（開発環境には読み取る手段がなく、表示までを確かめた）
+- ザップの実際の支払いと、受領書が届いて画面が閉じるところ。開発環境では、署名と相手のLNURLサーバーの応答を差し替えて（実際のサーバーには請求書を作らせずに）、ザップリクエストの中身・callbackに送るパラメータ・金額が違う請求書で止まること・WebLN（偽物）で払うところまでを確かめた。一覧のザップは、実際の受領書を受け取り手のLNURLサーバーの`nostrPubkey`と照合して出すところまで確かめた
 
 ## 出典
 
@@ -212,6 +214,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [LUD-06 payRequest base spec](https://github.com/lnurl/luds/blob/luds/06.md) — lnurl/luds（GitHub）。2026-11-20に確認
 - [LUD-12 Comments in payRequest](https://github.com/lnurl/luds/blob/luds/12.md) — lnurl/luds（GitHub）。2026-11-20に確認
 - [LUD-16 Paying to static internet identifiers](https://github.com/lnurl/luds/blob/luds/16.md) — lnurl/luds（GitHub）。2026-11-20に確認
+- [BOLT #11: Invoice Protocol for Lightning Payments](https://github.com/lightning/bolts/blob/master/11-payment-encoding.md) — lightning/bolts（GitHub）。QRコードには大文字を使う（SHOULD）。2026-11-20に確認
+- [uqr](https://www.npmjs.com/package/uqr) — npm（リポジトリ：[unjs/uqr](https://github.com/unjs/uqr)）。MIT。版・ライセンスはnpmレジストリで2026-11-20に確認
 - [eHagaki README](https://github.com/Lokuyow/ehagaki) — Lokuyow/ehagaki（GitHub）
 - [eHagaki 埋め込み・統合ガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/EMBEDDING.md) — Lokuyow/ehagaki（GitHub）
 - [eHagaki Web Component API（auto-login、uploadFile）](https://github.com/Lokuyow/ehagaki/blob/main/docs/WEB_COMPONENT.md) — Lokuyow/ehagaki（GitHub）

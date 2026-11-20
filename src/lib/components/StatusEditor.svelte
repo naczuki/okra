@@ -12,6 +12,7 @@
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import { clock, errorText, toast } from '../stores/ui.svelte';
 	import EmojiText from './EmojiText.svelte';
+	import Icon from './Icon.svelte';
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -146,7 +147,8 @@
 						class="ghost"
 						aria-expanded={emojiOpen}
 						title="カスタム絵文字を入れる"
-						onclick={() => (emojiOpen = !emojiOpen)}>☺︎</button
+						aria-label="カスタム絵文字を入れる"
+						onclick={() => (emojiOpen = !emojiOpen)}><Icon name="smile" size={20} /></button
 					>
 				</div>
 			</div>
@@ -175,7 +177,7 @@
 			{/if}
 
 			{#if content.trim()}
-				<p class="preview">💭 <EmojiText text={content.trim()} emojis={emojiMap} /></p>
+				<p class="preview"><Icon name="status" size="1.05em" /> <EmojiText text={content.trim()} emojis={emojiMap} /></p>
 			{/if}
 
 			<label class="field">
@@ -275,6 +277,8 @@
 		cursor: default;
 	}
 	.ghost {
+		display: inline-grid;
+		place-items: center;
 		border-radius: 8px;
 		padding: 0.3rem 0.7rem;
 	}
