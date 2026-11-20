@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FeedList from '../components/FeedList.svelte';
+	import Icon from '../components/Icon.svelte';
 	import NotificationItem from '../components/NotificationItem.svelte';
 	import { notificationFeed } from '../nostr/feeds.svelte';
 	import { classify, NOTIFICATION_LABEL, type NotificationType } from '../nostr/notifications';
@@ -23,8 +24,15 @@
 
 <div class="filters" role="group" aria-label="通知の種類">
 	{#each types as t (t)}
-		<button type="button" aria-pressed={filter === t} onclick={() => (filter = t)}>
-			{t === 'all' ? 'すべて' : NOTIFICATION_LABEL[t]}
+		<!-- zap は稲妻のアイコンだけで分かるので、文字を出さない -->
+		<button
+			type="button"
+			aria-pressed={filter === t}
+			aria-label={t === 'zap' ? NOTIFICATION_LABEL[t] : undefined}
+			title={t === 'zap' ? NOTIFICATION_LABEL[t] : undefined}
+			onclick={() => (filter = t)}
+		>
+			{#if t === 'zap'}<Icon name="zap" size="1.15em" />{:else}{t === 'all' ? 'すべて' : NOTIFICATION_LABEL[t]}{/if}
 		</button>
 	{/each}
 </div>
@@ -52,6 +60,8 @@
 		scrollbar-width: none;
 	}
 	.filters button {
+		display: inline-flex;
+		align-items: center;
 		flex: none;
 		font: inherit;
 		font-size: 0.85rem;

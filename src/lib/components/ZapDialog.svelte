@@ -84,7 +84,7 @@
 		if (zapDialog.split) {
 			step = 'error';
 			errorMessage =
-				'この投稿は、ザップの受け取り手が複数（分割）に指定されています（zap タグ）。分割ザップにはまだ対応していません。';
+				'この投稿は、zap の受け取り手が複数（分割）に指定されています（zap タグ）。分割 zap にはまだ対応していません。';
 			return;
 		}
 		step = 'preparing';
@@ -138,7 +138,7 @@
 		stopWatch?.();
 		stopWatch = undefined;
 		step = 'done';
-		toast(`${sats?.toLocaleString()} sats のザップが届きました`);
+		toast(`${sats?.toLocaleString()} sats の zap が届きました`);
 		const my = session;
 		setTimeout(() => {
 			if (my === session && zapDialog.open) closeZap();
@@ -199,7 +199,7 @@
 	{#if zapDialog.open}
 		<div class="inner">
 			<div class="head">
-				<h2 id="zap-title"><Icon name="zap" size="1.1em" />ザップ</h2>
+				<h2 id="zap-title"><Icon name="zap" size="1.3em" /><span class="visually-hidden">zap</span></h2>
 				<button type="button" class="ghost" onclick={() => dialog?.close()}>閉じる</button>
 			</div>
 
@@ -224,7 +224,7 @@
 			{:else if step === 'form' || step === 'invoicing'}
 				{#if plan && !plan.pay.allowsNostr}
 					<p class="warn">
-						この人のウォレットはザップ（NIP-57）に対応していません。普通の送金になり、ザップの記録（受領書）は残りません。
+						この人のウォレットは zap（NIP-57）に対応していません。普通の送金になり、zap の記録（受領書）は残りません。
 					</p>
 				{/if}
 				<form onsubmit={getInvoice}>

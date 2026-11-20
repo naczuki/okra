@@ -1,0 +1,73 @@
+<script lang="ts">
+	// PopupMenu の1項目：アイコンと文字。押すとメニューを閉じてから動く
+	import type { Snippet } from 'svelte';
+	import Icon, { type IconName } from './Icon.svelte';
+	import { popupMenuCloser } from './PopupMenu.svelte';
+
+	let {
+		icon,
+		danger = false,
+		disabled = false,
+		onclick,
+		children
+	}: {
+		icon: IconName;
+		/** 削除など（赤い文字） */
+		danger?: boolean;
+		disabled?: boolean;
+		onclick: () => void;
+		children: Snippet;
+	} = $props();
+
+	const close = popupMenuCloser();
+</script>
+
+<button
+	type="button"
+	class="item"
+	class:danger
+	{disabled}
+	onclick={() => {
+		close();
+		onclick();
+	}}
+>
+	<Icon name={icon} size={20} />
+	<span class="label">{@render children()}</span>
+</button>
+
+<style>
+	.item {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		width: 100%;
+		min-height: 44px;
+		padding: 0.5rem 1.1rem;
+		border: none;
+		background: none;
+		color: var(--text);
+		font: inherit;
+		font-size: 0.95rem;
+		text-align: left;
+		cursor: pointer;
+	}
+	.item:hover,
+	.item:focus-visible {
+		background: var(--surface-2);
+		outline: none;
+	}
+	.item:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+	.item.danger {
+		color: var(--danger);
+	}
+	.label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+</style>

@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import type { TimelineSource } from './timelineSource';
 
 /** タブの上に重ねて開く画面。ブラウザの「戻る」で閉じられるよう履歴に積む */
 export type View =
@@ -8,6 +9,8 @@ export type View =
 	| { type: 'search'; query?: string }
 	| { type: 'article'; address: string; relays?: string[] }
 	| { type: 'channel'; id: string; relays?: string[] }
+	/** 投稿（id、時刻 at）の前後のタイムライン */
+	| { type: 'around'; id: string; at: number; source: TimelineSource }
 	| { type: 'settings' };
 
 export function viewStack(): View[] {

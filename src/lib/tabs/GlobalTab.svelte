@@ -8,8 +8,12 @@
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
 	import { toast } from '../stores/ui.svelte';
+	import { provideTimelineSource } from '../stores/timelineSource';
 
 	let { active }: { active: boolean } = $props();
+
+	// 「前後のタイムライン」も、そのとき選んでいるリレーで出す
+	provideTimelineSource(() => ({ type: 'global', relays: [...settings.globalRelays] }));
 
 	$effect(() => {
 		if (active && session.ready) void globalFeed.start();

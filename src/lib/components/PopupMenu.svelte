@@ -1,0 +1,178 @@
+<script lang="ts" module>
+	import { getContext, setContext, type Snippet } from 'svelte';
+
+	const KEY = Symbol('popup-menu');
+
+	/** 中の項目から、メニューを閉じる関数を取り出す */
+	export function popupMenuCloser(): () => void {
+		return getContext<(() => void) | undefined>(KEY) ?? (() => {});
+	}
+</script>
+
+<script lang="ts">
+	// ボタンのそばに浮かせて出すメニュー（Popover API）。
+	// 開くボタンには popovertarget={id} を付ける（ボタンをもう一度押すと閉じ、外を押すか Esc でも閉じる）。
+	// 下に入らなければボタンの上に出し、画面の端からははみ出さない。
+	// 中身（MenuItem など）は開いている間だけ作る（タイムラインの投稿ごとに置くため）
+
+	let {
+		id,
+		anchor,
+		open = $bindable(false),
+		label,
+		children
+	}: {
+		id: string;
+		/** メニューを寄せるボタン */
+		anchor: HTMLElement | undefined;
+		/** 開いているか（false にすると閉じる） */
+		open?: boolean;
+		/** メニューの名前（読み上げ用） */
+		label: string;
+		children: Snippet;
+	} = $props();
+
+	setContext(KEY, () => (open = false));
+
+	let el = $state<HTMLElement>();
+	/** 開いた直後、位置を決めるまでは見せない（画面の真ん中に一瞬出るのを防ぐ） */
+	let placed = $state(false);
+
+	const GAP = 4;
+	const MARGIN = 8;
+
+	function place() {
+		const menu = el;
+		const a = anchor;
+		if (!menu || !a || !menu.matches(':popover-open')) return;
+		const r = a.getBoundingClientRect();
+		const vw = document.documentElement.clientWidth;
+		const vh = window.innerHeight;
+		// ボタンが画面の外に出たら閉じる（位置が分からなくなるため）
+		if (r.bottom < 0 || r.top > vh) {
+			open = false;
+			return;
+		}
+		const w = menu.offsetWidth;
+		const h = menu.offsetHeight;
+		// 右端をボタンの右端にそろえる
+		const left = Math.min(Math.max(MARGIN, r.right - w), vw - w - MARGIN);
+		let top = r.bottom + GAP;
+		if (top + h > vh - MARGIN) {
+			const above = r.top - GAP - h;
+			top = above >= MARGIN ? above : Math.max(MARGIN, vh - MARGIN - h);
+		}
+		menu.style.left = `${Math.max(MARGIN, left)}px`;
+		menu.style.top = `${top}px`;
+		placed = true;
+	}
+
+	function onbeforetoggle(e: Event) {
+		const next = (e as ToggleEvent).newState === 'open';
+		if (next) placed = false;
+		open = next;
+	}
+
+	// 位置は、実際に表示されてから（大きさが測れるようになってから）決める。
+	// beforetoggle の時点ではまだ表示されていないので、toggle で決める
+	function ontoggle(e: Event) {
+		if ((e as ToggleEvent).newState === 'open') place();
+	}
+
+	// open を false にしたら閉じる（項目を押したときなど）
+	$effect(() => {
+		const menu = el;
+		if (!menu) return;
+		if (!open && menu.matches(':popover-open')) menu.hidePopover();
+	});
+
+	// 外を押して閉じるときは、押した先（アイコン・リンクなど）を動かさない。
+	// Popover API の「外を押すと閉じる」は、閉じたあとの click をそのまま下の要素に届けるため、次の click を1回だけ止める
+	function swallowNextClick() {
+		const swallow = (e: Event) => {
+			e.preventDefault();
+			e.stopPropagation();
+			done();
+		};
+		const done = () => {
+			clearTimeout(timer);
+			window.removeEventListener('click', swallow, { capture: true });
+			window.removeEventListener('pointercancel', done, { capture: true });
+		};
+		const timer = setTimeout(done, 800);
+		window.addEventListener('click', swallow, { capture: true });
+		// 押したままスクロールした（click にならない）
+		window.addEventListener('pointercancel', done, { capture: true });
+	}
+
+	$effect(() => {
+		if (!open) return;
+		const onpointerdown = (e: PointerEvent) => {
+			const t = e.target as Node | null;
+			if (!t || el?.contains(t) || anchor?.contains(t)) return;
+			swallowNextClick();
+		};
+		document.addEventListener('pointerdown', onpointerdown, { capture: true });
+		return () => document.removeEventListener('pointerdown', onpointerdown, { capture: true });
+	});
+
+	// 開いている間は、スクロールや画面の大きさが変わったら付いていく
+	$effect(() => {
+		if (!open) return;
+		let frame = 0;
+		const follow = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(place);
+		};
+		window.addEventListener('scroll', follow, { capture: true, passive: true });
+		window.addEventListener('resize', follow);
+		return () => {
+			cancelAnimationFrame(frame);
+			window.removeEventListener('scroll', follow, { capture: true });
+			window.removeEventListener('resize', follow);
+		};
+	});
+</script>
+
+<!-- クリック・キー操作は止めるだけ（外側の投稿・引用カードのタップでスレッドが開かないように。メニューは DOM 上は投稿の中にある） -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+	bind:this={el}
+	{id}
+	popover="auto"
+	class="popup"
+	class:placed
+	role="group"
+	aria-label={label}
+	{onbeforetoggle}
+	{ontoggle}
+	onclick={(e) => e.stopPropagation()}
+	onkeydown={(e) => e.stopPropagation()}
+>
+	{#if open}{@render children()}{/if}
+</div>
+
+<style>
+	.popup {
+		/* 既定の位置（画面の真ん中）と枠を消す。位置は place() で決める */
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		padding: 0.35rem 0;
+		min-width: 12rem;
+		max-width: min(20rem, calc(100vw - 16px));
+		max-height: calc(100dvh - 16px);
+		overflow-y: auto;
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		background: var(--surface);
+		color: var(--text);
+		box-shadow:
+			0 10px 30px rgb(0 0 0 / 0.18),
+			0 2px 6px rgb(0 0 0 / 0.08);
+		visibility: hidden;
+	}
+	.popup.placed {
+		visibility: visible;
+	}
+</style>

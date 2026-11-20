@@ -114,5 +114,5 @@ export const NOTIFICATION_LABEL: Record<NotificationType, string> = {
 	mention: 'メンション',
 	repost: 'リポスト',
 	quote: '引用',
-	zap: 'ザップ'
+	zap: 'zap'
 };

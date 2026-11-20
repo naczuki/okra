@@ -14,6 +14,7 @@
 	import { composer } from '#lib/stores/composer.svelte.js';
 	import { viewStack } from '#lib/stores/nav.svelte.js';
 	import ArticleView from '#lib/views/ArticleView.svelte';
+	import AroundView from '#lib/views/AroundView.svelte';
 	import ChannelView from '#lib/views/ChannelView.svelte';
 	import ProfileView from '#lib/views/ProfileView.svelte';
 	import SearchView from '#lib/views/SearchView.svelte';
@@ -73,6 +74,8 @@
 			<ArticleView address={top.address} relays={top.relays} />
 		{:else if top.type === 'channel'}
 			<ChannelView id={top.id} relays={top.relays} />
+		{:else if top.type === 'around'}
+			<AroundView id={top.id} at={top.at} source={top.source} />
 		{/if}
 	{/key}
 {/if}

@@ -85,6 +85,11 @@ describe('refineResults', () => {
 		const out = refineResults(events, { kinds: [30023] });
 		expect(out.map((e) => e.id[0])).toEqual(['2', '3']);
 	});
+	it('プロフィール（kind:0）は同じ人の最新版だけ残す', () => {
+		const events = [ev('1', 0, 100), ev('2', 0, 300), ev('3', 0, 200, B), ev('4', 1, 250)];
+		const out = refineResults(events, { kinds: [0, 1] });
+		expect(out.map((e) => e.id[0])).toEqual(['2', '4', '3']);
+	});
 });
 
 describe('searchNotes', () => {

@@ -1,8 +1,10 @@
 import { untrack } from 'svelte';
+import type { LazyFilter } from './client';
 import { chunkAuthors, Feed } from './feed.svelte';
 import { classify, NOTIFICATION_KINDS } from './notifications';
 import { session } from './session.svelte';
 import { dTag, tagValues } from './tags';
+import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
 
 /** タイムラインに出す種類：投稿・リポスト・NIP-22 コメント・長文記事（NIP-23） */
@@ -11,13 +13,50 @@ export const FEED_KINDS = [1, 6, 16, 1111, 30023];
 /** ホームに出す種類：タイムラインの種類に加えて、チャンネル（NIP-28）への書き込み kind:42 */
 export const HOME_KINDS = [...FEED_KINDS, 42];
 
-/** ホーム（フォローTL）：フォローしている人＋自分。フォローしている人のチャンネルの書き込みも出す */
-export const homeFeed = new Feed(() => {
+/** プロフィール画面に出す種類：投稿・リポスト・長文記事 */
+export const PROFILE_KINDS = [1, 6, 16, 30023];
+
+// ---- 各タイムラインの条件（タブと「前後のタイムライン」で同じものを使う） ----
+
+/** ホーム：フォローしている人＋自分 */
+export function homeFilters(): LazyFilter[] | null {
 	const me = session.pubkey;
 	if (!me) return null;
 	const authors = [...new Set([...session.follows, me])];
 	return chunkAuthors(authors, { kinds: HOME_KINDS });
-});
+}
+
+/** グローバル：種類だけ（リレーで絞る） */
+export function globalFilters(): LazyFilter[] {
+	return [{ kinds: FEED_KINDS }];
+}
+
+/** リスト：フォローセット（kind:30000）の人たち */
+export function listFilters(d: string): LazyFilter[] | null {
+	const set = session.followSets.find((e) => dTag(e) === d);
+	if (!set) return null;
+	const authors = [...new Set(tagValues(set, 'p'))];
+	if (authors.length === 0) return null;
+	return chunkAuthors(authors, { kinds: FEED_KINDS });
+}
+
+/** プロフィール：その人の投稿 */
+export function profileFilters(pubkey: string): LazyFilter[] {
+	return [{ kinds: PROFILE_KINDS, authors: [pubkey] }];
+}
+
+/** チャンネル（NIP-28）：そのチャンネルへの書き込み（kind:42） */
+export function channelFilters(id: string): LazyFilter[] {
+	return [{ kinds: [42], '#e': [id] }];
+}
+
+/** NIP-28：kind:42 のうち、このチャンネル（kind:40）を root にしているもの */
+export function isChannelPost(event: NostrEvent, id: string): boolean {
+	return event.tags.some((t) => t[0] === 'e' && t[1] === id && (t[3] === 'root' || !t[3]));
+}
+
+/** ホーム（フォローTL）：フォローしている人＋自分。フォローしている人のチャンネルの書き込みも出す */
+export const homeFeed = new Feed(homeFilters);
 
 /** 通知：自分宛ての p タグが付いたもの（リアクション・リプライ・メンション・リポスト・引用・ザップ） */
 export const notificationFeed = new Feed(
@@ -37,19 +76,13 @@ export const notificationFeed = new Feed(
 );
 
 /** グローバル：選んだリレー（選んでいなければ読み込みリレー全部）に流れてくる全部 */
-export const globalFeed = new Feed(() => [{ kinds: FEED_KINDS }], {
+export const globalFeed = new Feed(globalFilters, {
 	relays: () => (settings.globalRelays.length > 0 ? [...settings.globalRelays] : undefined)
 });
 
 /** リスト：選んでいるフォローセット（kind:30000） */
 let listD = '';
-export const listFeed = new Feed(() => {
-	const set = session.followSets.find((e) => dTag(e) === listD);
-	if (!set) return null;
-	const authors = [...new Set(tagValues(set, 'p'))];
-	if (authors.length === 0) return null;
-	return chunkAuthors(authors, { kinds: FEED_KINDS });
-});
+export const listFeed = new Feed(() => listFilters(listD));
 
 export function selectList(d: string) {
 	untrack(() => {

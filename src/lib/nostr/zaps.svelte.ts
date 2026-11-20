@@ -180,7 +180,7 @@ export interface ZapPlan {
 export async function prepareZap(recipient: string, target?: NostrEvent, relay?: string): Promise<ZapPlan> {
 	const profile = await ensureProfile(recipient, relay);
 	const url = payUrlOf(profile);
-	if (!url) throw new Error('この人はライトニングアドレス（lud16・lud06）を設定していないため、ザップできません');
+	if (!url) throw new Error('この人はライトニングアドレス（lud16・lud06）を設定していないため、zap できません');
 	const [pay, theirs] = await Promise.all([fetchPayInfo(url, { retry: true }), readRelaysOf(recipient).catch(() => [])]);
 	const wss = (rs: string[]) => rs.filter((r) => /^wss:\/\//i.test(r));
 	const relays = [...new Set([...wss(readRelays()).slice(0, 5), ...wss(theirs).slice(0, 4)])];
