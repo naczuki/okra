@@ -36,7 +36,8 @@
 	const comments = new Feed(() => [{ kinds: [1111], '#A': [address] }], {
 		relays: () => (relays.length ? relays : undefined),
 		withDefault: true,
-		pageSize: 200
+		pageSize: 200,
+		noPaging: true
 	});
 	$effect(() => {
 		void comments.start();

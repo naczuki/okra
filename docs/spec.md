@@ -41,6 +41,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - NIP-22コメント（kind:1111）は、タイムライン・通知・スレッド・記事のコメント欄に出し、何へのコメントか（記事・投稿・URL）を添える。kind:1にもkind:1111で返信するクライアントがあるので、スレッドの返信にも含める
 - 削除（[NIP-09](https://github.com/nostr-protocol/nips/blob/master/09.md)、kind:5）は、自分の投稿・リポスト・記事・リアクションでできる。確認してから送る
 - タイムラインは1本200件まで。古い方を読み込むと新しい方を外し、上に「最新に戻る」を出す
+- タイムラインは途中を抜かさない。古い方へ読み進めるときは、全部のリレーの分が揃っているところまでだけ表示し、続きは揃っていないリレーにだけ聞く。つながらなくなったリレーはつなぎ直し、切れている間の投稿も読む
 - 前回の内容（リレー・フォロー・絵文字・ピン留め・設定など）を端末に覚えておき、次に開いたときはすぐ表示して裏で最新にする
 - ミュートは[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md)のミュートリスト（kind:10000）を使う。対象はユーザーとスレッド。読むときは公開・非公開の両方を読み、追加するときは非公開（[NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md)で暗号化）にする。ほかのクライアントが入れた項目は残す
 - リアクション一覧は、見た目が同じリアクション（「+」と「⭐」、異体字セレクタだけ違うもの、画像のURLが同じカスタム絵文字など）をまとめて数え、「絵文字＋数」の右に付けた人を字下げして並べる（例：「⭐2 ◯あああ／　　◯いいい」）
@@ -107,6 +108,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - eHagakiは、リプライ先がkind:1ならkind:1、kind:7かkind:1111ならNIP-22のkind:1111で送る（配布コードで確認）。
 - 削除要求（NIP-09）は、要求の作者と対象の作者が同じものだけ「削除された」とみなす（NIP-09のMUST）。今は自分の削除要求だけを読み込み、ほかの端末での削除も購読して反映する。
 - リアクションが多い投稿は、リレーの1回の上限で途中までしか返ってこない。上限まで返したリレーの最古時刻（watermark）まで遡って取り切る（まとめたーで分かった問題）。
+- タイムラインも同じ問題があった。リレーごとに limit 件で届く時間の幅が違うので、全部まとめて一番古いところから続きを読むと、多く持つリレーの途中が抜ける（フォロー200人・リレー4つの模擬計算で、表示範囲の8割以上が抜けた）。リレー×フィルタごとに続きの位置を持ち、全部の続きの位置のうち一番新しいところ（床）より新しい分だけを表示する。「もっと見る」では床を決めているリレー×フィルタにだけ続きを聞き、先に届いていた分は取り直さない。1つのREQに複数のフィルタがあると別のフィルタの分が混ざるので、床は各フィルタに合うものの limit 件目の時刻で決める。
+- rx-nostr 3.7.8 は、切れたリレーに指数的に間隔を延ばして5回（約1・2・4・8・16秒）つなぎ直し、だめなら error のまま止まる。error のリレーには、REQ を送っても保留されるだけでつなぎ直さない（`reconnect()` が要る）。画面に戻ったとき（visibilitychange）・通信が戻ったとき（online）・定期的に（30秒から10分まで延ばす）`reconnect()` を呼ぶ。つなぎ直すと rx-nostr が新着の購読（REQ）を元の since のまま送り直すので、切れている間の投稿も届く。2026-11-20にこの作業環境で、本物の rx-nostr と手元の偽リレー（ws）を止めて・再開して確かめた。なお、この作業環境の Node 22 の標準の WebSocket は、接続を拒否されると error だけを出して close を出さない（rx-nostr は close を見てつなぎ直すので止まって見える）ため、確認には close を出す ws のクライアントを使った。WebSockets Standard（WHATWG）では、接続に失敗したときも error のあとに close を出すことになっている。
 - 検索リレーで見つけた投稿は、リレーヒントに検索リレーを使わない（ID指定の取得に応じないことがあるため。まとめたーと同じ）。
 - 引用が既定リレー＋ヒントで見つからなければ、作者の書き込みリレー（[NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md)）も探す。
 - 公開チャットリスト（kind:10005）とリレーリスト（kind:10002）も丸ごと置き換わる形式。最新版を取ってから書き換え、content とほかのタグはそのまま残す。リレーリストは、読み込んだあとにほかの端末で変わっていたら上書きせずに読み込み直す。
@@ -233,3 +236,4 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [Previews（Workers）](https://developers.cloudflare.com/workers/previews/) — Cloudflare Workers docs（Cloudflare）。2026-11-20に確認
 - [Take control of your scroll - customizing pull-to-refresh and overflow effects](https://developer.chrome.com/blog/overscroll-behavior) — Chrome for Developers（Google）のブログ。2026-11-20に確認
 - [overscroll-behavior](https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior) — MDN Web Docs（Mozilla）。2026-11-20に確認
+- [WebSockets Standard](https://websockets.spec.whatwg.org/) — WHATWG。接続に失敗したときに error のあと close を出すこと（「Feedback from the protocol」）。2026-11-20に確認

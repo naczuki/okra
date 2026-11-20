@@ -152,6 +152,162 @@ export function fetchEventsWithStats(
 	});
 }
 
+/** 1つのリレーへの問い合わせ（リレーごとに条件が違う） */
+export interface RelayQuery {
+	relay: string;
+	filters: LazyFilter[];
+}
+
+/** 1つのリレーからの返事 */
+export interface RelayReply {
+	/** EOSE（か CLOSED）が届いた。届かずに時間切れになったものは途中で切れている */
+	finished: boolean;
+	events: NostrEvent[];
+}
+
+let relayQuerySeq = 0;
+
+/**
+ * リレーごとに別の条件で過去のイベントを取る（タイムラインを古い方へ読み進めるとき、
+ * リレーごとに続きの位置が違うため）。結果は relayKey ごとの返事。
+ * onBatch を渡すと、届いたものを少しずつ（どのリレーから届いたかと一緒に）渡す
+ */
+export function fetchByRelay(
+	queries: RelayQuery[],
+	opts: {
+		timeout?: number;
+		onBatch?: (batch: { relay: string; event: NostrEvent }[]) => void;
+	} = {}
+): Promise<Map<string, RelayReply>> {
+	const replies = new Map<string, RelayReply>();
+	if (queries.length === 0) return Promise.resolve(replies);
+	return new Promise((resolve) => {
+		const id = `nosmado-page-${++relayQuerySeq}`;
+		const replyOf = (from: string) => {
+			const key = relayKey(from);
+			let r = replies.get(key);
+			if (!r) {
+				r = { finished: false, events: [] };
+				replies.set(key, r);
+			}
+			return r;
+		};
+		let buffer: { relay: string; event: NostrEvent }[] = [];
+		let flushTimer: ReturnType<typeof setTimeout> | undefined;
+		const flush = () => {
+			flushTimer = undefined;
+			if (buffer.length === 0) return;
+			const batch = buffer;
+			buffer = [];
+			opts.onBatch?.(batch);
+		};
+		let finished = false;
+		const finish = () => {
+			if (finished) return;
+			finished = true;
+			clearTimeout(timer);
+			clearTimeout(flushTimer);
+			flush();
+			messages.unsubscribe();
+			sub?.unsubscribe();
+			resolve(replies);
+		};
+		// どのリレーが返事を終えたか（EOSE・CLOSED）は use() の流れに出てこないので、全部のメッセージから見る
+		const messages = rxNostr.createAllMessageObservable().subscribe((packet) => {
+			if ((packet.type === 'EOSE' || packet.type === 'CLOSED') && packet.subId.startsWith(`${id}:`)) {
+				replyOf(packet.from).finished = true;
+			}
+		});
+		const timer = setTimeout(finish, opts.timeout ?? 12_000);
+		const req = createRxBackwardReq(id);
+		let sub: { unsubscribe(): void } | undefined;
+		sub = rxNostr.use(req).subscribe({
+			next: (packet) => {
+				remember(packet);
+				const event = packet.event as NostrEvent;
+				replyOf(packet.from).events.push(event);
+				if (opts.onBatch) {
+					buffer.push({ relay: packet.from, event });
+					flushTimer ??= setTimeout(flush, 120);
+				}
+			},
+			complete: finish,
+			error: finish
+		});
+		for (const q of queries) req.emit(q.filters, { relays: [q.relay] });
+		req.over();
+	});
+}
+
+/** 問い合わせてすぐ返事が来うる状態か（つなぎ直しを待っている・あきらめたリレーは false） */
+export function relayReachable(url: string): boolean {
+	const state = rxNostr.getRelayStatus(url)?.connection;
+	return (
+		state === undefined ||
+		state === 'initialized' ||
+		state === 'connecting' ||
+		state === 'connected' ||
+		state === 'dormant'
+	);
+}
+
+// ---- つながらなくなったリレーをつなぎ直す ----
+// rx-nostr は切れたリレーに自動で5回まで（約30秒）つなぎ直すが、それでもだめだと「error」のまま止まり、
+// reconnect() を呼ぶまで新着も過去分も届かない（地下鉄・スリープ・リレーの再起動などで起きる）。
+// そこで、画面に戻ったとき・通信が戻ったときと、定期的に（間隔をだんだん延ばして）つなぎ直す。
+// つながると rx-nostr が新着の購読を送り直すので、切れている間の投稿も届く。
+
+/** 定期的につなぎ直すときの最初の間隔と最大の間隔 */
+const REVIVE_FIRST = 30_000;
+const REVIVE_MAX = 10 * 60_000;
+/** 画面に戻ったとき・通信が戻ったときでも、続けざまにはつなぎ直さない */
+const REVIVE_MIN_GAP = 10_000;
+
+const revival = new Map<string, { tries: number; next: number; last: number }>();
+
+function reviveRelays(urgent: boolean) {
+	const now = Date.now();
+	for (const { url, read } of Object.values(rxNostr.getDefaultRelays())) {
+		// reconnect() は既定の読み込みリレーにだけ使える。閉じるときに「もうつながないで」（4000）と言われたもの（rejected）はそのまま
+		if (!read || rxNostr.getRelayStatus(url)?.connection !== 'error') continue;
+		const key = relayKey(url);
+		const st = revival.get(key) ?? { tries: 0, next: 0, last: 0 };
+		if (now - st.last < REVIVE_MIN_GAP) continue;
+		if (!urgent && now < st.next) continue;
+		st.last = now;
+		st.next = now + Math.min(REVIVE_FIRST * 2 ** st.tries, REVIVE_MAX);
+		st.tries++;
+		revival.set(key, st);
+		try {
+			rxNostr.reconnect(url);
+		} catch {
+			// 既定の読み込みリレーでなくなった
+		}
+	}
+}
+
+/** つながらなくなったリレーの見張りを始める。止める関数を返す */
+export function watchRelayConnections(): () => void {
+	const states = rxNostr.createConnectionStateObservable().subscribe(({ from, state }) => {
+		if (state === 'connected') revival.delete(relayKey(from));
+	});
+	const onVisible = () => {
+		if (document.visibilityState === 'visible') reviveRelays(true);
+	};
+	const onOnline = () => reviveRelays(true);
+	document.addEventListener('visibilitychange', onVisible);
+	window.addEventListener('online', onOnline);
+	const timer = setInterval(() => {
+		if (document.visibilityState === 'visible') reviveRelays(false);
+	}, 10_000);
+	return () => {
+		states.unsubscribe();
+		document.removeEventListener('visibilitychange', onVisible);
+		window.removeEventListener('online', onOnline);
+		clearInterval(timer);
+	};
+}
+
 /** 置き換え可能イベントの最新版を1件取得する */
 export async function fetchLatest(
 	filter: LazyFilter,

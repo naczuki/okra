@@ -1,5 +1,14 @@
 import { untrack } from 'svelte';
-import { fetchEvents, streamEvents, subscribe, type LazyFilter, type Subscription } from './client';
+import {
+	fetchByRelay,
+	readRelays,
+	relayReachable,
+	subscribe,
+	type LazyFilter,
+	type Subscription
+} from './client';
+import { Paging, type PageOutcome } from './paging';
+import { relayKey } from './relays';
 import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
 
@@ -20,7 +29,15 @@ export interface FeedOptions {
 	maxItems?: number;
 	/** 新着を購読しない（検索など） */
 	noLive?: boolean;
+	/**
+	 * 「もっと見る」で遡らない画面（スレッドの返信・記事のコメント）。
+	 * 抜けの無い範囲に絞らず、届いたものは全部出す
+	 */
+	noPaging?: boolean;
 }
+
+/** 「もっと見る」1回で、新しく出せた件数が目安に届くまで続けて問い合わせる回数の上限 */
+const MAX_ROUNDS = 4;
 
 /** タイムライン1本分。過去分の取得と新着の購読を持つ */
 export class Feed {
@@ -33,8 +50,20 @@ export class Feed {
 	/** 新しい方を外している間に届いた新着の数 */
 	pendingNewer = $state(0);
 
-	/** feedKey -> 取り込んだイベント */
+	/** feedKey -> 取り込んだイベント（表示中のものと、床より古いのでまだ出していないもの） */
 	#ids = new Map<string, NostrEvent>();
+	/** 床より古いので、まだ出していないもの（feedKey -> イベント）。床が下がったら出す */
+	#held = new Map<string, NostrEvent>();
+	/**
+	 * 表示するのはこの時刻（含む）より新しいものだけ（ここより新しい分は、どのリレーの分も抜けなく揃っている）。
+	 * undefined はまだ決まっていない（全部出す）
+	 */
+	#floor: number | undefined;
+	#paging?: Paging;
+	/** 新しい方を外したとき、外した中で一番新しい時刻（これより新しいものだけ新着として数える） */
+	#trimmedTop = -Infinity;
+	/** 新しい方を外している間に届いた新着（同じものを二度数えない） */
+	#pending = new Set<string>();
 	#sub?: Subscription;
 	#makeFilters: () => LazyFilter[] | null;
 	#opts: FeedOptions;
@@ -49,6 +78,17 @@ export class Feed {
 		return this.#opts.pageSize ?? 40;
 	}
 
+	/** 問い合わせ先：relays の指定（withDefault なら既定の読み込みリレーも）。指定が無ければ既定の読み込みリレー */
+	#relays(): string[] {
+		const extra = this.#opts.relays?.() ?? [];
+		if (extra.length === 0) return readRelays();
+		return this.#opts.withDefault ? [...extra, ...readRelays()] : extra;
+	}
+
+	#visible(event: NostrEvent): boolean {
+		return this.#opts.noPaging || this.#floor === undefined || event.created_at >= this.#floor;
+	}
+
 	/** $effect の中から呼んでも依存関係にならないよう untrack する */
 	start(): Promise<void> {
 		return untrack(() => this.#start());
@@ -60,27 +100,70 @@ export class Feed {
 		if (!base || base.length === 0) return;
 		this.started = true;
 		const gen = ++this.#generation;
-		const relays = this.#opts.relays?.();
+		const paging = new Paging(base, this.#pageSize);
+		this.#paging = paging;
 		if (!this.#opts.noLive) {
 			const since = Math.floor(Date.now() / 1000);
 			this.#sub = subscribe(
 				base.map((f) => ({ ...f, since })),
 				(e) => this.add(e),
-				{ relays, withDefault: this.#opts.withDefault }
+				{ relays: this.#opts.relays?.(), withDefault: this.#opts.withDefault }
 			);
 		}
 		this.loading = true;
 		// 届いた分から順に出す（全部のリレーの返事を待たない）
-		const events = await streamEvents(
-			base.map((f) => ({ ...f, limit: f.limit ?? this.#pageSize })),
-			(batch) => {
-				if (gen === this.#generation) this.addMany(batch);
-			},
-			{ relays, withDefault: this.#opts.withDefault }
-		);
+		await this.#round(gen, paging, true);
 		if (gen !== this.#generation) return;
 		this.loading = false;
-		if (events.length === 0) this.exhausted = true;
+		this.#trim('newer');
+	}
+
+	/**
+	 * 1回分を問い合わせて取り込み、床を決め直す。
+	 * stream なら届いた分から表示する（そのつど、その時点で分かる床より古いものは隠す）。
+	 * skip のリレーには聞かない。返事を終えなかったリレーは skip に足す（同じ「もっと見る」の中で何度も待たない）
+	 */
+	async #round(
+		gen: number,
+		paging: Paging,
+		stream: boolean,
+		skip = new Set<string>()
+	): Promise<PageOutcome | undefined> {
+		const queries = paging.plan(this.#relays(), (r) => relayReachable(r) && !skip.has(relayKey(r)));
+		if (queries.length === 0) return undefined;
+		const received = new Map<string, NostrEvent[]>();
+		const replies = await fetchByRelay(queries, {
+			onBatch: stream
+				? (batch) => {
+						if (gen !== this.#generation) return;
+						for (const { relay, event } of batch) {
+							const key = relayKey(relay);
+							const list = received.get(key);
+							if (list) list.push(event);
+							else received.set(key, [event]);
+						}
+						const floor = paging.provisional(queries, received);
+						if (floor !== undefined && (this.#floor === undefined || floor > this.#floor)) {
+							this.#setFloor(floor);
+						}
+						this.#ingest(batch.map((b) => b.event));
+					}
+				: undefined
+		});
+		if (gen !== this.#generation) return undefined;
+		for (const q of queries) {
+			const key = relayKey(q.relay);
+			if (!replies.get(key)?.finished) skip.add(key);
+		}
+		this.#ingest([...replies.values()].flatMap((r) => r.events));
+		const outcome = paging.apply(queries, replies);
+		if (outcome.kind === 'floor') {
+			this.#setFloor(outcome.floor);
+		} else if (outcome.kind === 'done') {
+			this.#setFloor(-Infinity);
+			this.exhausted = true;
+		}
+		return outcome;
 	}
 
 	loadMore(): Promise<void> {
@@ -88,26 +171,46 @@ export class Feed {
 	}
 
 	async #loadMore() {
-		if (!this.started || this.loading || this.exhausted) return;
-		const base = this.#makeFilters();
-		if (!base) return;
-		const oldest = this.items.at(-1)?.created_at;
-		if (oldest === undefined) return;
+		if (!this.started || this.loading || this.exhausted || this.#opts.noPaging) return;
+		const paging = this.#paging;
+		if (!paging) return;
 		const gen = this.#generation;
 		this.loading = true;
-		const events = await fetchEvents(
-			base.map((f) => ({ ...f, until: oldest - 1, limit: this.#pageSize })),
-			{ relays: this.#opts.relays?.(), withDefault: this.#opts.withDefault }
-		);
-		if (gen !== this.#generation) return;
-		const oldestBefore = this.items.at(-1);
-		this.addMany(events, 'older');
+		// 床を決めているリレーにだけ続きを聞くので、1回で進む幅が小さいことがある。目安の件数まで続ける
+		let shown = 0;
+		const skip = new Set<string>();
+		for (let round = 0; round < MAX_ROUNDS; round++) {
+			const before = this.items.length;
+			const outcome = await this.#round(gen, paging, false, skip);
+			if (gen !== this.#generation) return;
+			shown += this.items.length - before;
+			if (outcome?.kind !== 'floor' || shown >= this.#pageSize / 2) break;
+		}
 		this.loading = false;
-		if (this.items.at(-1) === oldestBefore) this.exhausted = true;
+		this.#trim('older');
 	}
 
 	get #max() {
 		return this.#opts.maxItems ?? 200;
+	}
+
+	/** 床を変える。床より古くなったものは隠し、床より新しくなった（届いていたが隠していた）ものを出す */
+	#setFloor(floor: number) {
+		if (this.#opts.noPaging || floor === this.#floor) return;
+		this.#floor = floor;
+		const show: NostrEvent[] = [];
+		for (const [key, e] of this.#held) {
+			if (!this.#visible(e)) continue;
+			show.push(e);
+			this.#held.delete(key);
+		}
+		const keep: NostrEvent[] = [];
+		for (const e of this.items) {
+			if (this.#visible(e)) keep.push(e);
+			else this.#held.set(feedKey(e), e);
+		}
+		if (show.length === 0 && keep.length === this.items.length) return;
+		this.items = [...keep, ...show].sort((a, b) => b.created_at - a.created_at);
 	}
 
 	/** 上限を超えた分を外す。older＝古い方を読んだので新しい方（先頭）を外す */
@@ -117,8 +220,20 @@ export class Feed {
 		if (over <= 0) return;
 		const removed = direction === 'older' ? items.splice(0, over) : items.splice(this.#max);
 		for (const e of removed) this.#ids.delete(feedKey(e));
-		if (direction === 'older') this.trimmedNewer = true;
-		else this.exhausted = false;
+		if (direction === 'older') {
+			this.trimmedNewer = true;
+			this.#trimmedTop = Math.max(this.#trimmedTop, removed[0].created_at);
+			return;
+		}
+		this.exhausted = false;
+		// 古い方を外したので、残した一番古いところから遡り直す。床より古くて持っていた分は、間がつながらなくなるので捨てる
+		const last = items.at(-1);
+		if (last && this.#paging && !this.#opts.noPaging) {
+			for (const key of this.#held.keys()) this.#ids.delete(key);
+			this.#held.clear();
+			this.#floor = last.created_at;
+			this.#paging.restartFrom(last.created_at);
+		}
 	}
 
 	stop() {
@@ -130,6 +245,11 @@ export class Feed {
 		this.#sub?.close();
 		this.#sub = undefined;
 		this.#ids.clear();
+		this.#held.clear();
+		this.#floor = undefined;
+		this.#paging = undefined;
+		this.#trimmedTop = -Infinity;
+		this.#pending.clear();
 		this.items = [];
 		this.started = false;
 		this.loading = false;
@@ -149,15 +269,22 @@ export class Feed {
 		if (existing && existing.created_at >= event.created_at) return;
 		if (this.#opts.accept && !this.#opts.accept(event)) return;
 		if (this.trimmedNewer) {
-			// 新しい方を外している間は差し込まず、数だけ数える（「最新に戻る」で読み直す）
-			this.pendingNewer++;
+			// 新しい方を外している間は差し込まず、数だけ数える（「最新に戻る」で読み直す）。
+			// つなぎ直したときに送り直される、外した分より古いものは数えない
+			if (event.created_at > this.#trimmedTop && !this.#pending.has(key)) {
+				this.#pending.add(key);
+				this.pendingNewer = this.#pending.size;
+			}
 			return;
 		}
+		// 床より古いもの（つなぎ直したときに送り直されたものなど）は、遡ったときに読む
+		if (!this.#visible(event)) return;
 		const items = this.items;
 		if (existing) {
 			// 記事が書き直された：古い版を外す
 			const at = items.indexOf(existing);
 			if (at >= 0) items.splice(at, 1);
+			this.#held.delete(key);
 		}
 		this.#ids.set(key, event);
 		// 新しい順を保って挿入
@@ -169,21 +296,31 @@ export class Feed {
 
 	/** まとめて取り込む。older は「もっと見る」で読んだ古い分 */
 	addMany(events: NostrEvent[], direction: 'newer' | 'older' = 'newer') {
+		this.#ingest(events);
+		this.#trim(direction);
+	}
+
+	/** まとめて取り込む（上限で外すのは呼ぶ側）。床より古いものはまだ出さずに持っておく */
+	#ingest(events: NostrEvent[]) {
 		const replaced = new Set<NostrEvent>();
-		const fresh: NostrEvent[] = [];
+		const shown: NostrEvent[] = [];
 		for (const e of events) {
 			if (this.#opts.accept && !this.#opts.accept(e)) continue;
 			const key = feedKey(e);
 			const existing = this.#ids.get(key);
 			if (existing && existing.created_at >= e.created_at) continue;
-			if (existing) replaced.add(existing);
+			if (existing) {
+				replaced.add(existing);
+				this.#held.delete(key);
+			}
 			this.#ids.set(key, e);
-			fresh.push(e);
+			if (this.#visible(e)) shown.push(e);
+			else this.#held.set(key, e);
 		}
+		if (replaced.size === 0 && shown.length === 0) return;
 		const kept = replaced.size ? this.items.filter((e) => !replaced.has(e)) : this.items;
-		const unique = fresh.filter((e) => this.#ids.get(feedKey(e)) === e);
+		const unique = shown.filter((e) => this.#ids.get(feedKey(e)) === e);
 		this.items = [...kept, ...unique].sort((a, b) => b.created_at - a.created_at);
-		this.#trim(direction);
 	}
 }
 
