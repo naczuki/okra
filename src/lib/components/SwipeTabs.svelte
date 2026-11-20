@@ -1,115 +1,177 @@
-<script lang="ts" module>
-	export interface TabDef {
-		key: string;
-		label: string;
-	}
-</script>
-
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
+	import type { TabDef } from '../stores/tabs.svelte';
 
 	let {
 		tabs,
-		index = $bindable(0),
-		panel
+		active = $bindable(''),
+		panel,
+		header
 	}: {
 		tabs: TabDef[];
-		index?: number;
+		/** 表示中のタブの key */
+		active?: string;
 		panel: Snippet<[TabDef, boolean]>;
+		/** タブの上に、タブの見出しと一緒に固定して出すもの（ヘッダー） */
+		header?: Snippet;
 	} = $props();
 
-	let scroller = $state<HTMLElement>();
+	// 表示中のタブ。見つからない（設定で隠した・ピン留めを外した・まだ読み込み中）ときは先頭のタブを出す。
+	// active は書き換えない（覚えていたタブがあとから現れたら、そのタブを出すため）
+	const index = $derived(Math.max(0, tabs.findIndex((t) => t.key === active)));
+	const current = $derived(tabs[index]);
+
 	let tabbar = $state<HTMLElement>();
+	let topHeight = $state(0);
 	/** 一度でも表示したタブ（表示したときに読み込みを始める） */
 	let visited = $state<Record<string, boolean>>({});
 
 	$effect(() => {
-		const key = tabs[index]?.key;
+		const key = current?.key;
 		if (key && !visited[key]) visited[key] = true;
 	});
 
-	// 左右スワイプ（横スクロール＋scroll-snap）で表示中のタブを決める。
-	// scrollsnapchange が使えるブラウザではスナップが確定したときに、
-	// 使えないブラウザ（Firefox・Safari）ではスクロール位置から決める。
-	const supportsSnapEvents =
-		typeof HTMLElement !== 'undefined' && 'onscrollsnapchange' in HTMLElement.prototype;
+	// タブの中身はページ自体をスクロールさせる（ブラウザ標準の「引っ張って更新」が効くように）。
+	// タブごとのスクロール位置を覚えておき、切り替えたときにアニメーションなしで戻す。
+	const positions = new Map<string, number>();
+	let shownKey: string | undefined;
 
-	function onScroll() {
-		if (!scroller || supportsSnapEvents) return;
-		const i = Math.round(scroller.scrollLeft / scroller.clientWidth);
-		if (i !== index && i >= 0 && i < tabs.length) index = i;
+	function onWindowScroll() {
+		if (shownKey) positions.set(shownKey, window.scrollY);
 	}
 
 	$effect(() => {
-		if (!scroller || !supportsSnapEvents) return;
-		const el = scroller;
-		const onSnap = (e: Event) => {
-			const target = (e as Event & { snapTargetInline?: Element | null }).snapTargetInline;
-			const i = target ? [...el.children].indexOf(target) : -1;
-			if (i >= 0 && i !== index) index = i;
-		};
-		el.addEventListener('scrollsnapchange', onSnap);
-		return () => el.removeEventListener('scrollsnapchange', onSnap);
+		const key = current?.key;
+		if (!key) return;
+		untrack(() => {
+			if (key === shownKey) return;
+			const first = shownKey === undefined;
+			shownKey = key;
+			if (!first) window.scrollTo({ top: positions.get(key) ?? 0, behavior: 'instant' });
+		});
 	});
 
-	function select(i: number) {
-		if (!scroller) return;
-		if (i === index) {
+	function select(key: string) {
+		if (!current) return;
+		if (key === current.key) {
 			// 今のタブをもう一度押したら先頭へ
-			scroller.children[i]?.scrollTo({ top: 0, behavior: 'smooth' });
+			const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+			window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
 			return;
 		}
-		const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-		scroller.scrollTo({ left: i * scroller.clientWidth, behavior: smooth ? 'smooth' : 'instant' });
-		index = i;
+		positions.set(current.key, window.scrollY);
+		active = key;
 	}
 
-	// 表示中のタブ見出しが見えるようにする
+	// 表示中のタブ見出しが見えるよう、見出しの列だけを横にずらす（ページは動かさない）
 	$effect(() => {
-		const btn = tabbar?.children[index] as HTMLElement | undefined;
-		btn?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		const bar = tabbar;
+		const btn = bar?.children[index] as HTMLElement | undefined;
+		if (!bar || !btn) return;
+		const left = btn.offsetLeft;
+		const right = left + btn.offsetWidth;
+		if (left < bar.scrollLeft) bar.scrollLeft = left;
+		else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = right - bar.clientWidth;
 	});
 
-	// タブの数が変わったとき・回転したときに位置を合わせ直す
-	$effect(() => {
-		if (!scroller) return;
-		void tabs.length;
-		const el = scroller;
-		const ro = new ResizeObserver(() => {
-			el.scrollTo({ left: index * el.clientWidth, behavior: 'instant' });
-		});
-		ro.observe(el);
-		return () => ro.disconnect();
-	});
+	// ---- 左右スワイプでタブを切り替える（指を離したときにパッと切り替える） ----
+	const SWIPE_MIN = 60;
+	let touch: { x: number; y: number; t: number } | null = null;
+
+	/** 横にスクロールできるもの・入力欄などの上では、スワイプをタブの切り替えに使わない */
+	function ownsHorizontalGesture(target: EventTarget | null, stop: Element): boolean {
+		for (let n = target instanceof Element ? target : null; n && n !== stop; n = n.parentElement) {
+			if (n.matches('input, textarea, select, video, [contenteditable]')) return true;
+			if (n.scrollWidth > n.clientWidth + 1) {
+				const ox = getComputedStyle(n).overflowX;
+				if (ox === 'auto' || ox === 'scroll') return true;
+			}
+		}
+		return false;
+	}
+
+	function ontouchstart(e: TouchEvent) {
+		touch = null;
+		if (e.touches.length !== 1) return;
+		// ピンチで拡大しているときは、横の動きを拡大した画面の移動に使う
+		if ((window.visualViewport?.scale ?? 1) > 1.01) return;
+		if (ownsHorizontalGesture(e.target, e.currentTarget as Element)) return;
+		const p = e.touches[0];
+		touch = { x: p.clientX, y: p.clientY, t: e.timeStamp };
+	}
+
+	function ontouchmove(e: TouchEvent) {
+		if (e.touches.length !== 1) touch = null;
+	}
+
+	function ontouchend(e: TouchEvent) {
+		const start = touch;
+		touch = null;
+		if (!start || e.touches.length > 0) return;
+		const p = e.changedTouches[0];
+		if (!p) return;
+		const dx = p.clientX - start.x;
+		const dy = p.clientY - start.y;
+		if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 2) return;
+		if (e.timeStamp - start.t > 800) return;
+		// 文字を選んでいる途中は切り替えない
+		if (window.getSelection()?.toString()) return;
+		const next = tabs[index + (dx < 0 ? 1 : -1)];
+		if (next) select(next.key);
+	}
 </script>
 
-<nav class="tabbar" bind:this={tabbar} aria-label="タブ">
-	{#each tabs as tab, i (tab.key)}
-		<button
-			type="button"
-			class:active={i === index}
-			aria-current={i === index ? 'page' : undefined}
-			onclick={() => select(i)}>{tab.label}</button
-		>
-	{/each}
-</nav>
+<svelte:window onscroll={onWindowScroll} />
 
-<div class="panels" bind:this={scroller} onscroll={onScroll}>
-	{#each tabs as tab, i (tab.key)}
-		<section class="panel" aria-label={tab.label} inert={i !== index ? true : undefined}>
-			{@render panel(tab, !!visited[tab.key])}
-		</section>
-	{/each}
+<div class="tabs" style:--tabs-offset="{topHeight}px">
+	<div class="top" bind:offsetHeight={topHeight}>
+		{@render header?.()}
+		<nav class="tabbar" bind:this={tabbar} aria-label="タブ">
+			{#each tabs as tab, i (tab.key)}
+				<button
+					type="button"
+					class:active={i === index}
+					aria-current={i === index ? 'page' : undefined}
+					onclick={() => select(tab.key)}>{tab.label}</button
+				>
+			{/each}
+		</nav>
+	</div>
+
+	<!-- スワイプは補助（同じことはタブの見出しのボタンでできる） -->
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div
+		class="panels"
+		{ontouchstart}
+		{ontouchmove}
+		{ontouchend}
+		ontouchcancel={() => (touch = null)}
+	>
+		{#each tabs as tab, i (tab.key)}
+			<section class="panel" aria-label={tab.label} hidden={i !== index}>
+				{@render panel(tab, !!visited[tab.key])}
+			</section>
+		{/each}
+	</div>
 </div>
 
 <style>
+	.top {
+		position: sticky;
+		top: 0;
+		z-index: 15;
+		background: var(--surface);
+	}
 	.tabbar {
+		position: relative;
 		display: flex;
 		overflow-x: auto;
 		scrollbar-width: none;
 		border-bottom: 1px solid var(--border);
 		background: var(--surface);
-		flex: none;
+	}
+	.tabbar::-webkit-scrollbar {
+		display: none;
 	}
 	.tabbar button {
 		flex: none;
@@ -131,26 +193,11 @@
 		font-weight: 600;
 		border-bottom-color: var(--accent);
 	}
+	/* 中身が短いタブでも、画面の下までスワイプを受け付ける */
 	.panels {
-		flex: 1;
-		min-height: 0;
-		display: flex;
-		overflow-x: auto;
-		overflow-y: hidden;
-		scroll-snap-type: x mandatory;
-		overscroll-behavior-x: contain;
-		scrollbar-width: none;
+		min-height: calc(100dvh - var(--tabs-offset, 0px));
 	}
-	.panels::-webkit-scrollbar {
+	.panel[hidden] {
 		display: none;
-	}
-	.panel {
-		flex: 0 0 100%;
-		width: 100%;
-		height: 100%;
-		overflow-y: auto;
-		overscroll-behavior-y: contain;
-		scroll-snap-align: start;
-		scroll-snap-stop: always;
 	}
 </style>

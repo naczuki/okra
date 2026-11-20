@@ -46,9 +46,9 @@ export async function initAuth() {
 		methods: ['connect', 'extension', 'nsec'],
 		title: 'のすまど。',
 		description: '拡張機能・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインします',
-		// 投稿・リポスト・リアクション・チャンネル投稿・削除・絵文字・ピン留めと、
-		// eHagaki のアップロード認証（Blossom kind:24242 / NIP-98 kind:27235）
-		perms: [1, 5, 6, 7, 16, 42, 10030, 24242, 27235, 30030, 30078]
+		// 投稿・リポスト・リアクション・チャンネル投稿・削除・リレーリスト・チャンネル一覧・
+		// 絵文字・ピン留めと、eHagaki のアップロード認証（Blossom kind:24242 / NIP-98 kind:27235）
+		perms: [1, 5, 6, 7, 16, 42, 10002, 10005, 10030, 24242, 27235, 30030, 30078]
 			.map((k) => `sign_event:${k}`)
 			.join(',')
 	});

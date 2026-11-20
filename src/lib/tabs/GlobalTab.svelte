@@ -1,7 +1,6 @@
 <script lang="ts">
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
-	import { readRelays } from '../nostr/client';
 	import { globalFeed } from '../nostr/feeds.svelte';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
@@ -11,7 +10,7 @@
 	$effect(() => {
 		if (active && session.ready) void globalFeed.start();
 	});
-	const relays = $derived(session.ready ? readRelays() : []);
+	const relays = $derived(session.relays.filter((r) => r.read).map((r) => r.url));
 </script>
 
 <p class="hint">読み込みリレー（{relays.map((r) => r.replace(/^wss:\/\//, '')).join('、')}）に流れている投稿</p>

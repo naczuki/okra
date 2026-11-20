@@ -7,6 +7,7 @@ export type View =
 	| { type: 'thread'; id: string; relays?: string[] }
 	| { type: 'search'; query?: string }
 	| { type: 'article'; address: string; relays?: string[] }
+	| { type: 'channel'; id: string; relays?: string[] }
 	| { type: 'settings' };
 
 export function viewStack(): View[] {

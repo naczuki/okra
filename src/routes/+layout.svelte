@@ -9,8 +9,10 @@
 	import { homeFeed, stopAllFeeds } from '#lib/nostr/feeds.svelte.js';
 	import { endSession, session, startSession } from '#lib/nostr/session.svelte.js';
 	import { auth, initAuth } from '#lib/stores/auth.svelte.js';
+	import { composer } from '#lib/stores/composer.svelte.js';
 	import { viewStack } from '#lib/stores/nav.svelte.js';
 	import ArticleView from '#lib/views/ArticleView.svelte';
+	import ChannelView from '#lib/views/ChannelView.svelte';
 	import ProfileView from '#lib/views/ProfileView.svelte';
 	import SearchView from '#lib/views/SearchView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
@@ -42,6 +44,12 @@
 
 	const stack = $derived(viewStack());
 	const top = $derived(stack.at(-1));
+
+	// タブはページ自体をスクロールさせているので、上に重ねた画面・投稿画面を開いている間は
+	// 下のページが動かない（「引っ張って更新」も起きない）ようにする。スクロール位置はそのまま残る
+	$effect(() => {
+		document.documentElement.classList.toggle('scroll-locked', !!top || composer.open);
+	});
 </script>
 
 {@render children()}
@@ -58,6 +66,8 @@
 			<SettingsView />
 		{:else if top.type === 'article'}
 			<ArticleView address={top.address} relays={top.relays} />
+		{:else if top.type === 'channel'}
+			<ChannelView id={top.id} relays={top.relays} />
 		{/if}
 	{/key}
 {/if}

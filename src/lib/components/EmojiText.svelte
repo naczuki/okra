@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { emojify } from '../nostr/content';
+	import { showCustomEmoji } from '../stores/settings.svelte';
 
 	let { text, emojis = {} }: { text: string; emojis?: Record<string, string> } = $props();
-	const tokens = $derived(emojify(text, emojis));
+	// カスタム絵文字を止めているときは、ショートコードを文字のまま出す
+	const tokens = $derived(showCustomEmoji() ? emojify(text, emojis) : [{ type: 'text' as const, text }]);
 </script>
 
 {#each tokens as t, i (i)}{#if t.type === 'emoji'}<img

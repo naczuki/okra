@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { auth, login } from '../stores/auth.svelte';
 	import { openView } from '../stores/nav.svelte';
-	import { settings, toggleDataSaver } from '../stores/settings.svelte';
+	import { settings, showCustomEmoji, toggleDataSaver } from '../stores/settings.svelte';
 	import Avatar from './Avatar.svelte';
 </script>
 
@@ -15,7 +15,7 @@
 		class:on={settings.dataSaver}
 		aria-pressed={settings.dataSaver}
 		title={settings.dataSaver
-			? 'モバイル用：画像・動画・アイコン・リンクプレビューを止めています（タップでWiFi用へ）'
+			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}を止めています（タップでWiFi用へ）`
 			: 'WiFi用：全部表示しています（タップでモバイル用へ）'}
 		onclick={toggleDataSaver}
 	>

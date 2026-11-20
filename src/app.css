@@ -65,7 +65,7 @@
 html,
 body {
 	margin: 0;
-	height: 100%;
+	min-height: 100%;
 	background: var(--bg);
 	color: var(--text);
 	font-family:
@@ -76,10 +76,18 @@ body {
 		sans-serif;
 	font-size: 15px;
 	-webkit-text-size-adjust: 100%;
-	overscroll-behavior: none;
 }
 
-body {
+/*
+ * 縦方向はブラウザ標準の「引っ張って更新」を止めない（overscroll-behavior-y は既定の auto のまま）。
+ * 横方向だけ、スワイプでのタブ切り替えと「戻る・進む」のジェスチャーがぶつからないよう止める。
+ */
+html {
+	overscroll-behavior-x: none;
+}
+
+/* 上に重ねた画面・投稿画面を開いている間（+layout.svelte で付け外し） */
+html.scroll-locked {
 	overflow: hidden;
 }
 

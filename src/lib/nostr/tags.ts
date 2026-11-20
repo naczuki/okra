@@ -103,3 +103,18 @@ export function commentInfo(event: NostrEvent): CommentInfo {
 		parentPubkey: get('p')?.[1] ?? e?.[3]
 	};
 }
+
+const HEX64_RE = /^[0-9a-f]{64}$/;
+
+/**
+ * NIP-28 のチャンネルへの書き込み（kind:42）が属するチャンネル（kind:40 の ID）。
+ * root マーカーの e タグ。マーカーのない古い形式なら最初の e タグ。
+ */
+export function channelRef(event: NostrEvent): { id: string; relay?: string } | undefined {
+	if (event.kind !== 42) return undefined;
+	const es = event.tags.filter((t) => t[0] === 'e' && t[1] && HEX64_RE.test(t[1]));
+	const root = es.find((t) => t[3] === 'root') ?? es.find((t) => !t[3]);
+	if (!root) return undefined;
+	const relay = root[2] && /^wss?:\/\//i.test(root[2]) ? root[2] : undefined;
+	return { id: root[1], relay };
+}
