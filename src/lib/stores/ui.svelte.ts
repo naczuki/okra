@@ -1,19 +1,25 @@
 import type { NostrEvent } from '../nostr/types';
 
-// ---- 相対時刻用の時計 ----
+// ---- 時刻表示用の時計（日付が変わったら表示を「月/日」付きに切り替える） ----
 export const clock = $state({ now: Math.floor(Date.now() / 1000) });
 if (typeof window !== 'undefined') {
 	setInterval(() => (clock.now = Math.floor(Date.now() / 1000)), 30_000);
 }
 
-export function relativeTime(t: number, now: number): string {
-	const d = Math.max(0, now - t);
-	if (d < 60) return 'たった今';
-	if (d < 3600) return `${Math.floor(d / 60)}分`;
-	if (d < 86400) return `${Math.floor(d / 3600)}時間`;
-	if (d < 86400 * 7) return `${Math.floor(d / 86400)}日`;
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * 時刻の表示（絶対時刻、端末の時刻）。
+ * 今日は「22:16」、今年は「11/20 22:16」、それより前（や先）の年は「2025/11/20 22:16」
+ */
+export function absoluteTime(t: number, now: number): string {
 	const date = new Date(t * 1000);
-	return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
+	const today = new Date(now * 1000);
+	const hm = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+	const md = `${date.getMonth() + 1}/${date.getDate()}`;
+	if (date.getFullYear() !== today.getFullYear()) return `${date.getFullYear()}/${md} ${hm}`;
+	if (date.getMonth() !== today.getMonth() || date.getDate() !== today.getDate()) return `${md} ${hm}`;
+	return hm;
 }
 
 export function fullTime(t: number): string {

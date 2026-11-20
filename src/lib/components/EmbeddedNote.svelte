@@ -2,7 +2,7 @@
 	import { eventCache, missingEvents, requestEvent } from '../nostr/cache.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { openView } from '../stores/nav.svelte';
-	import { clock, relativeTime } from '../stores/ui.svelte';
+	import { clock, absoluteTime } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import NoteContent from './NoteContent.svelte';
 	import ArticleCard from './ArticleCard.svelte';
@@ -38,7 +38,7 @@
 			<Avatar pubkey={event.pubkey} size={20} link />
 			<UserName pubkey={event.pubkey} />
 			<span class="muted what">が <ReactionContent content={event.content} emojiUrl={reactionEmoji} /> でリアクション</span>
-			<time>{relativeTime(event.created_at, clock.now)}</time>
+			<time>{absoluteTime(event.created_at, clock.now)}</time>
 		</div>
 		{#if depth < 2}
 			<ReactionTarget {event} depth={depth + 1} />
@@ -65,7 +65,7 @@
 		<div class="head">
 			<Avatar pubkey={event.pubkey} size={20} link />
 			<UserName pubkey={event.pubkey} full />
-			<time>{relativeTime(event.created_at, clock.now)}</time>
+			<time>{absoluteTime(event.created_at, clock.now)}</time>
 		</div>
 		<div class="body"><NoteContent {event} {depth} /></div>
 	{:else if missingEvents.has(id)}

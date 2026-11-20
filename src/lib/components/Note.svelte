@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { repost, repostedEvent } from '../nostr/actions';
 	import { channels, loadChannel, type ChannelInfo } from '../nostr/channels.svelte';
-	import { putEvent } from '../nostr/cache.svelte';
+	import { eventCache, putEvent } from '../nostr/cache.svelte';
 	import { neventOf } from '../nostr/nip19';
 	import { channelRef, replyInfo } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote, openReply } from '../stores/composer.svelte';
 	import { openView } from '../stores/nav.svelte';
-	import { clock, errorText, fullTime, relativeTime, toast } from '../stores/ui.svelte';
+	import { clock, errorText, fullTime, absoluteTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import ArticleCard from './ArticleCard.svelte';
@@ -50,6 +50,14 @@
 	});
 	$effect(() => {
 		if (inner) putEvent(inner);
+	});
+	// content が空のリポスト（kind:6 に多い）は、e タグの ID で取ってきた元の投稿を
+	// ふつうの投稿と同じ大きさで出す。取れるまでと、見つからない・削除された・
+	// ミュートしている人のものは、引用の枠（EmbeddedNote）でその旨を出す
+	const fetched = $derived.by(() => {
+		if (inner || innerAddress || !innerId) return undefined;
+		const e = eventCache.get(innerId);
+		return e && !isDeleted(e) && !mutedPubkeys.has(e.pubkey) ? e : undefined;
 	});
 
 	// チャンネルへの書き込み（kind:42）をホームなどで出すときは、どのチャンネルかを添える
@@ -150,7 +158,7 @@
 			<Avatar pubkey={event.pubkey} size={18} link />
 			<UserName pubkey={event.pubkey} />
 			<span>がリポスト</span>
-			<time title={fullTime(event.created_at)}>{relativeTime(event.created_at, clock.now)}</time>
+			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			{#if mine}
 				<button type="button" class="undo" onclick={remove}>取り消す</button>
 			{/if}
@@ -159,12 +167,16 @@
 			<Note event={inner} />
 		{:else if innerAddress}
 			<div class="repost-embed"><NaddrEmbed pointer={innerAddress} /></div>
+		{:else if fetched}
+			<Note event={fetched} />
 		{:else if innerId}
-			<EmbeddedNote
-				id={innerId}
-				relays={[event.tags.find((t) => t[0] === 'e')?.[2] ?? ''].filter(Boolean)}
-				author={event.tags.find((t) => t[0] === 'p')?.[1]}
-			/>
+			<div class="repost-embed">
+				<EmbeddedNote
+					id={innerId}
+					relays={[event.tags.find((t) => t[0] === 'e')?.[2] ?? ''].filter(Boolean)}
+					author={event.tags.find((t) => t[0] === 'p')?.[1]}
+				/>
+			</div>
 		{/if}
 	</article>
 {:else if event.kind === 7}
@@ -174,7 +186,7 @@
 		<div class="main">
 			<header>
 				<UserName pubkey={event.pubkey} full />
-				<time class="time" title={fullTime(event.created_at)}>{relativeTime(event.created_at, clock.now)}</time>
+				<time class="time" title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			</header>
 			<p class="reacted">
 				が <ReactionContent content={event.content} emojiUrl={reactionEmoji} /> でリアクション
@@ -225,7 +237,7 @@
 			<header>
 				<UserName pubkey={event.pubkey} full />
 				<button type="button" class="time" title={fullTime(event.created_at)} onclick={openThread}>
-					{relativeTime(event.created_at, clock.now)}
+					{absoluteTime(event.created_at, clock.now)}
 				</button>
 			</header>
 			<UserStatus pubkey={event.pubkey} />

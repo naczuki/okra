@@ -20,7 +20,7 @@
 	import Icon from './Icon.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { confirmAction } from '../stores/confirm.svelte';
-	import { clock, errorText, openPicker, relativeTime, toast } from '../stores/ui.svelte';
+	import { clock, errorText, openPicker, absoluteTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import UserName from './UserName.svelte';
@@ -222,7 +222,7 @@
 						<UserName pubkey={info.sender} />
 						<span class="sats"><Icon name="zap" size="1em" />{Math.floor((info.msats ?? 0) / 1000).toLocaleString()}</span>
 						{#if info.comment}<span class="zap-comment">{info.comment}</span>{/if}
-						<time class="muted">{relativeTime(z.created_at, clock.now)}</time>
+						<time class="muted">{absoluteTime(z.created_at, clock.now)}</time>
 					</li>
 				{/each}
 			</ul>
@@ -242,7 +242,7 @@
 					<li>
 						<Avatar pubkey={r.pubkey} size={20} link />
 						<UserName pubkey={r.pubkey} />
-						<time class="muted">{relativeTime(r.created_at, clock.now)}</time>
+						<time class="muted">{absoluteTime(r.created_at, clock.now)}</time>
 					</li>
 				{/each}
 			</ul>

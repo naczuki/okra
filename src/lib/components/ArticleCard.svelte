@@ -8,7 +8,7 @@
 	import { openQuote } from '../stores/composer.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
-	import { clock, errorText, fullTime, relativeTime, toast } from '../stores/ui.svelte';
+	import { clock, errorText, fullTime, absoluteTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
@@ -73,7 +73,7 @@
 	<header>
 		<Avatar pubkey={event.pubkey} size={compact ? 20 : 32} link />
 		<UserName pubkey={event.pubkey} full={!compact} />
-		<time title={fullTime(meta.publishedAt)}>{relativeTime(meta.publishedAt, clock.now)}</time>
+		<time title={fullTime(meta.publishedAt)}>{absoluteTime(meta.publishedAt, clock.now)}</time>
 	</header>
 	<div
 		class="body"

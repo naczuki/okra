@@ -3,7 +3,7 @@
 	import { reactionEmojiUrl } from '../nostr/tags';
 	import { repostReaction } from '../stores/reactionRepost';
 	import type { NostrEvent } from '../nostr/types';
-	import { clock, fullTime, relativeTime } from '../stores/ui.svelte';
+	import { clock, fullTime, absoluteTime } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import Icon, { type IconName } from './Icon.svelte';
@@ -60,7 +60,7 @@
 							が {info.sats !== undefined ? `${info.sats.toLocaleString()} sats` : ''} ザップ
 						{/if}
 					</span>
-					<time title={fullTime(event.created_at)}>{relativeTime(event.created_at, clock.now)}</time>
+					<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 				</div>
 				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
 				{#if info.targetId}
