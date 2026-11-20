@@ -12,6 +12,8 @@ import { addressOf, dTag, emojiTags, isSafeUrl, SHORTCODE_RE, tagValues } from '
 import type { CustomEmoji, NostrEvent, ReactionChoice, RelayConfig } from './types';
 import { settings } from '../stores/settings.svelte';
 import { clearDeletions, registerDeletion, watchOwnDeletions } from './deletions.svelte';
+import { clearMutes, loadMuteList, restoreMutes } from './mutes.svelte';
+import { MUTE_LIST_KIND } from './mutelist';
 
 /** NIP-78 アプリ専用データの d タグ（チャンネルのピン留め） */
 export const PINNED_CHANNELS_D = 'nosmado/pinned-channels';
@@ -241,6 +243,8 @@ export async function startSession(pubkey: string) {
 	contactsAt = 0;
 	ownProfile = undefined;
 	watchOwnDeletions(pubkey);
+	// ミュート（NIP-51 kind:10000）は前回の内容ですぐに隠す（最新版はあとで読む）
+	restoreMutes(pubkey);
 
 	// 前回の内容があれば、それですぐにタイムラインを出す（裏で最新にする）
 	const cached = loadCache(pubkey);
@@ -293,10 +297,10 @@ export async function startSession(pubkey: string) {
 	useFallbackRelays();
 	session.ready = true;
 
-	// 2. 絵文字・チャンネル・ピン留め・設定・リスト・自分の削除要求（タイムラインとは並行）
+	// 2. 絵文字・チャンネル・ミュート・ピン留め・設定・リスト・自分の削除要求（タイムラインとは並行）
 	const events = await fetchEvents(
 		[
-			{ kinds: [3, 10030, 10005], authors: [pubkey] },
+			{ kinds: [3, MUTE_LIST_KIND, 10030, 10005], authors: [pubkey] },
 			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D, APP_SETTINGS_D] },
 			{ kinds: [30000, 30030], authors: [pubkey] },
 			{ kinds: [5], authors: [pubkey], limit: 300 }
@@ -307,6 +311,8 @@ export async function startSession(pubkey: string) {
 
 	applyBasics(events);
 	for (const e of events) if (e.kind === 5) registerDeletion(e);
+	// 非公開の項目の復号は待たずに先へ進む（復号できたら反映される）
+	void loadMuteList(pubkey, latestBy(events, MUTE_LIST_KIND));
 	const emojiList = latestBy(events, 10030);
 	if (emojiList) session.emojiList = emojiList;
 	const chats = latestBy(events, 10005);
@@ -373,6 +379,7 @@ export async function loadReferencedEmojiSets() {
 
 export function endSession() {
 	clearDeletions();
+	clearMutes();
 	session.pubkey = null;
 	session.relays = [];
 	session.relaysFromList = false;

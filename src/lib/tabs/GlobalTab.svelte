@@ -5,16 +5,142 @@
 	import { globalFeed } from '../nostr/feeds.svelte';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
+	import { settings } from '../stores/settings.svelte';
+	import { toast } from '../stores/ui.svelte';
 
 	let { active }: { active: boolean } = $props();
 
 	$effect(() => {
 		if (active && session.ready) void globalFeed.start();
 	});
-	const relays = $derived(session.ready ? readRelays() : []);
+
+	const relayKey = (url: string) => url.trim().toLowerCase().replace(/\/+$/, '');
+	const short = (url: string) => url.replace(/^wss:\/\//, '').replace(/\/+$/, '');
+
+	const reading = $derived(session.ready ? readRelays() : []);
+	// 候補：読み込みリレー＋自分で足したリレー（選んでいるものも必ず入れる）
+	const candidates = $derived.by(() => {
+		const out: string[] = [];
+		const seen = new Set<string>();
+		for (const url of [...reading, ...settings.globalExtraRelays, ...settings.globalRelays]) {
+			const key = relayKey(url);
+			if (seen.has(key)) continue;
+			seen.add(key);
+			out.push(url);
+		}
+		return out;
+	});
+	const selectedKeys = $derived(new Set(settings.globalRelays.map(relayKey)));
+	const readingKeys = $derived(new Set(reading.map(relayKey)));
+	const label = $derived(
+		settings.globalRelays.length === 0
+			? `読み込みリレー全部（${reading.map(short).join('、')}）`
+			: settings.globalRelays.map(short).join('、')
+	);
+
+	let open = $state(false);
+	let input = $state('');
+
+	function reload() {
+		if (globalFeed.started) void globalFeed.restart();
+	}
+
+	function selectAll() {
+		if (settings.globalRelays.length === 0) return;
+		settings.globalRelays = [];
+		reload();
+	}
+
+	function toggle(url: string) {
+		const key = relayKey(url);
+		settings.globalRelays = selectedKeys.has(key)
+			? settings.globalRelays.filter((r) => relayKey(r) !== key)
+			: [...settings.globalRelays, url];
+		reload();
+	}
+
+	function add(e: SubmitEvent) {
+		e.preventDefault();
+		let url = input.trim();
+		if (!url) return;
+		if (!/^[a-z]+:\/\//i.test(url)) url = `wss://${url}`;
+		try {
+			const u = new URL(url);
+			// https のページからは ws:// につなげないので wss:// だけ
+			if (u.protocol !== 'wss:') throw new Error();
+			url = u.href.replace(/\/+$/, '');
+		} catch {
+			toast('リレーの URL（wss://…）を入れてください', true);
+			return;
+		}
+		const key = relayKey(url);
+		if (!readingKeys.has(key) && !settings.globalExtraRelays.some((r) => relayKey(r) === key)) {
+			settings.globalExtraRelays = [...settings.globalExtraRelays, url];
+		}
+		if (!selectedKeys.has(key)) {
+			settings.globalRelays = [...settings.globalRelays, url];
+			reload();
+		}
+		input = '';
+	}
+
+	function removeExtra(url: string) {
+		const key = relayKey(url);
+		settings.globalExtraRelays = settings.globalExtraRelays.filter((r) => relayKey(r) !== key);
+		if (selectedKeys.has(key)) {
+			settings.globalRelays = settings.globalRelays.filter((r) => relayKey(r) !== key);
+			reload();
+		}
+	}
 </script>
 
-<p class="hint">読み込みリレー（{relays.map((r) => r.replace(/^wss:\/\//, '')).join('、')}）に流れている投稿</p>
+<div class="relays">
+	<button type="button" class="summary" aria-expanded={open} onclick={() => (open = !open)}>
+		<span class="label">リレー：{label}</span>
+		<span aria-hidden="true">{open ? '▲' : '▼'}</span>
+	</button>
+	{#if open}
+		<div class="chips" role="group" aria-label="グローバルで見るリレー">
+			<button type="button" class="chip" aria-pressed={settings.globalRelays.length === 0} onclick={selectAll}>
+				読み込みリレー全部
+			</button>
+			{#each candidates as url (relayKey(url))}
+				{@const extra = !readingKeys.has(relayKey(url))}
+				<span class="chip-wrap">
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={selectedKeys.has(relayKey(url))}
+						onclick={() => toggle(url)}>{short(url)}</button
+					>
+					{#if extra}
+						<button
+							type="button"
+							class="remove"
+							aria-label="{short(url)} を候補から外す"
+							title="候補から外す"
+							onclick={() => removeExtra(url)}>×</button
+						>
+					{/if}
+				</span>
+			{/each}
+		</div>
+		<form class="add" onsubmit={add}>
+			<input
+				type="text"
+				bind:value={input}
+				placeholder="ほかのリレー（例：wss://yabu.me）"
+				aria-label="ほかのリレーの URL"
+				autocapitalize="off"
+				autocomplete="off"
+				spellcheck="false"
+				enterkeyhint="done"
+			/>
+			<button type="submit">追加</button>
+		</form>
+		<p class="note">複数選べます。選んだリレーだけに問い合わせます（この端末に保存）。</p>
+	{/if}
+</div>
 
 <FeedList
 	feed={globalFeed}
@@ -29,12 +155,101 @@
 </FeedList>
 
 <style>
-	.hint {
-		margin: 0;
+	.relays {
+		border-bottom: 1px solid var(--border);
+		font-size: 0.85rem;
+	}
+	.summary {
+		all: unset;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		width: 100%;
 		padding: 0.5rem 1rem;
 		color: var(--muted);
-		font-size: 0.8rem;
-		border-bottom: 1px solid var(--border);
-		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+	.summary:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
+	.label {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		padding: 0 1rem 0.5rem;
+	}
+	.chip-wrap {
+		display: inline-flex;
+		align-items: center;
+	}
+	.chip {
+		font: inherit;
+		font-size: 0.82rem;
+		padding: 0.25rem 0.7rem;
+		border-radius: 999px;
+		border: 1px solid var(--border);
+		background: none;
+		color: var(--text);
+		cursor: pointer;
+		min-height: 32px;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.chip[aria-pressed='true'] {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--on-accent);
+	}
+	.remove {
+		font: inherit;
+		border: none;
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
+		min-width: 28px;
+		min-height: 32px;
+	}
+	.add {
+		display: flex;
+		gap: 0.4rem;
+		padding: 0 1rem 0.4rem;
+	}
+	.add input {
+		flex: 1;
+		min-width: 0;
+		/* iPhone で入力欄が拡大されないよう 16px 以上 */
+		font: inherit;
+		font-size: 16px;
+		padding: 0.3rem 0.6rem;
+		border-radius: 8px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+	}
+	.add button {
+		font: inherit;
+		padding: 0.3rem 0.8rem;
+		border-radius: 8px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+	}
+	.note {
+		margin: 0;
+		padding: 0 1rem 0.5rem;
+		color: var(--muted);
+		font-size: 0.78rem;
 	}
 </style>

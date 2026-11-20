@@ -18,6 +18,7 @@
 	import { Feed } from '../nostr/feed.svelte';
 	import { deleteEvents, isDeleted } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
+	import { mutedPubkeys } from '../nostr/mutes.svelte';
 
 	let { address, relays = [] }: { address: string; relays?: string[] } = $props();
 
@@ -40,7 +41,9 @@
 		void comments.start();
 		return () => comments.stop();
 	});
-	const commentList = $derived(comments.items.filter((c) => !isDeleted(c)).toReversed());
+	const commentList = $derived(
+		comments.items.filter((c) => !isDeleted(c) && !mutedPubkeys.has(c.pubkey)).toReversed()
+	);
 
 	async function remove() {
 		if (!event) return;
@@ -87,9 +90,9 @@
 		{:else if event && meta}
 			<h1>{meta.title}</h1>
 			<div class="byline">
-				<Avatar pubkey={event.pubkey} size={32} />
+				<Avatar pubkey={event.pubkey} size={32} link />
 				<div class="who">
-					<UserName pubkey={event.pubkey} />
+					<UserName pubkey={event.pubkey} full />
 					<span class="date">
 						{fullTime(meta.publishedAt)}{#if updated}（更新 {fullTime(event.created_at)}）{/if}
 					</span>

@@ -70,8 +70,8 @@
 
 <article class="card" class:compact>
 	<header>
-		<Avatar pubkey={event.pubkey} size={compact ? 20 : 32} />
-		<UserName pubkey={event.pubkey} />
+		<Avatar pubkey={event.pubkey} size={compact ? 20 : 32} link />
+		<UserName pubkey={event.pubkey} full={!compact} />
 		<time title={fullTime(meta.publishedAt)}>{relativeTime(meta.publishedAt, clock.now)}</time>
 	</header>
 	<div

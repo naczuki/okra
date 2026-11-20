@@ -13,6 +13,12 @@
 	import { errorText, openDefaultReactionPicker, toast } from '../stores/ui.svelte';
 	import ReactionContent from '../components/ReactionContent.svelte';
 	import ViewFrame from './ViewFrame.svelte';
+	import Avatar from '../components/Avatar.svelte';
+	import UserName from '../components/UserName.svelte';
+	import { eventCache, requestEvent } from '../nostr/cache.svelte';
+	import { isPrivateMute, mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
+	import { openView } from '../stores/nav.svelte';
+	import { unmuteThread, unmuteUser } from '../stores/mute';
 
 	// ---- リレー設定 ----
 	function relaysToText(list: string[]) {
@@ -122,6 +128,19 @@
 		channelInput = '';
 	}
 
+	// ---- ミュート（NIP-51 kind:10000） ----
+	const mutedUserList = $derived([...mutedPubkeys]);
+	const mutedThreadList = $derived([...mutedThreads]);
+	$effect(() => {
+		for (const id of mutedThreadList) requestEvent(id);
+	});
+	function threadPreview(id: string): string {
+		const e = eventCache.get(id);
+		if (!e) return `${id.slice(0, 12)}…`;
+		const text = e.content.replace(/\s+/g, ' ').trim();
+		return text.length > 60 ? `${text.slice(0, 60)}…` : text || '（本文なし）';
+	}
+
 	const reading = $derived(session.ready ? readRelays() : []);
 	const writing = $derived(session.ready ? writeRelays() : []);
 </script>
@@ -164,6 +183,54 @@
 				<p class="muted small">
 					リアクションのボタンを押すと、1タップでこれを送ります（もう一度押すと取り消し）。横の ＋ でほかの絵文字、▽ でリアクション・リポストの一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
 				</p>
+			{/if}
+		</section>
+
+		<section>
+			<h3>ミュート</h3>
+			{#if !auth.pubkey}
+				<p class="muted">ログインすると使えます。</p>
+			{:else}
+				<p class="muted small">
+					ミュートリスト（NIP-51 kind:10000）を使い、ほかの端末やクライアントと共有します。公開・非公開の両方を読み、このアプリから追加するものは非公開（NIP-44 で暗号化）にします。ミュートは投稿の「⋯」やプロフィール画面からできます。
+				</p>
+				{#if muteState.privateError}
+					<p class="error small">
+						非公開の項目を読めませんでした：{muteState.privateError}（読めるまでは変更を保存しません）
+					</p>
+				{/if}
+				<h4>ユーザー（{mutedUserList.length}）</h4>
+				<ul class="list">
+					{#each mutedUserList as pk (pk)}
+						<li>
+							<Avatar pubkey={pk} size={24} link />
+							<span class="name"><UserName pubkey={pk} full /></span>
+							<span class="badge">{isPrivateMute('p', pk) ? '非公開' : '公開'}</span>
+							<button type="button" disabled={muteState.busy} onclick={() => unmuteUser(pk)}>解除</button>
+						</li>
+					{:else}
+						<li class="muted">ありません</li>
+					{/each}
+				</ul>
+				<h4>スレッド（{mutedThreadList.length}）</h4>
+				<ul class="list">
+					{#each mutedThreadList as id (id)}
+						<li>
+							<button type="button" class="link name" onclick={() => openView({ type: 'thread', id })}
+								>{threadPreview(id)}</button
+							>
+							<span class="badge">{isPrivateMute('e', id) ? '非公開' : '公開'}</span>
+							<button type="button" disabled={muteState.busy} onclick={() => unmuteThread(id)}>解除</button>
+						</li>
+					{:else}
+						<li class="muted">ありません</li>
+					{/each}
+				</ul>
+				{#if muteState.otherCount > 0}
+					<p class="muted small">
+						ほかのクライアントで登録したハッシュタグ・単語など {muteState.otherCount} 件は、このアプリでは使いませんが、保存するときもそのまま残します。
+					</p>
+				{/if}
 			{/if}
 		</section>
 
@@ -385,6 +452,25 @@
 	}
 	.default-reaction .current :global(.custom-emoji) {
 		height: 1.6rem;
+	}
+	.error {
+		color: var(--danger);
+	}
+	.badge {
+		flex: none;
+		font-size: 0.75rem;
+		padding: 0.05rem 0.5rem;
+		border-radius: 999px;
+		border: 1px solid var(--border);
+		color: var(--muted);
+	}
+	.link {
+		all: unset;
+		cursor: pointer;
+		font-size: 0.9rem;
+	}
+	.link:hover {
+		text-decoration: underline;
 	}
 	.npub {
 		font-family: ui-monospace, monospace;

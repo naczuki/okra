@@ -22,6 +22,13 @@
 	import CommentTarget from './CommentTarget.svelte';
 	import { deleteEvents, isDeleted } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
+	import { mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
+	import { threadRootOf } from '../nostr/mutelist';
+	import { muteThread, muteUser, unmuteThread, unmuteUser } from '../stores/mute';
+	import { displayName } from '../nostr/cache.svelte';
+	import { reactionEmojiUrl } from '../nostr/tags';
+	import ReactionContent from './ReactionContent.svelte';
+	import ReactionTarget from './ReactionTarget.svelte';
 
 	let {
 		event,
@@ -54,6 +61,24 @@
 	);
 	let menuOpen = $state(false);
 
+	// ミュート（「⋯」から）。スレッドは最初の投稿の ID で登録する
+	const canMuteThread = $derived(event.kind === 1 || event.kind === 1111);
+	const threadRoot = $derived(threadRootOf(event));
+	const userMuted = $derived(mutedPubkeys.has(event.pubkey));
+	const threadMuted = $derived(mutedThreads.has(threadRoot));
+
+	function toggleUserMute() {
+		moreOpen = false;
+		void (userMuted ? unmuteUser(event.pubkey) : muteUser(event.pubkey));
+	}
+
+	function toggleThreadMute() {
+		moreOpen = false;
+		void (threadMuted ? unmuteThread(threadRoot) : muteThread(threadRoot));
+	}
+
+	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiUrl(event) : undefined);
+
 	function openThread() {
 		openView({ type: 'thread', id: event.id });
 	}
@@ -70,7 +95,7 @@
 
 	async function remove() {
 		moreOpen = false;
-		const label = isRepost ? 'リポスト' : '投稿';
+		const label = isRepost ? 'リポスト' : event.kind === 7 ? 'リアクション' : '投稿';
 		const ok = await confirmAction({
 			title: `この${label}を削除しますか？`,
 			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
@@ -105,7 +130,7 @@
 	<article class="note repost">
 		<div class="repost-head">
 			<Icon name="repost" size={16} />
-			<Avatar pubkey={event.pubkey} size={18} />
+			<Avatar pubkey={event.pubkey} size={18} link />
 			<UserName pubkey={event.pubkey} />
 			<span>がリポスト</span>
 			<time title={fullTime(event.created_at)}>{relativeTime(event.created_at, clock.now)}</time>
@@ -125,12 +150,63 @@
 			/>
 		{/if}
 	</article>
-{:else}
+{:else if event.kind === 7}
+	<!-- リアクション（kind:7）。リアクションのリポスト（kind:16）の中身やスレッド画面で出る -->
 	<article class="note" class:highlight>
-		<Avatar pubkey={event.pubkey} size={40} />
+		<Avatar pubkey={event.pubkey} size={40} link />
 		<div class="main">
 			<header>
-				<UserName pubkey={event.pubkey} />
+				<UserName pubkey={event.pubkey} full />
+				<time class="time" title={fullTime(event.created_at)}>{relativeTime(event.created_at, clock.now)}</time>
+			</header>
+			<p class="reacted">
+				が <ReactionContent content={event.content} emojiUrl={reactionEmoji} /> でリアクション
+			</p>
+			<ReactionTarget {event} />
+			{#if auth.pubkey}
+				<footer>
+					<button
+						type="button"
+						aria-label="このリアクションをリポスト"
+						title="このリアクションをリポスト"
+						aria-expanded={menuOpen}
+						onclick={() => ((menuOpen = !menuOpen), (moreOpen = false))}><Icon name="repost" /></button
+					>
+					<ReactionSummary {event} />
+					<button
+						type="button"
+						class="more"
+						aria-label="その他"
+						aria-expanded={moreOpen}
+						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}>⋯</button
+					>
+				</footer>
+				{#if menuOpen}
+					<div class="menu">
+						<button type="button" onclick={doRepost}>リアクションをリポスト</button>
+					</div>
+				{/if}
+				{#if moreOpen}
+					<div class="menu">
+						<button type="button" onclick={copyLink}>nevent をコピー</button>
+						{#if mine}
+							<button type="button" class="danger" onclick={remove}>取り消す</button>
+						{:else}
+							<button type="button" onclick={toggleUserMute}
+								>{userMuted ? 'ミュートを解除' : `${displayName(event.pubkey)} をミュート`}</button
+							>
+						{/if}
+					</div>
+				{/if}
+			{/if}
+		</div>
+	</article>
+{:else}
+	<article class="note" class:highlight>
+		<Avatar pubkey={event.pubkey} size={40} link />
+		<div class="main">
+			<header>
+				<UserName pubkey={event.pubkey} full />
 				<button type="button" class="time" title={fullTime(event.created_at)} onclick={openThread}>
 					{relativeTime(event.created_at, clock.now)}
 				</button>
@@ -181,8 +257,17 @@
 				{#if moreOpen}
 					<div class="menu">
 						<button type="button" onclick={copyLink}>nevent をコピー</button>
+						{#if canMuteThread}
+							<button type="button" disabled={muteState.busy} onclick={toggleThreadMute}
+								>{threadMuted ? 'スレッドのミュートを解除' : 'このスレッドをミュート'}</button
+							>
+						{/if}
 						{#if mine}
 							<button type="button" class="danger" onclick={remove}>削除</button>
+						{:else}
+							<button type="button" disabled={muteState.busy} onclick={toggleUserMute}
+								>{userMuted ? 'ミュートを解除' : `${displayName(event.pubkey)} をミュート`}</button
+							>
 						{/if}
 					</div>
 				{/if}
@@ -256,6 +341,21 @@
 	}
 	.reply-to :global(.name) {
 		font-weight: 500;
+	}
+	time.time {
+		cursor: default;
+	}
+	.reacted {
+		margin: 0.1rem 0 0.2rem;
+		color: var(--muted);
+		font-size: 0.92rem;
+	}
+	.reacted :global(.custom-emoji) {
+		height: 1.4em;
+		vertical-align: middle;
+	}
+	.menu button:disabled {
+		opacity: 0.5;
 	}
 	footer {
 		display: flex;

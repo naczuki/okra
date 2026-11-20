@@ -6,6 +6,7 @@
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
 	import { errorText } from '../stores/ui.svelte';
+	import { isMuted } from '../nostr/mutes.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 
 	let { query: initial = '' }: { query?: string } = $props();
@@ -62,7 +63,7 @@
 			<p class="msg">見つかりませんでした</p>
 		{/if}
 		{#each results as event (event.id)}
-			<Note {event} />
+			{#if !isMuted(event)}<Note {event} />{/if}
 		{/each}
 	</div>
 </ViewFrame>

@@ -31,6 +31,12 @@ export function emojiTags(event: NostrEvent): CustomEmoji[] {
 		.map((t) => ({ shortcode: t[1], url: t[2], address: t[3] || undefined }));
 }
 
+/** リアクション（kind:7）がカスタム絵文字（:shortcode:）なら、その画像の URL（NIP-30） */
+export function reactionEmojiUrl(event: NostrEvent): string | undefined {
+	const m = /^:([a-zA-Z0-9_-]+):$/.exec(event.content);
+	return m ? emojiTags(event).find((t) => t.shortcode === m[1])?.url : undefined;
+}
+
 /** NIP-25：対象イベントは最後の e タグ */
 export function reactionTarget(event: NostrEvent): string | undefined {
 	const es = event.tags.filter((t) => t[0] === 'e' && t[1]);

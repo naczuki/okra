@@ -12,12 +12,23 @@
 	import { settings } from '../stores/settings.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 	import ViewFrame from './ViewFrame.svelte';
+	import { auth } from '../stores/auth.svelte';
+	import { mutedPubkeys, muteState } from '../nostr/mutes.svelte';
+	import { muteUser, unmuteUser } from '../stores/mute';
 
 	let { pubkey }: { pubkey: string } = $props();
 
 	$effect(() => requestProfile(pubkey));
 	const profile = $derived(profiles.get(pubkey));
 	const npub = $derived(npubOf(pubkey));
+	// display_name と name が両方あって違うときは name も出す
+	const handle = $derived.by(() => {
+		const disp = profile?.display_name?.trim();
+		const name = profile?.name?.trim();
+		return disp && name && disp !== name ? name : undefined;
+	});
+	const isMe = $derived(auth.pubkey === pubkey);
+	const muted = $derived(mutedPubkeys.has(pubkey));
 
 	// その人の書き込みリレー（NIP-65）も使って投稿を探す
 	let writeRelays: string[] = [];
@@ -96,10 +107,24 @@
 			<Avatar {pubkey} size={72} />
 			<div class="names">
 				<strong><EmojiText text={displayName(pubkey)} emojis={profile?.emojis} /></strong>
+				{#if handle}<span class="sub">@<EmojiText text={handle} emojis={profile?.emojis} /></span>{/if}
 				{#if profile?.nip05}<span class="sub">{profile.nip05}</span>{/if}
 				<button type="button" class="npub" onclick={copyNpub} title="コピー">{npub.slice(0, 16)}…</button>
 			</div>
+			{#if auth.pubkey && !isMe}
+				<button
+					type="button"
+					class="mute"
+					class:on={muted}
+					disabled={muteState.busy}
+					onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}
+					>{muted ? 'ミュート解除' : 'ミュート'}</button
+				>
+			{/if}
 		</div>
+		{#if muted}
+			<p class="muted-note">この人をミュートしています。タイムラインや通知には出しません（このページでは表示します）。</p>
+		{/if}
 		{#if profile?.about}
 			<p class="about"><EmojiText text={profile.about} emojis={profile.emojis} /></p>
 		{/if}
@@ -141,6 +166,7 @@
 				exhausted={current.exhausted}
 				onmore={() => current.loadMore()}
 				empty={tab === 'articles' ? '長文記事はまだありません' : 'まだ何もありません'}
+				muteExcept={pubkey}
 			>
 				{#snippet item(event: NostrEvent)}
 					<Note {event} />
@@ -168,6 +194,33 @@
 		flex-direction: column;
 		min-width: 0;
 		gap: 0.1rem;
+	}
+	.mute {
+		margin-left: auto;
+		align-self: flex-start;
+		flex: none;
+		font: inherit;
+		font-size: 0.85rem;
+		padding: 0.3rem 0.9rem;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+		min-height: 34px;
+	}
+	.mute.on {
+		border-color: var(--danger);
+		color: var(--danger);
+	}
+	.mute:disabled {
+		opacity: 0.5;
+	}
+	.muted-note {
+		margin: 0;
+		padding: 0.2rem 1rem 0.6rem;
+		color: var(--muted);
+		font-size: 0.85rem;
 	}
 	.names strong {
 		font-size: 1.1rem;

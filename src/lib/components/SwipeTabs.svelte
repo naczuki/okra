@@ -64,6 +64,27 @@
 		index = i;
 	}
 
+	// ---- 一番上に戻るボタン：今のタブを少し下までスクロールしたときだけ出す ----
+	const TOP_THRESHOLD = 600;
+	let showTop = $state(false);
+
+	function onPanelScroll(i: number, e: Event) {
+		if (i !== index) return;
+		showTop = (e.currentTarget as HTMLElement).scrollTop > TOP_THRESHOLD;
+	}
+
+	// タブを切り替えたら、そのタブの位置で出すかどうかを決め直す
+	$effect(() => {
+		const panel = scroller?.children[index] as HTMLElement | undefined;
+		showTop = !!panel && panel.scrollTop > TOP_THRESHOLD;
+	});
+
+	function toTop() {
+		const panel = scroller?.children[index] as HTMLElement | undefined;
+		const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+		panel?.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
+	}
+
 	// 表示中のタブ見出しが見えるようにする
 	$effect(() => {
 		const btn = tabbar?.children[index] as HTMLElement | undefined;
@@ -96,11 +117,31 @@
 
 <div class="panels" bind:this={scroller} onscroll={onScroll}>
 	{#each tabs as tab, i (tab.key)}
-		<section class="panel" aria-label={tab.label} inert={i !== index ? true : undefined}>
+		<section
+			class="panel"
+			aria-label={tab.label}
+			inert={i !== index ? true : undefined}
+			onscroll={(e) => onPanelScroll(i, e)}
+		>
 			{@render panel(tab, !!visited[tab.key])}
 		</section>
 	{/each}
 </div>
+
+{#if showTop}
+	<button type="button" class="to-top" aria-label="一番上に戻る" title="一番上に戻る" onclick={toTop}>
+		<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
+			><path
+				d="M12 19V5M5.5 11.5 12 5l6.5 6.5"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2.2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+			/></svg
+		>
+	</button>
+{/if}
 
 <style>
 	.tabbar {
@@ -143,6 +184,23 @@
 	}
 	.panels::-webkit-scrollbar {
 		display: none;
+	}
+	/* 右下の投稿ボタンと反対の左下に出す */
+	.to-top {
+		position: fixed;
+		left: max(1.25rem, calc(50vw - 340px + 1.25rem));
+		bottom: calc(1.25rem + 6px + env(safe-area-inset-bottom));
+		z-index: 10;
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+		cursor: pointer;
 	}
 	.panel {
 		flex: 0 0 100%;

@@ -3,6 +3,7 @@ import { chunkAuthors, Feed } from './feed.svelte';
 import { classify, NOTIFICATION_KINDS } from './notifications';
 import { session } from './session.svelte';
 import { dTag, tagValues } from './tags';
+import { settings } from '../stores/settings.svelte';
 
 /** タイムラインに出す種類：投稿・リポスト・NIP-22 コメント・長文記事（NIP-23） */
 export const FEED_KINDS = [1, 6, 16, 1111, 30023];
@@ -32,8 +33,10 @@ export const notificationFeed = new Feed(
 	}
 );
 
-/** グローバル：読み込みリレーに流れてくる全部 */
-export const globalFeed = new Feed(() => [{ kinds: FEED_KINDS }]);
+/** グローバル：選んだリレー（選んでいなければ読み込みリレー全部）に流れてくる全部 */
+export const globalFeed = new Feed(() => [{ kinds: FEED_KINDS }], {
+	relays: () => (settings.globalRelays.length > 0 ? [...settings.globalRelays] : undefined)
+});
 
 /** リスト：選んでいるフォローセット（kind:30000） */
 let listD = '';
