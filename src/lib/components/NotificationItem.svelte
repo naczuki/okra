@@ -43,22 +43,33 @@
 			<Note {event} highlight={inline} />
 		</div>
 	{:else}
-		<div class="row" class:inline>
-			<span class="icon" aria-hidden="true"
-				><Icon name={icon[info.type]} size="1.1em" /></span
-			>
+		<div class="row" class:inline class:reacted={info.type === 'reaction'}>
+			{#if info.type !== 'reaction'}
+				<span class="icon" aria-hidden="true"
+					><Icon name={icon[info.type]} size="1.1em" /></span
+				>
+			{/if}
 			<div class="main">
 				<div class="line">
-					<Avatar pubkey={info.actor} size={22} link />
-					<UserName pubkey={info.actor} />
-					<span class="what">
-						{#if info.type === 'reaction'}
-							が <ReactionContent content={event.content} emojiUrl={reactionEmoji} /> でリアクション
-						{:else if info.type === 'repost'}
-							がリポスト
-						{:else if info.type === 'zap'}
-							が {info.sats !== undefined ? `${info.sats.toLocaleString()} sats` : ''} ザップ
-						{/if}
+					{#if info.type === 'reaction'}
+						<!-- リアクションは種類のアイコンの代わりに、付けられた絵文字そのものを左端（アイコンの列の位置）から出す。
+						     横長のものは縮めずにそのまま出し、名前の側を次の行に回す。画面の幅に収まらないときだけ縮める -->
+						<span class="reaction"
+							><ReactionContent content={event.content} emojiUrl={reactionEmoji} /></span
+						>
+					{/if}
+					<span class="who">
+						<Avatar pubkey={info.actor} size={22} link />
+						<UserName pubkey={info.actor} />
+						<span class="what">
+							{#if info.type === 'reaction'}
+								がリアクション
+							{:else if info.type === 'repost'}
+								がリポスト
+							{:else if info.type === 'zap'}
+								が {info.sats !== undefined ? `${info.sats.toLocaleString()} sats` : ''} ザップ
+							{/if}
+						</span>
 					</span>
 					<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 				</div>
@@ -107,7 +118,45 @@
 		flex: 1;
 		min-width: 0;
 	}
+	/* リアクションの行はアイコンの列を置かず、その幅（1.6rem）と間隔（0.6rem）の分だけ本文を字下げする。
+	   引用・ボタンの位置はほかの通知と同じになる */
+	.row.reacted .main {
+		padding-left: 2.2rem;
+	}
+	/* 字下げした所まではみ出して、アイコンの列の位置から出す。
+	   幅は付けられたものそのまま（正方形なら列の幅と同じ）。画面の幅に収まらないときだけ縮める */
+	.reaction {
+		display: inline-flex;
+		justify-content: center;
+		align-items: center;
+		margin-left: -2.2rem;
+		margin-right: 0.25rem;
+		min-width: 1.6rem;
+		max-width: calc(100% + 2.2rem);
+		font-size: 1.1rem;
+		line-height: 1.6rem;
+		color: var(--text);
+	}
+	.reaction :global(.custom-emoji) {
+		height: 1.6rem;
+		max-width: 100%;
+		vertical-align: top;
+	}
+	.reaction :global(.reaction-text) {
+		min-width: 0;
+		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
 	.line {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-width: 0;
+		flex-wrap: wrap;
+	}
+	/* アイコン・名前・「がリアクション」などはまとめて折り返す（横長のリアクションの次の行に回る） */
+	.who {
 		display: flex;
 		align-items: center;
 		gap: 0.35rem;
