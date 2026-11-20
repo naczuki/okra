@@ -2,7 +2,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import Header from '#lib/components/Header.svelte';
 	import SwipeTabs from '#lib/components/SwipeTabs.svelte';
-	import { channels } from '#lib/nostr/channels.svelte.js';
+	import { channels, loadChannels } from '#lib/nostr/channels.svelte.js';
 	import { session } from '#lib/nostr/session.svelte.js';
 	import { auth, login } from '#lib/stores/auth.svelte.js';
 	import { composer, openNewPost, prefetchComposer } from '#lib/stores/composer.svelte.js';
@@ -28,6 +28,18 @@
 		if (session.ready && !session.loading && tabs.length > 0 && !tabs.some((t) => t.key === active)) {
 			active = tabs[0].key;
 		}
+	});
+
+	// ピン留めチャンネルのタブ名は、タブを開く前（アプリを開いたとき）にまとめて取得しておく。
+	// ピン留めは前回の内容→最新の順に届くので、増えた分だけ取り直す（取得済み・取得中のものは問い合わせない）
+	$effect(() => {
+		if (!session.ready) return;
+		const pins = session.pinnedChannels;
+		if (pins.length === 0) return;
+		void loadChannels(
+			pins.map((p) => p.id),
+			{ relays: [...new Set(pins.flatMap((p) => p.relays))] }
+		);
 	});
 
 	// タイムラインが出てしばらくしてから eHagaki を読み込んでおく

@@ -44,16 +44,23 @@
 		</div>
 	{:else}
 		<div class="row" class:inline>
-			<span class="icon" aria-hidden="true"
-				><Icon name={icon[info.type]} size="1.1em" /></span
-			>
+			{#if info.type === 'reaction'}
+				<!-- リアクションは種類のアイコンの代わりに、付けられた絵文字そのものを左の列に出す -->
+				<span class="icon reaction"
+					><ReactionContent content={event.content} emojiUrl={reactionEmoji} /></span
+				>
+			{:else}
+				<span class="icon" aria-hidden="true"
+					><Icon name={icon[info.type]} size="1.1em" /></span
+				>
+			{/if}
 			<div class="main">
 				<div class="line">
 					<Avatar pubkey={info.actor} size={22} link />
 					<UserName pubkey={info.actor} />
 					<span class="what">
 						{#if info.type === 'reaction'}
-							が <ReactionContent content={event.content} emojiUrl={reactionEmoji} /> でリアクション
+							がリアクション
 						{:else if info.type === 'repost'}
 							がリポスト
 						{:else if info.type === 'zap'}
@@ -97,11 +104,26 @@
 		background: var(--accent-soft);
 	}
 	.icon {
-		width: 1.6rem;
+		min-width: 1.6rem;
 		text-align: center;
 		flex: none;
 		color: var(--accent);
 		font-size: 1.1rem;
+	}
+	/* 横長のカスタム絵文字・文字のリアクションでも、本文の列を押しやりすぎないようにする */
+	.icon.reaction {
+		max-width: 4.5rem;
+		line-height: 1.6rem;
+		color: var(--text);
+	}
+	.icon.reaction :global(.custom-emoji) {
+		height: 1.6rem;
+		max-width: 4.5rem;
+		vertical-align: top;
+	}
+	.icon.reaction :global(.reaction-text) {
+		max-width: 4.5rem;
+		vertical-align: top;
 	}
 	.main {
 		flex: 1;
