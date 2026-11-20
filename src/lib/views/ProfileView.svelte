@@ -15,6 +15,12 @@
 	import { auth } from '../stores/auth.svelte';
 	import { mutedPubkeys, muteState } from '../nostr/mutes.svelte';
 	import { muteUser, unmuteUser } from '../stores/mute';
+	import UserStatus from '../components/UserStatus.svelte';
+	import StatusEditor from '../components/StatusEditor.svelte';
+	import ZapButton from '../components/ZapButton.svelte';
+	import { statuses } from '../nostr/statuses.svelte';
+	import { isActiveStatus } from '../nostr/status';
+	import { clock } from '../stores/ui.svelte';
 
 	let { pubkey }: { pubkey: string } = $props();
 
@@ -28,6 +34,8 @@
 		return disp && name && disp !== name ? name : undefined;
 	});
 	const isMe = $derived(auth.pubkey === pubkey);
+	let statusEditorOpen = $state(false);
+	const hasStatus = $derived(isActiveStatus(statuses.get(pubkey)?.general, clock.now));
 	const muted = $derived(mutedPubkeys.has(pubkey));
 
 	// その人の書き込みリレー（NIP-65）も使って投稿を探す
@@ -112,14 +120,25 @@
 				<button type="button" class="npub" onclick={copyNpub} title="コピー">{npub.slice(0, 16)}…</button>
 			</div>
 			{#if auth.pubkey && !isMe}
-				<button
-					type="button"
-					class="mute"
-					class:on={muted}
-					disabled={muteState.busy}
-					onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}
-					>{muted ? 'ミュート解除' : 'ミュート'}</button
-				>
+				<div class="actions">
+					<ZapButton {pubkey} variant="pill" />
+					<button
+						type="button"
+						class="mute"
+						class:on={muted}
+						disabled={muteState.busy}
+						onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}
+						>{muted ? 'ミュート解除' : 'ミュート'}</button
+					>
+				</div>
+			{/if}
+		</div>
+		<div class="status-row">
+			<UserStatus {pubkey} always wrap />
+			{#if isMe}
+				<button type="button" class="edit-status" onclick={() => (statusEditorOpen = true)}>
+					{hasStatus ? 'ステータスを編集' : '＋ ステータスを設定'}
+				</button>
 			{/if}
 		</div>
 		{#if muted}
@@ -176,6 +195,10 @@
 	</div>
 </ViewFrame>
 
+{#if isMe}
+	<StatusEditor bind:open={statusEditorOpen} />
+{/if}
+
 <style>
 	.banner {
 		display: block;
@@ -195,10 +218,16 @@
 		min-width: 0;
 		gap: 0.1rem;
 	}
-	.mute {
+	.actions {
 		margin-left: auto;
 		align-self: flex-start;
 		flex: none;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 0.4rem;
+	}
+	.mute {
 		font: inherit;
 		font-size: 0.85rem;
 		padding: 0.3rem 0.9rem;
@@ -215,6 +244,28 @@
 	}
 	.mute:disabled {
 		opacity: 0.5;
+	}
+	.status-row {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.2rem;
+		padding: 0 1rem 0.4rem;
+		font-size: 1.05rem;
+	}
+	.status-row:empty {
+		display: none;
+	}
+	.edit-status {
+		font: inherit;
+		font-size: 0.8rem;
+		padding: 0.2rem 0.75rem;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+		min-height: 30px;
 	}
 	.muted-note {
 		margin: 0;

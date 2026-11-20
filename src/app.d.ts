@@ -27,6 +27,11 @@ declare global {
 				decrypt(pubkey: string, ciphertext: string): Promise<string>;
 			};
 		};
+		/** WebLN（Alby などのライトニングの拡張機能）。ザップの支払いに使う */
+		webln?: {
+			enable(): Promise<void>;
+			sendPayment(paymentRequest: string): Promise<{ preimage: string }>;
+		};
 	}
 }
 

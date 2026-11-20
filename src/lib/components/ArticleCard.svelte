@@ -13,6 +13,7 @@
 	import Icon from './Icon.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
+	import ZapButton from './ZapButton.svelte';
 	import { deleteEvents } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 
@@ -107,6 +108,7 @@
 				aria-expanded={menuOpen}
 				onclick={() => (menuOpen = !menuOpen)}><Icon name="repost" /></button
 			>
+			<ZapButton {event} />
 			<ReactionSummary {event} />
 		</footer>
 		{#if menuOpen}

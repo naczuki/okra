@@ -11,10 +11,16 @@
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
+	import { requestZapVerification, zapVerdict } from '../nostr/zaps.svelte';
 
 	let { event, me, inline = false }: { event: NostrEvent; me: string; inline?: boolean } = $props();
 
-	const info = $derived(classify(event, me));
+	// ザップは受領書を確かめてから出す（NIP-57 Appendix F。発行元が受け取り手の LNURL サーバーと違うものは出さない）
+	$effect(() => {
+		if (event.kind === 9735) requestZapVerification(event);
+	});
+	const verified = $derived(event.kind !== 9735 || zapVerdict(event) === 'ok');
+	const info = $derived(verified ? classify(event, me) : undefined);
 	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiUrl(event) : undefined);
 	// リポストとリプライはSVGのアイコン（Icon.svelte）、ほかは文字
 	const icon: Record<string, string> = {

@@ -15,7 +15,7 @@
 		class:on={settings.dataSaver}
 		aria-pressed={settings.dataSaver}
 		title={settings.dataSaver
-			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}を止めています（タップでWiFi用へ）`
+			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}${settings.showStatus && !settings.showStatusInDataSaver ? '・ステータス' : ''}を止めています（タップでWiFi用へ）`
 			: 'WiFi用：全部表示しています（タップでモバイル用へ）'}
 		onclick={toggleDataSaver}
 	>

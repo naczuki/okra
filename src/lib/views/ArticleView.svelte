@@ -6,6 +6,7 @@
 	import Media from '../components/Media.svelte';
 	import ReactionSummary from '../components/ReactionSummary.svelte';
 	import UserName from '../components/UserName.svelte';
+	import ZapButton from '../components/ZapButton.svelte';
 	import { repost } from '../nostr/actions';
 	import { articleMeta, naddrOf, parseAddress } from '../nostr/article';
 	import { addressCache, missingAddresses, requestAddress } from '../nostr/cache.svelte';
@@ -115,6 +116,7 @@
 					<ReactionSummary {event} />
 					<button type="button" class="with-icon" onclick={doRepost}><Icon name="repost" size="1.15em" /> リポスト</button>
 					<button type="button" onclick={() => openQuote(event)}>引用</button>
+					<ZapButton {event} variant="pill" />
 				{/if}
 				<button type="button" onclick={copyLink}>naddr をコピー</button>
 				{#if mine}

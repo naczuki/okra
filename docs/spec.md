@@ -1,6 +1,6 @@
 # 自分専用Nostrクライアント 仕様メモ
 
-Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善、ミュートなどの追加、検索の絞り込み・設定の折りたたみ・カラーコードの色見本の追加に合わせて）
+Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善、ミュートなどの追加、検索の絞り込み・設定の折りたたみ・カラーコードの色見本の追加、ステータスとザップの追加に合わせて）
 
 ## 目的
 
@@ -51,10 +51,14 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - 検索は種類（kind）と期間で絞り込める。種類は投稿（kind:1）・チャンネルの書き込み（kind:42）・コメント（kind:1111）・長文記事（kind:30023）から選び（初期値は投稿だけ）、ほかのkindも数字で入れられる。期間は日付で始まりと終わりを指定し（片方だけでも可）、端末の時刻での始まりの日の0時から終わりの日の終わりまでにする
 - 設定画面は項目ごとに折りたたむ。開いている項目は端末に覚えておく（初期値はすべて閉じる）
 - ハッシュタグがカラーコード（`#`＋16進6桁）なら、すぐ後ろにその色の丸を出す（nostterと同じ）
+- タイムラインの投稿の名前の下に、その人のステータス（[NIP-38](https://github.com/nostr-protocol/nips/blob/master/38.md)、kind:30315）を出す。設定でオン・オフでき（初期値オン）、モバイル用のときに出すかは別の設定（初期値オフ）。出さないときは取得もしない。プロフィール画面にはいつも出す
+- 自分のステータス（`d`＝`general`）は、自分のプロフィール画面から編集・消去する。ひとこと・リンク・期限（[NIP-40](https://github.com/nostr-protocol/nips/blob/master/40.md)）を付けられる。期限つきは、NIP-40に対応していると書いている書き込みリレーにだけ送る
+- ザップ（[NIP-57](https://github.com/nostr-protocol/nips/blob/master/57.md)）を、各投稿（⚡）と各ユーザー（プロフィール画面）に送れる。支払いはWebLN（拡張機能）か、請求書を「ウォレットアプリで開く」・コピー。NWC（NIP-47）は使わない（ウォレットを動かせる秘密の文字列を端末に置かないため）
+- ▽の一覧に、ザップ（誰がいくら・コメント）も並べる。受領書はNIP-57のとおり、受け取り手のLNURLサーバーの公開鍵と照合して、正しいものだけ出す（通知のザップも同じ）
 
 ## 機能一覧
 
-最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ足して28個。
+最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ足して31個。
 
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
@@ -86,6 +90,9 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 | 検索の絞り込み | 検索結果を種類（kind）と期間（日付）で絞り込む | — | [NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)、[NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md)（kinds・since・until） |
 | 設定の折りたたみ | 設定画面を項目ごとに折りたたむ | — | — |
 | カラーコードの色見本 | `#RRGGBB` のハッシュタグの後ろに、その色の丸を出す | nostter | — |
+| ステータスの表示 | タイムラインの名前の下とプロフィール画面に、その人のステータスを出す（設定でオン・オフ。モバイル用では初期値オフ） | — | [NIP-38](https://github.com/nostr-protocol/nips/blob/master/38.md) kind:30315、[NIP-40](https://github.com/nostr-protocol/nips/blob/master/40.md) |
+| 自分のステータスの編集 | ひとこと・リンク・期限を付けて保存する。消す | — | [NIP-38](https://github.com/nostr-protocol/nips/blob/master/38.md)、[NIP-40](https://github.com/nostr-protocol/nips/blob/master/40.md)、[NIP-11](https://github.com/nostr-protocol/nips/blob/master/11.md) |
+| ザップ | 各投稿と各ユーザーにザップする。▽の一覧に受け取ったザップを出す | — | [NIP-57](https://github.com/nostr-protocol/nips/blob/master/57.md)、[LUD-06](https://github.com/lnurl/luds/blob/luds/06.md)・[LUD-16](https://github.com/lnurl/luds/blob/luds/16.md) |
 
 作るときの注意：
 
@@ -110,6 +117,12 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - NIP-46の署名アプリには、接続するときにミュートの保存（sign_event:10000）と暗号化・復号（nip44_encrypt・nip44_decrypt・nip04_decrypt）の権限も求める。
 - NIP-01では、フィルタの since／until は `since <= created_at <= until` を満たすものが一致する。NIP-50には、検索のフィルタにも kinds などを入れて結果を絞れること、結果は検索の質の高い順に返すべき（SHOULD）ことが書かれている。
 - 検索リレーの kind・期間の扱いは、2026-11-20にこの作業環境から「nostr」で検索して確かめた。search.nos.today・nostr.wineとも since／until で絞った結果を返した。kind:1と42を1つのフィルタにまとめると、どちらも kind:1 だけで上限（limit）に達したので、kindごとにフィルタを分けて送る。search.nos.todayは kind:1111 の検索に EOSE を返さず（25秒待っても）、同じREQにほかのフィルタがあるとREQ全体のEOSEも来なかった（ほかのkindの結果は届く）。nostr.wineは kind:1111 も返した。そのため検索結果は届いた分から表示する。
+- NIP-38：ステータスは kind:30315 の置き換え可能イベントで、`d` が種類（`general` と `music` が決まっている）。`r`・`p`・`e`・`a` タグでリンクを付けてよい（MAY）。content にはカスタム絵文字（NIP-30）を入れてよい。content が空なら、クライアントはステータスを消すべき（should）。名前の横（投稿やプロフィール）に出してよい（MAY）。
+- NIP-40：`expiration` タグの時刻を過ぎたものは期限切れとみなすべき（SHOULD）。クライアントは、リレーの `supported_nips`（NIP-11）で対応を確かめるべきで（SHOULD）、対応していないリレーには期限つきのイベントを送らないべき（SHOULD NOT）。2026-11-20にこの作業環境から確かめたところ、yabu.me・nos.lol・relay.primal.net・r.ydg.works は 40 に対応と書いていた。r.kojira.io と relay-jp.nostr.wirednet.jp はこの環境からは 403 で確かめられなかった。
+- NIP-11：リレーは CORS の要求を受け付けなければならない（MUST）ので、ブラウザから `Accept: application/nostr+json` で問い合わせる。
+- NIP-57：ザップリクエスト（kind:9734）はリレーに送らず、受け取り手の LNURL サーバーの callback に GET で送る。投稿へのザップには `e` を必ず付ける（MUST）。`zap` タグがある投稿は、そこに書かれた人へ送るべき（SHOULD）。受領書（kind:9735）は、発行者が受け取り手の LNURL サーバーの `nostrPubkey` と同じこと、bolt11 の金額がザップリクエストの `amount` と同じこと（MUST）を確かめてから出す。受領書は支払いの証明ではない（受け取り手側の実装を信じているだけ）。
+- LNURL（LUD-01）：サーバーは `Access-Control-Allow-Origin: *` を返さなければならない（ブラウザから使えるように）。HTTP の状態コードには意味がなく、中身の JSON で判断する。LUD-06：ウォレットは、もらった請求書の金額が指定した額と同じか確かめてから払う。LUD-16：ライトニングアドレス `user@domain` は `https://domain/.well-known/lnurlp/user` に問い合わせる。
+- callback に付けるザップリクエストの JSON は、空白を `%20` にする（`+` にすると、`+` を空白に戻さないサーバーで JSON が変わって署名が合わなくなるため）。
 - nostterの色見本は、ハッシュタグ（`t` タグにあるもの）の文字が `#`＋16進6桁のときに、その色の丸（1rem）をハッシュタグの後ろに出す（2026-11-20時点のmainブランチで確認）。nostterはAGPL-3.0なのでコードは写さず、判定（16進6桁）と見た目だけ合わせた。のすまど。は本文から拾ったハッシュタグ全部が対象。
 
 ## 技術構成
@@ -152,6 +165,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - 長文記事への新しいコメント（kind:1111）をどう書くか。eHagakiは記事へのリプライを受け付けないので、自前で作るかどうか
 - ほかの人の削除要求をどこまで反映するか（今は自分の削除要求だけ）
 - [NIP-42](https://github.com/nostr-protocol/nips/blob/master/42.md)のAUTHに対応するか。NIP-78はkind:30078の読み書きにAUTHを求めることを勧めている（SHOULD）ので、そうしているリレーではピン留め・設定が読み書きできない
+- 請求書の QR コードを出すか（QR を作るライブラリ（uqr、MIT）を入れようとしたが、この作業環境の自動の権限判定で止められた。入れてよければ足す）
+- 分割ザップ（`zap` タグで受け取り手が複数）に対応するか
 
 ## まだ確認できていないこと
 
@@ -164,12 +179,15 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - 実機でのブラウザ標準の「引っ張って更新」とスワイプでのタブ切り替え（開発環境の Chromium で、ページ自体がスクロールしていること・縦の overscroll-behavior が auto であること・タッチのスワイプで切り替わることまで確かめた）。ホーム画面に追加したアプリ（PWA）で「引っ張って更新」が使えるかは確認できていない
 - ミュートの保存（非公開の項目の暗号化・復号を含む）と、リアクションのリポストの送信（リレーと署名を差し替えたテストと、表示の確認まで）
 - 実機（iPhoneのSafariなど）での検索の絞り込み（日付の入力欄）と設定の折りたたみ（開発環境のChromiumで、表示・期間で絞った結果・開いた項目を覚えることまで確かめた）
+- ステータスの保存（実際の署名で送ること）。開発環境では`debug:dryrun`で、期限つきのときにNIP-40対応のリレーだけを選ぶところと、保存・消したあとの表示までを確かめた
+- ザップの実際の支払いと、受領書が届いて画面が閉じるところ。開発環境では、署名と相手のLNURLサーバーの応答を差し替えて（実際のサーバーには請求書を作らせずに）、ザップリクエストの中身・callbackに送るパラメータ・金額が違う請求書で止まること・WebLN（偽物）で払うところまでを確かめた。▽の一覧のザップは、実際の受領書を受け取り手のLNURLサーバーの`nostrPubkey`と照合して出すところまで確かめた
 
 ## 出典
 
 - [NIP-01 Basic protocol flow description](https://github.com/nostr-protocol/nips/blob/master/01.md) — nostr-protocol/nips（GitHub）。kind:0 の name
 - [NIP-07（window.nostr）](https://github.com/nostr-protocol/nips/blob/master/07.md) — nostr-protocol/nips（GitHub）
 - [NIP-09 Event Deletion Request](https://github.com/nostr-protocol/nips/blob/master/09.md) — nostr-protocol/nips（GitHub）
+- [NIP-11 Relay Information Document](https://github.com/nostr-protocol/nips/blob/master/11.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認
 - [NIP-10 Text Notes and Threads](https://github.com/nostr-protocol/nips/blob/master/10.md) — nostr-protocol/nips（GitHub）
 - [NIP-18 Reposts](https://github.com/nostr-protocol/nips/blob/master/18.md) — nostr-protocol/nips（GitHub）
 - [NIP-22 Comment](https://github.com/nostr-protocol/nips/blob/master/22.md) — nostr-protocol/nips（GitHub）
@@ -177,6 +195,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [NIP-25 Reactions](https://github.com/nostr-protocol/nips/blob/master/25.md) — nostr-protocol/nips（GitHub）
 - [NIP-28 Public Chat](https://github.com/nostr-protocol/nips/blob/master/28.md) — nostr-protocol/nips（GitHub）
 - [NIP-30 Custom Emoji](https://github.com/nostr-protocol/nips/blob/master/30.md) — nostr-protocol/nips（GitHub）
+- [NIP-38 User Statuses](https://github.com/nostr-protocol/nips/blob/master/38.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認
+- [NIP-40 Expiration Timestamp](https://github.com/nostr-protocol/nips/blob/master/40.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認
 - [NIP-42 Authentication of clients to relays](https://github.com/nostr-protocol/nips/blob/master/42.md) — nostr-protocol/nips（GitHub）
 - [NIP-24 Extra metadata fields and tags](https://github.com/nostr-protocol/nips/blob/master/24.md) — nostr-protocol/nips（GitHub）。kind:0 の display_name
 - [NIP-44 Encrypted Payloads (Versioned)](https://github.com/nostr-protocol/nips/blob/master/44.md) — nostr-protocol/nips（GitHub）
@@ -184,10 +204,14 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [NIP-50 Search Capability](https://github.com/nostr-protocol/nips/blob/master/50.md) — nostr-protocol/nips（GitHub）
 - [NIP-51 Lists](https://github.com/nostr-protocol/nips/blob/master/51.md) — nostr-protocol/nips（GitHub）
 - [NIP-55 Android Signer Application](https://github.com/nostr-protocol/nips/blob/master/55.md) — nostr-protocol/nips（GitHub）
-- [NIP-57 Lightning Zaps](https://github.com/nostr-protocol/nips/blob/master/57.md) — nostr-protocol/nips（GitHub）
+- [NIP-57 Lightning Zaps](https://github.com/nostr-protocol/nips/blob/master/57.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認
 - [NIP-65 Relay List Metadata](https://github.com/nostr-protocol/nips/blob/master/65.md) — nostr-protocol/nips（GitHub）
 - [NIP-78 Arbitrary custom app data](https://github.com/nostr-protocol/nips/blob/master/78.md) — nostr-protocol/nips（GitHub）
 - [BUD-12 Blob management endpoints](https://github.com/hzrd149/blossom/blob/master/buds/12.md) — hzrd149/blossom（GitHub）
+- [LUD-01 Base LNURL encoding and decoding](https://github.com/lnurl/luds/blob/luds/01.md) — lnurl/luds（GitHub）。CORS と状態コードの扱い。2026-11-20に確認
+- [LUD-06 payRequest base spec](https://github.com/lnurl/luds/blob/luds/06.md) — lnurl/luds（GitHub）。2026-11-20に確認
+- [LUD-12 Comments in payRequest](https://github.com/lnurl/luds/blob/luds/12.md) — lnurl/luds（GitHub）。2026-11-20に確認
+- [LUD-16 Paying to static internet identifiers](https://github.com/lnurl/luds/blob/luds/16.md) — lnurl/luds（GitHub）。2026-11-20に確認
 - [eHagaki README](https://github.com/Lokuyow/ehagaki) — Lokuyow/ehagaki（GitHub）
 - [eHagaki 埋め込み・統合ガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/EMBEDDING.md) — Lokuyow/ehagaki（GitHub）
 - [eHagaki Web Component API（auto-login、uploadFile）](https://github.com/Lokuyow/ehagaki/blob/main/docs/WEB_COMPONENT.md) — Lokuyow/ehagaki（GitHub）

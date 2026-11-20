@@ -1,6 +1,6 @@
 <script lang="ts">
 	// 線のアイコン（絵文字は端末ごとに見た目が変わるので、よく使うボタンはSVGにする）。色は文字色に合わせる
-	let { name, size = 18 }: { name: 'reply' | 'repost'; size?: number | string } = $props();
+	let { name, size = 18 }: { name: 'reply' | 'repost' | 'zap'; size?: number | string } = $props();
 	const length = $derived(typeof size === 'number' ? `${size}px` : size);
 </script>
 
@@ -20,6 +20,9 @@
 	{#if name === 'reply'}
 		<!-- 吹き出し -->
 		<path d="M5 4.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-4.5 3.5v-3.5H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z" />
+	{:else if name === 'zap'}
+		<!-- 稲妻（ザップ） -->
+		<path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8Z" />
 	{:else}
 		<!-- 回る2本の矢印 -->
 		<path d="M17 2.5 20.5 6 17 9.5" />

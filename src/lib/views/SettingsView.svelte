@@ -250,7 +250,7 @@
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
 					モバイル用（通信量を抑える）
-					<small>画像・動画はタップしたときだけ読み込み、アイコンとリンクプレビューは止めます。カスタム絵文字は下の設定に従います。ヘッダーのボタンでも切り替えられます。</small>
+					<small>画像・動画はタップしたときだけ読み込み、アイコンとリンクプレビューは止めます。カスタム絵文字とステータスは下の設定に従います。ヘッダーのボタンでも切り替えられます。</small>
 				</span>
 			</label>
 			<label class="check sub">
@@ -258,6 +258,20 @@
 				<span>
 					モバイル用でもカスタム絵文字を表示する
 					<small>オフにすると、モバイル用のときはカスタム絵文字を画像で出さず、ショートコード（:name:）を文字で表示します。リアクションのピッカーもショートコードで並べます。</small>
+				</span>
+			</label>
+			<label class="check">
+				<input type="checkbox" bind:checked={settings.showStatus} />
+				<span>
+					タイムラインにステータスを表示する
+					<small>名前の下に、その人のステータス（NIP-38。💭 はひとこと、🎵 は聴いている曲）を出します。オフにすると取得もしません。プロフィール画面にはいつも出します。</small>
+				</span>
+			</label>
+			<label class="check sub">
+				<input type="checkbox" bind:checked={settings.showStatusInDataSaver} disabled={!settings.showStatus} />
+				<span>
+					モバイル用でもステータスを表示する
+					<small>オフのときは、モバイル用の間はステータスを取得も表示もしません。</small>
 				</span>
 			</label>
 			<label class="check">

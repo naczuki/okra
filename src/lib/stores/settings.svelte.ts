@@ -34,6 +34,10 @@ export interface Settings {
 	globalExtraRelays: string[];
 	/** 設定画面で開いている項目（それ以外は折りたたむ） */
 	openSettingsSections: string[];
+	/** タイムラインの名前の下にステータス（NIP-38）を出す */
+	showStatus: boolean;
+	/** モバイル用でもステータスを出す */
+	showStatusInDataSaver: boolean;
 }
 
 const KEY = 'nosmado.settings.v1';
@@ -49,7 +53,9 @@ const defaults: Settings = {
 	selectedList: '',
 	globalRelays: [],
 	globalExtraRelays: [],
-	openSettingsSections: []
+	openSettingsSections: [],
+	showStatus: true,
+	showStatusInDataSaver: false
 };
 
 export const settings = $state<Settings>(
@@ -69,4 +75,9 @@ export function toggleDataSaver() {
 /** カスタム絵文字を画像で出すか（モバイル用で止めているときは、ショートコードを文字で出す） */
 export function showCustomEmoji(): boolean {
 	return !settings.dataSaver || settings.customEmojiInDataSaver;
+}
+
+/** タイムラインにステータス（NIP-38）を出すか（出さないときは取得もしない） */
+export function showStatuses(): boolean {
+	return settings.showStatus && (!settings.dataSaver || settings.showStatusInDataSaver);
 }

@@ -29,6 +29,8 @@
 	import { reactionEmojiUrl } from '../nostr/tags';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
+	import UserStatus from './UserStatus.svelte';
+	import ZapButton from './ZapButton.svelte';
 
 	let {
 		event,
@@ -226,6 +228,7 @@
 					{relativeTime(event.created_at, clock.now)}
 				</button>
 			</header>
+			<UserStatus pubkey={event.pubkey} />
 			{#if channelPointer}
 				<button type="button" class="channel-chip" onclick={openChannel}>
 					#{ownChannel?.name ?? 'チャンネル'}
@@ -253,6 +256,7 @@
 						aria-expanded={menuOpen}
 						onclick={() => ((menuOpen = !menuOpen), (moreOpen = false))}><Icon name="repost" /></button
 					>
+					<ZapButton {event} />
 					<ReactionSummary {event} />
 					<button
 						type="button"
