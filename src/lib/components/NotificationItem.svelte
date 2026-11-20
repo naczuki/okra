@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { classify, NOTIFICATION_LABEL } from '../nostr/notifications';
-	import { emojiTags } from '../nostr/tags';
+	import { reactionEmojiUrl } from '../nostr/tags';
+	import { repostReaction } from '../stores/reactionRepost';
 	import type { NostrEvent } from '../nostr/types';
 	import { clock, fullTime, relativeTime } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
@@ -14,11 +15,7 @@
 	let { event, me, inline = false }: { event: NostrEvent; me: string; inline?: boolean } = $props();
 
 	const info = $derived(classify(event, me));
-	const reactionEmoji = $derived.by(() => {
-		if (event.kind !== 7) return undefined;
-		const m = /^:([a-zA-Z0-9_-]+):$/.exec(event.content);
-		return m ? emojiTags(event).find((t) => t.shortcode === m[1])?.url : undefined;
-	});
+	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiUrl(event) : undefined);
 	// リポストとリプライはSVGのアイコン（Icon.svelte）、ほかは文字
 	const icon: Record<string, string> = {
 		reaction: '☺︎',
@@ -44,7 +41,7 @@
 			>
 			<div class="main">
 				<div class="line">
-					<Avatar pubkey={info.actor} size={22} />
+					<Avatar pubkey={info.actor} size={22} link />
 					<UserName pubkey={info.actor} />
 					<span class="what">
 						{#if info.type === 'reaction'}
@@ -62,8 +59,17 @@
 					<EmbeddedNote id={info.targetId} author={me} />
 				{/if}
 				{#if info.type === 'reaction'}
-					<!-- リアクション（kind:7）そのものへのリアクション -->
-					<div class="react-to-reaction"><ReactionSummary {event} /></div>
+					<!-- リアクション（kind:7）そのものへのリアクションと、リアクションのリポスト -->
+					<div class="react-to-reaction">
+						<button
+							type="button"
+							class="repost-reaction"
+							aria-label="このリアクションをリポスト"
+							title="このリアクションをリポスト"
+							onclick={() => repostReaction(event)}><Icon name="repost" /></button
+						>
+						<ReactionSummary {event} />
+					</div>
 				{/if}
 			</div>
 		</div>
@@ -123,5 +129,24 @@
 	}
 	.react-to-reaction {
 		margin-top: 0.15rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	.repost-reaction {
+		display: inline-flex;
+		align-items: center;
+		font: inherit;
+		background: none;
+		border: 1px solid transparent;
+		border-radius: 999px;
+		padding: 0.15rem 0.55rem;
+		min-height: 32px;
+		cursor: pointer;
+		color: var(--muted);
+	}
+	.repost-reaction:hover {
+		background: var(--surface-2);
 	}
 </style>

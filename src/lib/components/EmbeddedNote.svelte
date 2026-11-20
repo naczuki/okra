@@ -7,7 +7,11 @@
 	import NoteContent from './NoteContent.svelte';
 	import ArticleCard from './ArticleCard.svelte';
 	import { isDeleted } from '../nostr/deletions.svelte';
+	import { mutedPubkeys } from '../nostr/mutes.svelte';
 	import UserName from './UserName.svelte';
+	import ReactionContent from './ReactionContent.svelte';
+	import ReactionTarget from './ReactionTarget.svelte';
+	import { reactionEmojiUrl } from '../nostr/tags';
 
 	let {
 		id,
@@ -22,10 +26,24 @@
 		if (!given) requestEvent(id, relays, author);
 	});
 	const event = $derived(given ?? eventCache.get(id));
+	const reactionEmoji = $derived(event?.kind === 7 ? reactionEmojiUrl(event) : undefined);
 </script>
 
 {#if event?.kind === 30023 && !isDeleted(event)}
 	<ArticleCard {event} compact {relays} />
+{:else if event?.kind === 7 && !isDeleted(event) && !mutedPubkeys.has(event.pubkey)}
+	<!-- リアクション（kind:7）の引用：誰が何でリアクションしたかと、その対象 -->
+	<div class="embed reaction">
+		<div class="head">
+			<Avatar pubkey={event.pubkey} size={20} link />
+			<UserName pubkey={event.pubkey} />
+			<span class="muted what">が <ReactionContent content={event.content} emojiUrl={reactionEmoji} /> でリアクション</span>
+			<time>{relativeTime(event.created_at, clock.now)}</time>
+		</div>
+		{#if depth < 2}
+			<ReactionTarget {event} depth={depth + 1} />
+		{/if}
+	</div>
 {:else}
 <div
 	class="embed"
@@ -41,10 +59,12 @@
 >
 	{#if event && isDeleted(event)}
 		<span class="muted">削除された投稿です</span>
+	{:else if event && mutedPubkeys.has(event.pubkey)}
+		<span class="muted">ミュートしているユーザーの投稿です</span>
 	{:else if event}
 		<div class="head">
-			<Avatar pubkey={event.pubkey} size={20} />
-			<UserName pubkey={event.pubkey} />
+			<Avatar pubkey={event.pubkey} size={20} link />
+			<UserName pubkey={event.pubkey} full />
 			<time>{relativeTime(event.created_at, clock.now)}</time>
 		</div>
 		<div class="body"><NoteContent {event} {depth} /></div>
@@ -87,5 +107,11 @@
 	}
 	.muted {
 		color: var(--muted);
+	}
+	.reaction {
+		cursor: default;
+	}
+	.what {
+		white-space: nowrap;
 	}
 </style>

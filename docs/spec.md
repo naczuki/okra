@@ -1,6 +1,6 @@
 # 自分専用Nostrクライアント 仕様メモ
 
-Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善に合わせて）
+Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善、ミュートなどの追加に合わせて）
 
 ## 目的
 
@@ -42,16 +42,23 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - 削除（[NIP-09](https://github.com/nostr-protocol/nips/blob/master/09.md)、kind:5）は、自分の投稿・リポスト・記事・リアクションでできる。確認してから送る
 - タイムラインは1本200件まで。古い方を読み込むと新しい方を外し、上に「最新に戻る」を出す
 - 前回の内容（リレー・フォロー・絵文字・ピン留め・設定など）を端末に覚えておき、次に開いたときはすぐ表示して裏で最新にする
+- ミュートは[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md)のミュートリスト（kind:10000）を使う。対象はユーザーとスレッド。読むときは公開・非公開の両方を読み、追加するときは非公開（[NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md)で暗号化）にする。ほかのクライアントが入れた項目は残す
+- リアクション一覧は、見た目が同じリアクション（「+」と「⭐」、異体字セレクタだけ違うもの、画像のURLが同じカスタム絵文字など）をまとめて数え、「絵文字＋数」の右に付けた人を字下げして並べる（例：「⭐2 ◯あああ／　　◯いいい」）
+- リアクション（kind:7）そのものをリポストできる（[NIP-18](https://github.com/nostr-protocol/nips/blob/master/18.md)のkind:16、kタグは7）
+- アイコンのタップでもプロフィールを開く。名前はdisplay_nameとnameの両方を出す（同じなら1つ）
+- グローバルタブでは見るリレーを選べる（端末ごと）。タイムラインには一番上に戻るボタンを出す
+- 長文記事の表示はまとめたーを踏襲する（本文中のnevent・naddrを段落の途中でもカードにする、見出しなどの見た目）。ただしNIP-23に従い、本文中のHTMLは文字として出す
 
 ## 機能一覧
 
-最初に挙げた11個に、あとから4つ、さらに4つ足して19個。
+最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ足して25個。
 
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
 | タイムライン内の通知 | 通知をタイムラインの中に表示する（端末通知なし） | nostter | — |
 | リアクションへのリアクション | リアクション（kind:7）そのものにリアクションする（通知のリアクション行と、▽の一覧から） | るみるみ | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
-| リアクション数の表示 | ▽で開いた一覧に、絵文字ごとの数と誰が付けたかを出す（最初は非表示） | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
+| リアクション数の表示 | ▽で開いた一覧に、絵文字ごとの数と誰が付けたかを出す（最初は非表示）。見た目が同じものはまとめ、付けた人は字下げして並べる | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
+| リアクションのリポスト | リアクション（kind:7）そのものをリポストする（通知のリアクション行と、▽の一覧から） | — | [NIP-18](https://github.com/nostr-protocol/nips/blob/master/18.md)（kind:16） |
 | フォロー内検索 | フォローしている人の投稿だけから検索する | るみるみ | [NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)（authorsにフォロー一覧） |
 | 個人ページ内検索 | その人のページから、その人の投稿だけを検索する | Twitter | [NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)（authorsにその人） |
 | 画像・動画の圧縮投稿 | 圧縮してから投稿する | eHagaki | eHagaki埋め込み |
@@ -68,6 +75,11 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 | ホームにチャンネルの書き込み | フォローしている人のチャンネルへの書き込みをホームTLに出す | — | [NIP-28](https://github.com/nostr-protocol/nips/blob/master/28.md) kind:42 |
 | タブの表示・非表示 | 使わないタブを隠す | — | — |
 | リレーリストの編集 | 読み込み・書き込みリレーを編集して保存する | — | [NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md) kind:10002 |
+| ミュート・ミュート解除 | ユーザーとスレッドをミュートする・解除する。端末・クライアント間で共有 | — | [NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10000、[NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md) |
+| アイコンからプロフィール | タイムラインのアイコンをタップしてもユーザーページを開く | — | — |
+| display_nameとnameの表示 | 両方出す（同じなら1つだけ） | — | [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md)・[NIP-24](https://github.com/nostr-protocol/nips/blob/master/24.md)（kind:0） |
+| グローバルのリレー選択 | グローバルタブで見るリレーを選ぶ | — | — |
+| 一番上に戻るボタン | タイムラインを下までスクロールしたときに、一番上に戻るボタンを出す | — | — |
 
 作るときの注意：
 
@@ -88,6 +100,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - NIP-28 では、チャンネルの更新（kind:41）は作成者（kind:40 の作者）以外のものを無視する（SHOULD）。kind:42 はどのチャンネルかを root マーカーの e タグで示す。
 - 検索リレー（search.nos.today・nostr.wine）が NIP-50 で kind:40／41 を返すことは、2026-11-20 にこの作業環境から「雑談」などで検索して確かめた。
 - Chrome の「引っ張って更新」は「ページの一番上で下にスワイプすると更新」で、止めるときはページ全体（多くは html か body）に overscroll-behavior を指定する（Chrome for Developers の記事）。内側のスクロール領域から起きるかは書かれていないので、タブの中身はページ自体をスクロールさせる形にした。
+- ミュートリスト（kind:10000）も丸ごと置き換わる形式。最新版を取って、非公開の項目を復号してから変える。復号できないまま保存すると非公開の項目が消えるので、そのときは保存しない。NIP-51では、非公開の項目はNIP-44で暗号化する（以前はNIP-04で、暗号文に「iv」があるかで見分ける）。追加は末尾に（SHOULD）。
+- NIP-46の署名アプリには、接続するときにミュートの保存（sign_event:10000）と暗号化・復号（nip44_encrypt・nip44_decrypt・nip04_decrypt）の権限も求める。
 
 ## 技術構成
 
@@ -139,9 +153,11 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - 💬でkind:1111に返信したとき、eHagakiがkind:1111で送ること（配布コードを読んだだけで、実際には送っていない）
 - チャンネル一覧（kind:10005）の追加・削除とリレーリスト（kind:10002）の保存の書き込み（署名手段がないため）
 - 実機でのブラウザ標準の「引っ張って更新」とスワイプでのタブ切り替え（開発環境の Chromium で、ページ自体がスクロールしていること・縦の overscroll-behavior が auto であること・タッチのスワイプで切り替わることまで確かめた）。ホーム画面に追加したアプリ（PWA）で「引っ張って更新」が使えるかは確認できていない
+- ミュートの保存（非公開の項目の暗号化・復号を含む）と、リアクションのリポストの送信（リレーと署名を差し替えたテストと、表示の確認まで）
 
 ## 出典
 
+- [NIP-01 Basic protocol flow description](https://github.com/nostr-protocol/nips/blob/master/01.md) — nostr-protocol/nips（GitHub）。kind:0 の name
 - [NIP-07（window.nostr）](https://github.com/nostr-protocol/nips/blob/master/07.md) — nostr-protocol/nips（GitHub）
 - [NIP-09 Event Deletion Request](https://github.com/nostr-protocol/nips/blob/master/09.md) — nostr-protocol/nips（GitHub）
 - [NIP-10 Text Notes and Threads](https://github.com/nostr-protocol/nips/blob/master/10.md) — nostr-protocol/nips（GitHub）
@@ -152,6 +168,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [NIP-28 Public Chat](https://github.com/nostr-protocol/nips/blob/master/28.md) — nostr-protocol/nips（GitHub）
 - [NIP-30 Custom Emoji](https://github.com/nostr-protocol/nips/blob/master/30.md) — nostr-protocol/nips（GitHub）
 - [NIP-42 Authentication of clients to relays](https://github.com/nostr-protocol/nips/blob/master/42.md) — nostr-protocol/nips（GitHub）
+- [NIP-24 Extra metadata fields and tags](https://github.com/nostr-protocol/nips/blob/master/24.md) — nostr-protocol/nips（GitHub）。kind:0 の display_name
+- [NIP-44 Encrypted Payloads (Versioned)](https://github.com/nostr-protocol/nips/blob/master/44.md) — nostr-protocol/nips（GitHub）
 - [NIP-46 Nostr Remote Signing](https://github.com/nostr-protocol/nips/blob/master/46.md) — nostr-protocol/nips（GitHub）
 - [NIP-50 Search Capability](https://github.com/nostr-protocol/nips/blob/master/50.md) — nostr-protocol/nips（GitHub）
 - [NIP-51 Lists](https://github.com/nostr-protocol/nips/blob/master/51.md) — nostr-protocol/nips（GitHub）

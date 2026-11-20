@@ -7,7 +7,7 @@ import {
 	subscribe,
 	type Subscription
 } from './client';
-import { addressOf, emojiTags, isAddressable, reactionTarget } from './tags';
+import { addressOf, isAddressable, reactionEmojiUrl, reactionTarget } from './tags';
 import type { NostrEvent, ReactionChoice } from './types';
 
 export type { ReactionChoice };
@@ -177,30 +177,47 @@ export interface ReactionGroup {
 	events: NostrEvent[];
 }
 
+/**
+ * 見た目が同じリアクションを同じものとして数えるためのキー。
+ * - 「+」と空（いいね）と「⭐」は、どれも ⭐ で表示するので同じ。「-」と「👎」も同じ
+ * - 異体字セレクタ（U+FE0F / U+FE0E）だけが違うもの（「❤」と「❤️」など）は同じ
+ * - カスタム絵文字は画像の URL が同じなら同じ（名前が違っても同じ画像）
+ */
+export function reactionGroupKey(content: string, emojiUrl?: string): string {
+	if (emojiUrl) return `emoji|${emojiUrl}`;
+	const c = (content === '' ? '+' : content).replace(/[\uFE0E\uFE0F]/g, '');
+	if (c === '+' || c === '\u2B50') return '+';
+	if (c === '-' || c === '\u{1F44E}') return '-';
+	return c;
+}
+
 export function groupReactions(list: NostrEvent[]): ReactionGroup[] {
 	const groups = new Map<string, ReactionGroup>();
 	for (const e of list) {
 		const content = e.content === '' ? '+' : e.content;
-		const m = /^:([a-zA-Z0-9_-]+):$/.exec(content);
-		const emoji = m ? emojiTags(e).find((t) => t.shortcode === m[1]) : undefined;
-		const key = emoji ? `${content}|${emoji.url}` : content;
-		const g = groups.get(key) ?? { key, content, emojiUrl: emoji?.url, events: [] };
+		const emojiUrl = reactionEmojiUrl(e);
+		const key = reactionGroupKey(content, emojiUrl);
+		const g = groups.get(key);
+		if (!g) {
+			groups.set(key, { key, content: key === '+' ? '+' : content, emojiUrl, events: [e] });
+			continue;
+		}
 		g.events.push(e);
-		groups.set(key, g);
+		// 表示には絵文字として出る方（異体字セレクタ付き）を使う
+		if (!emojiUrl && key !== '+' && !g.content.includes('\uFE0F') && content.includes('\uFE0F')) {
+			g.content = content;
+		}
 	}
 	return [...groups.values()].sort((a, b) => b.events.length - a.events.length);
 }
 
-/** 同じリアクションをもう付けているか */
+/** 同じリアクションをもう付けているか（見た目が同じものは同じとみなす） */
 export function sameReaction(event: NostrEvent, choice: ReactionChoice): boolean {
 	const content = event.content === '' ? '+' : event.content;
 	if (choice.emoji) {
-		return (
-			content === `:${choice.emoji.shortcode}:` &&
-			emojiTags(event).some((e) => e.shortcode === choice.emoji!.shortcode && e.url === choice.emoji!.url)
-		);
+		return reactionGroupKey(content, reactionEmojiUrl(event)) === reactionGroupKey('', choice.emoji.url);
 	}
-	return content === choice.content;
+	return reactionGroupKey(content, reactionEmojiUrl(event)) === reactionGroupKey(choice.content);
 }
 
 /** NIP-25 のリアクションを送る。リアクション（kind:7）自体にも送れる */

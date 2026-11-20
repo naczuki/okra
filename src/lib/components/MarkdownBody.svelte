@@ -78,54 +78,73 @@
 </div>
 
 <style>
+	/* 見た目はまとめたーの長文記事（.md-body）に合わせる */
 	.markdown {
-		line-height: 1.8;
-		overflow-wrap: anywhere;
 		font-size: 1rem;
+		line-height: 1.85;
+		overflow-wrap: anywhere;
+		word-break: break-word;
 	}
 	.markdown :global(h1),
 	.markdown :global(h2),
 	.markdown :global(h3),
 	.markdown :global(h4) {
+		font-weight: 800;
 		line-height: 1.4;
 		margin: 1.4em 0 0.5em;
 	}
 	.markdown :global(h1) {
-		font-size: 1.4rem;
+		font-size: 1.375rem;
 	}
 	.markdown :global(h2) {
-		font-size: 1.25rem;
-		padding-bottom: 0.2em;
-		border-bottom: 1px solid var(--border);
+		font-size: 1.1875rem;
+		border-left: 4px solid var(--accent);
+		padding-left: 12px;
 	}
 	.markdown :global(h3) {
-		font-size: 1.1rem;
+		font-size: 1.0625rem;
 	}
 	.markdown :global(p) {
 		margin: 0.8em 0;
 	}
+	.markdown :global(strong) {
+		font-weight: 700;
+	}
+	.markdown :global(em) {
+		font-style: italic;
+	}
 	.markdown :global(a) {
 		color: var(--link);
+		text-decoration: underline;
+		word-break: break-all;
 	}
 	.markdown :global(img) {
 		display: block;
 		max-width: 100%;
 		height: auto;
-		margin: 0.8em auto;
+		margin: 8px 0;
 		border-radius: 8px;
 	}
 	.markdown :global(blockquote) {
-		margin: 1em 0;
-		padding: 0.2em 1em;
-		border-left: 4px solid var(--border-strong);
-		color: var(--muted);
+		margin: 12px 0;
+		padding: 10px 16px;
+		background: var(--accent-soft);
+		border-left: 3px solid var(--accent);
+		border-radius: 4px;
+	}
+	.markdown :global(blockquote > :first-child) {
+		margin-top: 0;
+	}
+	.markdown :global(blockquote > :last-child) {
+		margin-bottom: 0;
 	}
 	.markdown :global(pre) {
 		overflow-x: auto;
-		padding: 0.8em 1em;
+		padding: 14px 16px;
+		border: 1px solid var(--border);
 		border-radius: 8px;
-		background: var(--surface-2);
-		font-size: 0.85rem;
+		background: var(--bg);
+		font-size: 0.8125rem;
 		line-height: 1.5;
 	}
 	.markdown :global(code) {
@@ -133,9 +152,10 @@
 		font-size: 0.9em;
 	}
 	.markdown :global(:not(pre) > code) {
-		padding: 0.1em 0.35em;
+		padding: 1px 5px;
+		border: 1px solid var(--border);
 		border-radius: 4px;
-		background: var(--surface-2);
+		background: var(--bg);
 	}
 	.markdown :global(table) {
 		display: block;
@@ -151,11 +171,15 @@
 	.markdown :global(hr) {
 		border: none;
 		border-top: 1px solid var(--border);
-		margin: 1.5em 0;
+		margin: 24px 0;
 	}
 	.markdown :global(ul),
 	.markdown :global(ol) {
 		padding-left: 1.5em;
+		margin: 0.6em 0;
+	}
+	.markdown :global(li) {
+		margin: 0.25em 0;
 	}
 	.markdown :global(.md-image-placeholder) {
 		display: block;

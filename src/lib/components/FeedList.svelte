@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import type { Feed } from '../nostr/feed.svelte';
+	import { isMuted } from '../nostr/mutes.svelte';
 
 	let {
 		items,
@@ -10,7 +11,8 @@
 		onmore,
 		item,
 		empty = 'まだ何もありません',
-		feed
+		feed,
+		muteExcept
 	}: {
 		items: NostrEvent[];
 		loading: boolean;
@@ -20,7 +22,12 @@
 		empty?: string;
 		/** 件数の上限で新しい方を外したときに「最新に戻る」を出す */
 		feed?: Feed;
+		/** この人はユーザーのミュートの対象にしない（その人のプロフィール画面） */
+		muteExcept?: string;
 	} = $props();
+
+	// ミュートしているものは表示のときに隠す（解除するとすぐ戻る）
+	const shownItems = $derived(items.filter((e) => !isMuted(e, muteExcept)));
 
 	let top = $state<HTMLElement>();
 
@@ -35,14 +42,14 @@
 	let sentinel = $state<HTMLElement>();
 	const PAGE = 60;
 	let shown = $state(PAGE);
-	const visible = $derived(items.slice(0, shown));
+	const visible = $derived(shownItems.slice(0, shown));
 
 	$effect(() => {
 		if (!sentinel) return;
 		const io = new IntersectionObserver(
 			(entries) => {
 				if (!entries.some((e) => e.isIntersecting)) return;
-				if (shown < items.length) shown += PAGE;
+				if (shown < shownItems.length) shown += PAGE;
 				else onmore();
 			},
 			{ rootMargin: '600px 0px' }
@@ -66,12 +73,12 @@
 <div class="foot" bind:this={sentinel}>
 	{#if loading}
 		<span>読み込み中…</span>
-	{:else if items.length === 0}
+	{:else if shownItems.length === 0}
 		<span>{empty}</span>
-	{:else if exhausted && shown >= items.length}
+	{:else if exhausted && shown >= shownItems.length}
 		<span>ここまで</span>
 	{:else}
-		<button type="button" onclick={() => (shown < items.length ? (shown += PAGE) : onmore())}>もっと見る</button>
+		<button type="button" onclick={() => (shown < shownItems.length ? (shown += PAGE) : onmore())}>もっと見る</button>
 	{/if}
 </div>
 

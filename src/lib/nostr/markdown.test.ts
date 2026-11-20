@@ -44,12 +44,35 @@ describe('markdownToBlocks', () => {
 		expect(out).toContain(`href="https://njump.me/${npub}"`);
 	});
 
-	it('nevent だけの段落は引用カード、文中の nevent はリンク', () => {
+	it('nevent だけの段落も、文中の nevent も引用カード（文中のものは段落を前後で分ける）', () => {
 		const nevent = nip19.neventEncode({ id: ID });
 		const blocks = markdownToBlocks(`前\n\nnostr:${nevent}\n\n文中 nostr:${nevent} です`, opts);
-		expect(blocks.map((b) => b.type)).toEqual(['html', 'embed', 'html']);
+		expect(blocks.map((b) => b.type)).toEqual(['html', 'embed', 'html', 'embed', 'html']);
 		expect(blocks[1]).toEqual({ type: 'embed', ref: nevent });
-		expect((blocks[2] as { html: string }).html).toContain(`data-nostr="${nevent}"`);
+		expect((blocks[2] as { html: string }).html).toBe('<p>文中</p>\n');
+		expect(blocks[3]).toEqual({ type: 'embed', ref: nevent });
+		expect((blocks[4] as { html: string }).html).toBe('<p>です</p>\n');
+	});
+
+	it('改行で区切った参照も、前後の文と分けてカードにする', () => {
+		const note = nip19.noteEncode(ID);
+		const naddr = nip19.naddrEncode({ kind: 30023, pubkey: PK, identifier: 'x' });
+		const blocks = markdownToBlocks(`見て\nnostr:${note}\nnostr:${naddr}\n**よい**`, opts);
+		expect(blocks.map((b) => (b.type === 'embed' ? b.ref : b.html))).toEqual([
+			'<p>見て</p>\n',
+			note,
+			naddr,
+			'<p><strong>よい</strong></p>\n'
+		]);
+	});
+
+	it('文字が付いたリンクやリストの中の参照はリンクのまま', () => {
+		const nevent = nip19.neventEncode({ id: ID });
+		const blocks = markdownToBlocks(`[この投稿](nostr:${nevent})\n\n- nostr:${nevent}`, opts);
+		expect(blocks.map((b) => b.type)).toEqual(['html']);
+		const out = (blocks[0] as { html: string }).html;
+		expect(out).toContain(`data-nostr="${nevent}"`);
+		expect(out).toContain('この投稿');
 	});
 
 	it('コードの中の nostr: はそのまま', () => {

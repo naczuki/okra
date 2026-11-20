@@ -28,6 +28,10 @@ export interface Settings {
 	mixNotificationsInHome: boolean;
 	/** リストタブで選んでいるフォローセット（kind:30000 の d タグ） */
 	selectedList: string;
+	/** グローバルタブで見るリレー（空なら読み込みリレー全部） */
+	globalRelays: string[];
+	/** グローバルタブの候補に足したリレー（読み込みリレー以外） */
+	globalExtraRelays: string[];
 }
 
 const KEY = 'nosmado.settings.v1';
@@ -40,7 +44,9 @@ const defaults: Settings = {
 	fallbackRelays: DEFAULT_FALLBACK_RELAYS,
 	indexRelays: DEFAULT_INDEX_RELAYS,
 	mixNotificationsInHome: true,
-	selectedList: ''
+	selectedList: '',
+	globalRelays: [],
+	globalExtraRelays: []
 };
 
 export const settings = $state<Settings>(

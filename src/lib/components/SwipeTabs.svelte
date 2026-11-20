@@ -36,8 +36,18 @@
 	const positions = new Map<string, number>();
 	let shownKey: string | undefined;
 
+	// ---- 一番上に戻るボタン：少し下（600px 以上）までスクロールしたときだけ出す ----
+	const TOP_THRESHOLD = 600;
+	let showTop = $state(false);
+
 	function onWindowScroll() {
 		if (shownKey) positions.set(shownKey, window.scrollY);
+		showTop = window.scrollY > TOP_THRESHOLD;
+	}
+
+	function toTop() {
+		const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+		window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
 	}
 
 	$effect(() => {
@@ -48,6 +58,8 @@
 			const first = shownKey === undefined;
 			shownKey = key;
 			if (!first) window.scrollTo({ top: positions.get(key) ?? 0, behavior: 'instant' });
+			// 位置が変わらずスクロールが起きないときのために、ここでも決め直す
+			showTop = window.scrollY > TOP_THRESHOLD;
 		});
 	});
 
@@ -155,6 +167,21 @@
 	</div>
 </div>
 
+{#if showTop}
+	<button type="button" class="to-top" aria-label="一番上に戻る" title="一番上に戻る" onclick={toTop}>
+		<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
+			><path
+				d="M12 19V5M5.5 11.5 12 5l6.5 6.5"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2.2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+			/></svg
+		>
+	</button>
+{/if}
+
 <style>
 	.top {
 		position: sticky;
@@ -192,6 +219,23 @@
 		color: var(--text);
 		font-weight: 600;
 		border-bottom-color: var(--accent);
+	}
+	/* 右下の投稿ボタンと反対の左下に出す */
+	.to-top {
+		position: fixed;
+		left: max(1.25rem, calc(50vw - 340px + 1.25rem));
+		bottom: calc(1.25rem + 6px + env(safe-area-inset-bottom));
+		z-index: 10;
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+		cursor: pointer;
 	}
 	/* 中身が短いタブでも、画面の下までスワイプを受け付ける */
 	.panels {

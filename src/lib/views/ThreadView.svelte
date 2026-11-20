@@ -5,6 +5,9 @@
 	import { commentInfo, replyInfo } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import ViewFrame from './ViewFrame.svelte';
+	import { mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
+	import { threadRootOf } from '../nostr/mutelist';
+	import { unmuteThread } from '../stores/mute';
 
 	let { id, relays = [] }: { id: string; relays?: string[] } = $props();
 
@@ -46,14 +49,29 @@
 		void replies.start();
 		return () => replies.stop();
 	});
-	// 直接の返信だけ、古い順
+	// 直接の返信だけ、古い順。ミュートしているユーザーの返信は出さない
 	const directReplies = $derived(
-		replies.items.filter((e) => parentOf(e) === id).toReversed()
+		replies.items.filter((e) => parentOf(e) === id && !mutedPubkeys.has(e.pubkey)).toReversed()
 	);
+	// 自分で開いたスレッドはミュートしていても表示する（上に解除のボタンを出す）
+	const mutedRoot = $derived.by(() => {
+		if (!event) return undefined;
+		const root = threadRootOf(event);
+		if (mutedThreads.has(root)) return root;
+		return [event.id, ...ancestors.map((a) => a.id)].find((x) => mutedThreads.has(x));
+	});
 </script>
 
 <ViewFrame title="スレッド">
 	<div>
+		{#if mutedRoot}
+			<div class="muted-thread">
+				<span>このスレッドはミュートしています（タイムラインや通知には出しません）</span>
+				<button type="button" disabled={muteState.busy} onclick={() => mutedRoot && unmuteThread(mutedRoot)}>
+					ミュート解除
+				</button>
+			</div>
+		{/if}
 		{#each ancestors as a (a.id)}
 			{#if a.event}
 				<Note event={a.event} />
@@ -93,5 +111,26 @@
 	}
 	.pad {
 		height: 6rem;
+	}
+	.muted-thread {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.6rem 1rem;
+		font-size: 0.85rem;
+		color: var(--muted);
+		background: var(--surface-2);
+		border-bottom: 1px solid var(--border);
+	}
+	.muted-thread button {
+		margin-left: auto;
+		font: inherit;
+		padding: 0.25rem 0.8rem;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
 	}
 </style>

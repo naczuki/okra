@@ -1,7 +1,8 @@
 // 長文記事（NIP-23 kind:30023）の Markdown を HTML にする。
 // - NIP-23 は「Markdown に HTML を混ぜない」ので、生の HTML はそのまま文字として出す
 // - nostr: のリンク（NIP-27）はアプリ内で開けるリンクにする
-// - 1段落が nostr:note / nevent / naddr だけのときは、引用カードとして差し込む
+// - 本文中の nostr:note / nevent / naddr は、段落の途中にあってもその位置で引用カードにする（まとめたーと同じ）。
+//   段落はその前後で分ける。リスト・引用・表などの中にあるものはリンクのまま
 // - 通信量を抑えるモードでは、画像をタップで読み込むボタンにする
 // できた HTML は、表示する前に sanitize.ts の DOMPurify でもう一度消毒する。
 import { Marked, type Token, type Tokens, type TokensList } from 'marked';
@@ -105,23 +106,65 @@ function createMarked(opts: MarkdownOptions): Marked {
 	return md;
 }
 
-/** 段落が nostr:note / nevent / naddr だけなら、その bech32 */
-function standaloneRef(token: Token): string | undefined {
-	if (token.type !== 'paragraph') return undefined;
-	const inner = (token as Tokens.Paragraph).tokens.filter(
-		(t) => !(t.type === 'text' && !t.raw.trim()) && t.type !== 'br'
-	);
-	if (inner.length !== 1) return undefined;
-	const only = inner[0] as Token | NostrToken;
-	if (only.type === 'nostr' && EMBEDDABLE_RE.test((only as NostrToken).bech32)) {
-		return (only as NostrToken).bech32;
+/** 段落の中のこのトークンが、カードにする nostr:note / nevent / naddr なら、その bech32 */
+function embeddableRef(token: Token | NostrToken): string | undefined {
+	if (token.type === 'nostr' && EMBEDDABLE_RE.test((token as NostrToken).bech32)) {
+		return (token as NostrToken).bech32;
 	}
-	if (only.type === 'link') {
-		const link = only as Tokens.Link;
+	if (token.type === 'link') {
+		// [nostr:nevent1…](nostr:nevent1…) のように、文字がそのまま参照になっているリンク
+		const link = token as Tokens.Link;
 		const m = /^nostr:(.+)$/.exec(link.href);
 		if (m && EMBEDDABLE_RE.test(m[1]) && (link.text === link.href || link.text === m[1])) return m[1];
 	}
 	return undefined;
+}
+
+const isBlank = (t: Token) => t.type === 'br' || (t.type === 'text' && !t.raw.trim());
+
+/** 前後の空白・改行だけのトークンを落とし、端の文字の空白も削る */
+function trimInline(tokens: Token[]): Token[] {
+	let start = 0;
+	let end = tokens.length;
+	while (start < end && isBlank(tokens[start])) start++;
+	while (end > start && isBlank(tokens[end - 1])) end--;
+	const out = tokens.slice(start, end);
+	const trimText = (i: number, fn: (s: string) => string) => {
+		const t = out[i];
+		if (t?.type === 'text' && !('tokens' in t && t.tokens)) {
+			out[i] = { ...t, raw: fn(t.raw), text: fn((t as Tokens.Text).text) } as Tokens.Text;
+		}
+	};
+	trimText(0, (x) => x.trimStart());
+	trimText(out.length - 1, (x) => x.trimEnd());
+	return out;
+}
+
+/** 段落を、カードにする参照の前後で分ける。参照がなければ undefined */
+function splitParagraph(token: Token): (Token | { ref: string })[] | undefined {
+	if (token.type !== 'paragraph') return undefined;
+	const inline = (token as Tokens.Paragraph).tokens;
+	if (!inline.some((t) => embeddableRef(t))) return undefined;
+	const out: (Token | { ref: string })[] = [];
+	let run: Token[] = [];
+	const flushRun = () => {
+		const tokens = trimInline(run);
+		run = [];
+		if (tokens.length === 0) return;
+		const raw = tokens.map((t) => t.raw).join('');
+		out.push({ type: 'paragraph', raw, text: raw, tokens } as Tokens.Paragraph);
+	};
+	for (const t of inline) {
+		const ref = embeddableRef(t);
+		if (ref) {
+			flushRun();
+			out.push({ ref });
+		} else {
+			run.push(t);
+		}
+	}
+	flushRun();
+	return out;
 }
 
 /** Markdown を、HTML のかたまりと引用カードの列にする */
@@ -139,12 +182,18 @@ export function markdownToBlocks(content: string, opts: MarkdownOptions): MdBloc
 		chunk = [];
 	};
 	for (const token of tokens) {
-		const ref = standaloneRef(token);
-		if (ref) {
-			flush();
-			blocks.push({ type: 'embed', ref });
-		} else {
+		const parts = splitParagraph(token);
+		if (!parts) {
 			chunk.push(token);
+			continue;
+		}
+		for (const part of parts) {
+			if ('ref' in part) {
+				flush();
+				blocks.push({ type: 'embed', ref: part.ref });
+			} else {
+				chunk.push(part);
+			}
 		}
 	}
 	flush();
