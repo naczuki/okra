@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { settings } from '../stores/settings.svelte';
 
 	let { url, type }: { url: string; type: 'image' | 'video' } = $props();
@@ -35,7 +36,9 @@
 	{/if}
 {:else}
 	<button class="placeholder" type="button" onclick={() => (revealed = true)}>
-		{type === 'image' ? '🖼 画像' : '🎞 動画'}を読み込む<small>{host}</small>
+		<Icon name={type === 'image' ? 'image' : 'video'} size="1.15em" />{type === 'image' ? '画像' : '動画'}を読み込む<small
+			>{host}</small
+		>
 	</button>
 {/if}
 
@@ -62,7 +65,7 @@
 	.placeholder {
 		display: flex;
 		gap: 0.5rem;
-		align-items: baseline;
+		align-items: center;
 		margin-top: 0.4rem;
 		padding: 0.5rem 0.75rem;
 		border: 1px dashed var(--border-strong);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '../components/Icon.svelte';
 	import ChannelActions from '../components/ChannelActions.svelte';
 	import ChannelTimeline from '../components/ChannelTimeline.svelte';
 	import { channels } from '../nostr/channels.svelte';
@@ -28,7 +29,7 @@
 		class="fab"
 		class:hidden={composer.open}
 		aria-label="#{info.name} に投稿"
-		onclick={() => openNewPost(info)}>✎</button
+		onclick={() => openNewPost(info)}><Icon name="pencil" size={24} /></button
 	>
 {/if}
 
@@ -41,6 +42,8 @@
 		height: 56px;
 		border-radius: 50%;
 		border: none;
+		display: grid;
+		place-items: center;
 		background: var(--accent);
 		color: var(--on-accent);
 		font-size: 1.5rem;

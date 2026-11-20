@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '../components/Icon.svelte';
 	import { untrack } from 'svelte';
 	import { channels, loadChannel } from '../nostr/channels.svelte';
 	import { restartStartedFeeds } from '../nostr/feeds.svelte';
@@ -250,7 +251,7 @@
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
 					モバイル用（通信量を抑える）
-					<small>画像・動画はタップしたときだけ読み込み、アイコンとリンクプレビューは止めます。カスタム絵文字は下の設定に従います。ヘッダーのボタンでも切り替えられます。</small>
+					<small>画像・動画はタップしたときだけ読み込み、アイコンとリンクプレビューは止めます。カスタム絵文字とステータスは下の設定に従います。ヘッダーのボタンでも切り替えられます。</small>
 				</span>
 			</label>
 			<label class="check sub">
@@ -258,6 +259,20 @@
 				<span>
 					モバイル用でもカスタム絵文字を表示する
 					<small>オフにすると、モバイル用のときはカスタム絵文字を画像で出さず、ショートコード（:name:）を文字で表示します。リアクションのピッカーもショートコードで並べます。</small>
+				</span>
+			</label>
+			<label class="check">
+				<input type="checkbox" bind:checked={settings.showStatus} />
+				<span>
+					タイムラインにステータスを表示する
+					<small>名前の下に、その人のステータス（NIP-38。<Icon name="status" size="1em" /> はひとこと、<Icon name="music" size="1em" /> は聴いている曲）を出します。オフにすると取得もしません。プロフィール画面にはいつも出します。</small>
+				</span>
+			</label>
+			<label class="check sub">
+				<input type="checkbox" bind:checked={settings.showStatusInDataSaver} disabled={!settings.showStatus} />
+				<span>
+					モバイル用でもステータスを表示する
+					<small>オフのときは、モバイル用の間はステータスを取得も表示もしません。</small>
 				</span>
 			</label>
 			<label class="check">
@@ -314,7 +329,7 @@
 					<button type="button" onclick={openDefaultReactionPicker}>変更</button>
 				</div>
 				<p class="muted small">
-					リアクションのボタンを押すと、1タップでこれを送ります（もう一度押すと取り消し）。横の ＋ でほかの絵文字、▽ でリアクション・リポストの一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
+					リアクションのボタンを押すと、1タップでこれを送ります（もう一度押すと取り消し）。横の <Icon name="plus" size="1em" /> でほかの絵文字、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・ザップの一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
 				</p>
 			{/if}
 		</details>
@@ -329,7 +344,7 @@
 				<p class="muted">ログインすると使えます。</p>
 			{:else}
 				<p class="muted small">
-					ミュートリスト（NIP-51 kind:10000）を使い、ほかの端末やクライアントと共有します。公開・非公開の両方を読み、このアプリから追加するものは非公開（NIP-44 で暗号化）にします。ミュートは投稿の「⋯」やプロフィール画面からできます。
+					ミュートリスト（NIP-51 kind:10000）を使い、ほかの端末やクライアントと共有します。公開・非公開の両方を読み、このアプリから追加するものは非公開（NIP-44 で暗号化）にします。ミュートは投稿の <Icon name="more" size="1em" />（その他）やプロフィール画面からできます。
 				</p>
 				{#if muteState.privateError}
 					<p class="error small">
@@ -385,12 +400,12 @@
 					{#each session.pinnedChannels as p, i (p.id)}
 						<li>
 							<span class="name">{channels.get(p.id)?.name ?? p.id.slice(0, 12) + '…'}</span>
-							<button type="button" disabled={busy || i === 0} aria-label="上へ" onclick={() => move(p.id, -1)}>↑</button>
+							<button type="button" disabled={busy || i === 0} aria-label="上へ" onclick={() => move(p.id, -1)}><Icon name="arrow-up" size={16} /></button>
 							<button
 								type="button"
 								disabled={busy || i === session.pinnedChannels.length - 1}
 								aria-label="下へ"
-								onclick={() => move(p.id, 1)}>↓</button
+								onclick={() => move(p.id, 1)}><Icon name="arrow-down" size={16} /></button
 							>
 							<button type="button" disabled={busy} onclick={() => unpin(p.id)}>外す</button>
 						</li>
@@ -617,6 +632,10 @@
 		font-size: 0.85rem;
 	}
 	button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.25rem;
 		font: inherit;
 		padding: 0.35rem 0.8rem;
 		border-radius: 8px;

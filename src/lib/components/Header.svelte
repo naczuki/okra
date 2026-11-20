@@ -3,6 +3,7 @@
 	import { openView } from '../stores/nav.svelte';
 	import { settings, showCustomEmoji, toggleDataSaver } from '../stores/settings.svelte';
 	import Avatar from './Avatar.svelte';
+	import Icon from './Icon.svelte';
 </script>
 
 <header class="header">
@@ -15,11 +16,11 @@
 		class:on={settings.dataSaver}
 		aria-pressed={settings.dataSaver}
 		title={settings.dataSaver
-			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}を止めています（タップでWiFi用へ）`
+			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}${settings.showStatus && !settings.showStatusInDataSaver ? '・ステータス' : ''}を止めています（タップでWiFi用へ）`
 			: 'WiFi用：全部表示しています（タップでモバイル用へ）'}
 		onclick={toggleDataSaver}
 	>
-		{settings.dataSaver ? '📱 節約中' : '📶 WiFi'}
+		<Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.15em" />{settings.dataSaver ? '節約中' : 'WiFi'}
 	</button>
 
 	<button type="button" class="icon" aria-label="検索" onclick={() => openView({ type: 'search' })}>
@@ -98,6 +99,9 @@
 		background: var(--surface-2);
 	}
 	.saver {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
 		font-size: 0.82rem;
 		padding: 0.3rem 0.7rem;
 		border-radius: 999px;

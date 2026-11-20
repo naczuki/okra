@@ -13,6 +13,7 @@
 	import Icon from './Icon.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
+	import ZapButton from './ZapButton.svelte';
 	import { deleteEvents } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 
@@ -90,7 +91,7 @@
 			<img class="thumb" src={meta.image} alt="" loading="lazy" referrerpolicy="no-referrer" />
 		{/if}
 		<div class="text">
-			<span class="label">📄 長文記事</span>
+			<span class="label"><Icon name="article" size="1.1em" /> 長文記事</span>
 			<strong class="title">{meta.title}</strong>
 			{#if meta.summary}<p class="summary">{meta.summary}</p>{/if}
 			{#if meta.topics.length > 0}
@@ -107,6 +108,7 @@
 				aria-expanded={menuOpen}
 				onclick={() => (menuOpen = !menuOpen)}><Icon name="repost" /></button
 			>
+			<ZapButton {event} />
 			<ReactionSummary {event} />
 		</footer>
 		{#if menuOpen}

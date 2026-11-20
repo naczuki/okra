@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { react } from '../nostr/reactions.svelte';
 	import { addEmojiTo, session, type EmojiDestination } from '../nostr/session.svelte';
 	import { addressOf, dTag, emojiTags, eventTitle, SHORTCODE_RE } from '../nostr/tags';
@@ -290,7 +291,7 @@
 
 <form class="creator" onsubmit={submit}>
 	<div class="row head">
-		<button type="button" class="ghost" onclick={onback}>← 戻る</button>
+		<button type="button" class="ghost back" onclick={onback}><Icon name="arrow-left" size="1.1em" />戻る</button>
 		<strong>絵文字をその場で作る</strong>
 	</div>
 
@@ -728,5 +729,10 @@
 	}
 	.note {
 		color: var(--muted);
+	}
+	.back {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
 	}
 </style>

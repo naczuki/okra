@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '../components/Icon.svelte';
 	import type { Snippet } from 'svelte';
 	import { closeView } from '../stores/nav.svelte';
 
@@ -7,7 +8,7 @@
 
 <div class="frame">
 	<header>
-		<button type="button" aria-label="戻る" onclick={closeView}>←</button>
+		<button type="button" aria-label="戻る" onclick={closeView}><Icon name="arrow-left" size={22} /></button>
 		<h2>{title}</h2>
 	</header>
 	<div class="body">
@@ -35,6 +36,9 @@
 		flex: none;
 	}
 	header button {
+		display: grid;
+		place-items: center;
+		flex: none;
 		font: inherit;
 		font-size: 1.2rem;
 		width: 40px;

@@ -209,17 +209,26 @@ export function replaceableCreatedAt(latest?: { created_at: number }): number {
 	return Math.max(Math.floor(Date.now() / 1000), (latest?.created_at ?? 0) + 1);
 }
 
-/** window.nostr（nostr-login）で署名して送る。1つでもOKが返れば成功 */
-export async function publish(
-	params: EventParams,
-	opts: { relays?: string[] } = {}
-): Promise<NostrEvent> {
-	const event = (await signer.signEvent({
+/** window.nostr（nostr-login）で署名だけする（ザップリクエストなど、リレーに送らないもの） */
+export async function signEvent(params: EventParams): Promise<NostrEvent> {
+	return (await signer.signEvent({
 		kind: params.kind,
 		content: params.content,
 		tags: params.tags as never,
 		created_at: params.created_at ?? Math.floor(Date.now() / 1000)
 	})) as NostrEvent;
+}
+
+/**
+ * window.nostr（nostr-login）で署名して送る。1つでもOKが返れば成功。
+ * relays を渡すと既定の書き込みリレーに加えてそこにも送る。only なら relays だけに送る
+ */
+export async function publish(
+	params: EventParams,
+	opts: { relays?: string[]; only?: boolean } = {}
+): Promise<NostrEvent> {
+	if (opts.only && !opts.relays?.length) throw new Error('送り先のリレーがありません');
+	const event = await signEvent(params);
 
 	if (isDryRun()) {
 		console.warn('[publish] dry-run：送信しませんでした', event);
@@ -229,7 +238,7 @@ export async function publish(
 	await new Promise<void>((resolve, reject) => {
 		let ok = false;
 		const sendOpts = opts.relays?.length
-			? { on: { relays: opts.relays, defaultWriteRelays: true } }
+			? { on: { relays: opts.relays, defaultWriteRelays: !opts.only } }
 			: undefined;
 		// 署名済みイベントはrx-nostr側で再署名されない
 		const sub = rxNostr.send(event as never, sendOpts).subscribe({
@@ -253,6 +262,6 @@ export async function publish(
 			}
 		}, 20_000);
 	});
-	seenOn.set(event.id, writeRelays()[0] ?? '');
+	seenOn.set(event.id, (opts.only ? opts.relays?.[0] : writeRelays()[0]) ?? '');
 	return event;
 }

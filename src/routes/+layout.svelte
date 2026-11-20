@@ -6,6 +6,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ReactionPicker from '#lib/components/ReactionPicker.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
+	import ZapDialog from '#lib/components/ZapDialog.svelte';
 	import { homeFeed, stopAllFeeds } from '#lib/nostr/feeds.svelte.js';
 	import { endSession, session, startSession } from '#lib/nostr/session.svelte.js';
 	import { auth, initAuth } from '#lib/stores/auth.svelte.js';
@@ -74,5 +75,6 @@
 
 <Composer />
 <ReactionPicker />
+<ZapDialog />
 <ConfirmDialog />
 <Toasts />

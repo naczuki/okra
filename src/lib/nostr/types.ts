@@ -24,6 +24,7 @@ export interface Profile {
 	about?: string;
 	nip05?: string;
 	lud16?: string;
+	lud06?: string;
 	/** kind:0 の emoji タグ（shortcode -> url） */
 	emojis: Record<string, string>;
 	created_at: number;

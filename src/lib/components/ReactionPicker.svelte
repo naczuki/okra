@@ -2,6 +2,7 @@
 	import { react, type ReactionChoice } from '../nostr/reactions.svelte';
 	import { customEmojis, session, updateAppSettings } from '../nostr/session.svelte';
 	import ReactionContent from './ReactionContent.svelte';
+	import Icon from './Icon.svelte';
 	import { closePicker, errorText, picker, toast } from '../stores/ui.svelte';
 	import EmojiCreator from './EmojiCreator.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
@@ -102,7 +103,7 @@
 				<div class="row quick">
 					{#each QUICK as q (q)}
 						<button type="button" class="emoji-btn" disabled={sending} onclick={() => send({ content: q })}>
-							{q === '+' ? '⭐' : q}
+							{#if q === '+'}<ReactionContent content="+" />{:else}{q}{/if}
 						</button>
 					{/each}
 				</div>
@@ -129,7 +130,8 @@
 							type="button"
 							class="create"
 							title={query.trim() ? `「${query.trim()}」から絵文字を作る` : 'カスタム絵文字を作る'}
-							onclick={() => (picker.mode = 'create')}>{query.trim() ? '＋ この文字で作る' : '＋ 作る'}</button
+							onclick={() => (picker.mode = 'create')}
+							><Icon name="plus" size="1.05em" />{query.trim() ? 'この文字で作る' : '作る'}</button
 						>
 					{/if}
 				</div>
@@ -221,6 +223,9 @@
 	}
 	.create {
 		white-space: nowrap;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
 	}
 	.emoji-btn {
 		width: 44px;

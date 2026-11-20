@@ -7,6 +7,8 @@ import { addressOf, emojiTags, isSafeUrl } from './tags';
 // ---- プロフィール（kind:0） ----
 
 export const profiles = new SvelteMap<string, Profile>();
+/** 問い合わせたが見つからなかったプロフィール */
+export const missingProfiles = new SvelteSet<string>();
 const requestedProfiles = new Set<string>();
 let profileQueue: string[] = [];
 let profileTimer: ReturnType<typeof setTimeout> | undefined;
@@ -24,6 +26,7 @@ export function parseProfile(event: NostrEvent): Profile | undefined {
 			about: str(json.about),
 			nip05: str(json.nip05),
 			lud16: str(json.lud16),
+			lud06: str(json.lud06),
 			emojis: Object.fromEntries(emojiTags(event).map((e) => [e.shortcode, e.url])),
 			created_at: event.created_at
 		};
@@ -36,7 +39,10 @@ export function putProfileEvent(event: NostrEvent) {
 	const current = profiles.get(event.pubkey);
 	if (current && current.created_at >= event.created_at) return;
 	const profile = parseProfile(event);
-	if (profile) profiles.set(event.pubkey, profile);
+	if (profile) {
+		profiles.set(event.pubkey, profile);
+		missingProfiles.delete(event.pubkey);
+	}
 }
 
 /** プロフィールを取りに行く（まとめて問い合わせる） */
@@ -56,6 +62,7 @@ async function flushProfiles() {
 			{ relays: settings.indexRelays, withDefault: true, timeout: 8000 }
 		);
 		for (const e of events) putProfileEvent(e);
+		for (const pk of batch) if (!profiles.has(pk)) missingProfiles.add(pk);
 	}
 }
 

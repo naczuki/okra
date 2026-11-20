@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '../components/Icon.svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
 	import { globalFeed } from '../nostr/feeds.svelte';
@@ -93,7 +94,7 @@
 <div class="relays">
 	<button type="button" class="summary" aria-expanded={open} onclick={() => (open = !open)}>
 		<span class="label">リレー：{label}</span>
-		<span aria-hidden="true">{open ? '▲' : '▼'}</span>
+		<Icon name={open ? 'chevron-up' : 'chevron-down'} size="1.1em" />
 	</button>
 	{#if open}
 		<div class="chips" role="group" aria-label="グローバルで見るリレー">
@@ -115,7 +116,7 @@
 							class="remove"
 							aria-label="{short(url)} を候補から外す"
 							title="候補から外す"
-							onclick={() => removeExtra(url)}>×</button
+							onclick={() => removeExtra(url)}><Icon name="close" size="0.95em" /></button
 						>
 					{/if}
 				</span>

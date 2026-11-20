@@ -29,6 +29,8 @@
 	import { reactionEmojiUrl } from '../nostr/tags';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
+	import UserStatus from './UserStatus.svelte';
+	import ZapButton from './ZapButton.svelte';
 
 	let {
 		event,
@@ -193,7 +195,7 @@
 						class="more"
 						aria-label="その他"
 						aria-expanded={moreOpen}
-						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}>⋯</button
+						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}><Icon name="more" /></button
 					>
 				</footer>
 				{#if menuOpen}
@@ -226,6 +228,7 @@
 					{relativeTime(event.created_at, clock.now)}
 				</button>
 			</header>
+			<UserStatus pubkey={event.pubkey} />
 			{#if channelPointer}
 				<button type="button" class="channel-chip" onclick={openChannel}>
 					#{ownChannel?.name ?? 'チャンネル'}
@@ -235,7 +238,7 @@
 				<CommentTarget {event} />
 			{:else if reply}
 				<button type="button" class="reply-to" onclick={() => openView({ type: 'thread', id: reply })}>
-					↩︎ {#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} への返信
+					<Icon name="reply-to" size="1.1em" /> {#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} への返信
 				</button>
 			{/if}
 			<NoteContent {event} />
@@ -253,13 +256,14 @@
 						aria-expanded={menuOpen}
 						onclick={() => ((menuOpen = !menuOpen), (moreOpen = false))}><Icon name="repost" /></button
 					>
+					<ZapButton {event} />
 					<ReactionSummary {event} />
 					<button
 						type="button"
 						class="more"
 						aria-label="その他"
 						aria-expanded={moreOpen}
-						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}>⋯</button
+						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}><Icon name="more" /></button
 					>
 				</footer>
 				{#if menuOpen}

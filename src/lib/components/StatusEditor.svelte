@@ -1,0 +1,356 @@
+<script lang="ts">
+	// 自分のステータス（NIP-38 kind:30315、d = general）を編集する
+	import { customEmojis, session } from '../nostr/session.svelte';
+	import {
+		expiryTime,
+		isActiveStatus,
+		STATUS_EXPIRY_LABEL,
+		type StatusExpiry
+	} from '../nostr/status';
+	import { setMyStatus, statuses } from '../nostr/statuses.svelte';
+	import { isSafeUrl } from '../nostr/tags';
+	import { showCustomEmoji } from '../stores/settings.svelte';
+	import { clock, errorText, toast } from '../stores/ui.svelte';
+	import EmojiText from './EmojiText.svelte';
+	import Icon from './Icon.svelte';
+
+	let { open = $bindable(false) }: { open?: boolean } = $props();
+
+	let dialog = $state<HTMLDialogElement>();
+	let input = $state<HTMLInputElement>();
+	let content = $state('');
+	let url = $state('');
+	let expiry = $state<StatusExpiry | 'keep'>('none');
+	let busy = $state(false);
+	let emojiOpen = $state(false);
+	let emojiQuery = $state('');
+
+	const current = $derived.by(() => {
+		const pk = session.pubkey;
+		const s = pk ? statuses.get(pk)?.general : undefined;
+		return isActiveStatus(s, clock.now) ? s : undefined;
+	});
+	const emojis = $derived(customEmojis());
+	const emojiMap = $derived(Object.fromEntries(emojis.map((e) => [e.shortcode, e.url])));
+	const filteredEmojis = $derived(
+		(emojiQuery
+			? emojis.filter((e) => e.shortcode.toLowerCase().includes(emojiQuery.toLowerCase()))
+			: emojis
+		).slice(0, 120)
+	);
+	const urlError = $derived(url.trim() !== '' && !isSafeUrl(url.trim()));
+	const expiryChoices = $derived<(StatusExpiry | 'keep')[]>([
+		...(current?.expiration ? (['keep'] as const) : []),
+		'none',
+		'30m',
+		'1h',
+		'4h',
+		'today',
+		'1w'
+	]);
+
+	$effect(() => {
+		if (!dialog) return;
+		if (open && !dialog.open) {
+			// 今のステータスを入れて開く
+			content = current?.content ?? '';
+			url = current?.link?.type === 'url' ? current.link.url : '';
+			expiry = current?.expiration ? 'keep' : 'none';
+			emojiOpen = false;
+			emojiQuery = '';
+			dialog.showModal();
+		} else if (!open && dialog.open) {
+			dialog.close();
+		}
+	});
+
+	function insertEmoji(shortcode: string) {
+		const el = input;
+		const code = `:${shortcode}:`;
+		if (!el) {
+			content += code;
+			return;
+		}
+		const start = el.selectionStart ?? content.length;
+		const end = el.selectionEnd ?? content.length;
+		content = content.slice(0, start) + code + content.slice(end);
+		const pos = start + code.length;
+		requestAnimationFrame(() => {
+			el.focus();
+			el.setSelectionRange(pos, pos);
+		});
+	}
+
+	function expirationValue(): number | undefined {
+		if (expiry === 'keep') return current?.expiration;
+		return expiryTime(expiry);
+	}
+
+	async function save(clear = false) {
+		if (busy) return;
+		if (!clear && urlError) return;
+		busy = true;
+		try {
+			const sentTo = await setMyStatus(
+				clear
+					? { content: '' }
+					: { content, url: url.trim() || undefined, expiration: content.trim() ? expirationValue() : undefined }
+			);
+			if (clear || !content.trim()) toast('ステータスを消しました');
+			else if (sentTo) toast(`ステータスを変えました（期限つきなので、NIP-40 に対応している ${sentTo.length} 個のリレーに送りました）`);
+			else toast('ステータスを変えました');
+			open = false;
+		} catch (e) {
+			toast(errorText(e), true);
+		} finally {
+			busy = false;
+		}
+	}
+
+	function expiryLabel(c: StatusExpiry | 'keep'): string {
+		if (c === 'keep' && current?.expiration) {
+			return `今の期限のまま（${new Date(current.expiration * 1000).toLocaleString('ja-JP')}）`;
+		}
+		return STATUS_EXPIRY_LABEL[c as StatusExpiry];
+	}
+</script>
+
+<dialog
+	bind:this={dialog}
+	class="editor"
+	aria-labelledby="status-editor-title"
+	onclose={() => (open = false)}
+>
+	{#if open}
+		<form
+			onsubmit={(e) => {
+				e.preventDefault();
+				void save();
+			}}
+		>
+			<h2 id="status-editor-title">ステータスを編集</h2>
+
+			<div class="field">
+				<label for="status-editor-text">ひとこと</label>
+				<div class="row">
+					<input
+						bind:this={input}
+						id="status-editor-text"
+						type="text"
+						bind:value={content}
+						maxlength="280"
+						placeholder="例：作業中、散歩中 :shortcode: も使えます"
+						enterkeyhint="done"
+					/>
+					<button
+						type="button"
+						class="ghost"
+						aria-expanded={emojiOpen}
+						title="カスタム絵文字を入れる"
+						aria-label="カスタム絵文字を入れる"
+						onclick={() => (emojiOpen = !emojiOpen)}><Icon name="smile" size={20} /></button
+					>
+				</div>
+			</div>
+
+			{#if emojiOpen}
+				<div class="emoji-box">
+					<input type="search" bind:value={emojiQuery} placeholder="カスタム絵文字を探す" aria-label="カスタム絵文字を探す" />
+					<ul class="emoji-grid" class:codes={!showCustomEmoji()}>
+						{#each filteredEmojis as e (e.shortcode + e.url)}
+							<li>
+								<button type="button" title=":{e.shortcode}:" onclick={() => insertEmoji(e.shortcode)}>
+									{#if showCustomEmoji()}
+										<img src={e.url} alt=":{e.shortcode}:" loading="lazy" referrerpolicy="no-referrer" />
+									{:else}
+										:{e.shortcode}:
+									{/if}
+								</button>
+							</li>
+						{:else}
+							<li class="muted">
+								{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が見つかりません' : '見つかりません'}
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+
+			{#if content.trim()}
+				<p class="preview"><Icon name="status" size="1.05em" /> <EmojiText text={content.trim()} emojis={emojiMap} /></p>
+			{/if}
+
+			<label class="field">
+				<span>リンク（任意）</span>
+				<input type="url" bind:value={url} placeholder="https://…" inputmode="url" />
+				{#if urlError}<small class="error">http:// か https:// で始まる URL を入れてください</small>{/if}
+			</label>
+
+			<label class="field">
+				<span>期限</span>
+				<select bind:value={expiry}>
+					{#each expiryChoices as c (c)}
+						<option value={c}>{expiryLabel(c)}</option>
+					{/each}
+				</select>
+				<small>期限つきは、期限（NIP-40）に対応していると書いている書き込みリレーにだけ送ります。</small>
+			</label>
+
+			<div class="actions">
+				{#if current}
+					<button type="button" class="danger" disabled={busy} onclick={() => save(true)}>消す</button>
+				{/if}
+				<span class="spacer"></span>
+				<button type="button" disabled={busy} onclick={() => (open = false)}>やめる</button>
+				<button type="submit" class="ok" disabled={busy || urlError}>{busy ? '送信中…' : '保存'}</button>
+			</div>
+		</form>
+	{/if}
+</dialog>
+
+<style>
+	.editor {
+		width: min(440px, calc(100vw - 24px));
+		max-height: 90dvh;
+		padding: 1rem;
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		background: var(--surface);
+		color: var(--text);
+		overscroll-behavior: contain;
+	}
+	.editor::backdrop {
+		background: rgb(0 0 0 / 0.4);
+	}
+	form {
+		display: grid;
+		gap: 0.75rem;
+	}
+	h2 {
+		margin: 0;
+		font-size: 1.05rem;
+	}
+	.field {
+		display: grid;
+		gap: 0.3rem;
+		font-size: 0.9rem;
+	}
+	.field > span,
+	.field > label {
+		font-weight: 600;
+	}
+	small {
+		color: var(--muted);
+		font-size: 0.8rem;
+		line-height: 1.5;
+	}
+	small.error {
+		color: var(--danger);
+	}
+	.row {
+		display: flex;
+		gap: 0.4rem;
+	}
+	input,
+	select {
+		flex: 1;
+		min-width: 0;
+		font: inherit;
+		padding: 0.45rem 0.6rem;
+		border-radius: 8px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+	}
+	button {
+		font: inherit;
+		padding: 0.4rem 0.9rem;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+		min-height: 38px;
+	}
+	button:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+	.ghost {
+		display: inline-grid;
+		place-items: center;
+		border-radius: 8px;
+		padding: 0.3rem 0.7rem;
+	}
+	.ok {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--on-accent);
+		font-weight: 600;
+	}
+	.danger {
+		color: var(--danger);
+		border-color: var(--danger);
+	}
+	.actions {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+	}
+	.spacer {
+		flex: 1;
+	}
+	.preview {
+		margin: 0;
+		padding: 0.4rem 0.6rem;
+		border-radius: 8px;
+		background: var(--surface-2);
+		font-size: 0.85rem;
+		color: var(--muted);
+		overflow-wrap: anywhere;
+	}
+	.preview :global(.custom-emoji) {
+		height: 1.3em;
+	}
+	.emoji-box {
+		display: grid;
+		gap: 0.4rem;
+	}
+	.emoji-grid {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+		gap: 0.25rem;
+		max-height: 180px;
+		overflow-y: auto;
+	}
+	.emoji-grid.codes {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.emoji-grid button {
+		width: 100%;
+		min-height: 40px;
+		padding: 0.2rem;
+		border-radius: 8px;
+		border-color: var(--border);
+		display: grid;
+		place-items: center;
+	}
+	.emoji-grid.codes button {
+		width: auto;
+		font-size: 0.8rem;
+		padding: 0.2rem 0.5rem;
+	}
+	.emoji-grid img {
+		max-width: 28px;
+		max-height: 28px;
+	}
+	.muted {
+		grid-column: 1 / -1;
+		color: var(--muted);
+		font-size: 0.85rem;
+	}
+</style>

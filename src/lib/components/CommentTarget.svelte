@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	// NIP-22 コメント（kind:1111）の「何へのコメントか」の表示
 	import { parseAddress } from '../nostr/article';
 	import { addressCache, requestAddress } from '../nostr/cache.svelte';
@@ -40,7 +41,7 @@
 <div class="target">
 	{#if parentArticle}
 		<button type="button" onclick={openArticle}>
-			💬 📄 記事{articleTitle ? `「${articleTitle}」` : ''}へのコメント
+			<Icon name="reply" size="1.1em" /> 記事{articleTitle ? `「${articleTitle}」` : ''}へのコメント
 		</button>
 	{:else if info.parentId}
 		<button
@@ -50,23 +51,23 @@
 				if (info.parentId) openView({ type: 'thread', id: info.parentId });
 			}}
 		>
-			💬 {#if info.parentPubkey}<UserName pubkey={info.parentPubkey} at />{:else}投稿{/if} へのコメント
+			<Icon name="reply" size="1.1em" /> {#if info.parentPubkey}<UserName pubkey={info.parentPubkey} at />{:else}投稿{/if} へのコメント
 		</button>
 		{#if rootArticle}
 			<button type="button" class="sub" onclick={openArticle}>
-				📄 記事{articleTitle ? `「${articleTitle}」` : ''}のコメント欄
+				<Icon name="article" size="1.1em" /> 記事{articleTitle ? `「${articleTitle}」` : ''}のコメント欄
 			</button>
 		{/if}
 	{:else if external}
 		{#if externalIsUrl}
 			<a href={external} target="_blank" rel="noopener noreferrer" onclick={(e) => e.stopPropagation()}>
-				💬 🔗 {external.replace(/^https?:\/\//, '').slice(0, 40)} へのコメント
+				<Icon name="link" size="1.1em" /> {external.replace(/^https?:\/\//, '').slice(0, 40)} へのコメント
 			</a>
 		{:else}
-			<span>💬 {external.slice(0, 40)} へのコメント</span>
+			<span><Icon name="reply" size="1.1em" /> {external.slice(0, 40)} へのコメント</span>
 		{/if}
 	{:else}
-		<span>💬 コメント</span>
+		<span><Icon name="reply" size="1.1em" /> コメント</span>
 	{/if}
 </div>
 

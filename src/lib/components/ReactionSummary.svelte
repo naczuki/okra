@@ -24,6 +24,13 @@
 	import Avatar from './Avatar.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import UserName from './UserName.svelte';
+	import {
+		loadZaps,
+		receiptInfo,
+		requestZapVerification,
+		zapReceipts,
+		zapVerdict
+	} from '../nostr/zaps.svelte';
 
 	let { event }: { event: NostrEvent } = $props();
 
@@ -46,6 +53,21 @@
 		(reposts.get(key) ?? []).filter((e) => !isDeleted(e) && !mutedPubkeys.has(e.pubkey))
 	);
 	const loaded = $derived(fullyLoaded.has(key));
+
+	// ザップ（NIP-57 の受領書）。受け取り手の LNURL サーバーの nostrPubkey と照合して、正しいものだけ出す
+	const zapList = $derived(
+		expanded ? (zapReceipts.get(key) ?? []).filter((e) => !mutedPubkeys.has(receiptInfo(e).sender)) : []
+	);
+	$effect(() => {
+		for (const e of zapList) requestZapVerification(e);
+	});
+	const zapChecked = $derived(zapList.map((e) => ({ event: e, verdict: zapVerdict(e) })));
+	const validZaps = $derived(zapChecked.filter((z) => z.verdict === 'ok').map((z) => z.event));
+	const zapPending = $derived(zapChecked.filter((z) => z.verdict === 'pending').length);
+	const zapHidden = $derived(zapChecked.filter((z) => z.verdict === 'bad' || z.verdict === 'unknown').length);
+	const zapTotal = $derived(
+		validZaps.reduce((sum, e) => sum + Math.floor((receiptInfo(e).msats ?? 0) / 1000), 0)
+	);
 	const defaultReaction = $derived(session.appSettings.defaultReaction);
 	const myDefault = $derived(
 		me ? list.filter((e) => e.pubkey === me && sameReaction(e, defaultReaction)) : []
@@ -57,6 +79,7 @@
 		if (expanded) {
 			trackReactions(key);
 			void loadReposts(event);
+			void loadZaps(event);
 		}
 	}
 
@@ -117,7 +140,7 @@
 			onclick={(e) => {
 				e.stopPropagation();
 				openPicker(event);
-			}}>＋</button
+			}}><Icon name="plus" size={16} /></button
 		>
 	</span>
 	<button
@@ -126,7 +149,7 @@
 		aria-expanded={expanded}
 		aria-label="リアクション・リポストの一覧"
 		title="リアクション・リポストの一覧"
-		onclick={toggle}>{expanded ? '△' : '▽'}</button
+		onclick={toggle}><Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} /></button
 	>
 </div>
 
@@ -172,7 +195,7 @@
 												class="small"
 												aria-label="このリアクションにリアクション"
 												title="このリアクションにリアクション"
-												onclick={() => openPicker(r)}>☺︎＋</button
+												onclick={() => openPicker(r)}><Icon name="smile-plus" size={16} /></button
 											>
 										</span>
 									{/if}
@@ -182,6 +205,32 @@
 					</div>
 				{/each}
 			</div>
+		</section>
+		<section>
+			<h4>
+				ザップ {zapReceipts.has(key) && zapPending === 0 ? validZaps.length : ''}
+				{#if validZaps.length > 0}<span class="total">（合計 {zapTotal.toLocaleString()} sats）</span>{/if}
+			</h4>
+			{#if !zapReceipts.has(key) || zapPending > 0}
+				<p class="muted">{zapReceipts.has(key) ? '受領書を確かめています…' : '読み込み中…'}</p>
+			{/if}
+			<ul>
+				{#each validZaps as z (z.id)}
+					{@const info = receiptInfo(z)}
+					<li class="zap">
+						<Avatar pubkey={info.sender} size={20} link />
+						<UserName pubkey={info.sender} />
+						<span class="sats"><Icon name="zap" size="1em" />{Math.floor((info.msats ?? 0) / 1000).toLocaleString()}</span>
+						{#if info.comment}<span class="zap-comment">{info.comment}</span>{/if}
+						<time class="muted">{relativeTime(z.created_at, clock.now)}</time>
+					</li>
+				{/each}
+			</ul>
+			{#if zapHidden > 0}
+				<p class="muted small-note">
+					受領書を確かめられなかったもの・発行元が合わなかったもの {zapHidden} 件は出していません
+				</p>
+			{/if}
 		</section>
 		<section>
 			<h4>リポスト {reposts.has(key) ? repostList.length : ''}</h4>
@@ -347,5 +396,29 @@
 		color: var(--muted);
 		margin: 0;
 		font-size: 0.85rem;
+	}
+	.total {
+		font-weight: 400;
+	}
+	.sats {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.1rem;
+		flex: none;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		color: var(--warn-text);
+	}
+	.zap-comment {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--text);
+		font-size: 0.85rem;
+	}
+	.small-note {
+		margin-top: 0.3rem;
+		font-size: 0.78rem;
 	}
 </style>
