@@ -114,6 +114,33 @@ html.scroll-locked {
 	outline-offset: 2px;
 }
 
+/* 折りたたみ（details）の見出し。三角の代わりに、文字のすぐ前へ「>」を置き、開くと下向きにする */
+.disclosure > summary {
+	list-style: none;
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	cursor: pointer;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.disclosure > summary::-webkit-details-marker {
+	display: none;
+}
+.disclosure > summary::before {
+	content: '';
+	flex: none;
+	width: 0.9em;
+	height: 0.9em;
+	background-color: currentColor;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+		no-repeat center / contain;
+	rotate: -90deg;
+}
+.disclosure[open] > summary::before {
+	rotate: 0deg;
+}
+
 /* iPhone の Safari は 16px 未満の入力欄をタップすると拡大したまま戻らず、画面が横にはみ出して見える */
 @media (hover: none) and (pointer: coarse) {
 	input,

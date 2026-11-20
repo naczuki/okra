@@ -130,6 +130,14 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 	return tokens;
 }
 
+/**
+ * ハッシュタグがカラーコード（#RRGGBB）なら、その色（#付き）を返す。
+ * nostter と同じく16進6桁だけを色とみなす（3桁・8桁は色見本を出さない）。
+ */
+export function hashtagColor(tag: string): string | undefined {
+	return /^[0-9a-fA-F]{6}$/.test(tag) ? `#${tag}` : undefined;
+}
+
 /** 名前などの短い文字列のカスタム絵文字だけ置き換える */
 export function emojify(text: string, emojis: Record<string, string>): Token[] {
 	const tokens: Token[] = [];

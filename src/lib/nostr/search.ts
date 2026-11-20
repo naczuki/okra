@@ -1,22 +1,113 @@
-import { fetchEvents } from './client';
+import { streamEvents, type LazyFilter } from './client';
 import { chunkAuthors } from './feed.svelte';
+import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
+
+/** 検索画面で選べる kind（Note で表示できるもの） */
+export const SEARCH_KINDS = [
+	{ kind: 1, label: '投稿' },
+	{ kind: 42, label: 'チャンネルの書き込み' },
+	{ kind: 1111, label: 'コメント' },
+	{ kind: 30023, label: '長文記事' }
+] as const;
+
+export interface SearchOptions {
+	/** 探す kind（既定は kind:1 だけ） */
+	kinds?: number[];
+	/** この時刻（UNIX 秒）以降 */
+	since?: number;
+	/** この時刻（UNIX 秒）以前 */
+	until?: number;
+	/** 届いた分から順に知らせる（全リレーの返事を待たずに表示するため） */
+	onUpdate?: (events: NostrEvent[]) => void;
+}
+
+/** 「1, 40 41」のような入力を kind の配列にする（0〜65535 の整数だけ） */
+export function parseKinds(text: string): number[] {
+	return [
+		...new Set(
+			text
+				.split(/[\s,、，]+/)
+				.filter((s) => /^\d{1,5}$/.test(s))
+				.map(Number)
+				.filter((n) => n <= 65535)
+		)
+	];
+}
+
+/**
+ * 日付入力（YYYY-MM-DD）を、端末のタイムゾーンでのその日の始まり（UNIX 秒）にする。
+ * end を true にすると、その日の終わり（翌日の始まりの1秒前）にする。
+ */
+export function dateToUnix(value: string, end = false): number | undefined {
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+	if (!m) return undefined;
+	const [y, mo, d] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
+	const date = new Date(y, mo, end ? d + 1 : d);
+	if (Number.isNaN(date.getTime())) return undefined;
+	const sec = Math.floor(date.getTime() / 1000);
+	return end ? sec - 1 : sec;
+}
+
+/** 端末のタイムゾーンでの今日の日付（YYYY-MM-DD、日付入力の max 用） */
+export function todayInput(now = new Date()): string {
+	const p = (n: number) => String(n).padStart(2, '0');
+	return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+/** 検索結果を条件で絞り直し、記事などは最新版だけ残して新しい順に並べる */
+export function refineResults(
+	events: NostrEvent[],
+	cond: { kinds: number[]; authors?: string[]; since?: number; until?: number }
+): NostrEvent[] {
+	const kinds = new Set(cond.kinds);
+	const allowed = cond.authors ? new Set(cond.authors) : null;
+	const latest = new Map<string, NostrEvent>();
+	for (const e of events) {
+		if (!kinds.has(e.kind)) continue;
+		if (allowed && !allowed.has(e.pubkey)) continue;
+		if (cond.since !== undefined && e.created_at < cond.since) continue;
+		if (cond.until !== undefined && e.created_at > cond.until) continue;
+		const key = isAddressable(e) ? addressOf(e) : e.id;
+		const prev = latest.get(key);
+		if (!prev || prev.created_at < e.created_at) latest.set(key, e);
+	}
+	return [...latest.values()].sort((a, b) => b.created_at - a.created_at);
+}
 
 /**
  * NIP-50 検索。authors を渡すとその人たちの投稿だけから探す
  * （フォロー内検索＝フォロー一覧、個人ページ内検索＝その人1人）。
- * リレーが authors で絞らなかった場合に備えて、手元でも絞り直す。
+ * kind はフィルタを分けて送る（1つのフィルタにまとめると、多い kind:1 だけで上限に達するため）。
+ * リレーが authors・kind・期間で絞らなかった場合に備えて、手元でも絞り直す。
  */
-export async function searchNotes(query: string, authors?: string[]): Promise<NostrEvent[]> {
+export async function searchNotes(
+	query: string,
+	authors?: string[],
+	opts: SearchOptions = {}
+): Promise<NostrEvent[]> {
 	const q = query.trim();
 	if (!q) return [];
-	const base = { kinds: [1], search: q, limit: 100 };
-	const filters = authors ? chunkAuthors(authors, base, 500) : [base];
+	const kinds = opts.kinds?.length ? [...new Set(opts.kinds)] : [1];
+	const cond = { kinds, authors, since: opts.since, until: opts.until };
+	const filters: LazyFilter[] = [];
+	for (const kind of kinds) {
+		const base: LazyFilter = { kinds: [kind], search: q, limit: 100 };
+		if (opts.since !== undefined) base.since = opts.since;
+		if (opts.until !== undefined) base.until = opts.until;
+		filters.push(...(authors ? chunkAuthors(authors, base, 500) : [base]));
+	}
 	if (filters.length === 0) return [];
-	const events = await fetchEvents(filters, { relays: settings.searchRelays, timeout: 12_000 });
-	const allowed = authors ? new Set(authors) : null;
-	return events
-		.filter((e) => e.kind === 1 && (!allowed || allowed.has(e.pubkey)))
-		.sort((a, b) => b.created_at - a.created_at);
+	const received: NostrEvent[] = [];
+	const events = await streamEvents(
+		filters,
+		(batch) => {
+			if (!opts.onUpdate) return;
+			received.push(...batch);
+			opts.onUpdate(refineResults(received, cond));
+		},
+		{ relays: settings.searchRelays, timeout: 12_000 }
+	);
+	return refineResults(events, cond);
 }

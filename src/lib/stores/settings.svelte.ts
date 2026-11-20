@@ -32,6 +32,8 @@ export interface Settings {
 	globalRelays: string[];
 	/** グローバルタブの候補に足したリレー（読み込みリレー以外） */
 	globalExtraRelays: string[];
+	/** 設定画面で開いている項目（それ以外は折りたたむ） */
+	openSettingsSections: string[];
 }
 
 const KEY = 'nosmado.settings.v1';
@@ -46,7 +48,8 @@ const defaults: Settings = {
 	mixNotificationsInHome: true,
 	selectedList: '',
 	globalRelays: [],
-	globalExtraRelays: []
+	globalExtraRelays: [],
+	openSettingsSections: []
 };
 
 export const settings = $state<Settings>(
