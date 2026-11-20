@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import Note from '../components/Note.svelte';
+	import ProfileResult from '../components/ProfileResult.svelte';
 	import { dateToUnix, parseKinds, SEARCH_KINDS, searchNotes, todayInput } from '../nostr/search';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
@@ -132,7 +133,7 @@
 							enterkeyhint="search"
 						/>
 					</label>
-					<p class="hint">数字で入れます（空白かカンマで区切って複数）。表示は投稿と同じ形です。</p>
+					<p class="hint">数字で入れます（空白かカンマで区切って複数）。表示は投稿と同じ形です（0 はプロフィールの形）。</p>
 				</fieldset>
 				<fieldset>
 					<legend>期間</legend>
@@ -154,7 +155,13 @@
 			<p class="msg">見つかりませんでした</p>
 		{/if}
 		{#each results as event (event.id)}
-			{#if !isMuted(event)}<Note {event} />{/if}
+			{#if isMuted(event)}
+				<!-- ミュートしているものは出さない -->
+			{:else if event.kind === 0}
+				<ProfileResult {event} />
+			{:else}
+				<Note {event} />
+			{/if}
 		{/each}
 	</div>
 </ViewFrame>

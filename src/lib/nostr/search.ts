@@ -4,13 +4,26 @@ import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
 
-/** 検索画面で選べる kind（Note で表示できるもの） */
+/** 検索画面で選べる kind（プロフィールは人の行、ほかは Note で表示する） */
 export const SEARCH_KINDS = [
 	{ kind: 1, label: '投稿' },
 	{ kind: 42, label: 'チャンネルの書き込み' },
 	{ kind: 1111, label: 'コメント' },
-	{ kind: 30023, label: '長文記事' }
+	{ kind: 30023, label: '長文記事' },
+	{ kind: 0, label: 'プロフィール' }
 ] as const;
+
+/** 置き換え可能イベント（NIP-01。kind:0・3・10000〜19999）：同じ人の同じ kind は最新版だけが有効 */
+function isReplaceable(kind: number): boolean {
+	return kind === 0 || kind === 3 || (kind >= 10000 && kind < 20000);
+}
+
+/** 同じものとみなすキー：記事などは同じアドレス、プロフィールなどは同じ人の同じ kind を1つにまとめる */
+function resultKey(e: NostrEvent): string {
+	if (isAddressable(e)) return addressOf(e);
+	if (isReplaceable(e.kind)) return `${e.kind}:${e.pubkey}`;
+	return e.id;
+}
 
 export interface SearchOptions {
 	/** 探す kind（既定は kind:1 だけ） */
@@ -56,7 +69,7 @@ export function todayInput(now = new Date()): string {
 	return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
 
-/** 検索結果を条件で絞り直し、記事などは最新版だけ残して新しい順に並べる */
+/** 検索結果を条件で絞り直し、記事・プロフィールなどは最新版だけ残して新しい順に並べる */
 export function refineResults(
 	events: NostrEvent[],
 	cond: { kinds: number[]; authors?: string[]; since?: number; until?: number }
@@ -69,7 +82,7 @@ export function refineResults(
 		if (allowed && !allowed.has(e.pubkey)) continue;
 		if (cond.since !== undefined && e.created_at < cond.since) continue;
 		if (cond.until !== undefined && e.created_at > cond.until) continue;
-		const key = isAddressable(e) ? addressOf(e) : e.id;
+		const key = resultKey(e);
 		const prev = latest.get(key);
 		if (!prev || prev.created_at < e.created_at) latest.set(key, e);
 	}

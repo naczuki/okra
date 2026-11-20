@@ -147,8 +147,8 @@
 		type="button"
 		class="toggle"
 		aria-expanded={expanded}
-		aria-label="リアクション・リポストの一覧"
-		title="リアクション・リポストの一覧"
+		aria-label="リアクション・リポスト・zap の一覧"
+		title="リアクション・リポスト・zap の一覧"
 		onclick={toggle}><Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} /></button
 	>
 </div>
@@ -208,7 +208,8 @@
 		</section>
 		<section>
 			<h4>
-				ザップ {zapReceipts.has(key) && zapPending === 0 ? validZaps.length : ''}
+				<Icon name="zap" size="1.1em" /><span class="visually-hidden">zap</span>
+				{zapReceipts.has(key) && zapPending === 0 ? validZaps.length : ''}
 				{#if validZaps.length > 0}<span class="total">（合計 {zapTotal.toLocaleString()} sats）</span>{/if}
 			</h4>
 			{#if !zapReceipts.has(key) || zapPending > 0}

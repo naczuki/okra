@@ -2,7 +2,7 @@
 	// 長文記事（NIP-23 kind:30023）のカード。タップで全文を開く
 	import { repost } from '../nostr/actions';
 	import { articleMeta, naddrOf } from '../nostr/article';
-	import { putAddressable } from '../nostr/cache.svelte';
+	import { putAddressable, putEvent } from '../nostr/cache.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote } from '../stores/composer.svelte';
@@ -14,6 +14,9 @@
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
 	import ZapButton from './ZapButton.svelte';
+	import PopupMenu from './PopupMenu.svelte';
+	import MenuItem from './MenuItem.svelte';
+	import { timelineSourceGetter } from '../stores/timelineSource';
 	import { deleteEvents } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 
@@ -25,7 +28,17 @@
 
 	const meta = $derived(articleMeta(event));
 	$effect(() => putAddressable(event));
+	// リポスト・引用などは、ボタンのそばに浮かせたメニュー（PopupMenu）で出す
+	const uid = $props.id();
 	let menuOpen = $state(false);
+	let menuButton = $state<HTMLElement>();
+
+	// 前後のタイムライン：このカードが出ているタイムライン（分からなければホーム）で出す
+	const timelineSource = timelineSourceGetter();
+	function openAround() {
+		putEvent(event);
+		openView({ type: 'around', id: event.id, at: event.created_at, source: $state.snapshot(timelineSource()) });
+	}
 
 	function open() {
 		openView({ type: 'article', address: meta.address, relays });
@@ -102,31 +115,25 @@
 	{#if !compact && auth.pubkey}
 		<footer>
 			<button
+				bind:this={menuButton}
 				type="button"
 				aria-label="リポスト・引用"
 				title="リポスト・引用"
 				aria-expanded={menuOpen}
-				onclick={() => (menuOpen = !menuOpen)}><Icon name="repost" /></button
+				popovertarget="{uid}-menu"><Icon name="repost" /></button
 			>
+			<PopupMenu id="{uid}-menu" anchor={menuButton} bind:open={menuOpen} label="リポスト・引用">
+				<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
+				<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
+				<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
+				<MenuItem icon="copy" onclick={copyLink}>naddr をコピー</MenuItem>
+				{#if event.pubkey === auth.pubkey}
+					<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
+				{/if}
+			</PopupMenu>
 			<ZapButton {event} />
 			<ReactionSummary {event} />
 		</footer>
-		{#if menuOpen}
-			<div class="menu">
-				<button type="button" onclick={doRepost}>リポスト</button>
-				<button
-					type="button"
-					onclick={() => {
-						menuOpen = false;
-						openQuote(event);
-					}}>引用</button
-				>
-				<button type="button" onclick={copyLink}>naddr をコピー</button>
-				{#if event.pubkey === auth.pubkey}
-					<button type="button" class="danger" onclick={remove}>削除</button>
-				{/if}
-			</div>
-		{/if}
 	{/if}
 </article>
 
@@ -227,8 +234,7 @@
 		margin-top: 0.35rem;
 		flex-wrap: wrap;
 	}
-	footer > button,
-	.menu button {
+	footer > button {
 		display: inline-flex;
 		align-items: center;
 		font: inherit;
@@ -240,18 +246,13 @@
 		cursor: pointer;
 		color: var(--muted);
 	}
-	.menu {
-		display: flex;
-		gap: 0.4rem;
-		flex-wrap: wrap;
-		margin-top: 0.3rem;
+	footer > button:hover {
+		background: var(--surface-2);
 	}
-	.menu button {
-		border-color: var(--border);
+	/* メニューを開いているボタン（どのメニューが開いているか分かるように） */
+	footer > button[aria-expanded='true'] {
+		background: var(--surface-2);
+		border-color: var(--border-strong);
 		color: var(--text);
-	}
-	.menu button.danger {
-		color: var(--danger);
-		border-color: var(--danger);
 	}
 </style>

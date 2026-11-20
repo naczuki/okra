@@ -6,6 +6,7 @@
 	import { dTag, eventTitle, tagValues } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
+	import { provideTimelineSource } from '../stores/timelineSource';
 
 	let { active }: { active: boolean } = $props();
 
@@ -19,6 +20,9 @@
 	$effect(() => {
 		if (active && session.ready && selected) selectList(dTag(selected));
 	});
+
+	// 「前後のタイムライン」も、表示しているリストで出す
+	provideTimelineSource(() => ({ type: 'list', d: selected ? dTag(selected) : settings.selectedList }));
 </script>
 
 {#if session.ready && lists.length === 0}

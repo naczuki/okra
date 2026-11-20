@@ -67,7 +67,7 @@
 							{:else if info.type === 'repost'}
 								がリポスト
 							{:else if info.type === 'zap'}
-								が {info.sats !== undefined ? `${info.sats.toLocaleString()} sats` : ''} ザップ
+								が {info.sats !== undefined ? `${info.sats.toLocaleString()} sats` : ''} zap
 							{/if}
 						</span>
 					</span>

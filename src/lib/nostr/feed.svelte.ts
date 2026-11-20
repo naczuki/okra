@@ -13,7 +13,7 @@ import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
 
 /** 同じものとみなすキー：記事などアドレス指定のイベントは版が違っても同じ記事 */
-function feedKey(event: NostrEvent): string {
+export function feedKey(event: NostrEvent): string {
 	return isAddressable(event) ? addressOf(event) : event.id;
 }
 

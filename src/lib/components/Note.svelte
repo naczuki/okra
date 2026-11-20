@@ -25,12 +25,15 @@
 	import { mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
 	import { threadRootOf } from '../nostr/mutelist';
 	import { muteThread, muteUser, unmuteThread, unmuteUser } from '../stores/mute';
-	import { displayName } from '../nostr/cache.svelte';
 	import { reactionEmojiUrl } from '../nostr/tags';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
 	import UserStatus from './UserStatus.svelte';
 	import ZapButton from './ZapButton.svelte';
+	import PopupMenu from './PopupMenu.svelte';
+	import MenuItem from './MenuItem.svelte';
+	import MenuSection from './MenuSection.svelte';
+	import { timelineSourceGetter } from '../stores/timelineSource';
 
 	let {
 		event,
@@ -80,7 +83,11 @@
 	const canReply = $derived(
 		event.kind === 1 || event.kind === 1111 || (event.kind === 42 && !!ownChannel)
 	);
+	// 「その他」と「リポスト・引用」は、ボタンのそばに浮かせたメニュー（PopupMenu）で出す
+	const uid = $props.id();
 	let moreOpen = $state(false);
+	let moreButton = $state<HTMLElement>();
+	let repostButton = $state<HTMLElement>();
 	const replyTo = $derived(
 		[...new Set(event.tags.filter((t) => t[0] === 'p').map((t) => t[1]))].slice(0, 3)
 	);
@@ -103,6 +110,13 @@
 	}
 
 	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiUrl(event) : undefined);
+
+	// 前後のタイムライン：この投稿が出ているタイムライン（タブ・画面が知らせる。分からなければホーム）で出す
+	const timelineSource = timelineSourceGetter();
+	function openAround() {
+		putEvent(event);
+		openView({ type: 'around', id: event.id, at: event.created_at, source: $state.snapshot(timelineSource()) });
+	}
 
 	function openThread() {
 		openView({ type: 'thread', id: event.id });
@@ -195,38 +209,38 @@
 			{#if auth.pubkey}
 				<footer>
 					<button
+						bind:this={repostButton}
 						type="button"
 						aria-label="このリアクションをリポスト"
 						title="このリアクションをリポスト"
 						aria-expanded={menuOpen}
-						onclick={() => ((menuOpen = !menuOpen), (moreOpen = false))}><Icon name="repost" /></button
+						popovertarget="{uid}-repost"><Icon name="repost" /></button
 					>
+					<PopupMenu id="{uid}-repost" anchor={repostButton} bind:open={menuOpen} label="リポスト">
+						<MenuItem icon="repost" onclick={doRepost}>リアクションをリポスト</MenuItem>
+					</PopupMenu>
 					<ReactionSummary {event} />
 					<button
+						bind:this={moreButton}
 						type="button"
 						class="more"
 						aria-label="その他"
 						aria-expanded={moreOpen}
-						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}><Icon name="more" /></button
+						popovertarget="{uid}-more"><Icon name="more" /></button
 					>
-				</footer>
-				{#if menuOpen}
-					<div class="menu">
-						<button type="button" onclick={doRepost}>リアクションをリポスト</button>
-					</div>
-				{/if}
-				{#if moreOpen}
-					<div class="menu">
-						<button type="button" onclick={copyLink}>nevent をコピー</button>
+					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
+						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
 						{#if mine}
-							<button type="button" class="danger" onclick={remove}>取り消す</button>
+							<MenuItem icon="trash" danger onclick={remove}>取り消す</MenuItem>
 						{:else}
-							<button type="button" onclick={toggleUserMute}
-								>{userMuted ? 'ミュートを解除' : `${displayName(event.pubkey)} をミュート`}</button
-							>
+							<MenuSection title="ミュート">
+								<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleUserMute}
+									>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
+								>
+							</MenuSection>
 						{/if}
-					</div>
-				{/if}
+					</PopupMenu>
+				</footer>
 			{/if}
 		</div>
 	</article>
@@ -262,51 +276,49 @@
 						>
 					{/if}
 					<button
+						bind:this={repostButton}
 						type="button"
 						aria-label="リポスト・引用"
 						title="リポスト・引用"
 						aria-expanded={menuOpen}
-						onclick={() => ((menuOpen = !menuOpen), (moreOpen = false))}><Icon name="repost" /></button
+						popovertarget="{uid}-repost"><Icon name="repost" /></button
 					>
+					<PopupMenu id="{uid}-repost" anchor={repostButton} bind:open={menuOpen} label="リポスト・引用">
+						<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
+						<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
+					</PopupMenu>
 					<ZapButton {event} />
 					<ReactionSummary {event} />
 					<button
+						bind:this={moreButton}
 						type="button"
 						class="more"
 						aria-label="その他"
 						aria-expanded={moreOpen}
-						onclick={() => ((moreOpen = !moreOpen), (menuOpen = false))}><Icon name="more" /></button
+						popovertarget="{uid}-more"><Icon name="more" /></button
 					>
-				</footer>
-				{#if menuOpen}
-					<div class="menu">
-						<button type="button" onclick={doRepost}>リポスト</button>
-						<button
-							type="button"
-							onclick={() => {
-								menuOpen = false;
-								openQuote(event);
-							}}>引用</button
-						>
-					</div>
-				{/if}
-				{#if moreOpen}
-					<div class="menu">
-						<button type="button" onclick={copyLink}>nevent をコピー</button>
-						{#if canMuteThread}
-							<button type="button" disabled={muteState.busy} onclick={toggleThreadMute}
-								>{threadMuted ? 'スレッドのミュートを解除' : 'このスレッドをミュート'}</button
-							>
-						{/if}
+					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
+						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
+						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
 						{#if mine}
-							<button type="button" class="danger" onclick={remove}>削除</button>
-						{:else}
-							<button type="button" disabled={muteState.busy} onclick={toggleUserMute}
-								>{userMuted ? 'ミュートを解除' : `${displayName(event.pubkey)} をミュート`}</button
-							>
+							<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
 						{/if}
-					</div>
-				{/if}
+						{#if !mine || canMuteThread}
+							<MenuSection title="ミュート">
+								{#if !mine}
+									<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleUserMute}
+										>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
+									>
+								{/if}
+								{#if canMuteThread}
+									<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleThreadMute}
+										>{threadMuted ? 'スレッドのミュートを解除' : 'スレッドをミュート'}</MenuItem
+									>
+								{/if}
+							</MenuSection>
+						{/if}
+					</PopupMenu>
+				</footer>
 			{/if}
 		</div>
 	</article>
@@ -390,9 +402,6 @@
 		height: 1.4em;
 		vertical-align: middle;
 	}
-	.menu button:disabled {
-		opacity: 0.5;
-	}
 	.channel-chip {
 		all: unset;
 		display: inline-block;
@@ -420,8 +429,7 @@
 		margin-top: 0.35rem;
 		flex-wrap: wrap;
 	}
-	footer > button,
-	.menu button {
+	footer > button {
 		display: inline-flex;
 		align-items: center;
 		font: inherit;
@@ -433,23 +441,14 @@
 		cursor: pointer;
 		color: var(--muted);
 	}
-	footer > button:hover,
-	.menu button:hover {
+	footer > button:hover {
 		background: var(--surface-2);
 	}
-	.menu {
-		display: flex;
-		gap: 0.4rem;
-		flex-wrap: wrap;
-		margin-top: 0.3rem;
-	}
-	.menu button {
-		border-color: var(--border);
+	/* メニューを開いているボタン（どのメニューが開いているか分かるように） */
+	footer > button[aria-expanded='true'] {
+		background: var(--surface-2);
+		border-color: var(--border-strong);
 		color: var(--text);
-	}
-	.menu button.danger {
-		color: var(--danger);
-		border-color: var(--danger);
 	}
 	footer > .more {
 		margin-left: auto;

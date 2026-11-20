@@ -6,6 +6,7 @@
 	import { displayName, profiles, requestProfile } from '../nostr/cache.svelte';
 	import { fetchLatest } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
+	import { profileFilters } from '../nostr/feeds.svelte';
 	import { npubOf } from '../nostr/nip19';
 	import { searchNotes } from '../nostr/search';
 	import type { NostrEvent } from '../nostr/types';
@@ -22,6 +23,7 @@
 	import { statuses } from '../nostr/statuses.svelte';
 	import { isActiveStatus } from '../nostr/status';
 	import { clock } from '../stores/ui.svelte';
+	import { provideTimelineSource } from '../stores/timelineSource';
 
 	let { pubkey }: { pubkey: string } = $props();
 
@@ -45,7 +47,9 @@
 		relays: () => (writeRelays.length ? writeRelays : undefined),
 		withDefault: true
 	};
-	const feed = new Feed(() => [{ kinds: [1, 6, 16, 30023], authors: [pubkey] }], feedOpts);
+	const feed = new Feed(() => profileFilters(pubkey), feedOpts);
+	// 「前後のタイムライン」は、この人の投稿の前後（同じリレーで探す）
+	provideTimelineSource(() => ({ type: 'profile', pubkey, relays: [...writeRelays] }));
 	// 「記事」タブ：その人の長文記事（NIP-23 kind:30023）だけ
 	const articles = new Feed(() => [{ kinds: [30023], authors: [pubkey] }], feedOpts);
 	let tab = $state<'notes' | 'articles'>('notes');

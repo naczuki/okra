@@ -1,5 +1,5 @@
 <script lang="ts">
-	// ⚡ ザップのボタン。相手がライトニングアドレス（lud16・lud06）か zap タグを持っているときだけ出す
+	// ⚡ zap のボタン。相手がライトニングアドレス（lud16・lud06）か zap タグを持っているときだけ出す
 	import { profiles, requestProfile } from '../nostr/cache.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { payUrlOf, zapSplits } from '../nostr/zap';
@@ -15,7 +15,7 @@
 		/** ザップする投稿（人へのザップなら pubkey を渡す） */
 		event?: NostrEvent;
 		pubkey?: string;
-		/** icon＝ポストの下のボタン列、pill＝枠つきで「ザップ」と書く */
+		/** icon＝ポストの下のボタン列、pill＝枠つき（どちらもアイコンだけ。稲妻で zap と分かるため） */
 		variant?: 'icon' | 'pill';
 	} = $props();
 
@@ -39,10 +39,9 @@
 	<button
 		type="button"
 		class={variant}
-		aria-label={event ? 'この投稿にザップ' : 'この人にザップ'}
-		title={event ? 'この投稿にザップ' : 'この人にザップ'}
-		onclick={open}
-		><Icon name="zap" size={variant === 'pill' ? '1.1em' : 18} />{#if variant === 'pill'}<span>ザップ</span>{/if}</button
+		aria-label={event ? 'この投稿に zap' : 'この人に zap'}
+		title={event ? 'この投稿に zap' : 'この人に zap'}
+		onclick={open}><Icon name="zap" size={variant === 'pill' ? '1.15em' : 18} /></button
 	>
 {/if}
 
@@ -68,7 +67,7 @@
 	}
 	.pill {
 		font-size: 0.85rem;
-		padding: 0.3rem 0.8rem;
+		padding: 0.3rem 0.75rem;
 		min-height: 34px;
 		border: 1px solid var(--border-strong);
 		background: var(--surface);

@@ -220,10 +220,11 @@
 		font-weight: 600;
 		border-bottom-color: var(--accent);
 	}
-	/* 右下の投稿ボタンと反対の左下に出す */
+	/* 下の真ん中に出す（右下は投稿ボタン） */
 	.to-top {
 		position: fixed;
-		left: max(1.25rem, calc(50vw - 340px + 1.25rem));
+		left: 50%;
+		translate: -50% 0;
 		bottom: calc(1.25rem + 6px + env(safe-area-inset-bottom));
 		z-index: 10;
 		display: grid;

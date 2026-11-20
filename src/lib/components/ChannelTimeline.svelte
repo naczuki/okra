@@ -4,8 +4,10 @@
 	import Note from './Note.svelte';
 	import { channels, loadChannel } from '../nostr/channels.svelte';
 	import { Feed } from '../nostr/feed.svelte';
+	import { channelFilters, isChannelPost } from '../nostr/feeds.svelte';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
+	import { provideTimelineSource } from '../stores/timelineSource';
 
 	// チャンネル（NIP-28）1つ分のタイムライン。ピン留めのタブと、一覧から開く画面で使う
 	let {
@@ -26,19 +28,22 @@
 
 	const info = $derived(channels.get(id));
 
+	// 「前後のタイムライン」は、このチャンネルの書き込みの前後
+	provideTimelineSource(() => ({ type: 'channel', id, relays: [...relays] }));
+
 	let notFound = $state(false);
 	$effect(() => {
 		loadChannel(id, relays).then((c) => (notFound = !c));
 	});
 
 	// NIP-28：kind:42 のうち、このチャンネル（kind:40）を root にしているもの
-	const feed = new Feed(() => [{ kinds: [42], '#e': [id] }], {
+	const feed = new Feed(() => channelFilters(id), {
 		relays: () => {
 			const rs = [...new Set([...(channels.get(id)?.relays ?? []), ...relays])];
 			return rs.length ? rs : undefined;
 		},
 		withDefault: true,
-		accept: (e) => e.tags.some((t) => t[0] === 'e' && t[1] === id && (t[3] === 'root' || !t[3]))
+		accept: (e) => isChannelPost(e, id)
 	});
 
 	$effect(() => {
