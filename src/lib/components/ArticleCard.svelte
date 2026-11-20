@@ -122,18 +122,18 @@
 				aria-expanded={menuOpen}
 				popovertarget="{uid}-menu"><Icon name="repost" /></button
 			>
+			<PopupMenu id="{uid}-menu" anchor={menuButton} bind:open={menuOpen} label="リポスト・引用">
+				<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
+				<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
+				<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
+				<MenuItem icon="copy" onclick={copyLink}>naddr をコピー</MenuItem>
+				{#if event.pubkey === auth.pubkey}
+					<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
+				{/if}
+			</PopupMenu>
 			<ZapButton {event} />
 			<ReactionSummary {event} />
 		</footer>
-		<PopupMenu id="{uid}-menu" anchor={menuButton} bind:open={menuOpen} label="リポスト・引用">
-			<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
-			<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
-			<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
-			<MenuItem icon="copy" onclick={copyLink}>naddr をコピー</MenuItem>
-			{#if event.pubkey === auth.pubkey}
-				<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
-			{/if}
-		</PopupMenu>
 	{/if}
 </article>
 
@@ -245,5 +245,14 @@
 		min-height: 32px;
 		cursor: pointer;
 		color: var(--muted);
+	}
+	footer > button:hover {
+		background: var(--surface-2);
+	}
+	/* メニューを開いているボタン（どのメニューが開いているか分かるように） */
+	footer > button[aria-expanded='true'] {
+		background: var(--surface-2);
+		border-color: var(--border-strong);
+		color: var(--text);
 	}
 </style>

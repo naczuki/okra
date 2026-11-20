@@ -3,6 +3,12 @@
 
 	const KEY = Symbol('popup-menu');
 
+	/**
+	 * CSS のアンカー配置（position-area）に対応しているか。対応していれば位置はブラウザに任せ、
+	 * していなければ開いたときに JavaScript で決める（下の style の @supports と同じ条件）
+	 */
+	const anchorPositioning = typeof CSS !== 'undefined' && CSS.supports('position-area: block-end');
+
 	/** 中の項目から、メニューを閉じる関数を取り出す */
 	export function popupMenuCloser(): () => void {
 		return getContext<(() => void) | undefined>(KEY) ?? (() => {});
@@ -11,8 +17,11 @@
 
 <script lang="ts">
 	// ボタンのそばに浮かせて出すメニュー（Popover API）。
-	// 開くボタンには popovertarget={id} を付ける（ボタンをもう一度押すと閉じ、外を押すか Esc でも閉じる）。
-	// 下に入らなければボタンの上に出し、画面の端からははみ出さない。
+	// 開くボタンには popovertarget={id} を付け、このメニューはそのボタンのすぐ後ろに置く
+	// （離れていると、ブラウザが読み上げ用の関連付け aria-details を自動で付けるため）。
+	// ボタンをもう一度押すと閉じ、外を押すか Esc でも閉じる。
+	// ボタンの右端にそろえて下に出し、入らなければ上（・左右を反対）に出す。
+	// 矢印キーで項目を移る「メニュー」ではなく、ボタンの集まりを浮かせて出す形なので、role="menu" は付けない。
 	// 中身（MenuItem など）は開いている間だけ作る（タイムラインの投稿ごとに置くため）
 
 	let {
@@ -35,12 +44,13 @@
 	setContext(KEY, () => (open = false));
 
 	let el = $state<HTMLElement>();
-	/** 開いた直後、位置を決めるまでは見せない（画面の真ん中に一瞬出るのを防ぐ） */
+	/** アンカー配置に対応していないとき、位置を決めるまでは見せない（画面の真ん中に一瞬出るのを防ぐ） */
 	let placed = $state(false);
 
 	const GAP = 4;
 	const MARGIN = 8;
 
+	/** ボタンが画面の外に出たら閉じる。アンカー配置に対応していなければ、ここで位置も決める */
 	function place() {
 		const menu = el;
 		const a = anchor;
@@ -48,11 +58,11 @@
 		const r = a.getBoundingClientRect();
 		const vw = document.documentElement.clientWidth;
 		const vh = window.innerHeight;
-		// ボタンが画面の外に出たら閉じる（位置が分からなくなるため）
 		if (r.bottom < 0 || r.top > vh) {
 			open = false;
 			return;
 		}
+		if (anchorPositioning) return;
 		const w = menu.offsetWidth;
 		const h = menu.offsetHeight;
 		// 右端をボタンの右端にそろえる
@@ -73,7 +83,7 @@
 		open = next;
 	}
 
-	// 位置は、実際に表示されてから（大きさが測れるようになってから）決める。
+	// JavaScript で位置を決めるときは、実際に表示されてから（大きさが測れるようになってから）。
 	// beforetoggle の時点ではまだ表示されていないので、toggle で決める
 	function ontoggle(e: Event) {
 		if ((e as ToggleEvent).newState === 'open') place();
@@ -116,7 +126,7 @@
 		return () => document.removeEventListener('pointerdown', onpointerdown, { capture: true });
 	});
 
-	// 開いている間は、スクロールや画面の大きさが変わったら付いていく
+	// 開いている間は、スクロールや画面の大きさが変わったら付いていく（ボタンが画面の外に出たら閉じる）
 	$effect(() => {
 		if (!open) return;
 		let frame = 0;
@@ -154,10 +164,6 @@
 
 <style>
 	.popup {
-		/* 既定の位置（画面の真ん中）と枠を消す。位置は place() で決める */
-		position: fixed;
-		inset: auto;
-		margin: 0;
 		padding: 0.35rem 0;
 		min-width: 12rem;
 		max-width: min(20rem, calc(100vw - 16px));
@@ -170,9 +176,30 @@
 		box-shadow:
 			0 10px 30px rgb(0 0 0 / 0.18),
 			0 2px 6px rgb(0 0 0 / 0.08);
-		visibility: hidden;
 	}
-	.popup.placed {
-		visibility: visible;
+	/* CSS のアンカー配置：開くボタン（popovertarget で暗黙のアンカーになる）の右端にそろえて下に出し、
+	   入らなければ上・左右反対に出す */
+	@supports (position-area: block-end) {
+		.popup {
+			inset: auto;
+			margin: 4px 0;
+			position-area: block-end span-inline-start;
+			position-try-fallbacks:
+				flip-block,
+				flip-inline,
+				flip-block flip-inline;
+		}
+	}
+	/* 対応していないブラウザ：既定の位置（画面の真ん中）をやめ、開いたときに place() で left・top を決める */
+	@supports not (position-area: block-end) {
+		.popup {
+			position: fixed;
+			inset: auto;
+			margin: 0;
+			visibility: hidden;
+		}
+		.popup.placed {
+			visibility: visible;
+		}
 	}
 </style>
