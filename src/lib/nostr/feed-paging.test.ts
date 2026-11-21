@@ -212,6 +212,44 @@ describe('Feed：古い方へ読み進めても途中が抜けない', () => {
 		expect(feed.pendingNewer).toBe(1);
 	});
 
+	it('まばらなタイムライン（sparse）は、最初から目安の件数まで続けて遡る', async () => {
+		setup([['wss://r1', 1]]);
+		const r1 = world.get('wss://r1')!;
+		// 10件に1件だけ取り込む（メディアのある投稿のような、手元で絞るもの）
+		const all: NostrEvent[] = [];
+		for (let t = 1; t <= 1000; t++) all.push(note(t, pk(1)));
+		r1.push(...all);
+		const picked = new Set(all.filter((e) => e.created_at % 10 === 0).map((e) => e.id));
+		const accept = (e: NostrEvent) => picked.has(e.id);
+
+		const plain = new Feed(() => [{ kinds: [1] }], { accept, pageSize: 50 });
+		await plain.start();
+		expect(plain.items.length).toBe(5);
+
+		const sparse = new Feed(() => [{ kinds: [1] }], { accept, pageSize: 50, sparse: true });
+		await sparse.start();
+		// 目安（20件）に届くまで、4回まで続けて問い合わせる
+		expect(sparse.items.length).toBe(20);
+		expect(sparse.loading).toBe(false);
+		expect(missing(all.filter(accept), sparse.items)).toEqual([]);
+		await sparse.loadMore();
+		expect(sparse.items.length).toBe(40);
+		expect(missing(all.filter(accept), sparse.items)).toEqual([]);
+	});
+
+	it('まばらなタイムラインでも、取り切ったら止まる', async () => {
+		setup([['wss://r1', 1]]);
+		for (let t = 1; t <= 30; t++) world.get('wss://r1')!.push(note(t, pk(1)));
+		const feed = new Feed(() => [{ kinds: [1] }], {
+			accept: (e) => e.created_at === 3,
+			pageSize: 10,
+			sparse: true
+		});
+		await feed.start();
+		expect(feed.items.map((e) => e.created_at)).toEqual([3]);
+		expect(feed.exhausted).toBe(true);
+	});
+
 	it('返信・コメント（noPaging）は届いたものを全部出す', async () => {
 		setup([
 			['wss://r1', 1],

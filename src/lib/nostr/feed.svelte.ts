@@ -34,8 +34,16 @@ export interface FeedOptions {
 	 * 抜けの無い範囲に絞らず、届いたものは全部出す
 	 */
 	noPaging?: boolean;
+	/**
+	 * accept で多くを外すタイムライン（プロフィールの「メディア」タブ）。
+	 * 最初の読み込みでも、出せた件数が目安に届くまで続けて問い合わせる。
+	 * 目安の件数は pageSize に関係なく、ふつうのタイムラインと同じ（pageSize は1回に読む量だけを変える）
+	 */
+	sparse?: boolean;
 }
 
+/** 1回の問い合わせでリレー×フィルタごとに求める件数（既定） */
+const PAGE_SIZE = 40;
 /** 「もっと見る」1回で、新しく出せた件数が目安に届くまで続けて問い合わせる回数の上限 */
 const MAX_ROUNDS = 4;
 
@@ -75,7 +83,17 @@ export class Feed {
 	}
 
 	get #pageSize() {
-		return this.#opts.pageSize ?? 40;
+		return this.#opts.pageSize ?? PAGE_SIZE;
+	}
+
+	/** 「もっと見る」1回で新しく出したい件数の目安 */
+	get #target() {
+		return (this.#opts.sparse ? PAGE_SIZE : this.#pageSize) / 2;
+	}
+
+	/** まばらなタイムライン（FeedOptions.sparse）か。何も出せていなくても「ここまで」でなければ続きがある */
+	get sparse(): boolean {
+		return !!this.#opts.sparse;
 	}
 
 	/** 問い合わせ先：relays の指定（withDefault なら既定の読み込みリレーも）。指定が無ければ既定の読み込みリレー */
@@ -112,8 +130,12 @@ export class Feed {
 		}
 		this.loading = true;
 		// 届いた分から順に出す（全部のリレーの返事を待たない）
-		await this.#round(gen, paging, true);
+		const first = await this.#round(gen, paging, true);
 		if (gen !== this.#generation) return;
+		// まばらなタイムラインは、1回目で目安に届かなければ「もっと見る」と同じく続けて問い合わせる
+		if (this.#opts.sparse && first?.kind === 'floor' && this.items.length < this.#target) {
+			if (!(await this.#fill(gen, paging, this.items.length, MAX_ROUNDS - 1))) return;
+		}
 		this.loading = false;
 		this.#trim('newer');
 	}
@@ -176,18 +198,26 @@ export class Feed {
 		if (!paging) return;
 		const gen = this.#generation;
 		this.loading = true;
-		// 床を決めているリレーにだけ続きを聞くので、1回で進む幅が小さいことがある。目安の件数まで続ける
-		let shown = 0;
-		const skip = new Set<string>();
-		for (let round = 0; round < MAX_ROUNDS; round++) {
-			const before = this.items.length;
-			const outcome = await this.#round(gen, paging, false, skip);
-			if (gen !== this.#generation) return;
-			shown += this.items.length - before;
-			if (outcome?.kind !== 'floor' || shown >= this.#pageSize / 2) break;
-		}
+		if (!(await this.#fill(gen, paging, 0, MAX_ROUNDS))) return;
 		this.loading = false;
 		this.#trim('older');
+	}
+
+	/**
+	 * 新しく出せた件数（shown から数える）が目安に届くまで、rounds 回まで続けて問い合わせる。
+	 * 床を決めているリレーにだけ続きを聞くので、1回で進む幅が小さいことがあるため。
+	 * 途中で読み直し・停止されたら false
+	 */
+	async #fill(gen: number, paging: Paging, shown: number, rounds: number): Promise<boolean> {
+		const skip = new Set<string>();
+		for (let round = 0; round < rounds; round++) {
+			const before = this.items.length;
+			const outcome = await this.#round(gen, paging, false, skip);
+			if (gen !== this.#generation) return false;
+			shown += this.items.length - before;
+			if (outcome?.kind !== 'floor' || shown >= this.#target) break;
+		}
+		return true;
 	}
 
 	get #max() {

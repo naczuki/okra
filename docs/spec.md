@@ -1,6 +1,6 @@
 # 自分専用Nostrクライアント 仕様メモ
 
-Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善、ミュートなどの追加、検索の絞り込み・設定の折りたたみ・カラーコードの色見本の追加、ステータスとザップの追加、プロフィールの検索・投稿メニューのポップアップ・前後のタイムラインの追加に合わせて）
+Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善、ミュートなどの追加、検索の絞り込み・設定の折りたたみ・カラーコードの色見本の追加、ステータスとザップの追加、プロフィールの検索・投稿メニューのポップアップ・前後のタイムラインの追加、プロフィールのメディア・リアクションのタブの追加に合わせて）
 
 ## 目的
 
@@ -62,10 +62,11 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 - アプリの画面では「ザップ」と書かずに「zap」と書く。稲妻のアイコンだけで意味が通じる所（ボタン・見出し・通知の絞り込みなど）はアイコンだけにする
 - 投稿の「その他」（ミュート・IDのコピーなど）と「リポスト・引用」のメニューは、投稿の下に開くのではなく、ボタンのそばに浮かせて出す（アイコン付きの縦の一覧。ミュートは見出しで分ける）
 - 投稿の「その他」から「前後のタイムライン」を開ける。その投稿が出ていたタイムライン（ホーム・グローバル・リスト・プロフィール・チャンネル）の条件で、その投稿の時刻の前後を出し、新しい方・古い方の両方へ読み進められる。どのタイムラインか決まらない所（通知・スレッド・検索など）はホームにする
+- プロフィール画面のタブは「投稿」「メディア」「記事」「リアクション」。メディアは、その人の投稿（kind:1）のうち本文に画像・動画があるもの（リポストは除く）を、投稿と同じ形で並べる。リアクションは、その人が付けたリアクション（[NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md)、kind:7）を、何に付けたかと一緒に並べる
 
 ## 機能一覧
 
-最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ、投稿のメニューと前後のタイムラインで2つ足して33個。
+最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ、投稿のメニューと前後のタイムラインで2つ、プロフィールのタブで2つ足して35個。
 
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
@@ -102,6 +103,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-20 日本時間、PR #1・#2 の�
 | ザップ | 各投稿と各ユーザーにザップする。リアクション・リポストの一覧に受け取ったザップを出す | — | [NIP-57](https://github.com/nostr-protocol/nips/blob/master/57.md)、[LUD-06](https://github.com/lnurl/luds/blob/luds/06.md)・[LUD-16](https://github.com/lnurl/luds/blob/luds/16.md) |
 | 投稿のメニュー | 「その他」と「リポスト・引用」のメニューを、ボタンのそばに浮かせて出す | — | — |
 | 前後のタイムライン | 投稿の時刻の前後を、その投稿が出ていたタイムラインの条件で読む | — | [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md)（since・until・limit） |
+| プロフィールのメディア | プロフィール画面の「メディア」タブ。その人の投稿のうち、画像・動画があるものだけを並べる | — | [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md)、[NIP-92](https://github.com/nostr-protocol/nips/blob/master/92.md)（imeta） |
+| プロフィールのリアクション | プロフィール画面の「リアクション」タブ。その人が付けたリアクションを、対象の投稿と一緒に並べる | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) kind:7 |
 
 作るときの注意：
 
@@ -193,6 +196,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - ミュートの保存（非公開の項目の暗号化・復号を含む）と、リアクションのリポストの送信（リレーと署名を差し替えたテストと、表示の確認まで）
 - 実機（iPhoneのSafariなど）での検索の絞り込み（日付の入力欄）と設定の折りたたみ（開発環境のChromiumで、表示・期間で絞った結果・開いた項目を覚えることまで確かめた）
 - ステータスの保存（実際の署名で送ること）。開発環境では`debug:dryrun`で、期限つきのときにNIP-40対応のリレーだけを選ぶところと、保存・消したあとの表示までを確かめた
+- 実機（iPhoneのSafariなど）でのプロフィールのメディア・リアクションのタブ（開発環境のChromiumで、ログインしたことにして実際のリレーから読み、表示・古い方への読み進め・狭い画面でのタブの見出しまでを確かめた）
 - 請求書のQRコードを実際のウォレットで読み取れるか（開発環境には読み取る手段がなく、表示までを確かめた）
 - ザップの実際の支払いと、受領書が届いて画面が閉じるところ。開発環境では、署名と相手のLNURLサーバーの応答を差し替えて（実際のサーバーには請求書を作らせずに）、ザップリクエストの中身・callbackに送るパラメータ・金額が違う請求書で止まること・WebLN（偽物）で払うところまでを確かめた。一覧のザップは、実際の受領書を受け取り手のLNURLサーバーの`nostrPubkey`と照合して出すところまで確かめた
 
@@ -206,7 +210,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [NIP-18 Reposts](https://github.com/nostr-protocol/nips/blob/master/18.md) — nostr-protocol/nips（GitHub）
 - [NIP-22 Comment](https://github.com/nostr-protocol/nips/blob/master/22.md) — nostr-protocol/nips（GitHub）
 - [NIP-23 Long-form Content](https://github.com/nostr-protocol/nips/blob/master/23.md) — nostr-protocol/nips（GitHub）
-- [NIP-25 Reactions](https://github.com/nostr-protocol/nips/blob/master/25.md) — nostr-protocol/nips（GitHub）
+- [NIP-25 Reactions](https://github.com/nostr-protocol/nips/blob/master/25.md) — nostr-protocol/nips（GitHub）。リアクションは kind:7、対象は最後の `e` タグ（アドレス指定のイベントには `a` タグも）。2026-11-21に確認
+- [NIP-92 Media Attachments Metadata (imeta)](https://github.com/nostr-protocol/nips/blob/master/92.md) — nostr-protocol/nips（GitHub）。imeta は本文の URL に合わせる（SHOULD）、本文に無い URL の imeta は無視してよい（MAY）。`m` などの項目は NIP-94 に従うとあり、NIP-94 は読んでいない。2026-11-21に確認
 - [NIP-28 Public Chat](https://github.com/nostr-protocol/nips/blob/master/28.md) — nostr-protocol/nips（GitHub）
 - [NIP-30 Custom Emoji](https://github.com/nostr-protocol/nips/blob/master/30.md) — nostr-protocol/nips（GitHub）
 - [NIP-38 User Statuses](https://github.com/nostr-protocol/nips/blob/master/38.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認

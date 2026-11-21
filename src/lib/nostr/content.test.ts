@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { emojify, hashtagColor, resolveTagRefs, tokenize, type Token } from './content';
+import { emojify, hasMedia, hashtagColor, resolveTagRefs, tokenize, type Token } from './content';
 import type { NostrEvent } from './types';
 
 const ID = 'a'.repeat(64);
@@ -109,5 +109,23 @@ describe('hashtagColor', () => {
 		for (const tag of ['fff', 'ff880080', 'gg0000', 'ff8800の色', 'nostr', '']) {
 			expect(hashtagColor(tag)).toBeUndefined();
 		}
+	});
+});
+
+describe('hasMedia：プロフィールの「メディア」タブに出すか', () => {
+	it('本文に画像か動画の URL があれば出す', () => {
+		expect(hasMedia(ev('写真 https://x.test/a.jpg'))).toBe(true);
+		expect(hasMedia(ev('https://x.test/v.webm'))).toBe(true);
+	});
+
+	it('拡張子が無くても imeta の m で画像・動画と分かれば出す', () => {
+		const url = 'https://x.test/blob/abc';
+		expect(hasMedia(ev(url, [['imeta', `url ${url}`, 'm video/mp4']]))).toBe(true);
+	});
+
+	it('ふつうのリンク・カスタム絵文字・本文に無い imeta だけなら出さない', () => {
+		expect(hasMedia(ev('https://x.test/page'))).toBe(false);
+		expect(hasMedia(ev(':smile:', [['emoji', 'smile', 'https://x.test/smile.png']]))).toBe(false);
+		expect(hasMedia(ev('文字だけ', [['imeta', 'url https://x.test/a.png', 'm image/png']]))).toBe(false);
 	});
 });
