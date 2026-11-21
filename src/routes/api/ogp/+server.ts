@@ -1,32 +1,20 @@
 // リンクプレビュー用に OGP を取ってくる（GET /api/ogp?url=...）。Cloudflare Workers 上で動く。
 // ブラウザからは CORS で他サイトの HTML を読めないため、ここで代わりに取得して必要な項目だけ返す。
 import type { RequestHandler } from './$types';
+import { isAllowedTarget } from './safeUrl';
 
 // ルートの +layout.ts で prerender=true にしているので、ここだけ実行時に動かす
 export const prerender = false;
 
 const MAX_BYTES = 512 * 1024;
+/** リダイレクトを追う最大回数（1回ごとに行き先を確かめ直す） */
+const MAX_REDIRECTS = 5;
 
 interface Ogp {
 	title?: string;
 	description?: string;
 	image?: string;
 	siteName?: string;
-}
-
-function isPrivateHost(host: string): boolean {
-	const h = host.toLowerCase().replace(/^\[|\]$/g, '');
-	if (
-		h === 'localhost' ||
-		h.endsWith('.localhost') ||
-		h.endsWith('.local') ||
-		h.endsWith('.internal')
-	)
-		return true;
-	if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.)/.test(h)) return true;
-	if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
-	if (h === '::1' || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80')) return true;
-	return false;
 }
 
 function decodeEntities(s: string): string {
@@ -89,10 +77,26 @@ function decode(buf: Uint8Array, charset: string): string {
 	}
 }
 
-export const GET: RequestHandler = async ({ request, url }) => {
-	// 他のサイトから踏み台として使われないよう、同じオリジンからの呼び出しだけ受ける
+/** 同じオリジンのページから呼ばれたか。sec-fetch-site を送らない古いブラウザは Origin / Referer で見る */
+function isSameOrigin(request: Request, origin: string): boolean {
 	const site = request.headers.get('sec-fetch-site');
-	if (site && site !== 'same-origin') return json({ error: 'forbidden' }, 403, 0);
+	if (site) return site === 'same-origin';
+	for (const name of ['origin', 'referer']) {
+		const v = request.headers.get(name);
+		if (!v) continue;
+		try {
+			return new URL(v).origin === origin;
+		} catch {
+			return false;
+		}
+	}
+	return false;
+}
+
+export const GET: RequestHandler = async ({ request, url }) => {
+	// 他のサイトや、ブラウザ以外から踏み台として使われないよう、同じオリジンからの呼び出しだけ受ける
+	// （ヘッダーは偽装できるので認証ではない。回数制限は Cloudflare 側の設定で行う）
+	if (!isSameOrigin(request, url.origin)) return json({ error: 'forbidden' }, 403, 0);
 
 	let target: URL;
 	try {
@@ -100,25 +104,33 @@ export const GET: RequestHandler = async ({ request, url }) => {
 	} catch {
 		return json({ error: 'bad url' }, 400, 0);
 	}
-	if (
-		!/^https?:$/.test(target.protocol) ||
-		isPrivateHost(target.hostname) ||
-		target.username ||
-		target.password
-	) {
-		return json({ error: 'bad url' }, 400, 0);
-	}
+	if (!isAllowedTarget(target)) return json({ error: 'bad url' }, 400, 0);
 
+	// リダイレクトは自動で追わず、1回ごとに行き先が内部アドレスでないか確かめてから追う
 	let res: Response;
 	try {
-		res = await fetch(target.href, {
-			headers: {
-				'user-agent': 'Mozilla/5.0 (compatible; okra-link-preview)',
-				accept: 'text/html,application/xhtml+xml'
-			},
-			redirect: 'follow',
-			signal: AbortSignal.timeout(6000)
-		});
+		for (let hops = 0; ; hops++) {
+			res = await fetch(target.href, {
+				headers: {
+					'user-agent': 'Mozilla/5.0 (compatible; okra-link-preview)',
+					accept: 'text/html,application/xhtml+xml'
+				},
+				redirect: 'manual',
+				signal: AbortSignal.timeout(6000)
+			});
+			if (res.status < 300 || res.status >= 400) break;
+			const location = res.headers.get('location');
+			await res.body?.cancel().catch(() => {});
+			if (!location || hops >= MAX_REDIRECTS) return json({}, 200, 600);
+			let next: URL;
+			try {
+				next = new URL(location, target);
+			} catch {
+				return json({}, 200, 600);
+			}
+			if (!isAllowedTarget(next)) return json({}, 200, 3600);
+			target = next;
+		}
 	} catch {
 		return json({}, 200, 600);
 	}
@@ -152,5 +164,5 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		/charset=([^;]+)/i.exec(type)?.[1]?.trim().toLowerCase() ||
 		/<meta[^>]+charset=["']?([\w-]+)/i.exec(sniff)?.[1]?.toLowerCase() ||
 		'utf-8';
-	return json(parseOgp(decode(buf, charset), res.url || target.href));
+	return json(parseOgp(decode(buf, charset), target.href));
 };
