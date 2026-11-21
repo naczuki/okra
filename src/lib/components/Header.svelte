@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { asset } from '$app/paths';
 	import { auth, login } from '../stores/auth.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import { settings, showCustomEmoji, toggleDataSaver } from '../stores/settings.svelte';
@@ -7,7 +8,8 @@
 </script>
 
 <header class="header">
-	<h1>okra</h1>
+	<!-- アプリ名の後ろにアプリのアイコン（オクラの輪切り）。名前を書いてあるので画像の説明は空にする -->
+	<h1>okra<img class="app-icon" src={asset('icon.svg')} alt="" width="24" height="24" /></h1>
 
 	<!-- 通信量モード：1タップで切り替え -->
 	<button
@@ -75,11 +77,18 @@
 		flex: none;
 	}
 	h1 {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
 		margin: 0;
 		font-size: 1.1rem;
 		letter-spacing: 0.04em;
 		margin-right: auto;
 		white-space: nowrap;
+	}
+	.app-icon {
+		flex: none;
+		border-radius: 6px;
 	}
 	button {
 		font: inherit;

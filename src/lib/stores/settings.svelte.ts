@@ -1,4 +1,5 @@
 import { loadJson, saveJson } from './storage';
+import { DEFAULT_UPLOAD_SERVER, isHttpUrl, type UploadServer } from '../nostr/uploadServers';
 
 /** 検索リレーの初期値（仕様：search.nos.today と nostr.wine） */
 export const DEFAULT_SEARCH_RELAYS = ['wss://search.nos.today', 'wss://nostr.wine'];
@@ -38,9 +39,48 @@ export interface Settings {
 	showStatus: boolean;
 	/** モバイル用でもステータスを出す */
 	showStatusInDataSaver: boolean;
+	/**
+	 * 自分が送るもの（投稿・リポスト・リアクション）にクライアント名（NIP-89 の client タグ）「okra」を付ける。
+	 * 投稿も okra が組み立てて送る（eHagaki は Host-owned Composer Lite で、入力と画像・動画の圧縮だけ）
+	 */
+	clientTag: boolean;
+	/** 画像・動画のアップロード先（NIP-96 か Blossom） */
+	uploadServer: UploadServer;
+	/** 投稿画面（eHagaki）での画像・動画の圧縮の強さ。none は圧縮しない（オリジナル） */
+	imageQuality: QualityLevel;
+	videoQuality: QualityLevel;
 }
 
+export type QualityLevel = 'none' | 'high' | 'medium' | 'low';
+const QUALITY_LEVELS: QualityLevel[] = ['none', 'high', 'medium', 'low'];
+
 const KEY = 'okra.settings.v1';
+
+/**
+ * アップロード先の初期値。前に eHagaki（Full）の設定で選んだ NIP-96 の URL が端末に残っていれば引き継ぐ
+ * （eHagaki の Web Component は localStorage の `ehagaki.web-component.v1:` の下に保存していた）。
+ * eHagaki が IndexedDB に持っていたアップロード先の一覧（Blossom を含む）は読まない
+ */
+function initialUploadServer(): UploadServer {
+	try {
+		const saved = localStorage.getItem('ehagaki.web-component.v1:uploadEndpoint')?.trim();
+		if (saved && isHttpUrl(saved)) return { protocol: 'nip96', url: saved };
+	} catch {
+		// 読めなければ初期値
+	}
+	return { ...DEFAULT_UPLOAD_SERVER };
+}
+
+/** 圧縮の強さの初期値。前に eHagaki（Full）の設定で選んだものが端末に残っていれば引き継ぐ。無ければ eHagaki の初期値（中） */
+function initialQuality(key: 'imageQualityLevel' | 'videoQualityLevel'): QualityLevel {
+	try {
+		const saved = localStorage.getItem(`ehagaki.web-component.v1:${key}`);
+		if (saved && (QUALITY_LEVELS as string[]).includes(saved)) return saved as QualityLevel;
+	} catch {
+		// 読めなければ初期値
+	}
+	return 'medium';
+}
 
 const defaults: Settings = {
 	dataSaver: false,
@@ -55,11 +95,23 @@ const defaults: Settings = {
 	globalExtraRelays: [],
 	openSettingsSections: [],
 	showStatus: true,
-	showStatusInDataSaver: false
+	showStatusInDataSaver: false,
+	// eHagaki の初期値（付ける）に合わせる
+	clientTag: true,
+	uploadServer: DEFAULT_UPLOAD_SERVER,
+	imageQuality: 'medium',
+	videoQuality: 'medium'
 };
 
 export const settings = $state<Settings>(
-	typeof localStorage === 'undefined' ? defaults : loadJson(KEY, defaults)
+	typeof localStorage === 'undefined'
+		? defaults
+		: loadJson(KEY, {
+				...defaults,
+				uploadServer: initialUploadServer(),
+				imageQuality: initialQuality('imageQualityLevel'),
+				videoQuality: initialQuality('videoQualityLevel')
+			})
 );
 
 $effect.root(() => {

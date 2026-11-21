@@ -4,7 +4,8 @@
 	import { addEmojiTo, session, type EmojiDestination } from '../nostr/session.svelte';
 	import { addressOf, dTag, emojiTags, eventTitle, SHORTCODE_RE } from '../nostr/tags';
 	import type { CustomEmoji, NostrEvent } from '../nostr/types';
-	import { ensureComposer } from '../stores/composer.svelte';
+	import { uploadFile } from '../nostr/upload';
+	import { settings } from '../stores/settings.svelte';
 	import { loadJson, saveJson } from '../stores/storage';
 	import { rememberReaction } from '../stores/recentReactions.svelte';
 	import { closePicker, errorText, toast } from '../stores/ui.svelte';
@@ -176,14 +177,10 @@
 		return undefined;
 	}
 
+	// 設定の「投稿」のアップロード先に送る（前は eHagaki の uploadFile() だった。Lite には無い）
 	async function upload(f: File): Promise<string> {
-		message = '投稿画面（eHagaki）を準備しています…';
-		const composer = await ensureComposer();
-		if (typeof composer.uploadFile !== 'function') {
-			throw new Error('この版の eHagaki では画像のアップロードを使えません');
-		}
 		message = 'アップロード中…';
-		return (await composer.uploadFile(f)).url;
+		return (await uploadFile(f, settings.uploadServer)).url;
 	}
 
 	/** リアクションを送り、選んだときは絵文字リスト／絵文字セットにも追加する */

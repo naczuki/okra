@@ -238,6 +238,40 @@ async function authorWriteRelays(authors: string[]): Promise<Map<string, string[
 	return out;
 }
 
+const inboxCache = new Map<string, string[]>();
+
+/**
+ * 宛先の人たちの読み込みリレー（NIP-65 kind:10002 の read、1人3つまで）。
+ * リプライなどを、相手が読んでいるリレーにも届けるために送り先に足す（eHagaki もそうしていた）。
+ * 投稿を待たせすぎないよう、問い合わせは短く切り、一度調べた人は覚えておく
+ */
+export async function inboxRelays(pubkeys: string[], timeout = 3000): Promise<string[]> {
+	const authors = [...new Set(pubkeys)].slice(0, 10);
+	const unknown = authors.filter((pk) => !inboxCache.has(pk));
+	if (unknown.length > 0) {
+		const lists = await fetchEvents(
+			{ kinds: [10002], authors: unknown },
+			{ relays: settings.indexRelays, withDefault: true, timeout }
+		);
+		const latest = new Map<string, NostrEvent>();
+		for (const list of lists) {
+			const cur = latest.get(list.pubkey);
+			if (!cur || cur.created_at < list.created_at) latest.set(list.pubkey, list);
+		}
+		for (const pk of unknown) {
+			const list = latest.get(pk);
+			if (!list) continue;
+			inboxCache.set(
+				pk,
+				wsOnly(
+					list.tags.filter((t) => t[0] === 'r' && t[1] && (!t[2] || t[2] === 'read')).map((t) => t[1])
+				).slice(0, 3)
+			);
+		}
+	}
+	return [...new Set(authors.flatMap((pk) => inboxCache.get(pk) ?? []))];
+}
+
 // ---- アドレス指定のイベント（記事など。kind:pubkey:d で最新版） ----
 
 export const addressCache = new SvelteMap<string, NostrEvent>();
