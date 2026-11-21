@@ -1,6 +1,7 @@
 <script lang="ts">
 	// 検索で見つかったプロフィール（kind:0）の1行：アイコン・名前・自己紹介。タップでプロフィール画面を開く
 	import { parseProfile, putProfileEvent } from '../nostr/cache.svelte';
+	import { shortNpub } from '../nostr/links';
 	import type { NostrEvent } from '../nostr/types';
 	import { openView } from '../stores/nav.svelte';
 	import Avatar from './Avatar.svelte';
@@ -13,7 +14,7 @@
 
 	const profile = $derived(parseProfile(event));
 	const emojis = $derived(profile?.emojis ?? {});
-	const disp = $derived(profile?.display_name?.trim() || profile?.name?.trim() || event.pubkey.slice(0, 8));
+	const disp = $derived(profile?.display_name?.trim() || profile?.name?.trim() || shortNpub(event.pubkey));
 	// display_name と name が両方あって違うときは name も出す
 	const handle = $derived.by(() => {
 		const d = profile?.display_name?.trim();

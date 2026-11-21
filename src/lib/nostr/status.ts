@@ -1,5 +1,5 @@
 // NIP-38 ユーザーステータス（kind:30315）の読み書きに使う、通信しない部分
-import { emojiTags, isSafeUrl } from './tags';
+import { emojiSetsOf, emojiTags, isSafeUrl } from './tags';
 import type { CustomEmoji, NostrEvent } from './types';
 
 export const STATUS_KIND = 30315;
@@ -21,6 +21,8 @@ export interface UserStatus {
 	expiration?: number;
 	link?: StatusLink;
 	emojis: Record<string, string>;
+	/** ショートコード → 絵文字セット（kind:30030）のアドレス（NIP-30 の4つ目の値があるものだけ） */
+	emojiSets?: Record<string, string>;
 	created_at: number;
 }
 
@@ -63,6 +65,7 @@ export function parseStatus(event: NostrEvent): UserStatus | undefined {
 		expiration: expirationOf(event),
 		link: statusLink(event),
 		emojis: Object.fromEntries(emojiTags(event).map((e) => [e.shortcode, e.url])),
+		emojiSets: emojiSetsOf(event),
 		created_at: event.created_at
 	};
 }

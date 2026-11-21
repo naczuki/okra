@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { profiles, requestProfile, displayName } from '../nostr/cache.svelte';
+	import { profiles, requestProfile, displayName, profileName } from '../nostr/cache.svelte';
+	import { shortNpub } from '../nostr/links';
 	import { openView } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
 
@@ -19,7 +20,10 @@
 	const profile = $derived(profiles.get(pubkey));
 	let failedUrl = $state('');
 	const hue = $derived(parseInt(pubkey.slice(0, 6), 16) % 360);
-	const initial = $derived([...displayName(pubkey)][0]?.toUpperCase() ?? '?');
+	// 名前の無い人は npub の「npub1」の次の文字（みんな N にならないように）
+	const initial = $derived(
+		[...(profileName(pubkey) ?? shortNpub(pubkey).slice(5))][0]?.toUpperCase() ?? '?'
+	);
 	const showImage = $derived(
 		!!profile?.picture && !settings.dataSaver && failedUrl !== profile.picture
 	);

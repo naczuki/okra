@@ -6,6 +6,7 @@
 	import { Feed } from '../nostr/feed.svelte';
 	import { channelFilters, isChannelPost } from '../nostr/feeds.svelte';
 	import { session } from '../nostr/session.svelte';
+	import { auth } from '../stores/auth.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { provideTimelineSource } from '../stores/timelineSource';
 
@@ -47,7 +48,8 @@
 	});
 
 	$effect(() => {
-		if (active && session.ready && info) void feed.start();
+		// ログインしていないとき（URL で開いて読むだけのとき）は、既定のリレーで読む
+		if (active && (session.ready || (auth.initialized && !auth.pubkey)) && info) void feed.start();
 	});
 	$effect(() => () => feed.stop());
 </script>

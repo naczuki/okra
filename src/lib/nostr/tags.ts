@@ -31,10 +31,24 @@ export function emojiTags(event: NostrEvent): CustomEmoji[] {
 		.map((t) => ({ shortcode: t[1], url: t[2], address: t[3] || undefined }));
 }
 
+/** emoji タグのうち、絵文字セットのアドレス（NIP-30 の4つ目の値）があるもの（ショートコード → アドレス） */
+export function emojiSetsOf(event: NostrEvent): Record<string, string> {
+	return Object.fromEntries(
+		emojiTags(event)
+			.filter((e) => e.address)
+			.map((e) => [e.shortcode, e.address as string])
+	);
+}
+
+/** リアクション（kind:7）がカスタム絵文字（:shortcode:）なら、その絵文字（NIP-30。画像の URL と絵文字セットのアドレス） */
+export function reactionEmoji(event: NostrEvent): CustomEmoji | undefined {
+	const m = /^:([a-zA-Z0-9_-]+):$/.exec(event.content);
+	return m ? emojiTags(event).find((t) => t.shortcode === m[1]) : undefined;
+}
+
 /** リアクション（kind:7）がカスタム絵文字（:shortcode:）なら、その画像の URL（NIP-30） */
 export function reactionEmojiUrl(event: NostrEvent): string | undefined {
-	const m = /^:([a-zA-Z0-9_-]+):$/.exec(event.content);
-	return m ? emojiTags(event).find((t) => t.shortcode === m[1])?.url : undefined;
+	return reactionEmoji(event)?.url;
 }
 
 /** NIP-25：対象イベントは最後の e タグ */

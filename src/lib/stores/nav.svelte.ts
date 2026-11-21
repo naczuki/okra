@@ -1,27 +1,131 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import { parseAddress } from '../nostr/article';
+import { eventCache } from '../nostr/cache.svelte';
+import { relayHint } from '../nostr/client';
+import { pathOfPointer, pointerFromPath, type Pointer } from '../nostr/links';
 import type { TimelineSource } from './timelineSource';
 
 /** タブの上に重ねて開く画面。ブラウザの「戻る」で閉じられるよう履歴に積む */
 export type View =
 	| { type: 'profile'; pubkey: string }
-	| { type: 'thread'; id: string; relays?: string[] }
+	/** author は投稿の作者（分かれば。見つからないときに作者の書き込みリレーも探す） */
+	| { type: 'thread'; id: string; relays?: string[]; author?: string }
 	| { type: 'search'; query?: string }
 	| { type: 'article'; address: string; relays?: string[] }
 	| { type: 'channel'; id: string; relays?: string[] }
 	/** 投稿（id、時刻 at）の前後のタイムライン */
 	| { type: 'around'; id: string; at: number; source: TimelineSource }
+	/** 1つのリレーのタイムライン */
+	| { type: 'relay'; url: string }
 	| { type: 'settings' };
 
+/**
+ * 重ねて開いている画面。履歴の状態（page.state）に積んである。
+ * 状態が無いとき（/nevent1… などの URL を直接開いた・再読み込みした）は、URL の ID の画面を1つ開いていることにする
+ */
 export function viewStack(): View[] {
-	return page.state.stack ?? [];
+	const stack = page.state.stack;
+	if (stack) return stack;
+	const pointer = pointerFromPath(page.url.pathname);
+	const view = pointer ? viewOfPointer(pointer) : undefined;
+	return view ? [view] : [];
+}
+
+/**
+ * ID（npub・nevent・naddr など）で開く画面。開けない種類（naddr の記事以外）は undefined。
+ * nevent の kind が分からないものはスレッドで開き、取れてからチャンネル・記事なら開き直す（ThreadView）
+ */
+export function viewOfPointer(p: Pointer): View | undefined {
+	switch (p.type) {
+		case 'profile':
+			return { type: 'profile', pubkey: p.pubkey };
+		case 'event':
+			if (p.kind === 40) return { type: 'channel', id: p.id, relays: p.relays };
+			return { type: 'thread', id: p.id, relays: p.relays, author: p.author };
+		case 'address':
+			if (p.kind === 30023) {
+				return { type: 'article', address: `${p.kind}:${p.pubkey}:${p.identifier}`, relays: p.relays };
+			}
+			return undefined;
+	}
+}
+
+/** 画面の ID（URL のパスにするもの）。検索・設定などは無し */
+function pointerOfView(view: View): Pointer | undefined {
+	const hints = (id: string, relays?: string[]) =>
+		relays?.length ? relays : [relayHint(id)].filter(Boolean);
+	switch (view.type) {
+		case 'profile':
+			return { type: 'profile', pubkey: view.pubkey, relays: [] };
+		case 'thread': {
+			const e = eventCache.get(view.id);
+			return {
+				type: 'event',
+				id: view.id,
+				relays: hints(view.id, view.relays),
+				author: view.author ?? e?.pubkey,
+				kind: e?.kind
+			};
+		}
+		case 'channel':
+			return { type: 'event', id: view.id, relays: hints(view.id, view.relays), kind: 40 };
+		case 'article': {
+			const a = parseAddress(view.address);
+			return a ? { type: 'address', ...a, relays: view.relays ?? [] } : undefined;
+		}
+		default:
+			return undefined;
+	}
+}
+
+/**
+ * 画面を重ねたときのアドレス欄（ほかのクライアントと同じ /npub1… /nevent1… /naddr1…）。
+ * 一番上から順に見て、ID のある画面のもの。どれにも無ければ /
+ */
+export function pathOfStack(stack: View[]): string {
+	for (let i = stack.length - 1; i >= 0; i--) {
+		const p = pointerOfView(stack[i]);
+		if (p) return pathOfPointer(p);
+	}
+	return '/';
+}
+
+/** 画面の見分け（同じ数だけ重ねたまま一番上を入れ替えたときも作り直すため） */
+export function viewKey(view: View): string {
+	switch (view.type) {
+		case 'profile':
+			return `profile:${view.pubkey}`;
+		case 'thread':
+		case 'channel':
+		case 'around':
+			return `${view.type}:${view.id}`;
+		case 'article':
+			return `article:${view.address}`;
+		case 'relay':
+			return `relay:${view.url}`;
+		case 'search':
+		case 'settings':
+			return view.type;
+	}
 }
 
 export function openView(view: View) {
 	const stack = [...viewStack(), view];
-	void goto(page.url.href, { shallow: true, state: { stack } });
+	void goto(pathOfStack(stack), { shallow: true, state: { stack } });
+}
+
+/** 一番上の画面を入れ替える（履歴は増やさない） */
+export function replaceView(view: View) {
+	const stack = [...viewStack().slice(0, -1), view];
+	void goto(pathOfStack(stack), { shallow: true, replace: true, state: { stack } });
 }
 
 export function closeView() {
-	if (viewStack().length > 0) history.back();
+	if (page.state.stack?.length) {
+		history.back();
+	} else if (viewStack().length > 0) {
+		// URL を直接開いた画面：戻るとこのアプリから出てしまうので、履歴を増やさずにホームにする
+		void goto('/', { shallow: true, replace: true, state: { stack: [] } });
+	}
 }

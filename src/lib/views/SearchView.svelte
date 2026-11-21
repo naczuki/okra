@@ -8,6 +8,8 @@
 	import { settings } from '../stores/settings.svelte';
 	import { errorText } from '../stores/ui.svelte';
 	import { isMuted } from '../nostr/mutes.svelte';
+	import { parseInput } from '../nostr/links';
+	import { openInput } from '../stores/openTarget';
 	import ViewFrame from './ViewFrame.svelte';
 
 	let { query: initial = '' }: { query?: string } = $props();
@@ -59,6 +61,21 @@
 	async function run(e?: SubmitEvent) {
 		e?.preventDefault();
 		if (!query.trim()) return;
+		// ID（npub・nevent・note・naddr・16 進 64 桁、nostr: 付きや URL の中のものも）なら、検索せずにそれを開く。
+		// 秘密鍵（nsec）は検索リレーに送らない
+		const target = parseInput(query);
+		if (target) {
+			const id = ++runId;
+			error = '';
+			if (target.type === 'secret') query = '';
+			searching = true;
+			try {
+				await openInput(target);
+			} finally {
+				if (id === runId) searching = false;
+			}
+			return;
+		}
 		const since = dateToUnix(sinceDate);
 		const until = dateToUnix(untilDate, true);
 		if (allKinds.length === 0) {
@@ -106,7 +123,7 @@
 		<!-- 期間の前後などは run() で確かめて文字で知らせる（折りたたんだ欄はブラウザの吹き出しが出せないため） -->
 		<form onsubmit={run} novalidate>
 			<div class="bar">
-				<input type="search" bind:value={query} placeholder="キーワード" aria-label="キーワード" enterkeyhint="search" />
+				<input type="search" bind:value={query} placeholder="キーワード・npub・nevent など" aria-label="キーワード・npub・nevent など" enterkeyhint="search" autocapitalize="off" spellcheck="false" />
 				<button type="submit" disabled={searching}>検索</button>
 			</div>
 			<div class="scope" role="radiogroup" aria-label="検索する範囲">

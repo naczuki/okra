@@ -17,7 +17,7 @@
 	} from '../nostr/reactions.svelte';
 	import { session } from '../nostr/session.svelte';
 	import { mutedPubkeys } from '../nostr/mutes.svelte';
-	import { reactionEmojiUrl } from '../nostr/tags';
+	import { reactionEmojiUrl, reactionEmoji as reactionEmojiOf } from '../nostr/tags';
 	import { repostReaction } from '../stores/reactionRepost';
 	import Icon from './Icon.svelte';
 	import type { NostrEvent } from '../nostr/types';
@@ -183,7 +183,12 @@
 				{#each groups as g (g.key)}
 					<div class="group">
 						<div class="group-head">
-							<ReactionContent content={g.content} emojiUrl={g.emojiUrl} />
+							<ReactionContent
+								content={g.content}
+								emojiUrl={g.emojiUrl}
+								emojiSet={g.events.map((r) => reactionEmojiOf(r)?.address).find(Boolean)}
+								tappable
+							/>
 							<span class="n">{g.events.length}</span>
 						</div>
 						<ul>

@@ -76,7 +76,7 @@
 				}}><EmojiText text={s.content} emojis={s.emojis} /></button
 			>
 		{:else}
-			<span class="text"><EmojiText text={s.content} emojis={s.emojis} /></span>
+			<span class="text"><EmojiText text={s.content} emojis={s.emojis} sets={s.emojiSets} tappable /></span>
 		{/if}
 	</div>
 {/each}

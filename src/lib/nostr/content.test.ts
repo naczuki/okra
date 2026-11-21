@@ -58,6 +58,18 @@ describe('tokenize：nostr: と絵文字・ハッシュタグ', () => {
 		expect(t[1]).toEqual({ type: 'text', text: ' :ng:' });
 	});
 
+	it('emoji タグの4つ目（絵文字セットのアドレス、NIP-30）も持たせる', () => {
+		const set = `30030:${'b'.repeat(64)}:blobs`;
+		const t = tokenize(ev(':ok:', [['emoji', 'ok', 'https://x.test/ok.png', set]]));
+		expect(t[0]).toEqual({ type: 'emoji', shortcode: 'ok', url: 'https://x.test/ok.png', address: set });
+		expect(emojify(':ok:', { ok: 'https://x.test/ok.png' }, { ok: set })[0]).toEqual({
+			type: 'emoji',
+			shortcode: 'ok',
+			url: 'https://x.test/ok.png',
+			address: set
+		});
+	});
+
 	it('emoji タグの URL が http(s) でなければ絵文字にしない', () => {
 		const t = tokenize(ev(':x:', [['emoji', 'x', 'javascript:alert(1)']]));
 		expect(t).toEqual([{ type: 'text', text: ':x:' }]);

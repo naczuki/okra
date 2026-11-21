@@ -7,6 +7,7 @@
 	import LinkPreview from './LinkPreview.svelte';
 	import Media from './Media.svelte';
 	import UserName from './UserName.svelte';
+	import EmojiImage from './EmojiImage.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
 
 	let { event, depth = 0 }: { event: NostrEvent; depth?: number } = $props();
@@ -29,13 +30,11 @@
 </script>
 
 <div class="content">
-	{#each tokens as t, i (i)}{#if t.type === 'text'}{t.text}{:else if t.type === 'emoji'}{#if emojiImages}<img
-					class="custom-emoji"
-					src={t.url}
-					alt=":{t.shortcode}:"
-					title=":{t.shortcode}:"
-					loading="lazy"
-					referrerpolicy="no-referrer"
+	{#each tokens as t, i (i)}{#if t.type === 'text'}{t.text}{:else if t.type === 'emoji'}{#if emojiImages}<EmojiImage
+					shortcode={t.shortcode}
+					url={t.url}
+					address={t.address}
+					tappable
 				/>{:else}:{t.shortcode}:{/if}{:else if t.type === 'link'}<a
 				href={t.url}
 				target="_blank"

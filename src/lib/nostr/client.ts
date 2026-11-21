@@ -20,8 +20,11 @@ export const rxNostr = createRxNostr({
 	okTimeout: 15_000
 });
 
-/** イベントID -> 受け取ったリレー（リレーヒント用） */
-const seenOn = new Map<string, string>();
+/**
+ * イベントID -> 受け取ったリレー（届いた順。同じリレーは1回）。リレーヒントと「受け取ったリレー」の表示に使う。
+ * 自分が送ったものは、受け付けたリレーも入れる
+ */
+const seenOn = new Map<string, string[]>();
 
 const relayKey = (url: string) => url.trim().toLowerCase().replace(/\/+$/, '');
 
@@ -31,17 +34,25 @@ function isSearchRelay(url: string): boolean {
 	return settings.searchRelays.some((r) => relayKey(r) === key);
 }
 
+/** リレーヒント：受け取ったリレーのうち最初の、検索リレーでないもの */
 export function relayHint(id: string): string {
-	const url = seenOn.get(id);
-	return url && !isSearchRelay(url) ? url : '';
+	return seenOn.get(id)?.find((url) => !isSearchRelay(url)) ?? '';
+}
+
+/** このイベントを受け取ったリレー（届いた順）。自分が送ったものは受け付けたリレーも */
+export function seenRelays(id: string): string[] {
+	return [...(seenOn.get(id) ?? [])];
+}
+
+function addSeen(id: string, url: string) {
+	if (!url) return;
+	const list = seenOn.get(id);
+	if (!list) seenOn.set(id, [url]);
+	else if (!list.some((u) => relayKey(u) === relayKey(url))) list.push(url);
 }
 
 function remember(packet: EventPacket) {
-	const current = seenOn.get(packet.event.id);
-	// まだ無いか、検索リレーでしか見ていなかったものは普通のリレーで上書きする
-	if (!current || (isSearchRelay(current) && !isSearchRelay(packet.from))) {
-		seenOn.set(packet.event.id, packet.from);
-	}
+	addSeen(packet.event.id, packet.from);
 }
 
 export function setRelays(relays: RelayConfig[]) {
@@ -399,6 +410,7 @@ export async function publish(
 		// 署名済みイベントはrx-nostr側で再署名されない
 		const sub = rxNostr.send(event as never, sendOpts).subscribe({
 			next: (packet) => {
+				if (packet.ok) addSeen(event.id, packet.from);
 				if (packet.ok && !ok) {
 					ok = true;
 					resolve();
@@ -418,6 +430,7 @@ export async function publish(
 			}
 		}, 20_000);
 	});
-	seenOn.set(event.id, (opts.only ? opts.relays?.[0] : writeRelays()[0]) ?? '');
+	// 受け付けたリレーが分からないとき（届く前に返したなど）も、リレーヒントに書き込みリレーを使う
+	if (!seenOn.has(event.id)) addSeen(event.id, (opts.only ? opts.relays?.[0] : writeRelays()[0]) ?? '');
 	return event;
 }
