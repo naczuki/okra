@@ -22,7 +22,15 @@ export const PROFILE_KINDS = [1, 6, 16, 30023];
 export function homeFilters(): LazyFilter[] | null {
 	const me = session.pubkey;
 	if (!me) return null;
-	const authors = [...new Set([...session.follows, me])];
+	return userHomeFilters(me, session.follows);
+}
+
+/**
+ * ある人のホーム（その人が npub でログインしたときに見るタイムライン）：その人がフォローしている人＋本人。
+ * 種類はホームと同じ
+ */
+export function userHomeFilters(pubkey: string, follows: string[]): LazyFilter[] {
+	const authors = [...new Set([...follows, pubkey])];
 	return chunkAuthors(authors, { kinds: HOME_KINDS });
 }
 

@@ -15,8 +15,11 @@ import {
 	homeFilters,
 	isChannelPost,
 	listFilters,
-	profileFilters
+	profileFilters,
+	userHomeFilters
 } from './feeds.svelte';
+import { followsOf } from './followlist';
+import { followListOf } from './follows.svelte';
 import { Paging, type PageOutcome } from './paging';
 import { relayKey } from './relays';
 import type { NostrEvent } from './types';
@@ -48,6 +51,11 @@ export function timelineSpec(source: TimelineSource): TimelineSpec | null {
 		}
 		case 'profile':
 			return { filters: profileFilters(source.pubkey), relays: source.relays, withDefault: true };
+		case 'userHome':
+			return {
+				filters: userHomeFilters(source.pubkey, followsOf(followListOf(source.pubkey))),
+				relays: source.relays
+			};
 		case 'channel': {
 			const id = source.id;
 			const relays = [...new Set([...(channels.get(id)?.relays ?? []), ...source.relays])];

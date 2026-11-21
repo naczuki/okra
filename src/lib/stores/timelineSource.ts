@@ -10,6 +10,11 @@ export type TimelineSource =
 	| { type: 'list'; d: string }
 	/** その人の投稿。relays はその人の書き込みリレー（NIP-65） */
 	| { type: 'profile'; pubkey: string; relays: string[] }
+	/**
+	 * その人のホーム（プロフィール画面の「TL」タブ）。フォローしている人はその人のフォロー一覧（kind:3）、
+	 * relays はその人の読み込みリレー（NIP-65。空なら自分の読み込みリレー）
+	 */
+	| { type: 'userHome'; pubkey: string; relays: string[] }
 	| { type: 'channel'; id: string; relays: string[] };
 
 const KEY = Symbol('timeline-source');

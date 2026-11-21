@@ -79,6 +79,7 @@
 	}
 	.about {
 		font-size: 0.88rem;
+		line-height: 1.5;
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 		display: -webkit-box;
@@ -87,9 +88,13 @@
 		-webkit-line-clamp: 2;
 		overflow: hidden;
 	}
-	.names :global(.custom-emoji),
-	.about :global(.custom-emoji) {
+	.names :global(.custom-emoji) {
 		height: 1.2em;
 		vertical-align: middle;
+	}
+	/* 自己紹介は2行まで出すので、カスタム絵文字で行間が開かないよう、高さを行の高さと同じにして上にそろえる */
+	.about :global(.custom-emoji) {
+		height: 1.5em;
+		vertical-align: top;
 	}
 </style>

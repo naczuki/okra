@@ -19,6 +19,7 @@
 	import { timelineSourceGetter } from '../stores/timelineSource';
 	import { deleteEvents } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
+	import { reactionKey, repostedByMe } from '../nostr/reactions.svelte';
 
 	let {
 		event,
@@ -27,6 +28,9 @@
 	}: { event: NostrEvent; compact?: boolean; relays?: string[] } = $props();
 
 	const meta = $derived(articleMeta(event));
+	// 自分がリポストした記事は、リポストのボタンに色を付ける
+	const reposted = $derived(!!auth.pubkey && repostedByMe(reactionKey(event)));
+	const repostLabel = $derived(reposted ? 'リポスト済み・引用' : 'リポスト・引用');
 	$effect(() => putAddressable(event));
 	// リポスト・引用などは、ボタンのそばに浮かせたメニュー（PopupMenu）で出す
 	const uid = $props.id();
@@ -117,8 +121,9 @@
 			<button
 				bind:this={menuButton}
 				type="button"
-				aria-label="リポスト・引用"
-				title="リポスト・引用"
+				class:reposted
+				aria-label={repostLabel}
+				title={repostLabel}
 				aria-expanded={menuOpen}
 				popovertarget="{uid}-menu"><Icon name="repost" /></button
 			>
@@ -248,6 +253,11 @@
 	}
 	footer > button:hover {
 		background: var(--surface-2);
+	}
+	/* 自分がリポストした記事 */
+	footer > button.reposted {
+		color: var(--accent);
+		border-color: var(--accent);
 	}
 	/* メニューを開いているボタン（どのメニューが開いているか分かるように） */
 	footer > button[aria-expanded='true'] {

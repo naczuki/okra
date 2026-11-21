@@ -308,9 +308,12 @@
 		font-size: 0.85rem;
 		color: var(--muted);
 		overflow-wrap: anywhere;
+		line-height: 1.45;
 	}
+	/* 実際の表示（ステータスの行）と同じく、絵文字の高さを行の高さと同じにして上にそろえる */
 	.preview :global(.custom-emoji) {
-		height: 1.3em;
+		height: 1.45em;
+		vertical-align: top;
 	}
 	.emoji-box {
 		display: grid;

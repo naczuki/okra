@@ -20,6 +20,7 @@
 	import { deleteEvents, isDeleted } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 	import { mutedPubkeys } from '../nostr/mutes.svelte';
+	import { reactionKey, repostedByMe } from '../nostr/reactions.svelte';
 
 	let { address, relays = [] }: { address: string; relays?: string[] } = $props();
 
@@ -31,6 +32,8 @@
 	const meta = $derived(event ? articleMeta(event) : undefined);
 	const updated = $derived(!!event && !!meta && event.created_at - meta.publishedAt > 60);
 	const mine = $derived(!!event && event.pubkey === auth.pubkey);
+	// 自分がリポストした記事は、リポストのボタンに色を付ける
+	const reposted = $derived(!!event && !!auth.pubkey && repostedByMe(reactionKey(event)));
 
 	// コメント（NIP-22 kind:1111）：スレッドの元（A タグ）がこの記事のもの。古い順に出す
 	const comments = new Feed(() => [{ kinds: [1111], '#A': [address] }], {
@@ -115,7 +118,9 @@
 			<footer>
 				{#if auth.pubkey}
 					<ReactionSummary {event} />
-					<button type="button" class="with-icon" onclick={doRepost}><Icon name="repost" size="1.15em" /> リポスト</button>
+					<button type="button" class="with-icon" class:reposted onclick={doRepost}
+						><Icon name="repost" size="1.15em" /> {reposted ? 'リポスト済み' : 'リポスト'}</button
+					>
 					<button type="button" onclick={() => openQuote(event)}>引用</button>
 					<ZapButton {event} variant="pill" />
 				{/if}
@@ -218,6 +223,10 @@
 	footer > button.danger {
 		color: var(--danger);
 		border-color: var(--danger);
+	}
+	footer > button.reposted {
+		color: var(--accent);
+		border-color: var(--accent);
 	}
 	.comments {
 		margin: 1.5rem -1.1rem 0;

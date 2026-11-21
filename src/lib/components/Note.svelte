@@ -34,6 +34,7 @@
 	import MenuItem from './MenuItem.svelte';
 	import MenuSection from './MenuSection.svelte';
 	import { timelineSourceGetter } from '../stores/timelineSource';
+	import { addMyRepost, reactionKey, repostedByMe } from '../nostr/reactions.svelte';
 
 	let {
 		event,
@@ -78,6 +79,12 @@
 
 	const reply = $derived(event.kind === 1 ? replyInfo(event).reply : undefined);
 	const mine = $derived(!!auth.pubkey && event.pubkey === auth.pubkey);
+	// 自分がリポストした投稿は、リポストのボタンに色を付ける（自分のリポストがタイムラインに出ていればそれも使う）
+	$effect(() => {
+		if (isRepost && mine) addMyRepost(event);
+	});
+	const reposted = $derived(!!auth.pubkey && !isRepost && repostedByMe(reactionKey(event)));
+	const repostLabel = $derived(reposted ? 'リポスト済み・引用' : 'リポスト・引用');
 	const deleted = $derived(isDeleted(event));
 	// eHagaki がリプライできるのは kind:1（→kind:1）と kind:1111（→NIP-22 の kind:1111）。チャンネルは kind:42
 	const canReply = $derived(
@@ -211,8 +218,9 @@
 					<button
 						bind:this={repostButton}
 						type="button"
-						aria-label="このリアクションをリポスト"
-						title="このリアクションをリポスト"
+						class:reposted
+						aria-label={reposted ? 'このリアクションをリポスト（リポスト済み）' : 'このリアクションをリポスト'}
+						title={reposted ? 'このリアクションをリポスト（リポスト済み）' : 'このリアクションをリポスト'}
 						aria-expanded={menuOpen}
 						popovertarget="{uid}-repost"><Icon name="repost" /></button
 					>
@@ -278,8 +286,9 @@
 					<button
 						bind:this={repostButton}
 						type="button"
-						aria-label="リポスト・引用"
-						title="リポスト・引用"
+						class:reposted
+						aria-label={repostLabel}
+						title={repostLabel}
 						aria-expanded={menuOpen}
 						popovertarget="{uid}-repost"><Icon name="repost" /></button
 					>
@@ -449,6 +458,11 @@
 		background: var(--surface-2);
 		border-color: var(--border-strong);
 		color: var(--text);
+	}
+	/* 自分がリポストしたもの */
+	footer > button.reposted {
+		color: var(--accent);
+		border-color: var(--accent);
 	}
 	footer > .more {
 		margin-left: auto;

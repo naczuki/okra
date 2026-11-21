@@ -1,0 +1,91 @@
+// フォロー・フォロー解除（NIP-02 kind:3）と、ほかの人のフォロー一覧。
+//
+// フォロー一覧は丸ごと置き換わる形式なので、保存の直前に最新版を取り、p タグだけを足す・外す
+// （content とほかのタグはそのまま残す）。最新版が取れないのに手元にはフォローがあるとき、
+// 取れた版が手元で知っているものより古いときは、フォローが消えてしまわないよう保存しない。
+import { fetchLatest, publish, replaceableCreatedAt } from './client';
+import { editFollowList, FOLLOW_LIST_KIND } from './followlist';
+import { applyOwnContacts, ownContactsInfo, ownDataRelays, session } from './session.svelte';
+import type { NostrEvent } from './types';
+import { settings } from '../stores/settings.svelte';
+
+export const followState = $state({ busy: false });
+
+/** pubkey をフォローする（follow が true）・フォローを外す。変えなくてよかったときは false を返す */
+export async function setFollowing(pubkey: string, follow: boolean): Promise<boolean> {
+	const me = session.pubkey;
+	if (!me) throw new Error('ログインしていません');
+	if (pubkey === me) throw new Error('自分はフォローできません');
+	if (followState.busy) throw new Error('ほかの変更を保存しています');
+	followState.busy = true;
+	try {
+		const fetched = await fetchLatest(
+			{ kinds: [FOLLOW_LIST_KIND], authors: [me] },
+			{ ...ownDataRelays(), timeout: 6000 }
+		);
+		if (session.pubkey !== me) throw new Error('ログインしている人が変わりました');
+		const latest = fetched && fetched.pubkey === me && fetched.kind === FOLLOW_LIST_KIND ? fetched : undefined;
+		const local = ownContactsInfo();
+		if (!latest && (local.event || local.at > 0 || session.follows.length > 0)) {
+			throw new Error('保存済みのフォロー一覧（kind:3）を取得できませんでした。時間をおいて試してください');
+		}
+		// 手元に取得済みの一覧の方が新しければ、そちらを元にする（取れた版が古いリレーのものだったとき）
+		const base = latest && local.event && local.event.created_at > latest.created_at ? local.event : latest;
+		if (base && base.created_at < local.at) {
+			// 前に開いたときにはもっと新しい一覧があった（中身は手元に無い）。古い一覧で上書きしない
+			throw new Error('最新のフォロー一覧（kind:3）を取得できませんでした。時間をおいて試してください');
+		}
+		const next = editFollowList(base?.tags ?? [], pubkey, follow);
+		if (!next.changed) {
+			if (base) applyOwnContacts(base);
+			return false;
+		}
+		// 今の書き込みリレーに加えて、フォロー一覧を探しに来るインデックスリレーにも送る
+		const event = await publish(
+			{
+				kind: FOLLOW_LIST_KIND,
+				content: base?.content ?? '',
+				tags: next.tags,
+				created_at: replaceableCreatedAt(base)
+			},
+			{ relays: settings.indexRelays }
+		);
+		applyOwnContacts(event);
+		return true;
+	} finally {
+		followState.busy = false;
+	}
+}
+
+// ---- ほかの人のフォロー一覧（プロフィール画面の「フォローされています」と「TL」タブ） ----
+
+/** 直近に読んだ人のフォロー一覧（覚えておく人数には上限がある） */
+const lists = new Map<string, NostrEvent>();
+const MAX_LISTS = 20;
+
+/** 読んだことのあるフォロー一覧（「前後のタイムライン」で使う）。読んでいなければ undefined */
+export function followListOf(pubkey: string): NostrEvent | undefined {
+	return lists.get(pubkey);
+}
+
+/**
+ * その人のフォロー一覧（kind:3）の最新版を読む。インデックスリレーと relays（その人の書き込みリレー）、
+ * 既定の読み込みリレーで探す。見つからなければ前に読んだもの（無ければ undefined）
+ */
+export async function loadFollowList(pubkey: string, relays: string[]): Promise<NostrEvent | undefined> {
+	const ev = await fetchLatest(
+		{ kinds: [FOLLOW_LIST_KIND], authors: [pubkey] },
+		{ relays: [...new Set([...settings.indexRelays, ...relays])], withDefault: true, timeout: 5000 }
+	);
+	const cur = lists.get(pubkey);
+	if (!ev || ev.pubkey !== pubkey || ev.kind !== FOLLOW_LIST_KIND) return cur;
+	if (cur && cur.created_at >= ev.created_at) return cur;
+	lists.delete(pubkey);
+	lists.set(pubkey, ev);
+	while (lists.size > MAX_LISTS) {
+		const oldest = lists.keys().next().value;
+		if (oldest === undefined) break;
+		lists.delete(oldest);
+	}
+	return ev;
+}
