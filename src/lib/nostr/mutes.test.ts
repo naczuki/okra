@@ -40,6 +40,19 @@ const signer = {
 };
 (globalThis as unknown as { window: unknown }).window = { nostr: signer };
 
+// localStorage の代わり（Node には無い）
+const store = new Map<string, string>();
+(globalThis as unknown as { localStorage: Storage }).localStorage = {
+	getItem: (k: string) => store.get(k) ?? null,
+	setItem: (k: string, v: string) => void store.set(k, String(v)),
+	removeItem: (k: string) => void store.delete(k),
+	key: (i: number) => [...store.keys()][i] ?? null,
+	clear: () => store.clear(),
+	get length() {
+		return store.size;
+	}
+};
+
 const { setMuted, restoreMutes, loadMuteList, mutedPubkeys, isPrivateMute, muteState } = await import(
 	'./mutes.svelte'
 );
@@ -54,6 +67,8 @@ const privateOf = (content: string) => JSON.parse(content.replace(/^44:/, '')) a
 beforeEach(() => {
 	client.latest = undefined;
 	client.published = [];
+	store.clear();
+	vi.clearAllMocks();
 	restoreMutes(ME);
 });
 
@@ -136,5 +151,53 @@ describe('loadMuteList', () => {
 		await loadMuteList(ME, list([['p', A]], '', 200));
 		await loadMuteList(ME, list([['p', B]], '', 100));
 		expect([...mutedPubkeys]).toEqual([A]);
+	});
+
+	it('同じ版を続けて読み込んでも、復号を頼むのは1回', async () => {
+		const ev = list([['p', A]], enc44([['p', B]]));
+		await Promise.all([loadMuteList(ME, ev), loadMuteList(ME, ev)]);
+		await loadMuteList(ME, ev);
+		expect(signer.nip44.decrypt).toHaveBeenCalledTimes(1);
+		expect([...mutedPubkeys].sort()).toEqual([A, B]);
+	});
+});
+
+describe('端末への保存', () => {
+	it('保存するのはイベント（暗号文のまま）だけで、復号した非公開の項目は保存しない', async () => {
+		const ev = list([['p', A]], enc44([['p', B]]));
+		await loadMuteList(ME, ev);
+		expect([...store.keys()]).toEqual([`okra.mutes.v2:${ME}`]);
+		expect(JSON.parse(store.get(`okra.mutes.v2:${ME}`)!)).toEqual(ev);
+	});
+
+	it('前回のイベントから、公開の項目はすぐに、非公開の項目は復号してから隠す', async () => {
+		store.set(`okra.mutes.v2:${ME}`, JSON.stringify(list([['p', A]], enc44([['p', B]]))));
+		restoreMutes(ME);
+		expect([...mutedPubkeys]).toEqual([A]);
+		await vi.waitFor(() => expect([...mutedPubkeys].sort()).toEqual([A, B]));
+		expect(isPrivateMute('p', B)).toBe(true);
+	});
+
+	it('復号が済む前にミュートしても、非公開の項目を消さない', async () => {
+		const ev = list([['p', A]], enc44([['p', B]]));
+		store.set(`okra.mutes.v2:${ME}`, JSON.stringify(ev));
+		client.latest = ev;
+		// 復号に時間がかかる署名方法（リモート署名など）のつもり
+		signer.nip44.decrypt.mockImplementationOnce(
+			(_pk: string, text: string) => new Promise((ok) => setTimeout(() => ok(text.slice(3)), 30))
+		);
+		restoreMutes(ME);
+		expect([...mutedPubkeys]).toEqual([A]);
+		await setMuted('p', C, true);
+		expect(signer.nip44.decrypt).toHaveBeenCalledTimes(1);
+		expect(privateOf(client.published[0].content)).toEqual([['p', B], ['p', C]]);
+	});
+
+	it('前の形式（平文の非公開の項目）の保存は、どのアカウントの分も消す', () => {
+		store.set(`okra.mutes.v1:${ME}`, JSON.stringify({ event: list([]), privateTags: [['p', B]] }));
+		store.set(`okra.mutes.v1:${A}`, '{}');
+		store.set('okra.settings', '{}');
+		restoreMutes(ME);
+		expect([...store.keys()]).toEqual(['okra.settings']);
 	});
 });

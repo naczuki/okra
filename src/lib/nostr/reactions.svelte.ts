@@ -1,14 +1,18 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import {
 	fetchEvents,
-	fetchEventsWithStats,
 	relayHint,
 	publish,
+	fetchByRelay,
+	readRelays,
+	relayReachable,
+	streamEventsWithStats,
 	subscribe,
 	withClientTag,
 	type Subscription
 } from './client';
 import { isDeleted } from './deletions.svelte';
+import { relayKey } from './relays';
 import { addressOf, isAddressable, reactionEmojiUrl, reactionTarget } from './tags';
 import type { NostrEvent, ReactionChoice } from './types';
 
@@ -31,9 +35,26 @@ const isAddressKey = (key: string) => key.includes(':');
 /** 一覧（▽）を開いて全部取り終えたキー */
 export const fullyLoaded = new SvelteSet<string>();
 
+/**
+ * 一覧（▽）の取得を打ち切るまでの時間。開いて待つものなので短めにする。
+ * 届いた分はその場で出しているので、打ち切っても取れた分は見える。
+ * 打ち切ったもの（返事の無いリレーがあったもの）は、次に開いたときに取り直して足す
+ */
+export const SUMMARY_TIMEOUT = 4000;
+
+/** 取れたイベントを、キーごとの一覧に足す（同じものは1つ、新しい順） */
+export function mergeEvents(map: SvelteMap<string, NostrEvent[]>, key: string, events: NostrEvent[]) {
+	if (events.length === 0) return;
+	const byId = new Map<string, NostrEvent>();
+	for (const e of [...(map.get(key) ?? []), ...events]) byId.set(e.id, e);
+	map.set(key, [...byId.values()].sort((a, b) => b.created_at - a.created_at));
+}
+
 /** キー -> そのイベントのリポスト（kind:6 / 16） */
 export const reposts = new SvelteMap<string, NostrEvent[]>();
 const repostsRequested = new Set<string>();
+/** リポストを取り終えたキー（取っている間は「読み込み中…」を出す） */
+export const repostsLoaded = new SvelteSet<string>();
 
 /** キー -> 自分のリポスト（kind:6 / 16）。タイムラインで「リポストした」と分かるようにする */
 export const myReposts = new SvelteMap<string, NostrEvent[]>();
@@ -64,24 +85,30 @@ export function repostedByMe(key: string): boolean {
 	return (myReposts.get(key) ?? []).some((e) => !isDeleted(e));
 }
 
-/** ▽ を開いたときにリポストを取る */
+/** ▽ を開いたときにリポストを取る（届いた分から出す） */
 export async function loadReposts(event: NostrEvent) {
 	const key = reactionKey(event);
 	if (repostsRequested.has(key)) return;
 	repostsRequested.add(key);
+	repostsLoaded.delete(key);
 	const filters: { kinds: number[]; '#e'?: string[]; '#a'?: string[] }[] = [
 		{ kinds: [6, 16], '#e': [event.id] }
 	];
 	if (isAddressable(event)) filters.push({ kinds: [16], '#a': [key] });
-	const events = await fetchEvents(filters, { timeout: 8000 });
-	const byId = new Map<string, NostrEvent>();
-	for (const e of [...(reposts.get(key) ?? []), ...events]) byId.set(e.id, e);
-	reposts.set(key, [...byId.values()].sort((a, b) => b.created_at - a.created_at));
+	const { timedOut } = await streamEventsWithStats(filters, (batch) => mergeEvents(reposts, key, batch), {
+		timeout: SUMMARY_TIMEOUT
+	});
+	// 0件でも、取り終えたことが分かるように空の一覧を置く（自分のリポストを足す addMyRepost もこれを見る）
+	if (!reposts.has(key)) reposts.set(key, []);
+	repostsLoaded.add(key);
+	if (timedOut) repostsRequested.delete(key);
 }
 
 /** キー -> そのイベントを引用している投稿（NIP-18 の q タグ） */
 export const quotes = new SvelteMap<string, NostrEvent[]>();
 const quotesRequested = new Set<string>();
+/** 引用を取り終えたキー */
+export const quotesLoaded = new SvelteSet<string>();
 
 /** 引用として探す種類（通知の引用と同じ：投稿・チャンネルの書き込み・コメント） */
 const QUOTE_KINDS = [1, 42, 1111];
@@ -94,17 +121,20 @@ export async function loadQuotes(event: NostrEvent) {
 	const key = reactionKey(event);
 	if (quotesRequested.has(key)) return;
 	quotesRequested.add(key);
+	quotesLoaded.delete(key);
 	// 記事などは、今の版の ID とアドレスの両方で引用されうる
 	const refs = isAddressable(event) ? [event.id, key] : [event.id];
-	const events = await fetchEvents({ kinds: QUOTE_KINDS, '#q': refs }, { timeout: 8000 });
 	// リレーが条件どおりに絞らなかったときに備えて、手元でも q タグを確かめる
-	const byId = new Map<string, NostrEvent>();
-	for (const e of [...(quotes.get(key) ?? []), ...events]) {
-		if (QUOTE_KINDS.includes(e.kind) && e.tags.some((t) => t[0] === 'q' && refs.includes(t[1]))) {
-			byId.set(e.id, e);
-		}
-	}
-	quotes.set(key, [...byId.values()].sort((a, b) => b.created_at - a.created_at));
+	const isQuote = (e: NostrEvent) =>
+		QUOTE_KINDS.includes(e.kind) && e.tags.some((t) => t[0] === 'q' && refs.includes(t[1]));
+	const { timedOut } = await streamEventsWithStats(
+		{ kinds: QUOTE_KINDS, '#q': refs },
+		(batch) => mergeEvents(quotes, key, batch.filter(isQuote)),
+		{ timeout: SUMMARY_TIMEOUT }
+	);
+	if (!quotes.has(key)) quotes.set(key, []);
+	quotesLoaded.add(key);
+	if (timedOut) quotesRequested.delete(key);
 }
 
 // ---- 自分のリアクションとリポストだけ先に調べる（「付けた」「リポストした」と分かるようにするため。軽い） ----
@@ -176,7 +206,9 @@ export function addReaction(event: NostrEvent) {
 export function trackReactions(key: string) {
 	if (tracked.has(key)) return;
 	tracked.add(key);
-	trackedOrder.push(key);
+	// 打ち切ったので取り直すときは、新着の購読の順番に二重に入れない
+	if (!trackedOrder.includes(key)) trackedOrder.push(key);
+	fullyLoaded.delete(key);
 	queue.push(key);
 	clearTimeout(timer);
 	timer = setTimeout(flush, 50);
@@ -193,34 +225,73 @@ async function flush() {
 	updateLive();
 	const ids = batch.filter((k) => !isAddressKey(k));
 	const addresses = batch.filter(isAddressKey);
+	/** 打ち切ったもの。次に ▽ を開いたときに取り直す */
+	const retry = new Set<string>();
 	for (let i = 0; i < ids.length; i += BATCH) {
-		await fetchAllReactions({ '#e': ids.slice(i, i + BATCH) });
+		const part = ids.slice(i, i + BATCH);
+		if (await fetchAllReactions({ '#e': part })) for (const k of part) retry.add(k);
 	}
 	for (let i = 0; i < addresses.length; i += BATCH) {
-		await fetchAllReactions({ '#a': addresses.slice(i, i + BATCH) });
+		const part = addresses.slice(i, i + BATCH);
+		if (await fetchAllReactions({ '#a': part })) for (const k of part) retry.add(k);
 	}
-	for (const k of batch) fullyLoaded.add(k);
+	for (const k of batch) {
+		fullyLoaded.add(k);
+		if (retry.has(k)) tracked.delete(k);
+	}
 }
 
 /**
- * リアクションを取り切る。リレーが上限ぴったり返してきたら続きがあるとみなして遡る。
- * 遡るのは「上限まで返したリレーの最古時刻のうち最も新しいもの（watermark）」まで。
- * 一番古いところまで一気に飛ぶと、件数の多いリレーの途中が抜けるため（まとめたーで分かった問題）。
+ * リアクションを取り切る。リレーごとに、続きがありそうなら（上限ぴったり返した・途中で打ち切った）
+ * そのリレーが返した一番古い時刻から続きを聞く（リレーごとに続きの位置が違うので、まとめて1つの until にしない。
+ * 一番古いところまで一気に飛ぶと、件数の多いリレーの途中が抜けるため。まとめたーで分かった問題）。
+ *
+ * 途中で打ち切ったリレーも続きを聞くのは、件数の多い投稿で、上限までの分を届け終わる前に時間切れになったリレーを
+ * 「全部返した」と見誤らないようにするため（2026-11-22。打ち切りを4秒にしたら、リアクションが1000件以上ある投稿が
+ * 300件台で止まるようになった。前はリレー全部の受信件数だけで続きを決めていた）。
+ * 届いた分はページの終わりを待たずに足す。取り切れなかった（返事を終えないリレーがあった・ページの上限に達した）ら true
  */
-async function fetchAllReactions(target: { '#e': string[] } | { '#a': string[] }) {
-	let until: number | undefined;
-	for (let page = 0; page < MAX_PAGES; page++) {
-		const { events, stats } = await fetchEventsWithStats(
-			{ kinds: [7], ...target, limit: PAGE_LIMIT, ...(until ? { until } : {}) },
-			{ timeout: 8000 }
+async function fetchAllReactions(target: { '#e': string[] } | { '#a': string[] }): Promise<boolean> {
+	let pending: { relay: string; until?: number }[] = readRelays()
+		.filter(relayReachable)
+		.map((relay) => ({ relay }));
+	let incomplete = false;
+	for (let page = 0; page < MAX_PAGES && pending.length > 0; page++) {
+		const replies = await fetchByRelay(
+			pending.map((p) => ({
+				relay: p.relay,
+				filters: [{ kinds: [7], ...target, limit: PAGE_LIMIT, ...(p.until !== undefined ? { until: p.until } : {}) }]
+			})),
+			{
+				timeout: SUMMARY_TIMEOUT,
+				onBatch: (batch) => {
+					for (const { event } of batch) addReaction(event);
+				}
+			}
 		);
-		for (const e of events) addReaction(e);
-		const full = [...stats.values()].filter((st) => st.count >= PAGE_LIMIT);
-		if (full.length === 0) return;
-		const watermark = Math.max(...full.map((st) => st.oldest));
-		// 同じ秒に上限以上あると進めなくなるので、そのときは1秒だけ戻す
-		until = until !== undefined && watermark >= until ? until - 1 : watermark;
+		const next: typeof pending = [];
+		for (const p of pending) {
+			const reply = replies.get(relayKey(p.relay));
+			const events = reply?.events ?? [];
+			// 何も届かないまま時間切れになったリレーは、続きを聞いても待つだけなのであきらめる（次に開いたときに取り直す）
+			if (events.length === 0) {
+				if (!reply?.finished) incomplete = true;
+				continue;
+			}
+			if (reply?.finished && events.length < PAGE_LIMIT) continue;
+			const oldest = Math.min(...events.map((e) => e.created_at));
+			const progressed = p.until === undefined || oldest < p.until;
+			// 返事を終えないまま、前より古いものを返さなくなったリレー（EOSE を返さないリレーなど）は、そこでやめる
+			if (!reply?.finished && !progressed && events.length < PAGE_LIMIT) {
+				incomplete = true;
+				continue;
+			}
+			// 同じ秒に上限以上あると進めなくなるので、そのときは1秒だけ戻す
+			next.push({ relay: p.relay, until: p.until !== undefined && oldest >= p.until ? p.until - 1 : oldest });
+		}
+		pending = next;
 	}
+	return incomplete || pending.length > 0;
 }
 
 function updateLive() {
