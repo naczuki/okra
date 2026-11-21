@@ -136,6 +136,34 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 	return tokens;
 }
 
+/** 本文の部品。gallery はタイムラインで横に並べる画像のまとまり */
+export type ContentPart = Token | { type: 'gallery'; urls: string[] };
+
+/**
+ * 続いている画像（間が空白・改行だけのもの）を1つの gallery にまとめる（タイムラインで小さいサムネイルを横に並べる）。
+ * 間の空白・改行は消す。1枚だけの画像も gallery にする
+ */
+export function groupImages(tokens: Token[]): ContentPart[] {
+	const out: ContentPart[] = [];
+	for (const t of tokens) {
+		if (t.type !== 'image') {
+			out.push(t);
+			continue;
+		}
+		const last = out.at(-1);
+		const beforeLast = out.at(-2);
+		if (last?.type === 'gallery') {
+			last.urls.push(t.url);
+		} else if (last?.type === 'text' && !last.text.trim() && beforeLast?.type === 'gallery') {
+			out.pop();
+			beforeLast.urls.push(t.url);
+		} else {
+			out.push({ type: 'gallery', urls: [t.url] });
+		}
+	}
+	return out;
+}
+
 /** 本文に画像・動画があるか（表示のとき Media で出すものと同じ判定。プロフィールの「メディア」タブで使う） */
 export function hasMedia(event: NostrEvent): boolean {
 	return tokenize(event).some((t) => t.type === 'image' || t.type === 'video');

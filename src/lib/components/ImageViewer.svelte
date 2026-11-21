@@ -1,0 +1,181 @@
+<script lang="ts">
+	// 本文の画像を押したときに、アプリの中で画面いっぱいに大きく出す。
+	// 前後の画像へは左右のボタン・矢印キー・左右のスワイプで。閉じるのはボタン・画像の外を押す・Esc・戻る操作
+	import Icon from './Icon.svelte';
+	import { imageViewer } from '../stores/imageViewer.svelte';
+
+	let dialog = $state<HTMLDialogElement>();
+	const count = $derived(imageViewer.urls.length);
+	const url = $derived(imageViewer.urls[imageViewer.index]);
+
+	$effect(() => {
+		if (!dialog) return;
+		if (imageViewer.open && !dialog.open) dialog.showModal();
+		else if (!imageViewer.open && dialog.open) dialog.close();
+	});
+
+	function close() {
+		imageViewer.open = false;
+	}
+
+	function go(step: number) {
+		if (count < 2) return;
+		imageViewer.index = (imageViewer.index + step + count) % count;
+	}
+
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key === 'ArrowLeft') {
+			e.preventDefault();
+			go(-1);
+		} else if (e.key === 'ArrowRight') {
+			e.preventDefault();
+			go(1);
+		}
+	}
+
+	// 左右のスワイプで前後へ（指・ペンだけ）。スワイプのあとの click では閉じない
+	let start: { x: number; y: number } | undefined;
+	let swiped = false;
+
+	function onpointerdown(e: PointerEvent) {
+		swiped = false;
+		start = e.pointerType === 'mouse' ? undefined : { x: e.clientX, y: e.clientY };
+	}
+
+	function onpointerup(e: PointerEvent) {
+		if (!start) return;
+		const dx = e.clientX - start.x;
+		const dy = e.clientY - start.y;
+		start = undefined;
+		if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+			swiped = true;
+			go(dx < 0 ? 1 : -1);
+		}
+	}
+
+	// 画面いっぱいのダイアログなので、::backdrop ではなく画像の外（暗いところ）を押したかを自分で見る
+	function onStageClick(e: MouseEvent) {
+		if (swiped) {
+			swiped = false;
+			return;
+		}
+		if (e.target === e.currentTarget) close();
+	}
+</script>
+
+<dialog bind:this={dialog} class="viewer" aria-label="画像" onclose={close} {onkeydown}>
+	{#if imageViewer.open && url}
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (キーボードでは Esc・閉じるボタンで閉じる) -->
+		<div class="stage" onclick={onStageClick} {onpointerdown} {onpointerup}>
+			{#key url}
+				<img src={url} alt="" decoding="async" referrerpolicy="no-referrer" />
+			{/key}
+		</div>
+		{#if count > 1}
+			<button type="button" class="round nav prev" aria-label="前の画像" onclick={() => go(-1)}>
+				<Icon name="chevron-left" size={26} />
+			</button>
+			<button type="button" class="round nav next" aria-label="次の画像" onclick={() => go(1)}>
+				<Icon name="chevron-right" size={26} />
+			</button>
+		{/if}
+		<div class="bar">
+			{#if count > 1}<span class="count">{imageViewer.index + 1} / {count}</span>{/if}
+			<a
+				class="round"
+				href={url}
+				target="_blank"
+				rel="noopener noreferrer"
+				aria-label="元の画像を新しいタブで開く"
+				title="元の画像を新しいタブで開く"><Icon name="external" size={20} /></a
+			>
+			<!-- svelte-ignore a11y_autofocus (開いたときは閉じるボタンに) -->
+			<button type="button" class="round" aria-label="閉じる" title="閉じる" autofocus onclick={close}>
+				<Icon name="close" size={22} />
+			</button>
+		</div>
+	{/if}
+</dialog>
+
+<style>
+	.viewer {
+		width: 100vw;
+		height: 100dvh;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: #fff;
+		overflow: hidden;
+		/* 中でのスクロールの操作を下の画面に伝えない */
+		overscroll-behavior: contain;
+	}
+	.viewer::backdrop {
+		background: rgb(0 0 0 / 0.94);
+		overflow: hidden;
+		overscroll-behavior: contain;
+	}
+	.stage {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		/* 横のスワイプは自分で受け取る（ピンチでの拡大はブラウザに任せる） */
+		touch-action: pinch-zoom;
+	}
+	.stage img {
+		display: block;
+		max-width: calc(100vw - 24px);
+		max-height: calc(100dvh - 120px);
+		object-fit: contain;
+		user-select: none;
+		-webkit-user-drag: none;
+	}
+	.round {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: rgb(0 0 0 / 0.55);
+		color: #fff;
+		cursor: pointer;
+	}
+	.round:hover {
+		background: rgb(0 0 0 / 0.8);
+	}
+	.round:focus-visible {
+		outline: 2px solid #fff;
+		outline-offset: 2px;
+	}
+	.bar {
+		position: absolute;
+		top: 0;
+		right: 0;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px 8px;
+	}
+	.count {
+		padding: 0 0.4rem;
+		font-size: 0.9rem;
+		font-variant-numeric: tabular-nums;
+		text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+	}
+	.nav {
+		position: absolute;
+		top: 50%;
+		translate: 0 -50%;
+	}
+	.prev {
+		left: max(8px, env(safe-area-inset-left));
+	}
+	.next {
+		right: max(8px, env(safe-area-inset-right));
+	}
+</style>
