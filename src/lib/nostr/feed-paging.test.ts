@@ -195,7 +195,7 @@ describe('Feed：古い方へ読み進めても途中が抜けない', () => {
 		expect(feed.trimmedNewer).toBe(true);
 	});
 
-	it('新しい方を外している間に送り直された古いものは新着に数えない', async () => {
+	it('新しい方を外している間は新着を差し込まず、読み直すと最新から出す', async () => {
 		setup([['wss://r1', 1]]);
 		const r1 = world.get('wss://r1')!;
 		for (let t = 1; t <= 50; t++) r1.push(note(t, pk(1)));
@@ -203,13 +203,17 @@ describe('Feed：古い方へ読み進めても途中が抜けない', () => {
 		await feed.start();
 		await feed.loadMore();
 		expect(feed.trimmedNewer).toBe(true);
-		// つなぎ直しで、前に出していたもの（50）が送り直されても数えない
+		const before = feed.items.map((e) => e.created_at);
+		// つなぎ直しで送り直された前のもの（50）も、新着（60）も差し込まない
 		feed.add(r1.find((e) => e.created_at === 50)!);
-		expect(feed.pendingNewer).toBe(0);
 		const fresh = note(60, pk(1));
+		r1.push(fresh);
 		feed.add(fresh);
-		feed.add(fresh);
-		expect(feed.pendingNewer).toBe(1);
+		expect(feed.items.map((e) => e.created_at)).toEqual(before);
+		// ↑ で一番上に戻ると読み直す
+		await feed.restart();
+		expect(feed.trimmedNewer).toBe(false);
+		expect(feed.items.map((e) => e.created_at)).toEqual([60, 50, 49, 48, 47]);
 	});
 
 	it('まばらなタイムライン（sparse）は、最初から目安の件数まで続けて遡る', async () => {

@@ -1,9 +1,9 @@
 <script lang="ts">
-	import Icon from './Icon.svelte';
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import type { Feed } from '../nostr/feed.svelte';
 	import { isMuted } from '../nostr/mutes.svelte';
+	import { getTopHost } from '../stores/toTop.svelte';
 
 	let {
 		items,
@@ -21,24 +21,64 @@
 		onmore: () => void;
 		item: Snippet<[NostrEvent]>;
 		empty?: string;
-		/** 件数の上限で新しい方を外したときに「最新に戻る」を出す */
+		/**
+		 * このタイムライン。一番上を見ていない間は新着を差し込まずに取っておき、
+		 * 件数の上限で新しい方を外したときは ↑（一番上に戻る）で読み直す
+		 */
 		feed?: Feed;
 		/** この人はユーザーのミュートの対象にしない（その人のプロフィール画面） */
 		muteExcept?: string;
 	} = $props();
 
+	/**
+	 * 一番上を見ていない間は、見始めたときに出ていた一番新しい時刻より新しいものを出さない
+	 * （feed の新着は feed が取っておくが、ホームに混ぜる通知など feed の外から来るものもあるため）
+	 */
+	let cutoff = $state(Infinity);
+
 	// ミュートしているものは表示のときに隠す（解除するとすぐ戻る）
-	const shownItems = $derived(items.filter((e) => !isMuted(e, muteExcept)));
+	const shownItems = $derived(items.filter((e) => e.created_at <= cutoff && !isMuted(e, muteExcept)));
 
 	let top = $state<HTMLElement>();
 
-	function backToLatest() {
-		// 重ねて開いた画面（ViewFrame）の中ならその中を、タブならページ自体を先頭へ
-		const frame = top?.closest('.body');
-		if (frame) frame.scrollTo({ top: 0 });
-		else window.scrollTo({ top: 0 });
-		void feed?.restart();
-	}
+	// ↑（一番上に戻る）を置く所（タブ・重ねた画面）に、このタイムラインを知らせる
+	const host = getTopHost();
+	$effect(() => {
+		if (feed && top && host) return host.register(feed, top);
+	});
+
+	// 一番上を見ていない間は、新着を上に差し込まない（見ている投稿が動かないように）。
+	// 一番上＝タイムラインの先頭（top）が見えている。タブはヘッダーとタブの見出しの下から、
+	// 重ねた画面は中身のスクロールの上端から見る
+	$effect(() => {
+		const marker = top;
+		const f = feed;
+		if (!marker) return;
+		const scroller = host?.scroller() ?? null;
+		const holder = {};
+		let holding = false;
+		const update = () => {
+			const rect = marker.getBoundingClientRect();
+			// 隠れているタブ（display: none）はそのまま（表示したときのスクロールで決め直す）
+			if (rect.width === 0) return;
+			const line = scroller
+				? scroller.getBoundingClientRect().top
+				: parseFloat(getComputedStyle(marker).getPropertyValue('--tabs-offset')) || 0;
+			const next = rect.top < line - 1;
+			if (next === holding) return;
+			holding = next;
+			cutoff = next ? (shownItems[0]?.created_at ?? Infinity) : Infinity;
+			f?.hold(holder, next);
+		};
+		untrack(update);
+		const target: EventTarget = scroller ?? window;
+		target.addEventListener('scroll', update, { passive: true });
+		return () => {
+			target.removeEventListener('scroll', update);
+			f?.hold(holder, false);
+			cutoff = Infinity;
+		};
+	});
 
 	let sentinel = $state<HTMLElement>();
 	const PAGE = 60;
@@ -61,11 +101,6 @@
 </script>
 
 <div class="top" bind:this={top}></div>
-{#if feed?.trimmedNewer}
-	<button type="button" class="latest" onclick={backToLatest}>
-		<Icon name="arrow-up" size="1.1em" /> 最新に戻る{feed.pendingNewer > 0 ? `（新着 ${feed.pendingNewer} 件）` : ''}
-	</button>
-{/if}
 
 {#each visible as event (event.id)}
 	{@render item(event)}
@@ -88,23 +123,6 @@
 </div>
 
 <style>
-	.latest {
-		position: sticky;
-		/* タブではヘッダーとタブの見出しが上に固定されているので、その下に出す */
-		top: calc(var(--tabs-offset, 0px) + 0.5rem);
-		z-index: 5;
-		display: block;
-		margin: 0.5rem auto;
-		font: inherit;
-		font-size: 0.9rem;
-		padding: 0.4rem 1rem;
-		border-radius: 999px;
-		border: none;
-		background: var(--accent);
-		color: var(--on-accent);
-		box-shadow: 0 3px 10px rgb(0 0 0 / 0.2);
-		cursor: pointer;
-	}
 	.foot {
 		padding: 1.25rem 1rem 6rem;
 		text-align: center;

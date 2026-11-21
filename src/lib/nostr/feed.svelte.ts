@@ -53,10 +53,8 @@ export class Feed {
 	loading = $state(false);
 	exhausted = $state(false);
 	started = $state(false);
-	/** 古い方を読み込んだため、新しい方を外している（「最新に戻る」で戻す） */
+	/** 古い方を読み込んだため、新しい方を外している（↑ で一番上に戻るときに読み直す） */
 	trimmedNewer = $state(false);
-	/** 新しい方を外している間に届いた新着の数 */
-	pendingNewer = $state(0);
 
 	/** feedKey -> 取り込んだイベント（表示中のものと、床より古いのでまだ出していないもの） */
 	#ids = new Map<string, NostrEvent>();
@@ -68,10 +66,10 @@ export class Feed {
 	 */
 	#floor: number | undefined;
 	#paging?: Paging;
-	/** 新しい方を外したとき、外した中で一番新しい時刻（これより新しいものだけ新着として数える） */
-	#trimmedTop = -Infinity;
-	/** 新しい方を外している間に届いた新着（同じものを二度数えない） */
-	#pending = new Set<string>();
+	/** 一番上を見ていない画面（FeedList）。1つでもある間は、新着を差し込まずに取っておく */
+	#holders = new Set<object>();
+	/** 一番上を見ていない間に届いた新着（feedKey -> イベント）。全部の画面が一番上に戻ったら入れる */
+	#waiting = new Map<string, NostrEvent>();
 	#sub?: Subscription;
 	#makeFilters: () => LazyFilter[] | null;
 	#opts: FeedOptions;
@@ -252,7 +250,7 @@ export class Feed {
 		for (const e of removed) this.#ids.delete(feedKey(e));
 		if (direction === 'older') {
 			this.trimmedNewer = true;
-			this.#trimmedTop = Math.max(this.#trimmedTop, removed[0].created_at);
+			this.#waiting.clear();
 			return;
 		}
 		this.exhausted = false;
@@ -278,14 +276,13 @@ export class Feed {
 		this.#held.clear();
 		this.#floor = undefined;
 		this.#paging = undefined;
-		this.#trimmedTop = -Infinity;
-		this.#pending.clear();
+		// 一番上を見ていない画面（#holders）はそのまま。読み直したあとの新着も、一番上に戻るまで取っておく
+		this.#waiting.clear();
 		this.items = [];
 		this.started = false;
 		this.loading = false;
 		this.exhausted = false;
 		this.trimmedNewer = false;
-		this.pendingNewer = 0;
 	}
 
 	restart() {
@@ -293,18 +290,35 @@ export class Feed {
 		return this.start();
 	}
 
+	/**
+	 * holder（タイムラインを出している画面）が一番上を見ていない間は on にする。
+	 * どれか1つでも一番上を見ていない間は、新着を上に差し込まずに取っておく（見ている投稿が動かないように）。
+	 * 全部が一番上に戻ったら、取っておいた新着を入れる
+	 */
+	hold(holder: object, on: boolean) {
+		untrack(() => {
+			if (on) {
+				this.#holders.add(holder);
+				return;
+			}
+			if (!this.#holders.delete(holder) || this.#holders.size > 0) return;
+			const waiting = [...this.#waiting.values()];
+			this.#waiting.clear();
+			for (const e of waiting) this.add(e);
+		});
+	}
+
 	add(event: NostrEvent) {
 		const key = feedKey(event);
 		const existing = this.#ids.get(key);
 		if (existing && existing.created_at >= event.created_at) return;
 		if (this.#opts.accept && !this.#opts.accept(event)) return;
-		if (this.trimmedNewer) {
-			// 新しい方を外している間は差し込まず、数だけ数える（「最新に戻る」で読み直す）。
-			// つなぎ直したときに送り直される、外した分より古いものは数えない
-			if (event.created_at > this.#trimmedTop && !this.#pending.has(key)) {
-				this.#pending.add(key);
-				this.pendingNewer = this.#pending.size;
-			}
+		// 新しい方を外している間は差し込まない（↑ で一番上に戻るときに読み直す）
+		if (this.trimmedNewer) return;
+		if (this.#holders.size > 0) {
+			// 一番上を見ていない間は取っておく（同じものは新しい版だけ）
+			const waiting = this.#waiting.get(key);
+			if (!waiting || waiting.created_at < event.created_at) this.#waiting.set(key, event);
 			return;
 		}
 		// 床より古いもの（つなぎ直したときに送り直されたものなど）は、遡ったときに読む
