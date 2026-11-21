@@ -7,7 +7,7 @@
 </script>
 
 <header class="header">
-	<h1>のすまど。</h1>
+	<h1>okra</h1>
 
 	<!-- 通信量モード：1タップで切り替え -->
 	<button

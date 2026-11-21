@@ -18,9 +18,9 @@ import { MUTE_LIST_KIND } from './mutelist';
 import { FOLLOW_LIST_KIND, followsOf } from './followlist';
 
 /** NIP-78 アプリ専用データの d タグ（チャンネルのピン留め） */
-export const PINNED_CHANNELS_D = 'nosmado/pinned-channels';
+export const PINNED_CHANNELS_D = 'okra/pinned-channels';
 /** NIP-78 アプリ専用データの d タグ（端末間で同期する設定。今はデフォルトのリアクション） */
-export const APP_SETTINGS_D = 'nosmado/settings';
+export const APP_SETTINGS_D = 'okra/settings';
 
 /** デフォルトのリアクションの初期値（NIP-25 の「+」） */
 export const DEFAULT_REACTION: ReactionChoice = { content: '+' };
@@ -77,7 +77,7 @@ interface SessionCache {
 	appSettings: AppSettings;
 }
 
-const cacheKey = (pubkey: string) => `nosmado.session.v1:${pubkey}`;
+const cacheKey = (pubkey: string) => `okra.session.v1:${pubkey}`;
 /** 取得したリストの時刻（古いもので上書きしないため） */
 let relayListAt = 0;
 let contactsAt = 0;

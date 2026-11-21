@@ -1,18 +1,24 @@
 <script lang="ts">
-	import { react, type ReactionChoice } from '../nostr/reactions.svelte';
+	import { react, reactionGroupKey, type ReactionChoice } from '../nostr/reactions.svelte';
 	import { customEmojis, session, updateAppSettings } from '../nostr/session.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import Icon from './Icon.svelte';
 	import { closePicker, errorText, picker, toast } from '../stores/ui.svelte';
 	import EmojiCreator from './EmojiCreator.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
+	import { recentReactions, rememberReaction } from '../stores/recentReactions.svelte';
+	import { graphemes } from '../emoji/textEmoji';
 
 	let dialog = $state<HTMLDialogElement>();
 	let query = $state('');
 	let text = $state('');
 	let sending = $state(false);
 
-	const QUICK = ['+', '❤️', '😂', '🥰', '🎉', '🙏', '👀', '😭'];
+	// 上に並べるのは最近使ったもの（端末ごと。まだ何も送っていなければ前の固定の並び）。
+	// 2文字以上の文字のリアクションと、画像を止めているときのカスタム絵文字は、横に長いボタンで出す
+	const recent = $derived(recentReactions.items);
+	const wide = (c: ReactionChoice) =>
+		c.emoji ? !emojiImages : c.content !== '+' && graphemes(c.content).length > 1;
 
 	$effect(() => {
 		if (!dialog) return;
@@ -57,6 +63,7 @@
 				toast('デフォルトのリアクションを変えました');
 			} else if (target) {
 				await react(target, choice);
+				rememberReaction(choice);
 			}
 			closePicker();
 		} catch (e) {
@@ -100,13 +107,21 @@
 					</p>
 				{/if}
 
-				<div class="row quick">
-					{#each QUICK as q (q)}
-						<button type="button" class="emoji-btn" disabled={sending} onclick={() => send({ content: q })}>
-							{#if q === '+'}<ReactionContent content="+" />{:else}{q}{/if}
-						</button>
+				<ul class="row quick" aria-label="最近使った絵文字">
+					{#each recent as c (reactionGroupKey(c.content, c.emoji?.url))}
+						<li>
+							<button
+								type="button"
+								class={wide(c) ? 'code-btn' : 'emoji-btn'}
+								title={c.content}
+								disabled={sending}
+								onclick={() => send(c)}
+							>
+								<ReactionContent content={c.content} emojiUrl={c.emoji?.url} />
+							</button>
+						</li>
 					{/each}
-				</div>
+				</ul>
 				<form
 					class="row"
 					onsubmit={(e) => {
@@ -193,6 +208,16 @@
 	}
 	.quick {
 		flex-wrap: wrap;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.emoji-btn :global(.custom-emoji) {
+		max-width: 32px;
+		max-height: 32px;
+	}
+	.code-btn :global(.reaction-text) {
+		max-width: 10em;
 	}
 	input {
 		flex: 1;

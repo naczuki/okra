@@ -193,7 +193,7 @@ export function fetchByRelay(
 	const replies = new Map<string, RelayReply>();
 	if (queries.length === 0) return Promise.resolve(replies);
 	return new Promise((resolve) => {
-		const id = `nosmado-page-${++relayQuerySeq}`;
+		const id = `okra-page-${++relayQuerySeq}`;
 		const replyOf = (from: string) => {
 			const key = relayKey(from);
 			let r = replies.get(key);

@@ -44,7 +44,7 @@ export async function initAuth() {
 		darkMode: dark.matches,
 		// まとめたーと同じ。1.16.1 は methods に関係なく nsec のボタンを出す
 		methods: ['connect', 'extension', 'nsec'],
-		title: 'のすまど。',
+		title: 'okra',
 		description: '拡張機能・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインします',
 		// 投稿・フォロー（NIP-02 kind:3）・リポスト・リアクション・チャンネル投稿・削除・ミュート・リレーリスト・チャンネル一覧・
 		// 絵文字・ピン留めと、eHagaki のアップロード認証（Blossom kind:24242 / NIP-98 kind:27235）。

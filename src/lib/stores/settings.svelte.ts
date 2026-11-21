@@ -40,7 +40,7 @@ export interface Settings {
 	showStatusInDataSaver: boolean;
 }
 
-const KEY = 'nosmado.settings.v1';
+const KEY = 'okra.settings.v1';
 
 const defaults: Settings = {
 	dataSaver: false,
