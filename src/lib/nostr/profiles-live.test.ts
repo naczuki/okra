@@ -15,6 +15,9 @@ const fake = vi.hoisted(() => ({ indexRelays: ['wss://index.example'] }));
 
 vi.mock('./client', () => ({
 	fetchEvents: async () => [],
+	streamEvents: async () => [],
+	readRelays: () => [],
+	writeRelays: () => [],
 	subscribe: (filters: LazyFilter[], onEvent: (e: NostrEvent) => void, opts: { relays?: string[] } = {}) => {
 		const sub: FakeSub = { filters, relays: opts.relays, onEvent, closed: false, updates: 0 };
 		subs.push(sub);

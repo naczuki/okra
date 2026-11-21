@@ -1,6 +1,6 @@
 // NIP-38 ユーザーステータス（kind:30315）。表示する人の分をまとめて取得し、更新は購読して反映する
 import { SvelteMap } from 'svelte/reactivity';
-import { fetchEvents, fetchLatest, publish, replaceableCreatedAt, subscribe, writeRelays, type Subscription } from './client';
+import { fetchLatest, publish, replaceableCreatedAt, streamEvents, subscribe, writeRelays, type Subscription } from './client';
 import { relaysSupporting } from './relayInfo';
 import { customEmojis, session } from './session.svelte';
 import { generalStatusTags, parseStatus, STATUS_KIND, STATUS_TYPES, type StatusType, type UserStatus } from './status';
@@ -45,22 +45,25 @@ async function flush() {
 	const batch = queue;
 	queue = [];
 	if (showStatuses()) updateLive();
+	// 届いた分から出す（全部のリレーの返事を待たない。あとから新しいものが届いたら置き換わる）
 	for (let i = 0; i < batch.length; i += BATCH) {
-		const events = await fetchEvents(
+		await streamEvents(
 			{ kinds: [STATUS_KIND], authors: batch.slice(i, i + BATCH), '#d': D_TAGS },
+			putStatusEvents,
 			{ timeout: 8000 }
 		);
-		for (const e of events) putStatusEvent(e);
 	}
+}
+
+function putStatusEvents(events: NostrEvent[]) {
+	for (const e of events) putStatusEvent(e);
 }
 
 /** この人のステータスを今すぐ取り直す（画面の再読み込み用） */
 export async function refreshStatus(pubkey: string): Promise<void> {
-	const events = await fetchEvents(
-		{ kinds: [STATUS_KIND], authors: [pubkey], '#d': D_TAGS },
-		{ timeout: 8000 }
-	);
-	for (const e of events) putStatusEvent(e);
+	await streamEvents({ kinds: [STATUS_KIND], authors: [pubkey], '#d': D_TAGS }, putStatusEvents, {
+		timeout: 8000
+	});
 }
 
 function updateLive() {

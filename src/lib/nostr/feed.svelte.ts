@@ -1,4 +1,5 @@
 import { untrack } from 'svelte';
+import { addEventSource } from './cache.svelte';
 import {
 	fetchByRelay,
 	readRelays,
@@ -71,6 +72,8 @@ export class Feed {
 	/** 一番上を見ていない間に届いた新着（feedKey -> イベント）。全部の画面が一番上に戻ったら入れる */
 	#waiting = new Map<string, NostrEvent>();
 	#sub?: Subscription;
+	/** 引用・通知などで ID 指定で出すとき、このタイムラインが持っているものを使えるようにしている間の、外す関数 */
+	#unregister?: () => void;
 	#makeFilters: () => LazyFilter[] | null;
 	#opts: FeedOptions;
 	#generation = 0;
@@ -115,6 +118,8 @@ export class Feed {
 		const base = this.#makeFilters();
 		if (!base || base.length === 0) return;
 		this.started = true;
+		// 取り込んだ投稿は、引用・リポスト・通知の対象などで ID 指定で出すときにも使う（リレーに聞き直さない）
+		this.#unregister ??= addEventSource((id) => this.#ids.get(id) ?? this.#waiting.get(id));
 		const gen = ++this.#generation;
 		const paging = new Paging(base, this.#pageSize);
 		this.#paging = paging;
@@ -272,6 +277,8 @@ export class Feed {
 		this.#generation++;
 		this.#sub?.close();
 		this.#sub = undefined;
+		this.#unregister?.();
+		this.#unregister = undefined;
 		this.#ids.clear();
 		this.#held.clear();
 		this.#floor = undefined;

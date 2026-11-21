@@ -6,9 +6,8 @@
 // 探す先は、その人の書き込みリレー（NIP-65）・リポストを受け取ったリレー・既定の読み込みリレー
 import { SvelteMap } from 'svelte/reactivity';
 import { MIN_SPAN, PAGE, readRange, type TimelineSpec } from './around.svelte';
-import { fetchEvents, relayHint } from './client';
-import { parseRelayList } from './relays';
-import { settings } from '../stores/settings.svelte';
+import { authorWriteRelays } from './cache.svelte';
+import { relayHint } from './client';
 import type { NostrEvent } from './types';
 
 export type AfterRepost =
@@ -72,29 +71,13 @@ export async function findNextPost(
 	return { state: 'none' };
 }
 
-/** 人ごとの書き込みリレー（NIP-65 kind:10002 の write、wss:// を4つまで）。まとめて1回で問い合わせる */
+/**
+ * 人ごとの書き込みリレー（NIP-65 kind:10002 の write、wss:// を4つまで）。まとめて1回で問い合わせる。
+ * 引用などを探すときと同じく、一度調べた人は覚えておく（cache.svelte.ts）
+ */
 async function writeRelaysOf(pubkeys: string[]): Promise<Map<string, string[]>> {
 	const out = new Map<string, string[]>();
-	if (pubkeys.length === 0) return out;
-	const events = await fetchEvents(
-		{ kinds: [10002], authors: pubkeys },
-		{ relays: settings.indexRelays, withDefault: true, timeout: 5000 }
-	);
-	const latest = new Map<string, NostrEvent>();
-	for (const e of events) {
-		if (e.kind !== 10002 || !pubkeys.includes(e.pubkey)) continue;
-		const prev = latest.get(e.pubkey);
-		if (!prev || prev.created_at < e.created_at) latest.set(e.pubkey, e);
-	}
-	for (const [pubkey, e] of latest) {
-		out.set(
-			pubkey,
-			parseRelayList(e)
-				.filter((r) => r.write && r.url.startsWith('wss://'))
-				.map((r) => r.url)
-				.slice(0, 4)
-		);
-	}
+	for (const [pubkey, relays] of await authorWriteRelays(pubkeys, 5000)) out.set(pubkey, relays.slice(0, 4));
 	return out;
 }
 
