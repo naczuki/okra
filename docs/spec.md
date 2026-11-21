@@ -114,7 +114,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | リレーリストの編集 | 読み込み・書き込みリレーを編集して保存する | — | [NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md) kind:10002 |
 | ミュート・ミュート解除 | ユーザーとスレッドをミュートする・解除する。端末・クライアント間で共有 | — | [NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10000、[NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md) |
 | 画像のサムネイル・拡大 | タイムラインでは本文の画像を小さいサムネイル（高さ 120px まで、切り抜かずに全体）にして横に並べ、押すとアプリの中で大きく出す（前後に送れる）。スレッド画面は今までどおり大きく出す（2026-11-21 にユーザーと決めた。「TL では画像の全体サムネイル表示」と頼まれ、小さく切らずに全体・押したらアプリ内で拡大、を選んでもらった） | — | — |
-| YouTube の動画 | 本文の YouTube の動画のリンクに、サムネイルと再生のボタンを出し、押したらその場でプレーヤーを読み込む（2026-11-21 にユーザーから頼まれた） | — | [YouTube 埋め込みプレーヤーのパラメータ](https://developers.google.com/youtube/player_parameters)・[動画や再生リストを埋め込む](https://support.google.com/youtube/answer/171780) |
+| YouTube の動画 | 本文の YouTube の動画のリンクに、サムネイルと再生のボタンを出し、押したらその場でプレーヤーを読み込む（2026-11-21 にユーザーから頼まれた） | — | [YouTube の埋め込みプレーヤーのパラメータ](https://developers.google.com/youtube/player_parameters)・[Embed videos & playlists](https://support.google.com/youtube/answer/171780) |
 | アイコンからプロフィール | タイムラインのアイコンをタップしてもユーザーページを開く | — | — |
 | display_nameとnameの表示 | 両方出す（同じなら1つだけ） | — | [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md)・[NIP-24](https://github.com/nostr-protocol/nips/blob/master/24.md)（kind:0） |
 | グローバルのリレー選択 | グローバルタブで見るリレーを選ぶ | — | — |
@@ -296,8 +296,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [LUD-16 Paying to static internet identifiers](https://github.com/lnurl/luds/blob/luds/16.md) — lnurl/luds（GitHub）。2026-11-20に確認
 - [BOLT #11: Invoice Protocol for Lightning Payments](https://github.com/lightning/bolts/blob/master/11-payment-encoding.md) — lightning/bolts（GitHub）。QRコードには大文字を使う（SHOULD）。2026-11-20に確認
 - [Gaze](https://www.dicebear.com/styles/gaze/) — DiceBear（掲載ページ：DiceBear のスタイル一覧の Gaze）。作者は DiceBear、ライセンスは CC0 1.0、JS での使い方（`@dicebear/core`・`@dicebear/styles`、v10）。2026-11-21 に確認。版（@dicebear/core 10.7.0・@dicebear/styles 10.6.0）とライセンス（core は MIT、styles は LICENSE.md でスタイルごと。Gaze は CC0 1.0）は npm レジストリと配布物の LICENSE.md で 2026-11-21 に確認
-- [YouTube Embedded Players and Player Parameters](https://developers.google.com/youtube/player_parameters) — Google for Developers（YouTube）。埋め込みの URL（`/embed/VIDEO_ID`）、`autoplay`・`playsinline`・`start`。2026-11-21 に確認
-- [動画や再生リストを埋め込む（Embed videos & playlists）](https://support.google.com/youtube/answer/171780) — YouTube ヘルプ。プライバシー強化モード（`youtube-nocookie.com`）、埋め込み側は HTTP Referer を送ること（無いと error 153）。2026-11-21 に確認
+- [YouTube の埋め込みプレーヤーのパラメータのページ](https://developers.google.com/youtube/player_parameters) — Google for Developers（YouTube）。ページの題名は、取得した内容に入っておらず確認できていない。埋め込みの URL（`/embed/VIDEO_ID`）、`autoplay`・`playsinline`・`start`。2026-11-21 に確認
+- [Embed videos & playlists - YouTube Help](https://support.google.com/youtube/answer/171780) — YouTube ヘルプ。プライバシー強化モード（`youtube-nocookie.com`）、埋め込み側は HTTP Referer を送ること（無いと error 153）。2026-11-21 に確認
 - [uqr](https://www.npmjs.com/package/uqr) — npm（リポジトリ：[unjs/uqr](https://github.com/unjs/uqr)）。MIT。版・ライセンスはnpmレジストリで2026-11-20に確認
 - [eHagaki README](https://github.com/Lokuyow/ehagaki) — Lokuyow/ehagaki（GitHub）
 - [eHagaki 埋め込み・統合ガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/EMBEDDING.md) — Lokuyow/ehagaki（GitHub）
