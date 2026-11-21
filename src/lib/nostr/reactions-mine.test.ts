@@ -19,12 +19,7 @@ vi.mock('./client', () => ({
 		relay.filters.push(filters);
 		return relay.events;
 	}),
-	// ▽ の一覧（リポスト・引用・リアクション）は届いた分から出す
-	streamEventsWithStats: vi.fn(async (filters: unknown, onBatch: (events: NostrEvent[]) => void) => {
-		relay.filters.push(filters);
-		onBatch(relay.events);
-		return { events: relay.events, stats: new Map(), timedOut: false };
-	}),
+	fetchEventsWithStats: vi.fn(async () => ({ events: [], stats: new Map() })),
 	publish: vi.fn(),
 	relayHint: () => '',
 	subscribe: () => ({ update() {}, close() {} })

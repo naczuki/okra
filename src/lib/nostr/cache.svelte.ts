@@ -4,20 +4,6 @@ import type { NostrEvent, Profile } from './types';
 import { settings } from '../stores/settings.svelte';
 import { addressOf, emojiSetsOf, emojiTags, isSafeUrl, pictureSrc } from './tags';
 import { shortNpub } from './links';
-import { trimOldest } from './bounded';
-
-// ---- 手元に置く件数の上限 ----
-// 長く開いたままでも際限なく増えないように、超えたら古く入れたものから消す（2026-11-21）。
-// 取ったもの（profiles・eventCache・addressCache）を消したときは「問い合わせ済み」の印も外す。
-// 表示している部品の $effect は requestProfile などの中で手元にあるかを読んでいるので、消えるともう一度動いて取り直す
-const PROFILE_MAX = 5000;
-const EVENT_MAX = 5000;
-const ADDRESS_MAX = 2000;
-const INBOX_MAX = 1000;
-/** 問い合わせ済みの印の上限（外れたものはもう一度問い合わせられる） */
-const REQUESTED_MAX = 10_000;
-/** 見つからなかったものの記録の上限 */
-const MISSING_MAX = 2000;
 
 // ---- プロフィール（kind:0） ----
 
@@ -84,24 +70,13 @@ export function putProfileEvent(event: NostrEvent) {
 		profileEvents.set(event.pubkey, event);
 		profiles.set(event.pubkey, profile);
 		missingProfiles.delete(event.pubkey);
-		trimOldest(profiles, PROFILE_MAX, (pk) => {
-			profileEvents.delete(pk);
-			requestedProfiles.delete(pk);
-		});
 	}
-}
-
-function markProfileRequested(pubkey: string) {
-	requestedProfiles.add(pubkey);
-	trimOldest(requestedProfiles, REQUESTED_MAX);
 }
 
 /** プロフィールを取りに行く（まとめて問い合わせる） */
 export function requestProfile(pubkey: string) {
-	// 件数の上限で手元から消えたとき、呼んだ $effect がもう一度動いて取り直せるよう、手元にあるかを読んでおく
-	void profiles.has(pubkey);
 	if (requestedProfiles.has(pubkey)) return;
-	markProfileRequested(pubkey);
+	requestedProfiles.add(pubkey);
 	rememberProfile(pubkey);
 	profileQueue.push(pubkey);
 	clearTimeout(profileTimer);
@@ -117,13 +92,8 @@ async function flushProfiles() {
 			{ relays: settings.indexRelays, withDefault: true, timeout: 8000 }
 		);
 		for (const e of events) putProfileEvent(e);
-		for (const pk of batch) if (!profiles.has(pk)) addMissingProfile(pk);
+		for (const pk of batch) if (!profiles.has(pk)) missingProfiles.add(pk);
 	}
-}
-
-function addMissingProfile(pubkey: string) {
-	missingProfiles.add(pubkey);
-	trimOldest(missingProfiles, MISSING_MAX, (pk) => requestedProfiles.delete(pk));
 }
 
 /**
@@ -132,7 +102,7 @@ function addMissingProfile(pubkey: string) {
  * relays を渡すと、インデックスリレーと既定の読み込みリレーに加えてそこも探す（その人の書き込みリレーなど）
  */
 export async function refreshProfile(pubkey: string, relays: string[] = []): Promise<void> {
-	markProfileRequested(pubkey);
+	requestedProfiles.add(pubkey);
 	rememberProfile(pubkey);
 	updateLiveProfiles();
 	const events = await fetchEvents(
@@ -140,7 +110,7 @@ export async function refreshProfile(pubkey: string, relays: string[] = []): Pro
 		{ relays: [...new Set([...settings.indexRelays, ...relays])], withDefault: true, timeout: 8000 }
 	);
 	for (const e of events) putProfileEvent(e);
-	if (!profiles.has(pubkey)) addMissingProfile(pubkey);
+	if (!profiles.has(pubkey)) missingProfiles.add(pubkey);
 }
 
 function rememberProfile(pubkey: string) {
@@ -202,10 +172,7 @@ let eventQueue: { id: string; relays: string[]; author?: string }[] = [];
 let eventTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function putEvent(event: NostrEvent) {
-	if (!eventCache.has(event.id)) {
-		eventCache.set(event.id, event);
-		trimOldest(eventCache, EVENT_MAX, (id) => requestedEvents.delete(id));
-	}
+	if (!eventCache.has(event.id)) eventCache.set(event.id, event);
 	missingEvents.delete(event.id);
 }
 
@@ -217,7 +184,6 @@ export function putEvent(event: NostrEvent) {
 export function requestEvent(id: string, relays: string[] = [], author?: string) {
 	if (eventCache.has(id) || requestedEvents.has(id)) return;
 	requestedEvents.add(id);
-	trimOldest(requestedEvents, REQUESTED_MAX);
 	eventQueue.push({ id, relays, author });
 	clearTimeout(eventTimer);
 	eventTimer = setTimeout(flushEvents, 100);
@@ -247,9 +213,7 @@ async function flushEvents() {
 		for (const e of events) putEvent(e);
 	}
 	for (const q of notFound) {
-		if (eventCache.has(q.id)) continue;
-		missingEvents.add(q.id);
-		trimOldest(missingEvents, MISSING_MAX, (id) => requestedEvents.delete(id));
+		if (!eventCache.has(q.id)) missingEvents.add(q.id);
 	}
 }
 
@@ -304,7 +268,6 @@ export async function inboxRelays(pubkeys: string[], timeout = 3000): Promise<st
 				).slice(0, 3)
 			);
 		}
-		trimOldest(inboxCache, INBOX_MAX);
 	}
 	return [...new Set(authors.flatMap((pk) => inboxCache.get(pk) ?? []))];
 }
@@ -325,10 +288,7 @@ export function addressKey(kind: number, pubkey: string, identifier: string): st
 export function putAddressable(event: NostrEvent) {
 	const key = addressOf(event);
 	const current = addressCache.get(key);
-	if (!current || current.created_at < event.created_at) {
-		addressCache.set(key, event);
-		trimOldest(addressCache, ADDRESS_MAX, (k) => requestedAddresses.delete(k));
-	}
+	if (!current || current.created_at < event.created_at) addressCache.set(key, event);
 	missingAddresses.delete(key);
 	putEvent(event);
 }
@@ -337,7 +297,6 @@ export function requestAddress(kind: number, pubkey: string, identifier: string,
 	const key = addressKey(kind, pubkey, identifier);
 	if (addressCache.has(key) || requestedAddresses.has(key)) return;
 	requestedAddresses.add(key);
-	trimOldest(requestedAddresses, REQUESTED_MAX);
 	addressQueue.push({ kind, pubkey, identifier, relays });
 	clearTimeout(addressTimer);
 	addressTimer = setTimeout(flushAddresses, 100);
@@ -373,8 +332,6 @@ async function flushAddresses() {
 	}
 	for (const q of notFound) {
 		const key = addressKey(q.kind, q.pubkey, q.identifier);
-		if (addressCache.has(key)) continue;
-		missingAddresses.add(key);
-		trimOldest(missingAddresses, MISSING_MAX, (k) => requestedAddresses.delete(k));
+		if (!addressCache.has(key)) missingAddresses.add(key);
 	}
 }

@@ -9,13 +9,11 @@
 		loadQuotes,
 		loadReposts,
 		quotes,
-		quotesLoaded,
 		react,
 		reactionKey,
 		reactionGroupKey,
 		reactions,
 		reposts,
-		repostsLoaded,
 		sameReaction,
 		trackMine,
 		trackReactions
@@ -43,7 +41,6 @@
 		receiptInfo,
 		requestZapVerification,
 		zapReceipts,
-		zapsLoaded,
 		zapVerdict
 	} from '../nostr/zaps.svelte';
 
@@ -216,8 +213,8 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="breakdown" onclick={(e) => e.stopPropagation()}>
 		<section>
-			<!-- 届いた分から出す。取っている間の件数は途中のもので、下に「読み込み中…」を出す（0件なら取り終えてから「0」） -->
-			<h4>リアクション {loaded || shownList.length > 0 ? shownList.length : ''}</h4>
+			<!-- 件数は読み込み終わってから出す（0件なら「0」） -->
+			<h4>リアクション {loaded ? shownList.length : ''}</h4>
 			{#if !loaded}
 				<p class="muted">読み込み中…</p>
 			{/if}
@@ -284,7 +281,7 @@
 					>
 				{/if}
 			</div>
-			{#if !repostsLoaded.has(key)}
+			{#if !reposts.has(key)}
 				<p class="muted">読み込み中…</p>
 			{/if}
 			<ul>
@@ -337,7 +334,7 @@
 		</section>
 		<section>
 			<h4>引用 {quotes.has(key) ? quoteList.length : ''}</h4>
-			{#if !quotesLoaded.has(key)}
+			{#if !quotes.has(key)}
 				<p class="muted">読み込み中…</p>
 			{/if}
 			<ul>
@@ -364,11 +361,11 @@
 		<section>
 			<h4>
 				<Icon name="zap" size="1.1em" /><span class="visually-hidden">zap</span>
-				{validZaps.length > 0 || (zapsLoaded.has(key) && zapPending === 0) ? validZaps.length : ''}
+				{zapReceipts.has(key) && zapPending === 0 ? validZaps.length : ''}
 				{#if validZaps.length > 0}<span class="total">（合計 {zapTotal.toLocaleString()} sats）</span>{/if}
 			</h4>
-			{#if !zapsLoaded.has(key) || zapPending > 0}
-				<p class="muted">{zapsLoaded.has(key) ? '受領書を確かめています…' : '読み込み中…'}</p>
+			{#if !zapReceipts.has(key) || zapPending > 0}
+				<p class="muted">{zapReceipts.has(key) ? '受領書を確かめています…' : '読み込み中…'}</p>
 			{/if}
 			<ul>
 				{#each validZaps as z (z.id)}
