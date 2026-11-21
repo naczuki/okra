@@ -56,7 +56,7 @@
 		}}
 		onkeydown={(e) => e.stopPropagation()}
 	>
-		<span class="cw-reason">{warning || '内容に注意'}</span>
+		<span class="cw-reason">{warning || '⚠CW'}</span>
 		<span class="cw-toggle">{revealed ? '隠す' : 'タップで表示'}</span>
 	</button>
 {/if}
