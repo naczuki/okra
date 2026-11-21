@@ -178,6 +178,23 @@ export interface RelayReply {
 
 let relayQuerySeq = 0;
 
+// どのリレーが返事を終えたか（EOSE・CLOSED）は use() の流れに出てこないので、全部のメッセージから見る。
+// fetchByRelay のたびに全メッセージを購読すると同時に呼ばれた分だけ処理が増えるので、購読は1本にして
+// 購読ID（"okra-page-N:..." の N まで）ごとの受け取り先へ振り分ける
+const finishListeners = new Map<string, (from: string) => void>();
+let messageSub: { unsubscribe(): void } | undefined;
+
+function onRelayFinished(id: string, listener: (from: string) => void): () => void {
+	messageSub ??= rxNostr.createAllMessageObservable().subscribe((packet) => {
+		if (packet.type !== 'EOSE' && packet.type !== 'CLOSED') return;
+		finishListeners.get(packet.subId.split(':', 1)[0])?.(packet.from);
+	});
+	finishListeners.set(id, listener);
+	return () => {
+		finishListeners.delete(id);
+	};
+}
+
 /**
  * リレーごとに別の条件で過去のイベントを取る（タイムラインを古い方へ読み進めるとき、
  * リレーごとに続きの位置が違うため）。結果は relayKey ごとの返事。
@@ -212,6 +229,9 @@ export function fetchByRelay(
 			buffer = [];
 			opts.onBatch?.(batch);
 		};
+		const stopListening = onRelayFinished(id, (from) => {
+			replyOf(from).finished = true;
+		});
 		let finished = false;
 		const finish = () => {
 			if (finished) return;
@@ -219,16 +239,10 @@ export function fetchByRelay(
 			clearTimeout(timer);
 			clearTimeout(flushTimer);
 			flush();
-			messages.unsubscribe();
+			stopListening();
 			sub?.unsubscribe();
 			resolve(replies);
 		};
-		// どのリレーが返事を終えたか（EOSE・CLOSED）は use() の流れに出てこないので、全部のメッセージから見る
-		const messages = rxNostr.createAllMessageObservable().subscribe((packet) => {
-			if ((packet.type === 'EOSE' || packet.type === 'CLOSED') && packet.subId.startsWith(`${id}:`)) {
-				replyOf(packet.from).finished = true;
-			}
-		});
 		const timer = setTimeout(finish, opts.timeout ?? 12_000);
 		const req = createRxBackwardReq(id);
 		let sub: { unsubscribe(): void } | undefined;
@@ -416,28 +430,31 @@ export async function publish(
 		const sendOpts = opts.relays?.length
 			? { on: { relays: opts.relays, defaultWriteRelays: !opts.only } }
 			: undefined;
+		// タイムアウトは受け付けられるまでの待ちだけに使う（成功・失敗のどちらでも片付ける）
+		let sub: { unsubscribe(): void } | undefined;
+		const timer = setTimeout(() => {
+			sub?.unsubscribe();
+			reject(new Error('送信がタイムアウトしました'));
+		}, 20_000);
 		// 署名済みイベントはrx-nostr側で再署名されない
-		const sub = rxNostr.send(event as never, sendOpts).subscribe({
+		sub = rxNostr.send(event as never, sendOpts).subscribe({
 			next: (packet) => {
 				if (packet.ok) addSeen(event.id, packet.from);
 				if (packet.ok && !ok) {
 					ok = true;
+					clearTimeout(timer);
 					resolve();
 				}
 			},
 			complete: () => {
+				clearTimeout(timer);
 				if (!ok) reject(new Error('どのリレーにも受け付けられませんでした'));
 			},
 			error: (e) => {
+				clearTimeout(timer);
 				if (!ok) reject(e instanceof Error ? e : new Error(String(e)));
 			}
 		});
-		setTimeout(() => {
-			if (!ok) {
-				sub.unsubscribe();
-				reject(new Error('送信がタイムアウトしました'));
-			}
-		}, 20_000);
 	});
 	// 受け付けたリレーが分からないとき（届く前に返したなど）も、リレーヒントに書き込みリレーを使う
 	if (!seenOn.has(event.id)) addSeen(event.id, (opts.only ? opts.relays?.[0] : writeRelays()[0]) ?? '');
