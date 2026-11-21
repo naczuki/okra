@@ -15,6 +15,7 @@ import { settings } from '../stores/settings.svelte';
 import { clearDeletions, registerDeletion, watchOwnDeletions } from './deletions.svelte';
 import { clearMutes, loadMuteList, restoreMutes } from './mutes.svelte';
 import { MUTE_LIST_KIND } from './mutelist';
+import { FOLLOW_LIST_KIND, followsOf } from './followlist';
 
 /** NIP-78 アプリ専用データの d タグ（チャンネルのピン留め） */
 export const PINNED_CHANNELS_D = 'nosmado/pinned-channels';
@@ -81,6 +82,8 @@ const cacheKey = (pubkey: string) => `nosmado.session.v1:${pubkey}`;
 let relayListAt = 0;
 let contactsAt = 0;
 let ownProfile: NostrEvent | undefined;
+/** 取得した自分のフォロー一覧（kind:3）そのもの。フォローを保存するときに使う（端末には覚えない） */
+let ownContacts: NostrEvent | undefined;
 
 function loadCache(pubkey: string): SessionCache | undefined {
 	try {
@@ -221,7 +224,7 @@ function latestWithD(events: NostrEvent[], kind: number, d: string): NostrEvent 
 }
 
 /** 自分のデータ（置き換え可能イベント）を探すリレー：インデックス＋自分の書き込みリレー＋既定の読み込みリレー */
-function ownDataRelays() {
+export function ownDataRelays() {
 	return { relays: [...new Set([...settings.indexRelays, ...writeRelays()])], withDefault: true };
 }
 
@@ -232,6 +235,7 @@ export async function startSession(pubkey: string) {
 	relayListAt = 0;
 	contactsAt = 0;
 	ownProfile = undefined;
+	ownContacts = undefined;
 	watchOwnDeletions(pubkey);
 	// ミュート（NIP-51 kind:10000）は前回の内容ですぐに隠す（最新版はあとで読む）
 	restoreMutes(pubkey);
@@ -283,7 +287,7 @@ export async function startSession(pubkey: string) {
 	// 2. 絵文字・チャンネル・ミュート・ピン留め・設定・リスト・自分の削除要求（タイムラインとは並行）
 	const events = await fetchEvents(
 		[
-			{ kinds: [3, MUTE_LIST_KIND, 10030, 10005], authors: [pubkey] },
+			{ kinds: [FOLLOW_LIST_KIND, MUTE_LIST_KIND, 10030, 10005], authors: [pubkey] },
 			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D, APP_SETTINGS_D] },
 			{ kinds: [30000, 30030], authors: [pubkey] },
 			{ kinds: [5], authors: [pubkey], limit: 300 }
@@ -337,15 +341,38 @@ function applyBasics(events: NostrEvent[]) {
 		putProfileEvent(profile);
 	}
 	if (session.pubkey) requestProfile(session.pubkey);
-	const contacts = latestBy(events, 3);
-	if (contacts && contacts.created_at > contactsAt) {
-		contactsAt = contacts.created_at;
-		const next = [...new Set(tagValues(contacts, 'p'))];
-		const changed =
-			next.length !== session.follows.length || next.some((p, i) => p !== session.follows[i]);
-		session.follows = next;
-		if (changed) session.followsVersion++;
-	}
+	const contacts = latestBy(events, FOLLOW_LIST_KIND);
+	if (contacts) applyContacts(contacts);
+}
+
+/** 自分のフォロー一覧（kind:3）。手元より新しいときだけ反映し、フォローが変わったら合図を出す */
+function applyContacts(contacts: NostrEvent): boolean {
+	if (contacts.pubkey !== session.pubkey) return false;
+	if (!ownContacts || ownContacts.created_at < contacts.created_at) ownContacts = contacts;
+	if (contacts.created_at <= contactsAt) return false;
+	contactsAt = contacts.created_at;
+	const next = followsOf(contacts);
+	const changed =
+		next.length !== session.follows.length || next.some((p, i) => p !== session.follows[i]);
+	session.follows = next;
+	if (changed) session.followsVersion++;
+	return true;
+}
+
+/**
+ * 自分のフォロー一覧について手元で分かっていること。event は取得した一覧そのもの（無ければ undefined）、
+ * at は知っている中で一番新しい一覧の時刻（端末に覚えていた分を含む）
+ */
+export function ownContactsInfo(): { event: NostrEvent | undefined; at: number } {
+	return { event: ownContacts, at: contactsAt };
+}
+
+/** 保存した・取り直した自分のフォロー一覧を反映して、端末にも覚える */
+export function applyOwnContacts(contacts: NostrEvent) {
+	const pubkey = session.pubkey;
+	if (!pubkey || contacts.pubkey !== pubkey) return;
+	applyContacts(contacts);
+	saveCache(pubkey);
 }
 
 export async function loadReferencedEmojiSets() {
@@ -376,6 +403,7 @@ export async function loadReferencedEmojiSets() {
 export function endSession() {
 	clearDeletions();
 	clearMutes();
+	ownContacts = undefined;
 	session.pubkey = null;
 	session.relays = [];
 	session.relaysFromList = false;

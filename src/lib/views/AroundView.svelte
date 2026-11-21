@@ -39,6 +39,8 @@
 			}
 			case 'profile':
 				return `${displayName(source.pubkey)} の投稿`;
+			case 'userHome':
+				return `${displayName(source.pubkey)} のTL`;
 			case 'channel':
 				return `#${channels.get(source.id)?.name ?? 'チャンネル'}`;
 		}

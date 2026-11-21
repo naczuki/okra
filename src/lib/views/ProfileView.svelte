@@ -7,7 +7,17 @@
 	import { displayName, profiles, refreshProfile, requestProfile } from '../nostr/cache.svelte';
 	import { fetchLatest } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
-	import { profileFilters, profileMediaFilters, profileReactionFilters } from '../nostr/feeds.svelte';
+	import {
+		profileFilters,
+		profileMediaFilters,
+		profileReactionFilters,
+		userHomeFilters
+	} from '../nostr/feeds.svelte';
+	import { followState, loadFollowList } from '../nostr/follows.svelte';
+	import { followsOf, isFollowing } from '../nostr/followlist';
+	import { parseRelayList } from '../nostr/relays';
+	import { session } from '../nostr/session.svelte';
+	import { followUser, unfollowUser } from '../stores/follow';
 	import { hasMedia } from '../nostr/content';
 	import { npubOf } from '../nostr/nip19';
 	import { searchNotes } from '../nostr/search';
@@ -42,16 +52,30 @@
 	let statusEditorOpen = $state(false);
 	const hasStatus = $derived(isActiveStatus(statuses.get(pubkey)?.general, clock.now));
 	const muted = $derived(mutedPubkeys.has(pubkey));
+	// 自分がこの人をフォローしているか（フォロー一覧を読み終えるまでは押せない）
+	const following = $derived(session.follows.includes(pubkey));
+
+	// その人のフォロー一覧（NIP-02 kind:3）。「フォローされています」と「TL」タブに使う
+	let contacts = $state.raw<NostrEvent | undefined>();
+	let contactsReady = $state(false);
+	const theirFollows = $derived(followsOf(contacts));
+	const followsMe = $derived(!!auth.pubkey && !isMe && isFollowing(contacts, auth.pubkey));
 
 	// その人の書き込みリレー（NIP-65）も使って投稿を探す
 	let writeRelays: string[] = [];
+	// その人の読み込みリレー（NIP-65）。「TL」タブは、その人が npub でログインしたときと同じくここから読む
+	let theirReadRelays = $state.raw<string[]>([]);
 	const feedOpts = {
 		relays: () => (writeRelays.length ? writeRelays : undefined),
 		withDefault: true
 	};
 	const feed = new Feed(() => profileFilters(pubkey), feedOpts);
-	// 「前後のタイムライン」は、この人の投稿の前後（同じリレーで探す）
-	provideTimelineSource(() => ({ type: 'profile', pubkey, relays: [...writeRelays] }));
+	// 「前後のタイムライン」は、この人の投稿の前後（同じリレーで探す）。「TL」タブの投稿は、この人のTLの前後
+	provideTimelineSource(() =>
+		tab === 'tl' && !results
+			? { type: 'userHome', pubkey, relays: [...theirReadRelays] }
+			: { type: 'profile', pubkey, relays: [...writeRelays] }
+	);
 	// 「メディア」タブ：その人の投稿のうち、本文に画像・動画があるもの（リレーでは絞れないので手元で絞る。
 	// 1回に多めに読み、出せた件数が少なければ続けて遡る）
 	const media = new Feed(() => profileMediaFilters(pubkey), {
@@ -64,38 +88,56 @@
 	const articles = new Feed(() => [{ kinds: [30023], authors: [pubkey] }], feedOpts);
 	// 「リアクション」タブ：その人が付けたリアクション（NIP-25 kind:7）
 	const reactions = new Feed(() => profileReactionFilters(pubkey), feedOpts);
+	// 「TL」タブ：その人がフォローしている人＋本人の投稿（その人のホーム）。フォロー一覧を読んでから始める。
+	// 読み込みリレーが分からなければ、自分の読み込みリレーで読む
+	const userTl = new Feed(() => (contactsReady ? userHomeFilters(pubkey, theirFollows) : null), {
+		relays: () => (theirReadRelays.length ? theirReadRelays : undefined)
+	});
 
-	type Tab = 'notes' | 'media' | 'articles' | 'reactions';
+	type Tab = 'notes' | 'media' | 'articles' | 'reactions' | 'tl';
 	const TABS: { id: Tab; label: string; feed: Feed; empty: string }[] = [
 		{ id: 'notes', label: '投稿', feed, empty: 'まだ何もありません' },
 		{ id: 'media', label: 'メディア', feed: media, empty: '画像・動画のある投稿はまだありません' },
 		{ id: 'articles', label: '記事', feed: articles, empty: '長文記事はまだありません' },
-		{ id: 'reactions', label: 'リアクション', feed: reactions, empty: 'リアクションはまだありません' }
+		{ id: 'reactions', label: 'リアクション', feed: reactions, empty: 'リアクションはまだありません' },
+		{ id: 'tl', label: 'TL', feed: userTl, empty: 'まだ何もありません' }
 	];
 	let tab = $state<Tab>('notes');
 	const current = $derived(TABS.find((t) => t.id === tab) ?? TABS[0]);
 	let relaysReady = $state(false);
-	// 「投稿」以外のタブは、開いたときに読み込む（書き込みリレーが分かってから）。
+	// 「投稿」以外のタブは、開いたときに読み込む（書き込みリレーが分かってから。「TL」はフォロー一覧も読んでから）。
 	// 再読み込みで止めたタブも、次に開いたときにここで読み込む（「投稿」も含む）
 	$effect(() => {
-		if (relaysReady) void current.feed.start();
+		if (relaysReady && (current.id !== 'tl' || contactsReady)) void current.feed.start();
 	});
 
 	/** 画面を閉じた（閉じたあとに読み込みを始めない） */
 	let closed = false;
 	onDestroy(() => (closed = true));
 
-	/** その人の書き込みリレー（NIP-65、最大4つ）を調べる。見つからなければ前の値のまま */
+	/**
+	 * その人の書き込みリレー（NIP-65、最大4つ）と読み込みリレー（全部）を調べる。見つからなければ前の値のまま
+	 */
 	async function loadWriteRelays() {
 		const ev = await fetchLatest(
 			{ kinds: [10002], authors: [pubkey] },
 			{ relays: settings.indexRelays, withDefault: true, timeout: 5000 }
 		);
 		if (!ev || closed) return;
-		writeRelays = ev.tags
-			.filter((t) => t[0] === 'r' && t[1]?.startsWith('wss://') && (!t[2] || t[2] === 'write'))
-			.map((t) => t[1])
+		const list = parseRelayList(ev).filter((r) => r.url.startsWith('wss://'));
+		writeRelays = list
+			.filter((r) => r.write)
+			.map((r) => r.url)
 			.slice(0, 4);
+		theirReadRelays = list.filter((r) => r.read).map((r) => r.url);
+	}
+
+	/** その人のフォロー一覧（kind:3）を読む（書き込みリレーが分かってから。見つからなければ前の値のまま） */
+	async function loadContacts() {
+		const ev = await loadFollowList(pubkey, writeRelays);
+		if (closed) return;
+		if (ev) contacts = ev;
+		contactsReady = true;
 	}
 
 	$effect(() => {
@@ -104,6 +146,7 @@
 			if (!alive || closed) return;
 			relaysReady = true;
 			void feed.start();
+			void loadContacts();
 		});
 		return () => {
 			alive = false;
@@ -122,8 +165,12 @@
 		if (closed) return;
 		relaysReady = true;
 		for (const t of TABS) t.feed.stop();
+		const contactsLoaded = loadContacts();
+		// 「TL」はフォロー一覧を読み直してから（フォローが変わっていれば新しい一覧で読む）
+		if (current.id === 'tl') await contactsLoaded;
+		if (closed) return;
 		void current.feed.start();
-		await Promise.all([refreshProfile(pubkey, writeRelays), status]);
+		await Promise.all([refreshProfile(pubkey, writeRelays), status, contactsLoaded]);
 	}
 
 	// 個人ページ内検索（NIP-50、authors にこの人だけ）
@@ -169,9 +216,18 @@
 				{#if handle}<span class="sub">@<EmojiText text={handle} emojis={profile?.emojis} /></span>{/if}
 				{#if profile?.nip05}<span class="sub">{profile.nip05}</span>{/if}
 				<button type="button" class="npub" onclick={copyNpub} title="コピー">{npub.slice(0, 16)}…</button>
+				{#if followsMe}<span class="follows-you">フォローされています</span>{/if}
 			</div>
 			{#if auth.pubkey && !isMe}
 				<div class="actions">
+					<button
+						type="button"
+						class="follow"
+						class:on={following}
+						disabled={followState.busy || !session.ready}
+						onclick={() => (following ? unfollowUser(pubkey) : followUser(pubkey))}
+						>{following ? 'フォロー中' : 'フォロー'}</button
+					>
 					<ZapButton {pubkey} variant="pill" />
 					<button
 						type="button"
@@ -228,6 +284,13 @@
 			{/each}
 		{:else}
 			{@const shown = current.feed}
+			{#if tab === 'tl' && contactsReady}
+				<p class="tl-note">
+					{#if contacts}{theirFollows.length}人のフォローと本人の投稿{:else}フォロー一覧（kind:3）が見つからないので、本人の投稿だけ{/if}を、{theirReadRelays.length
+						? 'この人の読み込みリレー'
+						: 'この人のリレーリストが見つからないので、自分の読み込みリレー'}から読んでいます
+				</p>
+			{/if}
 			<!-- 読み込みを始める前（書き込みリレーを調べている間）も「読み込み中」にする -->
 			<FeedList
 				feed={shown}
@@ -257,8 +320,10 @@
 		max-height: 160px;
 		object-fit: cover;
 	}
+	/* 名前の列が狭くなりすぎるときは、ボタン（フォロー・zap・ミュート）を次の行の右端に回す */
 	.profile {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.8rem;
 		align-items: center;
 		padding: 0.8rem 1rem 0.4rem;
@@ -266,6 +331,7 @@
 	.names {
 		display: flex;
 		flex-direction: column;
+		flex: 1 1 7rem;
 		min-width: 0;
 		gap: 0.1rem;
 	}
@@ -277,6 +343,41 @@
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 0.4rem;
+	}
+	.follow {
+		font: inherit;
+		font-size: 0.85rem;
+		padding: 0.3rem 0.9rem;
+		border-radius: 999px;
+		border: 1px solid var(--accent);
+		background: var(--accent);
+		color: var(--on-accent);
+		cursor: pointer;
+		min-height: 34px;
+	}
+	.follow.on {
+		border-color: var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+	}
+	.follow:disabled {
+		opacity: 0.5;
+	}
+	.follows-you {
+		align-self: flex-start;
+		margin-top: 0.15rem;
+		font-size: 0.75rem;
+		padding: 0.05rem 0.5rem;
+		border-radius: 999px;
+		background: var(--surface-2);
+		color: var(--muted);
+	}
+	.tl-note {
+		margin: 0;
+		padding: 0.5rem 1rem;
+		color: var(--muted);
+		font-size: 0.8rem;
+		border-bottom: 1px solid var(--border);
 	}
 	.mute {
 		font: inherit;
@@ -349,6 +450,12 @@
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 		font-size: 0.92rem;
+		line-height: 1.6;
+	}
+	/* カスタム絵文字で行間が開かないよう、高さを行の高さと同じにして上にそろえる */
+	.about :global(.custom-emoji) {
+		height: 1.6em;
+		vertical-align: top;
 	}
 	.search {
 		display: flex;

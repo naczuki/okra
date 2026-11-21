@@ -136,7 +136,9 @@
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}
+	/* カスタム絵文字で行間が開かないよう、高さを行の高さ（line-height: 1.45）と同じにして上にそろえる */
 	.status :global(.custom-emoji) {
-		height: 1.3em;
+		height: 1.45em;
+		vertical-align: top;
 	}
 </style>

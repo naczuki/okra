@@ -12,6 +12,7 @@
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
 	import { requestZapVerification, zapVerdict } from '../nostr/zaps.svelte';
+	import { reactionKey, repostedByMe } from '../nostr/reactions.svelte';
 
 	let { event, me, inline = false }: { event: NostrEvent; me: string; inline?: boolean } = $props();
 
@@ -22,6 +23,8 @@
 	const verified = $derived(event.kind !== 9735 || zapVerdict(event) === 'ok');
 	const info = $derived(verified ? classify(event, me) : undefined);
 	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiUrl(event) : undefined);
+	// 自分がリポストしたリアクションは、リポストのボタンに色を付ける
+	const reposted = $derived(event.kind === 7 && repostedByMe(reactionKey(event)));
 	// 通知の種類ごとのアイコン（Icon.svelte）
 	const icon: Record<NotificationType, IconName> = {
 		reaction: 'smile',
@@ -83,8 +86,9 @@
 						<button
 							type="button"
 							class="repost-reaction"
-							aria-label="このリアクションをリポスト"
-							title="このリアクションをリポスト"
+							class:reposted
+							aria-label={reposted ? 'このリアクションをリポスト（リポスト済み）' : 'このリアクションをリポスト'}
+							title={reposted ? 'このリアクションをリポスト（リポスト済み）' : 'このリアクションをリポスト'}
 							onclick={() => repostReaction(event)}><Icon name="repost" /></button
 						>
 						<ReactionSummary {event} />
@@ -208,5 +212,10 @@
 	}
 	.repost-reaction:hover {
 		background: var(--surface-2);
+	}
+	/* 自分がリポストしたリアクション */
+	.repost-reaction.reposted {
+		color: var(--accent);
+		border-color: var(--accent);
 	}
 </style>

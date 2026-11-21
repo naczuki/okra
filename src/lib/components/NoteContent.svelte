@@ -81,6 +81,11 @@
 		overflow-wrap: anywhere;
 		line-height: 1.6;
 	}
+	/* カスタム絵文字で行間が開かないよう、高さを行の高さ（line-height）と同じにして上にそろえる（まとめたーと同じ） */
+	.content :global(.custom-emoji) {
+		height: 1.6em;
+		vertical-align: top;
+	}
 	.content a {
 		color: var(--link);
 	}

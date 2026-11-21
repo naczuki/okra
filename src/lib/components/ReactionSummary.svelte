@@ -8,14 +8,16 @@
 		loadReposts,
 		react,
 		reactionKey,
+		reactionGroupKey,
 		reactions,
 		reposts,
 		sameReaction,
-		trackMyReactions,
+		trackMine,
 		trackReactions
 	} from '../nostr/reactions.svelte';
 	import { session } from '../nostr/session.svelte';
 	import { mutedPubkeys } from '../nostr/mutes.svelte';
+	import { reactionEmojiUrl } from '../nostr/tags';
 	import { repostReaction } from '../stores/reactionRepost';
 	import Icon from './Icon.svelte';
 	import type { NostrEvent } from '../nostr/types';
@@ -37,9 +39,9 @@
 	const key = $derived(reactionKey(event));
 	const me = $derived(session.pubkey);
 
-	// 自分のリアクションだけは先に調べる（1タップのボタンを「付けた」表示にする）
+	// 自分のリアクションとリポストだけは先に調べる（「付けた」「リポストした」と分かるようにする）
 	$effect(() => {
-		if (me) trackMyReactions(key, me);
+		if (me) trackMine(key, me);
 	});
 
 	let expanded = $state(false);
@@ -69,9 +71,23 @@
 		validZaps.reduce((sum, e) => sum + Math.floor((receiptInfo(e).msats ?? 0) / 1000), 0)
 	);
 	const defaultReaction = $derived(session.appSettings.defaultReaction);
-	const myDefault = $derived(
-		me ? list.filter((e) => e.pubkey === me && sameReaction(e, defaultReaction)) : []
-	);
+	const mine = $derived(me ? list.filter((e) => e.pubkey === me) : []);
+	const myDefault = $derived(mine.filter((e) => sameReaction(e, defaultReaction)));
+	// デフォルト以外のリアクションだけを付けているときは、1タップのボタンに付けたもの（一番新しいもの）を出す。
+	// 押すと、それと見た目が同じ自分のリアクションを取り消す
+	const myOther = $derived.by(() => {
+		if (myDefault.length > 0 || mine.length === 0) return [];
+		const latest = mine.reduce((a, b) => (b.created_at > a.created_at ? b : a));
+		const k = reactionGroupKey(latest.content === '' ? '+' : latest.content, reactionEmojiUrl(latest));
+		return mine.filter((e) => reactionGroupKey(e.content === '' ? '+' : e.content, reactionEmojiUrl(e)) === k);
+	});
+	/** 1タップのボタンが表しているもの（付けていれば押すと取り消す） */
+	const myShown = $derived(myDefault.length > 0 ? myDefault : myOther);
+	const shownReaction = $derived.by(() => {
+		const r = myOther[0];
+		if (!r) return { content: defaultReaction.content, emojiUrl: defaultReaction.emoji?.url };
+		return { content: r.content === '' ? '+' : r.content, emojiUrl: reactionEmojiUrl(r) };
+	});
 
 	function toggle(e: MouseEvent) {
 		e.stopPropagation();
@@ -83,12 +99,12 @@
 		}
 	}
 
-	// 1タップでデフォルトのリアクション。付けてあれば取り消す
+	// 1タップでデフォルトのリアクション。付けてあれば（デフォルト以外でも）取り消す
 	async function sendDefault(e: MouseEvent) {
 		e.stopPropagation();
 		if (sending) return;
-		if (myDefault.length > 0) {
-			await undo(myDefault);
+		if (myShown.length > 0) {
+			await undo(myShown);
 			return;
 		}
 		sending = true;
@@ -122,16 +138,16 @@
 </script>
 
 <div class="summary">
-	<span class="react-group" class:mine={myDefault.length > 0}>
+	<span class="react-group" class:mine={myShown.length > 0}>
 		<button
 			type="button"
 			class="react"
-			class:sent={myDefault.length > 0}
-			aria-label={myDefault.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送る'}
-			title={myDefault.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送る'}
+			class:sent={myShown.length > 0}
+			aria-label={myShown.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送る'}
+			title={myShown.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送る'}
 			disabled={sending}
 			onclick={sendDefault}
-			><ReactionContent content={defaultReaction.content} emojiUrl={defaultReaction.emoji?.url} /></button
+			><ReactionContent content={shownReaction.content} emojiUrl={shownReaction.emojiUrl} /></button
 		><button
 			type="button"
 			class="pick"

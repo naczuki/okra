@@ -1,5 +1,6 @@
 import { verifyEvent } from 'nostr-tools/pure';
 import { publish, relayHint } from './client';
+import { addMyRepost } from './reactions.svelte';
 import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
 
@@ -14,7 +15,9 @@ export async function repost(target: NostrEvent): Promise<NostrEvent> {
 	if (kind === 16) tags.push(['k', String(target.kind)]);
 	// 記事など置き換えられるイベントは a タグも付ける（NIP-18）
 	if (isAddressable(target)) tags.push(['a', addressOf(target), hint]);
-	return publish({ kind, content: JSON.stringify(target), tags });
+	const event = await publish({ kind, content: JSON.stringify(target), tags });
+	addMyRepost(event);
+	return event;
 }
 
 /** kind:6 / 16 の中身（content の JSON）を取り出す */

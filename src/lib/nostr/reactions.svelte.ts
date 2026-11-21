@@ -7,6 +7,7 @@ import {
 	subscribe,
 	type Subscription
 } from './client';
+import { isDeleted } from './deletions.svelte';
 import { addressOf, isAddressable, reactionEmojiUrl, reactionTarget } from './tags';
 import type { NostrEvent, ReactionChoice } from './types';
 
@@ -33,6 +34,35 @@ export const fullyLoaded = new SvelteSet<string>();
 export const reposts = new SvelteMap<string, NostrEvent[]>();
 const repostsRequested = new Set<string>();
 
+/** キー -> 自分のリポスト（kind:6 / 16）。タイムラインで「リポストした」と分かるようにする */
+export const myReposts = new SvelteMap<string, NostrEvent[]>();
+const myRepostIds = new Set<string>();
+
+/** リポストが指しているもののキー（最初の e タグの ID と、記事などの a タグのアドレス） */
+function repostKeys(event: NostrEvent): string[] {
+	const keys = new Set<string>();
+	const id = event.tags.find((t) => t[0] === 'e' && t[1])?.[1];
+	if (id) keys.add(id);
+	for (const t of event.tags) if (t[0] === 'a' && t[1]) keys.add(t[1]);
+	return [...keys];
+}
+
+/** 自分のリポストを覚える（自分のものだけ渡す）。一覧（▽）を読み込み済みなら、そこにも足す */
+export function addMyRepost(event: NostrEvent) {
+	if ((event.kind !== 6 && event.kind !== 16) || myRepostIds.has(event.id)) return;
+	myRepostIds.add(event.id);
+	for (const key of repostKeys(event)) {
+		myReposts.set(key, [...(myReposts.get(key) ?? []), event]);
+		const list = reposts.get(key);
+		if (list && !list.some((e) => e.id === event.id)) reposts.set(key, [event, ...list]);
+	}
+}
+
+/** このキーのものを自分がリポストしているか（削除したリポストは数えない） */
+export function repostedByMe(key: string): boolean {
+	return (myReposts.get(key) ?? []).some((e) => !isDeleted(e));
+}
+
 /** ▽ を開いたときにリポストを取る */
 export async function loadReposts(event: NostrEvent) {
 	const key = reactionKey(event);
@@ -48,18 +78,20 @@ export async function loadReposts(event: NostrEvent) {
 	reposts.set(key, [...byId.values()].sort((a, b) => b.created_at - a.created_at));
 }
 
-// ---- 自分のリアクションだけ先に調べる（1タップのボタンを「付けた」表示にするため。軽い） ----
+// ---- 自分のリアクションとリポストだけ先に調べる（「付けた」「リポストした」と分かるようにするため。軽い） ----
 const mineTracked = new Set<string>();
 let mineQueue: string[] = [];
 let mineTimer: ReturnType<typeof setTimeout> | undefined;
 let minePubkey = '';
 
-export function trackMyReactions(key: string, me: string) {
+export function trackMine(key: string, me: string) {
 	if (minePubkey !== me) {
 		minePubkey = me;
 		mineTracked.clear();
+		myReposts.clear();
+		myRepostIds.clear();
 	}
-	if (mineTracked.has(key) || tracked.has(key)) return;
+	if (mineTracked.has(key)) return;
 	mineTracked.add(key);
 	mineQueue.push(key);
 	clearTimeout(mineTimer);
@@ -73,12 +105,19 @@ async function flushMine() {
 	const ids = batch.filter((k) => !isAddressKey(k));
 	const addresses = batch.filter(isAddressKey);
 	for (let i = 0; i < Math.max(ids.length, addresses.length); i += 200) {
+		const idPart = ids.slice(i, i + 200);
+		const addressPart = addresses.slice(i, i + 200);
 		const filters = [
-			...(ids.length > i ? [{ kinds: [7], authors: [me], '#e': ids.slice(i, i + 200) }] : []),
-			...(addresses.length > i ? [{ kinds: [7], authors: [me], '#a': addresses.slice(i, i + 200) }] : [])
+			...(idPart.length ? [{ kinds: [7, 6, 16], authors: [me], '#e': idPart }] : []),
+			...(addressPart.length ? [{ kinds: [7, 16], authors: [me], '#a': addressPart }] : [])
 		];
 		const events = await fetchEvents(filters, { timeout: 6000 });
-		for (const e of events) addReaction(e);
+		if (minePubkey !== me) return;
+		for (const e of events) {
+			if (e.pubkey !== me) continue;
+			if (e.kind === 7) addReaction(e);
+			else addMyRepost(e);
+		}
 	}
 }
 
