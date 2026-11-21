@@ -44,6 +44,20 @@ export function dTag(event: NostrEvent): string {
 	return firstTag(event, 'd')?.[1] ?? '';
 }
 
+/**
+ * 投稿したクライアントの名前（NIP-89 の client タグの2つ目の値）。無ければ undefined。
+ * 改行などの空白は1つにまとめる。長いものも文字列は切らない（表示で幅に合わせて省略する。
+ * 読み上げ・コピー・ページ内検索には全部の名前が使われるように）
+ */
+export function clientName(event: NostrEvent): string | undefined {
+	for (const t of event.tags) {
+		if (t[0] !== 'client' || typeof t[1] !== 'string') continue;
+		const name = t[1].replace(/\s+/g, ' ').trim();
+		if (name) return name;
+	}
+	return undefined;
+}
+
 export function emojiTags(event: NostrEvent): CustomEmoji[] {
 	return event.tags
 		.filter((t) => t[0] === 'emoji' && t[1] && SHORTCODE_RE.test(t[1]) && isSafeUrl(t[2]))

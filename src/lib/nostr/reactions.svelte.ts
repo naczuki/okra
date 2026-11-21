@@ -5,6 +5,7 @@ import {
 	relayHint,
 	publish,
 	subscribe,
+	withClientTag,
 	type Subscription
 } from './client';
 import { isDeleted } from './deletions.svelte';
@@ -301,7 +302,7 @@ export async function react(target: NostrEvent, choice: ReactionChoice): Promise
 		if (choice.emoji.address) tag.push(choice.emoji.address);
 		tags.push(tag);
 	}
-	const event = await publish({ kind: 7, content, tags });
+	const event = await publish({ kind: 7, content, tags: withClientTag(tags) });
 	addReaction(event);
 	return event;
 }
