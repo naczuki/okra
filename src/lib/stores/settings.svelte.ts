@@ -38,6 +38,11 @@ export interface Settings {
 	showStatus: boolean;
 	/** モバイル用でもステータスを出す */
 	showStatusInDataSaver: boolean;
+	/**
+	 * 自分が送るものにクライアント名（NIP-89 の client タグ）を付ける。
+	 * okra が作るリポスト・リアクションには「okra」、eHagaki で送る投稿には eHagaki が「eHagaki」を付ける
+	 */
+	clientTag: boolean;
 }
 
 const KEY = 'okra.settings.v1';
@@ -55,7 +60,9 @@ const defaults: Settings = {
 	globalExtraRelays: [],
 	openSettingsSections: [],
 	showStatus: true,
-	showStatusInDataSaver: false
+	showStatusInDataSaver: false,
+	// eHagaki の初期値（付ける）に合わせる
+	clientTag: true
 };
 
 export const settings = $state<Settings>(

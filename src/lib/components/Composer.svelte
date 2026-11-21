@@ -8,6 +8,7 @@
 		setComposerElement,
 		type EHagakiComposerElement
 	} from '../stores/composer.svelte';
+	import { settings } from '../stores/settings.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 
 	let host = $state<HTMLElement>();
@@ -49,7 +50,12 @@
 			el.addEventListener('ehagaki-initialization-error', (e) => {
 				composer.error = (e as CustomEvent<{ message: string }>).detail?.message ?? '初期化に失敗しました';
 			});
-			const settingsReady = el.setSettings({ locale: 'ja', themeMode: 'system' });
+			// client タグ（NIP-89）は okra の設定に合わせる。eHagaki が付ける名前は「eHagaki」で、変えられない
+			const settingsReady = el.setSettings({
+				locale: 'ja',
+				themeMode: 'system',
+				clientTagEnabled: !!settings.clientTag
+			});
 			target.append(el);
 			element = el;
 			setComposerElement(el);
@@ -60,6 +66,13 @@
 			composer.error = `投稿画面（eHagaki）を読み込めませんでした：${errorText(e)}`;
 		}
 	}
+
+	// 設定で client タグのオン・オフを変えたら、読み込み済みの eHagaki にも伝える
+	$effect(() => {
+		const enabled = !!settings.clientTag;
+		if (!composer.ready || !element) return;
+		element.setSettings({ clientTagEnabled: enabled }).catch(() => {});
+	});
 
 	// スマホのキーボード対策。Android の Chrome（既定）も iPhone の Safari も、キーボードが出ると
 	// 見えている範囲（visualViewport）だけが縮み、fixed の基準（レイアウトビューポート）は縮まない。

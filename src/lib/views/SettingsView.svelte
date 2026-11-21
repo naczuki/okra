@@ -336,6 +336,21 @@
 
 		<details
 			class="disclosure section"
+			open={openSections.has('post')}
+			ontoggle={(e) => setSectionOpen('post', e.currentTarget.open)}
+		>
+			<summary>投稿</summary>
+			<label class="check">
+				<input type="checkbox" bind:checked={settings.clientTag} />
+				<span>
+					投稿にクライアント名を付ける
+					<small>送るものに client タグ（NIP-89）を付けます。okra やほかのクライアントで「via 〇〇」と表示されます。投稿・リプライ・引用は eHagaki で送るので、名前は「eHagaki」になります（eHagaki が付ける名前で、変えられません）。okra から送るリポストとリアクションには「okra」と付けます。この端末だけの設定です。</small>
+				</span>
+			</label>
+		</details>
+
+		<details
+			class="disclosure section"
 			open={openSections.has('mute')}
 			ontoggle={(e) => setSectionOpen('mute', e.currentTarget.open)}
 		>
@@ -560,6 +575,8 @@
 		margin: 0.5rem 0;
 	}
 	.check input {
+		/* 説明が長い項目でもチェックボックスが縮まないように */
+		flex: none;
 		margin-top: 0.3rem;
 		width: 1.1rem;
 		height: 1.1rem;

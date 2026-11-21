@@ -3,7 +3,7 @@
 	import { channels, loadChannel, type ChannelInfo } from '../nostr/channels.svelte';
 	import { eventCache, putEvent } from '../nostr/cache.svelte';
 	import { neventOf } from '../nostr/nip19';
-	import { channelRef, replyAuthorHint, replyInfo } from '../nostr/tags';
+	import { channelRef, clientName, replyAuthorHint, replyInfo } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote, openReply } from '../stores/composer.svelte';
@@ -78,6 +78,8 @@
 	}
 
 	const reply = $derived(event.kind === 1 ? replyInfo(event).reply : undefined);
+	// 送ったクライアントの名前（NIP-89 の client タグ）。時刻の左に「via 〇〇」で出す
+	const via = $derived(clientName(event));
 	const mine = $derived(!!auth.pubkey && event.pubkey === auth.pubkey);
 	// 自分がリポストした投稿は、リポストのボタンに色を付ける（自分のリポストがタイムラインに出ていればそれも使う）
 	$effect(() => {
@@ -203,6 +205,7 @@
 			<Avatar pubkey={event.pubkey} size={18} link />
 			<UserName pubkey={event.pubkey} />
 			<span>がリポスト</span>
+			{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			{#if mine}
 				<button type="button" class="undo" onclick={remove}>取り消す</button>
@@ -231,6 +234,7 @@
 		<div class="main">
 			<header>
 				<UserName pubkey={event.pubkey} full />
+				{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 				<time class="time" title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			</header>
 			<p class="reacted">
@@ -290,6 +294,7 @@
 		<div class="main">
 			<header>
 				<UserName pubkey={event.pubkey} full />
+				{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 				<button type="button" class="time" title={fullTime(event.created_at)} onclick={openThread}>
 					{absoluteTime(event.created_at, clock.now)}
 				</button>
@@ -401,6 +406,21 @@
 	.repost-head time {
 		margin-left: auto;
 		flex: none;
+	}
+	/* via（クライアント名）は時刻のすぐ左。縮めるのは名前の方で、via は長いときだけ決まった幅で切る */
+	.via {
+		margin-left: auto;
+		flex: none;
+		max-width: 9em;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--muted);
+		font-size: 0.72rem;
+	}
+	.via + time,
+	.via + .time {
+		margin-left: 0;
 	}
 	.main {
 		flex: 1;

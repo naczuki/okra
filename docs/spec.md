@@ -1,6 +1,6 @@
 # 自分専用Nostrクライアント 仕様メモ
 
-Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善、ミュートなどの追加、検索の絞り込み・設定の折りたたみ・カラーコードの色見本の追加、ステータスとザップの追加、プロフィールの検索・投稿メニューのポップアップ・前後のタイムラインの追加、プロフィールのメディア・リアクションのタブの追加、プロフィール画面の再読み込みとプロフィールの更新の購読の追加、使う端末の明記、フォロー・フォローされているかの表示・その人のTL・自分のリポストとリアクションの表示の追加、カスタム絵文字の行間の修正、名前の無い人の表示・JSONと受け取ったリレー・その人のリレーとリレーのタイムライン・自己紹介のリンクとカード・IDで開く（検索欄とURL）・ログインなしで読む・ほかの人のカスタム絵文字の追加、↑と「最新に戻る」の統一・一番上にいないときに新着を差し込まないこと・案内画面のログインボタンの修正、アプリ名の変更（okra）・名前の無い人の npub を先頭12文字に・スレッド画面のリポストの直後の投稿・ピッカーの最近使った絵文字に合わせて）
+Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の実装と、タブ・チャンネル・設定の改善、ミュートなどの追加、検索の絞り込み・設定の折りたたみ・カラーコードの色見本の追加、ステータスとザップの追加、プロフィールの検索・投稿メニューのポップアップ・前後のタイムラインの追加、プロフィールのメディア・リアクションのタブの追加、プロフィール画面の再読み込みとプロフィールの更新の購読の追加、使う端末の明記、フォロー・フォローされているかの表示・その人のTL・自分のリポストとリアクションの表示の追加、カスタム絵文字の行間の修正、名前の無い人の表示・JSONと受け取ったリレー・その人のリレーとリレーのタイムライン・自己紹介のリンクとカード・IDで開く（検索欄とURL）・ログインなしで読む・ほかの人のカスタム絵文字の追加、↑と「最新に戻る」の統一・一番上にいないときに新着を差し込まないこと・案内画面のログインボタンの修正、アプリ名の変更（okra）・名前の無い人の npub を先頭12文字に・スレッド画面のリポストの直後の投稿・ピッカーの最近使った絵文字、投稿の via（クライアント名）の表示と client タグを付けるかの設定・ヘッダーのアプリ名の後ろのアイコンに合わせて）
 
 ## 目的
 
@@ -68,6 +68,9 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - 設定画面は項目ごとに折りたたむ。開いている項目は端末に覚えておく（初期値はすべて閉じる）
 - ハッシュタグがカラーコード（`#`＋16進6桁）なら、すぐ後ろにその色の丸を出す（nostterと同じ）
 - UIには原則として絵文字・記号の文字を使わず、SVGのアイコンを使う（端末ごとに見た目が変わらないように）。例外は、リアクションとして送る・表示する絵文字そのものと、`@名前`・`#タグ`のような書き方
+- 各投稿に、送ったクライアントの名前（[NIP-89](https://github.com/nostr-protocol/nips/blob/master/89.md) の client タグの2つ目の値）を、時刻の左に「via 〇〇」と小さく出す（2026-11-21 にユーザーから頼まれた）。client タグの無いものには出さない。リポストの行とリアクション（kind:7）の投稿も同じ。縮めるのは名前の方で、via は長いときだけ決まった幅（9文字分ほど）で「…」にする。省略は見た目だけで、文字列は切らない（読み上げ・コピー・ページ内検索には全部の名前が使われる。modern-web-guidance の single-line-overflow に合わせた）。PC ではポインターを乗せると全部の名前が出る。スマホでは投稿の「JSON・受け取ったリレー」で client タグを見られる
+- 自分が送るものに client タグを付けるかを、設定の「投稿」の項目で切り替える（2026-11-21 にユーザーから頼まれた。端末ごと、初期値はオン。NIP-89 は、利用者が付けないことを選べるようにするべき（SHOULD）としている）。投稿・リプライ・引用など eHagaki から送るものは、eHagaki の `setSettings()` の `clientTagEnabled` を同じ値にする（eHagaki を読み込んだときと、設定を変えたとき）。eHagaki が付ける client タグは `["client", "eHagaki", "31990:…"]` で、名前は変えられない（配布コードで確認）ので、投稿の via は「eHagaki」になる。okra が作るリポスト（kind:6・16）とリアクション（kind:7）には `["client", "okra"]` を付ける（ハンドラーのイベント（kind:31990）を出していないので名前だけ）。削除・ステータス・フォロー・ミュート・リスト・リレーリスト・アプリ専用データ・ザップリクエストには付けない
+- ヘッダーのアプリ名「okra」の後ろに、アプリのアイコン（`static/icon.svg`、オクラの輪切り）を 24px・角丸で出す（2026-11-21 にユーザーから頼まれた）。アプリ本体と一緒にキャッシュする画像なので、モバイル用のときも出す
 - タイムラインの投稿の名前の下に、その人のステータス（[NIP-38](https://github.com/nostr-protocol/nips/blob/master/38.md)、kind:30315）を出す。設定でオン・オフでき（初期値オン）、モバイル用のときに出すかは別の設定（初期値オフ）。出さないときは取得もしない。プロフィール画面にはいつも出す
 - 自分のステータス（`d`＝`general`）は、自分のプロフィール画面から編集・消去する。ひとこと・リンク・期限（[NIP-40](https://github.com/nostr-protocol/nips/blob/master/40.md)）を付けられる。期限つきは、NIP-40に対応していると書いている書き込みリレーにだけ送る
 - ザップ（[NIP-57](https://github.com/nostr-protocol/nips/blob/master/57.md)）を、各投稿（稲妻のアイコン）と各ユーザー（プロフィール画面）に送れる。支払いは請求書のQRコード（ほかの端末のウォレットで読み取る）、WebLN（拡張機能）、請求書を「ウォレットアプリで開く」・コピー。NWC（NIP-47）は使わない（ウォレットを動かせる秘密の文字列を端末に置かないため）
@@ -87,7 +90,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 
 ## 機能一覧
 
-最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ、投稿のメニューと前後のタイムラインで2つ、プロフィールのタブで2つ、フォローまわりとタイムラインの表示で4つ、表示・ID・絵文字まわりで6つ、引用の一覧で1つ、リポストの直後の投稿と最近使った絵文字で2つ足して48個。
+最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ、投稿のメニューと前後のタイムラインで2つ、プロフィールのタブで2つ、フォローまわりとタイムラインの表示で4つ、表示・ID・絵文字まわりで6つ、引用の一覧で1つ、リポストの直後の投稿と最近使った絵文字で2つ、via の表示と client タグの設定で2つ足して50個。
 
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
@@ -139,6 +142,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | 引用の一覧 | リアクション・リポスト・zap の一覧に、その投稿を引用している投稿を並べる。押すとその投稿を開く | — | [NIP-18](https://github.com/nostr-protocol/nips/blob/master/18.md)（q タグ） |
 | リポストの直後の投稿 | スレッド画面の一覧で「直後の投稿を取得」を押すと、リポストした人がそれぞれリポストのあとに最初に書いた投稿を出す | — | [NIP-18](https://github.com/nostr-protocol/nips/blob/master/18.md)、[NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md) |
 | 最近使った絵文字 | リアクションのピッカーの上に、最近ピッカーから送ったものを並べる（端末ごと） | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md)、[NIP-30](https://github.com/nostr-protocol/nips/blob/master/30.md) |
+| via（クライアント名）の表示 | 各投稿の時刻の左に、送ったクライアントの名前を「via 〇〇」で出す | — | [NIP-89](https://github.com/nostr-protocol/nips/blob/master/89.md)（client タグ） |
+| client タグを付けるかの設定 | 自分が送るものにクライアント名を付けるかを設定で切り替える（投稿は eHagaki の設定、リポスト・リアクションは okra が付ける） | eHagaki | [NIP-89](https://github.com/nostr-protocol/nips/blob/master/89.md)（client タグ） |
 
 作るときの注意：
 
@@ -152,6 +157,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - 長文記事（NIP-23）は「MarkdownにHTMLを混ぜない」ので、本文中のHTMLは文字として出す。表示前にDOMPurifyでも消毒する。書き直された記事は最新版だけを残す。
 - 長文記事への返信はNIP-22のkind:1111と決まっている（NIP-23）。eHagakiは記事へのリプライを受け付けないので、記事にはリプライのボタンを出さない。
 - eHagakiは、リプライ先がkind:1ならkind:1、kind:7かkind:1111ならNIP-22のkind:1111で送る（配布コードで確認）。
+- eHagakiの `setSettings()` は、知らない key や型の違う値が1つでもあると全体を拒否する（部分適用しない）。`clientTagEnabled` は真偽値で受け付ける（ドキュメントと配布コードで確認）。付ける client タグは `["client", "eHagaki", "31990:ec42c765…:1754918316480"]` に決まっていて、名前を変える設定は無い。初期値は付ける（配布コードで確認）。Full Web Component では eHagaki の画面の中でも切り替えられるが、変わったことを知らせるイベントは無いので、次に eHagaki を読み込むときに okra の設定に戻る
+- NIP-89 の client タグは「名前・ハンドラーのイベント（kind:31990）のアドレス・リレーヒント」の組。付けるかどうかは任意（MAY）で、利用者の情報が分かることになるので、付けないことを選べるようにするべき（SHOULD）
 - 返信の「〜への返信」に出す人は `p` タグから決める。`p` タグを付けずに返信するクライアントがある（2026-11-21に、`p` タグが無く `e` タグの5番目にだけ作者が入った返信を確認した。NIP-10では、返信の `p` タグに返信先の作者を入れるのは should、`e` タグの5番目は optional で SHOULD）。`p` タグが無いときは、返信先の `e` タグの5番目、それも無ければ手元にある返信先の投稿の作者を出し、どれも分からなければ「投稿への返信」と出す。なお、`p` タグの無い返信・引用は通知（自分の公開鍵の `p` タグで問い合わせている）にも出ない。自分の投稿の ID で `#e`・`#q` を問い合わせれば拾えるが、2026-11-21の時点では入れないことにした
 - 削除要求（NIP-09）は、要求の作者と対象の作者が同じものだけ「削除された」とみなす（NIP-09のMUST）。今は自分の削除要求だけを読み込み、ほかの端末での削除も購読して反映する。
 - リアクションが多い投稿は、リレーの1回の上限で途中までしか返ってこない。上限まで返したリレーの最古時刻（watermark）まで遡って取り切る（まとめたーで分かった問題）。
@@ -254,6 +261,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - 実機での案内画面の真ん中のログインボタン（開発環境のChromiumで、返事をしない偽の拡張機能を置いた場合に、修正後は真ん中でも開くことまでを確かめた）
 - 実際のリレーでの「リポストの直後の投稿」（この作業環境からはリレーに WebSocket でつなげないため、開発環境の Chromium で、ページの中に偽のリレーを置き、署名したテスト用の投稿を返して確かめた：3分後・2時間後の投稿が出ること、リポストの前の投稿とその次の投稿は出ないこと、何も書いていない人は「見つかりませんでした」になること、押すとその投稿を開くこと、プロフィール画面の一覧にはボタンが出ないこと）
 - 実機でのピッカーの最近使った絵文字（開発環境の Chromium で、偽の拡張機能でログインしたことにして、入力欄から送ったものが先頭に入ること・保存が無いときは前の固定の並びになることを確かめた）
+- eHagaki で実際に送った投稿に client タグが付く・付かないこと（署名手段がないため送っていない。`clientTagEnabled` を受け付けることと付ける値は配布コードで確かめた）。okra から送るリポスト・リアクションの client タグも実際には送っていない（テストで、設定に従ってタグを足すことまで）
+- 実機（AndroidのChrome・iPadのSafari・WindowsのChrome）での via の表示とヘッダーのアイコン（開発環境の Chromium で、ページの中に偽のリレーを置き、client タグ付きの投稿を返して、スレッド画面で via が出ること・タグの無い投稿には出ないこと・長い名前の切り方・ライトとダークの見た目を確かめた）
 
 ## 出典
 
@@ -274,6 +283,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [NIP-30 Custom Emoji](https://github.com/nostr-protocol/nips/blob/master/30.md) — nostr-protocol/nips（GitHub）。emoji タグの4つ目（絵文字セットのアドレス、optional）。2026-11-21に確認
 - [NIP-38 User Statuses](https://github.com/nostr-protocol/nips/blob/master/38.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認
 - [NIP-40 Expiration Timestamp](https://github.com/nostr-protocol/nips/blob/master/40.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認
+- [NIP-89 Recommended Application Handlers](https://github.com/nostr-protocol/nips/blob/master/89.md) — nostr-protocol/nips（GitHub）。「Client tag」の節（2026-11-21に確認）
 - [NIP-42 Authentication of clients to relays](https://github.com/nostr-protocol/nips/blob/master/42.md) — nostr-protocol/nips（GitHub）
 - [NIP-24 Extra metadata fields and tags](https://github.com/nostr-protocol/nips/blob/master/24.md) — nostr-protocol/nips（GitHub）。kind:0 の display_name
 - [NIP-44 Encrypted Payloads (Versioned)](https://github.com/nostr-protocol/nips/blob/master/44.md) — nostr-protocol/nips（GitHub）
@@ -297,6 +307,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [eHagaki iframe埋め込みガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/IFRAME_EMBEDDING.md) — Lokuyow/ehagaki（GitHub）
 - [PR #321 Add uploaded media management](https://github.com/Lokuyow/ehagaki/pull/321) — Lokuyow/ehagaki（GitHub）。マージ日はリポジトリのコミット履歴で確認
 - eHagakiのリプライ先の種類と送るkind — <https://lokuyow.github.io/ehagaki/web-component/>の配布物（Web Componentのassets）を2026-11-19に取得して確認。掲載ページ（ドキュメント）では確認できていない
+- eHagakiの client タグの値と `clientTagEnabled` の初期値・受け付ける型 — <https://lokuyow.github.io/ehagaki/web-component/>の配布物（`ehagaki-composer.js` と assets）を2026-11-21に取得して確認。`setSettings()` で `clientTagEnabled` を指定できることは[eHagaki Web Component API](https://github.com/Lokuyow/ehagaki/blob/main/docs/WEB_COMPONENT.md)の「設定を変更する `setSettings()`」にもある。タグの値と初期値は掲載ページ（ドキュメント）では確認できていない
 - [@konemono/nostr-login](https://www.npmjs.com/package/@konemono/nostr-login) — npm。READMEはnpmレジストリから取得して確認（リポジトリ：[TsukemonoGit/nostr-login](https://github.com/TsukemonoGit/nostr-login)）
 - [まとめたー（matometr）](https://github.com/naczuki/matometr) — naczuki/matometr（GitHub）。nostr-loginのパッチ・日本語化、既定リレー、リアクションの取り切り方、設定の同期などを参考にした
 - [nostter web/src/lib/components/content/Hashtag.svelte（カラーコードの色見本）](https://github.com/SnowCait/nostter/blob/main/web/src/lib/components/content/Hashtag.svelte) — SnowCait/nostter（GitHub）。2026-11-20時点のmainブランチで確認。ハッシュタグの判定は同じリポジトリの web/src/lib/Content.ts

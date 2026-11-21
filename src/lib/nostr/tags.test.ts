@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { emojiTags, isSafeUrl, reactionTarget, replyAuthorHint, replyInfo } from './tags';
+import { clientName, emojiTags, isSafeUrl, reactionTarget, replyAuthorHint, replyInfo } from './tags';
 import { groupReactions } from './reactions.svelte';
-import { replaceableCreatedAt } from './client';
+import { CLIENT_NAME, replaceableCreatedAt, withClientTag } from './client';
+import { settings } from '../stores/settings.svelte';
 import type { NostrEvent } from './types';
 
 const A = 'a'.repeat(64);
@@ -96,5 +97,41 @@ describe('replaceableCreatedAt', () => {
 		const now = Math.floor(Date.now() / 1000);
 		expect(replaceableCreatedAt()).toBeGreaterThanOrEqual(now);
 		expect(replaceableCreatedAt({ created_at: now + 100 })).toBe(now + 101);
+	});
+});
+
+describe('clientName（NIP-89 の client タグ）', () => {
+	it('client タグの2つ目の値を返す', () => {
+		expect(clientName(ev([['client', 'eHagaki', `31990:${A}:1`]]))).toBe('eHagaki');
+	});
+	it('無いとき・空のときは undefined', () => {
+		expect(clientName(ev([]))).toBeUndefined();
+		expect(clientName(ev([['client']]))).toBeUndefined();
+		expect(clientName(ev([['client', '  ']]))).toBeUndefined();
+	});
+	it('空のものは飛ばして次の client タグを使う', () => {
+		expect(clientName(ev([['client', ''], ['client', 'okra']]))).toBe('okra');
+	});
+	it('改行などの空白は1つにまとめ、長いものも切らない（省略は表示でする）', () => {
+		expect(clientName(ev([['client', ' my\n  client ']]))).toBe('my client');
+		expect(clientName(ev([['client', 'あ'.repeat(50)]]))).toBe('あ'.repeat(50));
+	});
+});
+
+describe('withClientTag', () => {
+	it('設定がオンなら client タグを足す（元の配列は変えない）', () => {
+		settings.clientTag = true;
+		const tags = [['e', A]];
+		expect(withClientTag(tags)).toEqual([['e', A], ['client', CLIENT_NAME]]);
+		expect(tags).toEqual([['e', A]]);
+	});
+	it('設定がオフなら足さない', () => {
+		settings.clientTag = false;
+		expect(withClientTag([['e', A]])).toEqual([['e', A]]);
+		settings.clientTag = true;
+	});
+	it('もう client タグがあれば足さない', () => {
+		settings.clientTag = true;
+		expect(withClientTag([['client', 'x']])).toEqual([['client', 'x']]);
 	});
 });

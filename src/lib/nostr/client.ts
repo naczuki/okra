@@ -376,6 +376,15 @@ export function replaceableCreatedAt(latest?: { created_at: number }): number {
 	return Math.max(Math.floor(Date.now() / 1000), (latest?.created_at ?? 0) + 1);
 }
 
+/** okra が付ける client タグ（NIP-89）の名前。ハンドラーのイベント（kind:31990）は出していないので名前だけ */
+export const CLIENT_NAME = 'okra';
+
+/** 設定で「クライアント名を付ける」がオンなら、client タグを足したタグを返す（リポスト・リアクションに使う） */
+export function withClientTag(tags: string[][]): string[][] {
+	if (!settings.clientTag || tags.some((t) => t[0] === 'client')) return tags;
+	return [...tags, ['client', CLIENT_NAME]];
+}
+
 /** window.nostr（nostr-login）で署名だけする（ザップリクエストなど、リレーに送らないもの） */
 export async function signEvent(params: EventParams): Promise<NostrEvent> {
 	return (await signer.signEvent({
