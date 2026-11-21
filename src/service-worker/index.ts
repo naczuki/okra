@@ -7,7 +7,8 @@ import { version } from '$app/env';
 const CACHE = `okra-${version}`;
 const FILES = [
 	...immutable.map((f) => f.path),
-	...assets.map((f) => f.path),
+	// 取り込んだ eHagaki（static/vendor、約5.6MB）は先に取っておかない。投稿画面を開いたときにだけ読む
+	...assets.map((f) => f.path).filter((p) => !/^\/?vendor\//.test(p)),
 	...prerendered.map((f) => f.path)
 ];
 

@@ -9,13 +9,7 @@ import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
 import { errorText, toast } from './ui.svelte';
 
-/**
- * eHagaki Host-owned Composer Lite の配信元（GitHub Pages の公開配布物）。
- * 入力欄・カスタム絵文字の入力・画像と動画の圧縮は eHagaki、投稿の組み立て・署名・送信とアップロードは okra
- * （2026-11-21 に Full から替えた。投稿に client タグ「okra」を付けるため）
- */
-export const EHAGAKI_BASE = 'https://lokuyow.github.io/ehagaki/web-component/host-owned/';
-export const EHAGAKI_MODULE = `${EHAGAKI_BASE}ehagaki-composer.js`;
+export { EHAGAKI_BASE, EHAGAKI_MODULE } from './ehagakiAssets';
 
 interface ChannelContext {
 	reference: string;
