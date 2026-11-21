@@ -82,7 +82,7 @@
 				mode = 'pull';
 				dragging = true;
 			}
-			// 引っ張っている間は、中身のスクロール（iPhone の跳ね返り）を止める
+			// 引っ張っている間は、中身のスクロール（端での跳ね返りなどの効果も）を止める
 			if (e.cancelable) e.preventDefault();
 			pull = Math.min(MAX_PULL, Math.max(0, dy / 2));
 		};
