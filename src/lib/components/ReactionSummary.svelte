@@ -1,6 +1,7 @@
 <script lang="ts">
 	// 各ポストのリアクション：1タップでデフォルト、＋でピッカー、▽ でリアクション・リポスト・引用・zap の一覧。
-	// 件数は最初は出さず、▽ を開いたときだけ取りに行く（通信量と初期表示の軽さのため）
+	// 件数は最初は出さず、▽ を開いたときだけ取りに行く（通信量と初期表示の軽さのため）。
+	// 投稿のボタンは「リプライ・リポスト・リアクション・zap・▽」、一覧の中は「リアクション・リポスト・引用・zap」の順
 	import { deleteEvents, isDeleted } from '../nostr/deletions.svelte';
 	import {
 		fullyLoaded,
@@ -32,6 +33,7 @@
 	import Avatar from './Avatar.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import UserName from './UserName.svelte';
+	import ZapButton from './ZapButton.svelte';
 	import {
 		loadZaps,
 		receiptInfo,
@@ -40,7 +42,14 @@
 		zapVerdict
 	} from '../nostr/zaps.svelte';
 
-	let { event }: { event: NostrEvent } = $props();
+	let {
+		event,
+		zap = false
+	}: {
+		event: NostrEvent;
+		/** リアクションと ▽ の間に zap のボタンを出す（投稿のボタン列で使う） */
+		zap?: boolean;
+	} = $props();
 
 	const key = $derived(reactionKey(event));
 	const me = $derived(session.pubkey);
@@ -175,6 +184,7 @@
 			}}><Icon name="plus" size={16} /></button
 		>
 	</span>
+	{#if zap}<ZapButton {event} />{/if}
 	<button
 		type="button"
 		class="toggle"
@@ -244,33 +254,6 @@
 			</div>
 		</section>
 		<section>
-			<h4>
-				<Icon name="zap" size="1.1em" /><span class="visually-hidden">zap</span>
-				{zapReceipts.has(key) && zapPending === 0 ? validZaps.length : ''}
-				{#if validZaps.length > 0}<span class="total">（合計 {zapTotal.toLocaleString()} sats）</span>{/if}
-			</h4>
-			{#if !zapReceipts.has(key) || zapPending > 0}
-				<p class="muted">{zapReceipts.has(key) ? '受領書を確かめています…' : '読み込み中…'}</p>
-			{/if}
-			<ul>
-				{#each validZaps as z (z.id)}
-					{@const info = receiptInfo(z)}
-					<li class="zap">
-						<Avatar pubkey={info.sender} size={20} link />
-						<UserName pubkey={info.sender} />
-						<span class="sats"><Icon name="zap" size="1em" />{Math.floor((info.msats ?? 0) / 1000).toLocaleString()}</span>
-						{#if info.comment}<span class="zap-comment">{info.comment}</span>{/if}
-						<time class="muted">{absoluteTime(z.created_at, clock.now)}</time>
-					</li>
-				{/each}
-			</ul>
-			{#if zapHidden > 0}
-				<p class="muted small-note">
-					受領書を確かめられなかったもの・発行元が合わなかったもの {zapHidden} 件は出していません
-				</p>
-			{/if}
-		</section>
-		<section>
 			<h4>リポスト {reposts.has(key) ? repostList.length : ''}</h4>
 			{#if !reposts.has(key)}
 				<p class="muted">読み込み中…</p>
@@ -310,6 +293,33 @@
 					</li>
 				{/each}
 			</ul>
+		</section>
+		<section>
+			<h4>
+				<Icon name="zap" size="1.1em" /><span class="visually-hidden">zap</span>
+				{zapReceipts.has(key) && zapPending === 0 ? validZaps.length : ''}
+				{#if validZaps.length > 0}<span class="total">（合計 {zapTotal.toLocaleString()} sats）</span>{/if}
+			</h4>
+			{#if !zapReceipts.has(key) || zapPending > 0}
+				<p class="muted">{zapReceipts.has(key) ? '受領書を確かめています…' : '読み込み中…'}</p>
+			{/if}
+			<ul>
+				{#each validZaps as z (z.id)}
+					{@const info = receiptInfo(z)}
+					<li class="zap">
+						<Avatar pubkey={info.sender} size={20} link />
+						<UserName pubkey={info.sender} />
+						<span class="sats"><Icon name="zap" size="1em" />{Math.floor((info.msats ?? 0) / 1000).toLocaleString()}</span>
+						{#if info.comment}<span class="zap-comment">{info.comment}</span>{/if}
+						<time class="muted">{absoluteTime(z.created_at, clock.now)}</time>
+					</li>
+				{/each}
+			</ul>
+			{#if zapHidden > 0}
+				<p class="muted small-note">
+					受領書を確かめられなかったもの・発行元が合わなかったもの {zapHidden} 件は出していません
+				</p>
+			{/if}
 		</section>
 	</div>
 {/if}

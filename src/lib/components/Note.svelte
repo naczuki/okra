@@ -29,7 +29,6 @@
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
 	import UserStatus from './UserStatus.svelte';
-	import ZapButton from './ZapButton.svelte';
 	import PopupMenu from './PopupMenu.svelte';
 	import MenuItem from './MenuItem.svelte';
 	import MenuSection from './MenuSection.svelte';
@@ -329,8 +328,8 @@
 						<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
 						<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
 					</PopupMenu>
-					<ZapButton {event} />
-					<ReactionSummary {event} />
+					<!-- 並びは「リプライ・リポスト・リアクション・zap・▽（一覧）」。zap は ReactionSummary がリアクションと ▽ の間に出す -->
+					<ReactionSummary {event} zap />
 					<button
 						bind:this={moreButton}
 						type="button"
