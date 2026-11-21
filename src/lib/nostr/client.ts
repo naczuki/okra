@@ -107,6 +107,15 @@ export function streamEvents(
 	onBatch: (events: NostrEvent[]) => void,
 	opts: QueryOptions = {}
 ): Promise<NostrEvent[]> {
+	return streamEventsWithStats(filters, onBatch, opts).then((r) => r.events);
+}
+
+/** streamEvents と同じ。加えてリレーごとの件数・最古時刻と、時間切れで終えたかを返す */
+export function streamEventsWithStats(
+	filters: LazyFilter | LazyFilter[],
+	onBatch: (events: NostrEvent[]) => void,
+	opts: QueryOptions = {}
+): Promise<FetchResult> {
 	let buffer: NostrEvent[] = [];
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const flush = () => {
@@ -125,28 +134,37 @@ export function streamEvents(
 	}).then((r) => {
 		clearTimeout(timer);
 		flush();
-		return r.events;
+		return r;
 	});
+}
+
+export interface FetchResult {
+	events: NostrEvent[];
+	stats: RelayStats;
+	/** 全部のリレーの返事（EOSE）がそろう前に、timeout で打ち切った */
+	timedOut: boolean;
 }
 
 /** fetchEvents と同じ。加えてリレーごとの件数・最古時刻を返す（ページングの判断用） */
 export function fetchEventsWithStats(
 	filters: LazyFilter | LazyFilter[],
 	opts: QueryOptions & { onEvent?: (event: NostrEvent) => void } = {}
-): Promise<{ events: NostrEvent[]; stats: RelayStats }> {
+): Promise<FetchResult> {
 	return new Promise((resolve) => {
 		const req = createRxBackwardReq();
 		const events = new Map<string, NostrEvent>();
 		const stats: RelayStats = new Map();
 		let finished = false;
-		const finish = () => {
+		const finish = (timedOut = false) => {
 			if (finished) return;
 			finished = true;
 			clearTimeout(timer);
 			sub?.unsubscribe();
-			resolve({ events: [...events.values()], stats });
+			resolve({ events: [...events.values()], stats, timedOut });
 		};
-		const timer = setTimeout(finish, opts.timeout ?? 12_000);
+		// rx-nostr の eoseTimeout は、ほかの購読も含めてイベントが途切れたときにしか効かない
+		// （全部の購読で共有している流れに掛かっているため）。EOSE を返さないリレーがあると、ここまで待つ
+		const timer = setTimeout(() => finish(true), opts.timeout ?? 12_000);
 		const sub = rxNostr.use(req, useOptions(opts)).subscribe({
 			next: (packet) => {
 				remember(packet);
@@ -159,8 +177,8 @@ export function fetchEventsWithStats(
 					opts.onEvent?.(packet.event as NostrEvent);
 				}
 			},
-			complete: finish,
-			error: finish
+			complete: () => finish(),
+			error: () => finish()
 		});
 		req.emit(filters);
 		req.over();
