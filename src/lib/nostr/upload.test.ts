@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { blossomAuthorization, isHttpUrl, parseBlobDescriptor, parseNip96Response } from './upload';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { blossomAuthorization, isHttpUrl, nip96Discovery, parseBlobDescriptor, parseNip96Response, resolveNip96ApiUrl } from './upload';
 import type { NostrEvent } from './types';
 
 describe('parseNip96Response', () => {
@@ -74,5 +74,40 @@ describe('isHttpUrl', () => {
 		expect(isHttpUrl('https://share.yabu.me/api/v2/media')).toBe(true);
 		expect(isHttpUrl('wss://relay.test')).toBe(false);
 		expect(isHttpUrl('share.yabu.me')).toBe(false);
+	});
+});
+
+describe('NIP-96 の送り先（/.well-known/nostr/nip96.json の api_url）', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('api_url があればそれ、delegated_to_url ならその先', () => {
+		expect(nip96Discovery({ api_url: 'https://yabu.me/api/v2/media' })).toEqual({ apiUrl: 'https://yabu.me/api/v2/media' });
+		expect(nip96Discovery({ api_url: '', delegated_to_url: 'https://files.test' })).toEqual({ delegatedTo: 'https://files.test' });
+		expect(nip96Discovery({ api_url: 'javascript:x' })).toEqual({});
+	});
+
+	it('share.yabu.me の設定なら、公開情報の api_url（yabu.me）に送る', async () => {
+		const fetchMock = vi.fn(async (url: string) =>
+			url === 'https://share.yabu.me/.well-known/nostr/nip96.json'
+				? new Response(JSON.stringify({ api_url: 'https://yabu.me/api/v2/media' }))
+				: new Response('', { status: 404 })
+		);
+		vi.stubGlobal('fetch', fetchMock);
+		expect(await resolveNip96ApiUrl('https://share.yabu.me/api/v2/media')).toBe('https://yabu.me/api/v2/media');
+	});
+
+	it('delegated_to_url は1回たどる。公開情報が読めなければ設定の URL のまま', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				if (url === 'https://relay.test/.well-known/nostr/nip96.json')
+					return new Response(JSON.stringify({ api_url: '', delegated_to_url: 'https://files.test' }));
+				if (url === 'https://files.test/.well-known/nostr/nip96.json')
+					return new Response(JSON.stringify({ api_url: 'https://files.test/upload' }));
+				throw new TypeError('network');
+			})
+		);
+		expect(await resolveNip96ApiUrl('https://relay.test/api')).toBe('https://files.test/upload');
+		expect(await resolveNip96ApiUrl('https://down.test/api/v2/media')).toBe('https://down.test/api/v2/media');
 	});
 });

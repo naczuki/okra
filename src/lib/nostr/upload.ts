@@ -119,7 +119,51 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 	});
 }
 
-async function uploadNip96(file: File, apiUrl: string, signal?: AbortSignal): Promise<UploadResult> {
+/** /.well-known/nostr/nip96.json の内容から送り先（api_url）を決める。delegated_to_url なら、その先を読む URL を返す */
+export function nip96Discovery(json: unknown): { apiUrl?: string; delegatedTo?: string } {
+	if (!json || typeof json !== 'object') return {};
+	const j = json as { api_url?: unknown; delegated_to_url?: unknown };
+	if (typeof j.api_url === 'string' && j.api_url && isHttpUrl(j.api_url)) return { apiUrl: j.api_url };
+	if (typeof j.delegated_to_url === 'string' && isHttpUrl(j.delegated_to_url)) return { delegatedTo: j.delegated_to_url };
+	return {};
+}
+
+const apiUrlCache = new Map<string, string>();
+
+/**
+ * NIP-96 の送り先。設定の URL のサーバーの /.well-known/nostr/nip96.json を読み、api_url に送る（NIP-96 の手順）。
+ * 例：share.yabu.me は api_url が https://yabu.me/api/v2/media（eHagaki もそこに送っていた）。
+ * delegated_to_url は1回だけたどる。読めなければ設定の URL にそのまま送る
+ */
+export async function resolveNip96ApiUrl(configured: string, signal?: AbortSignal): Promise<string> {
+	const cached = apiUrlCache.get(configured);
+	if (cached) return cached;
+	let base = new URL(configured).origin;
+	for (let hop = 0; hop < 2; hop++) {
+		let info: { apiUrl?: string; delegatedTo?: string } = {};
+		try {
+			const res = await fetch(`${base}/.well-known/nostr/nip96.json`, {
+				signal,
+				credentials: 'omit',
+				referrerPolicy: 'no-referrer'
+			});
+			if (res.ok) info = nip96Discovery(await res.json());
+		} catch (e) {
+			if (signal?.aborted) throw e;
+		}
+		if (info.apiUrl) {
+			apiUrlCache.set(configured, info.apiUrl);
+			return info.apiUrl;
+		}
+		if (!info.delegatedTo) break;
+		base = new URL(info.delegatedTo).origin;
+	}
+	return configured;
+}
+
+async function uploadNip96(file: File, configuredUrl: string, signal?: AbortSignal): Promise<UploadResult> {
+	const apiUrl = await resolveNip96ApiUrl(configuredUrl, signal);
+	// NIP-98 の u タグは、実際に送る URL と同じにする
 	const auth = await getToken(apiUrl, 'POST', (t) => signEvent(t) as never, true);
 	const form = new FormData();
 	form.append('file', file);
