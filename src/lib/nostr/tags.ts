@@ -13,6 +13,25 @@ export function isSafeUrl(url: string | undefined): url is string {
 	}
 }
 
+/** data: の画像（kind:0 の picture に画像そのものを入れている人がいる） */
+const IMAGE_DATA_URL_RE = /^data:image\/(?:png|jpeg|gif|webp|avif|svg\+xml)[;,]/i;
+
+export function isImageDataUrl(url: string | undefined): boolean {
+	return !!url && IMAGE_DATA_URL_RE.test(url);
+}
+
+/**
+ * アイコン（kind:0 の picture）に使う img の src。http(s) の URL と data: の画像だけ。
+ * base64 の data: は途中の空白・改行を除く（入れている人がいる）。
+ * data: の SVG も img で出す分にはスクリプトや外の読み込みは動かない
+ */
+export function pictureSrc(url: string | undefined): string | undefined {
+	const v = url?.trim();
+	if (!v) return undefined;
+	if (isImageDataUrl(v)) return /^[^,]*;base64,/i.test(v) ? v.replace(/\s+/g, '') : v;
+	return isSafeUrl(v) ? v : undefined;
+}
+
 export function tagValues(event: NostrEvent, name: string): string[] {
 	return event.tags.filter((t) => t[0] === name && t[1]).map((t) => t[1]);
 }

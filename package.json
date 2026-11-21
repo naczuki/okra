@@ -34,6 +34,8 @@
 		"wrangler": "^4.165.0"
 	},
 	"dependencies": {
+		"@dicebear/core": "^10.7.0",
+		"@dicebear/styles": "^10.6.0",
 		"@konemono/nostr-login": "^1.16.1",
 		"@rx-nostr/crypto": "^3.1.6",
 		"dompurify": "^3.4.18",

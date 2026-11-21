@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { emojify, hasMedia, hashtagColor, previewText, resolveTagRefs, tokenize, type Token } from './content';
+import { emojify, groupImages, hasMedia, hashtagColor, previewText, resolveTagRefs, tokenize, type Token } from './content';
 import type { NostrEvent } from './types';
 
 const ID = 'a'.repeat(64);
@@ -149,5 +149,28 @@ describe('previewText', () => {
 	});
 	it('参照だけなら空', () => {
 		expect(previewText(ev(`nostr:${nip19.noteEncode(ID)}`))).toBe('');
+	});
+});
+
+describe('groupImages', () => {
+	it('間が空白・改行だけの画像を1つにまとめ、間の空白は消す', () => {
+		const parts = groupImages(tokenize(ev('見て\nhttps://x.test/a.png\nhttps://x.test/b.jpg https://x.test/c.webp\nすごい')));
+		expect(parts).toEqual([
+			{ type: 'text', text: '見て\n' },
+			{ type: 'gallery', urls: ['https://x.test/a.png', 'https://x.test/b.jpg', 'https://x.test/c.webp'] },
+			{ type: 'text', text: '\nすごい' }
+		]);
+	});
+	it('間に文字がある画像は別のまとまり。1枚でもまとまりにする', () => {
+		const parts = groupImages(tokenize(ev('https://x.test/a.png 1枚目\nhttps://x.test/b.png')));
+		expect(parts).toEqual([
+			{ type: 'gallery', urls: ['https://x.test/a.png'] },
+			{ type: 'text', text: ' 1枚目\n' },
+			{ type: 'gallery', urls: ['https://x.test/b.png'] }
+		]);
+	});
+	it('動画・リンクはまとめない', () => {
+		const parts = groupImages(tokenize(ev('https://x.test/a.png https://x.test/v.mp4 https://x.test/b.png')));
+		expect(parts.map((p) => p.type)).toEqual(['gallery', 'text', 'video', 'text', 'gallery']);
 	});
 });

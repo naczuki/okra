@@ -1,11 +1,14 @@
 <script lang="ts">
-	import { hashtagColor, tokenize } from '../nostr/content';
+	import { groupImages, hashtagColor, tokenize, type ContentPart } from '../nostr/content';
+	import { inThreadView } from '../stores/threadView';
 	import type { NostrEvent } from '../nostr/types';
 	import { openView } from '../stores/nav.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import NaddrEmbed from './NaddrEmbed.svelte';
 	import LinkPreview from './LinkPreview.svelte';
 	import Media from './Media.svelte';
+	import YouTube from './YouTube.svelte';
+	import { youtubeVideo } from '../nostr/youtube';
 	import UserName from './UserName.svelte';
 	import EmojiImage from './EmojiImage.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
@@ -13,9 +16,17 @@
 	let { event, depth = 0 }: { event: NostrEvent; depth?: number } = $props();
 
 	const tokens = $derived(tokenize(event));
+	// タイムラインでは画像を小さいサムネイル（切らずに全体）にして横に並べる。スレッド画面では今までどおり大きく
+	const thumbs = !inThreadView();
+	const parts = $derived<ContentPart[]>(thumbs ? groupImages(tokens) : tokens);
+	/** 押したときに大きく出す画面で前後に送る画像（この投稿の画像全部） */
+	const images = $derived(tokens.flatMap((t) => (t.type === 'image' ? [t.url] : [])));
 	const emojiImages = $derived(showCustomEmoji());
+	// 本文の後ろに出すカード（最初の2つのリンク）。YouTube の動画はプレーヤー、ほかはリンクプレビュー
 	const links = $derived(
-		[...new Set(tokens.filter((t) => t.type === 'link').map((t) => t.url))].slice(0, 2)
+		[...new Set(tokens.filter((t) => t.type === 'link').map((t) => t.url))]
+			.slice(0, 2)
+			.map((url) => ({ url, video: youtubeVideo(url) }))
 	);
 
 	function shortUrl(url: string) {
@@ -30,7 +41,7 @@
 </script>
 
 <div class="content">
-	{#each tokens as t, i (i)}{#if t.type === 'text'}{t.text}{:else if t.type === 'emoji'}{#if emojiImages}<EmojiImage
+	{#each parts as t, i (i)}{#if t.type === 'text'}{t.text}{:else if t.type === 'emoji'}{#if emojiImages}<EmojiImage
 					shortcode={t.shortcode}
 					url={t.url}
 					address={t.address}
@@ -40,9 +51,12 @@
 				target="_blank"
 				rel="noopener noreferrer"
 				onclick={(e) => e.stopPropagation()}>{shortUrl(t.url)}</a
-			>{:else if t.type === 'image' || t.type === 'video'}<Media
+			>{:else if t.type === 'gallery'}<div class="gallery">
+				{#each t.urls as url, j (j)}<Media {url} type="image" gallery={images} thumb />{/each}
+			</div>{:else if t.type === 'image' || t.type === 'video'}<Media
 				url={t.url}
 				type={t.type}
+				gallery={images}
 			/>{:else if t.type === 'hashtag'}<button
 				type="button"
 				class="hashtag"
@@ -70,8 +84,8 @@
 					rel="noopener noreferrer">{t.raw.slice(0, 24)}…</a
 				>{/if}{/if}{/each}
 </div>
-{#each links as url (url)}
-	<LinkPreview {url} />
+{#each links as { url, video } (url)}
+	{#if video}<YouTube {video} />{:else}<LinkPreview {url} />{/if}
 {/each}
 
 <style>
@@ -87,6 +101,15 @@
 	}
 	.content a {
 		color: var(--link);
+	}
+	/* タイムラインの画像のサムネイルを横に並べる（入りきらなければ次の行へ） */
+	.gallery {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 4px;
+		margin-top: 0.4rem;
+		white-space: normal;
 	}
 	.hashtag {
 		all: unset;

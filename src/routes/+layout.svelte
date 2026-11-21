@@ -15,6 +15,7 @@
 	import { viewKey, viewStack } from '#lib/stores/nav.svelte.js';
 	import EventInfoDialog from '#lib/components/EventInfoDialog.svelte';
 	import EmojiInfoDialog from '#lib/components/EmojiInfoDialog.svelte';
+	import ImageViewer from '#lib/components/ImageViewer.svelte';
 	import Main from '#lib/Main.svelte';
 	import RelayView from '#lib/views/RelayView.svelte';
 	import ArticleView from '#lib/views/ArticleView.svelte';
@@ -92,5 +93,6 @@
 <ZapDialog />
 <EventInfoDialog />
 <EmojiInfoDialog />
+<ImageViewer />
 <ConfirmDialog />
 <Toasts />

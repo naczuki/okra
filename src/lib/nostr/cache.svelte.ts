@@ -2,7 +2,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { fetchEvents, subscribe, type Subscription } from './client';
 import type { NostrEvent, Profile } from './types';
 import { settings } from '../stores/settings.svelte';
-import { addressOf, emojiSetsOf, emojiTags, isSafeUrl } from './tags';
+import { addressOf, emojiSetsOf, emojiTags, isSafeUrl, pictureSrc } from './tags';
 import { shortNpub } from './links';
 
 // ---- プロフィール（kind:0） ----
@@ -39,7 +39,7 @@ export function parseProfile(event: NostrEvent): Profile | undefined {
 			pubkey: event.pubkey,
 			name: str(json.name),
 			display_name: str(json.display_name) ?? str(json.displayName),
-			picture: isSafeUrl(str(json.picture)) ? str(json.picture) : undefined,
+			picture: pictureSrc(str(json.picture)),
 			banner: isSafeUrl(str(json.banner)) ? str(json.banner) : undefined,
 			about: str(json.about),
 			website: websiteUrl(str(json.website)),
