@@ -37,7 +37,7 @@ export function setTabVisible(key: string, visible: boolean) {
 
 // ---- 開いていたタブを覚えておく（再読み込み・次に開いたときも同じタブから。端末ごと） ----
 
-const ACTIVE_TAB_KEY = 'nosmado.activeTab.v1';
+const ACTIVE_TAB_KEY = 'okra.activeTab.v1';
 
 export function loadActiveTab(): string {
 	try {

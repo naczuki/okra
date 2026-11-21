@@ -5,7 +5,7 @@ import { reactionGroupKey } from '../nostr/reactions.svelte';
 import type { ReactionChoice } from '../nostr/types';
 import { loadJson, saveJson } from './storage';
 
-/** 保存のキー。アプリ名を okra にしてから足したので okra. で始める（前からあるキーは nosmado. のまま） */
+/** 保存のキー */
 const KEY = 'okra.recentReactions.v1';
 
 /** 覚えておく数（ピッカーの上の並び） */

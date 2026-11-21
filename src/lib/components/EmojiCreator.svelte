@@ -36,7 +36,7 @@
 	}: { target: NostrEvent; initialText?: string; onback: () => void } = $props();
 
 	// ---- 前回使った見た目（端末ごと） ----
-	const STYLE_KEY = 'nosmado.emojiMaker.v1';
+	const STYLE_KEY = 'okra.emojiMaker.v1';
 	const lastStyle =
 		typeof localStorage === 'undefined'
 			? undefined

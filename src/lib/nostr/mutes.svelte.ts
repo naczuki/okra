@@ -36,7 +36,7 @@ export const muteState = $state({
 let publicTags: string[][] = [];
 let privateTags: string[][] = [];
 
-const cacheKey = (pubkey: string) => `nosmado.mutes.v1:${pubkey}`;
+const cacheKey = (pubkey: string) => `okra.mutes.v1:${pubkey}`;
 
 interface MuteCache {
 	event: NostrEvent;

@@ -143,7 +143,7 @@ describe('parseAppSettings', () => {
 		pubkey: PK,
 		created_at: 0,
 		kind: 30078,
-		tags: [['d', 'nosmado/settings']],
+		tags: [['d', 'okra/settings']],
 		content,
 		sig: ''
 	});
