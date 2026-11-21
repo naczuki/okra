@@ -8,8 +8,8 @@
 </script>
 
 <header class="header">
-	<!-- アプリ名の後ろにアプリのアイコン（オクラの輪切り）。名前を書いてあるので画像の説明は空にする -->
-	<h1>okra<img class="app-icon" src={asset('icon.svg')} alt="" width="24" height="24" /></h1>
+	<!-- アプリ名の後ろにアプリのアイコン（オクラの輪切り・背景透過版）。名前を書いてあるので画像の説明は空にする -->
+	<h1>okra<img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="24" height="24" /></h1>
 
 	<!-- 通信量モード：1タップで切り替え -->
 	<button
@@ -88,7 +88,6 @@
 	}
 	.app-icon {
 		flex: none;
-		border-radius: 6px;
 	}
 	button {
 		font: inherit;
