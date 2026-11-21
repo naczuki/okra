@@ -8,6 +8,8 @@ import {
 } from 'rx-nostr';
 import { verifier } from '@rx-nostr/crypto';
 import type { EventParams, NostrEvent, RelayConfig } from './types';
+import { relayKey } from './relays';
+import { trimOldest } from './bounded';
 import { settings } from '../stores/settings.svelte';
 
 export type { LazyFilter };
@@ -25,8 +27,8 @@ export const rxNostr = createRxNostr({
  * 自分が送ったものは、受け付けたリレーも入れる
  */
 const seenOn = new Map<string, string[]>();
-
-const relayKey = (url: string) => url.trim().toLowerCase().replace(/\/+$/, '');
+/** seenOn に覚えておくイベントの数（届いたイベント全部が入るので、超えたら古く入れたものから忘れる） */
+const SEEN_MAX = 20_000;
 
 /** 検索リレーは ID 指定の取得に応じないことがあるので、リレーヒントには使わない */
 function isSearchRelay(url: string): boolean {
@@ -47,8 +49,10 @@ export function seenRelays(id: string): string[] {
 function addSeen(id: string, url: string) {
 	if (!url) return;
 	const list = seenOn.get(id);
-	if (!list) seenOn.set(id, [url]);
-	else if (!list.some((u) => relayKey(u) === relayKey(url))) list.push(url);
+	if (!list) {
+		seenOn.set(id, [url]);
+		trimOldest(seenOn, SEEN_MAX);
+	} else if (!list.some((u) => relayKey(u) === relayKey(url))) list.push(url);
 }
 
 function remember(packet: EventPacket) {
