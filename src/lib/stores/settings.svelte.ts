@@ -1,4 +1,5 @@
 import { loadJson, saveJson } from './storage';
+import { DEFAULT_UPLOAD_SERVER, isHttpUrl, type UploadServer } from '../nostr/uploadServers';
 
 /** 検索リレーの初期値（仕様：search.nos.today と nostr.wine） */
 export const DEFAULT_SEARCH_RELAYS = ['wss://search.nos.today', 'wss://nostr.wine'];
@@ -39,13 +40,30 @@ export interface Settings {
 	/** モバイル用でもステータスを出す */
 	showStatusInDataSaver: boolean;
 	/**
-	 * 自分が送るものにクライアント名（NIP-89 の client タグ）を付ける。
-	 * okra が作るリポスト・リアクションには「okra」、eHagaki で送る投稿には eHagaki が「eHagaki」を付ける
+	 * 自分が送るもの（投稿・リポスト・リアクション）にクライアント名（NIP-89 の client タグ）「okra」を付ける。
+	 * 投稿も okra が組み立てて送る（eHagaki は Host-owned Composer Lite で、入力と画像・動画の圧縮だけ）
 	 */
 	clientTag: boolean;
+	/** 画像・動画のアップロード先（NIP-96 か Blossom） */
+	uploadServer: UploadServer;
 }
 
 const KEY = 'okra.settings.v1';
+
+/**
+ * アップロード先の初期値。前に eHagaki（Full）の設定で選んだ NIP-96 の URL が端末に残っていれば引き継ぐ
+ * （eHagaki の Web Component は localStorage の `ehagaki.web-component.v1:` の下に保存していた）。
+ * eHagaki が IndexedDB に持っていたアップロード先の一覧（Blossom を含む）は読まない
+ */
+function initialUploadServer(): UploadServer {
+	try {
+		const saved = localStorage.getItem('ehagaki.web-component.v1:uploadEndpoint')?.trim();
+		if (saved && isHttpUrl(saved)) return { protocol: 'nip96', url: saved };
+	} catch {
+		// 読めなければ初期値
+	}
+	return { ...DEFAULT_UPLOAD_SERVER };
+}
 
 const defaults: Settings = {
 	dataSaver: false,
@@ -62,11 +80,14 @@ const defaults: Settings = {
 	showStatus: true,
 	showStatusInDataSaver: false,
 	// eHagaki の初期値（付ける）に合わせる
-	clientTag: true
+	clientTag: true,
+	uploadServer: DEFAULT_UPLOAD_SERVER
 };
 
 export const settings = $state<Settings>(
-	typeof localStorage === 'undefined' ? defaults : loadJson(KEY, defaults)
+	typeof localStorage === 'undefined'
+		? defaults
+		: loadJson(KEY, { ...defaults, uploadServer: initialUploadServer() })
 );
 
 $effect.root(() => {

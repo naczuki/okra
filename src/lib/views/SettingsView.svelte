@@ -30,6 +30,33 @@
 	import { isPrivateMute, mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import { unmuteThread, unmuteUser } from '../stores/mute';
+	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
+
+	// ---- 画像・動画のアップロード先 ----
+	let uploadProtocol = $state<UploadProtocol>(untrack(() => settings.uploadServer.protocol));
+	let uploadUrl = $state(untrack(() => settings.uploadServer.url));
+	let uploadInvalid = $state(false);
+	let uploadInput = $state<HTMLInputElement>();
+
+	function saveUploadServer(e: SubmitEvent) {
+		e.preventDefault();
+		const url = uploadUrl.trim();
+		let ok = false;
+		try {
+			ok = new URL(url).protocol === 'https:';
+		} catch {
+			ok = false;
+		}
+		if (!ok) {
+			uploadInvalid = true;
+			uploadInput?.focus();
+			return;
+		}
+		uploadInvalid = false;
+		uploadUrl = url;
+		settings.uploadServer = { protocol: uploadProtocol, url };
+		toast('アップロード先を保存しました');
+	}
 
 	// ---- 項目の折りたたみ（開いている項目をこの端末に覚えておく） ----
 	const openSections = $derived(new Set(settings.openSettingsSections));
@@ -344,9 +371,54 @@
 				<input type="checkbox" bind:checked={settings.clientTag} />
 				<span>
 					投稿にクライアント名を付ける
-					<small>送るものに client タグ（NIP-89）を付けます。okra やほかのクライアントで「via 〇〇」と表示されます。投稿・リプライ・引用は eHagaki で送るので、名前は「eHagaki」になります（eHagaki が付ける名前で、変えられません）。okra から送るリポストとリアクションには「okra」と付けます。この端末だけの設定です。</small>
+					<small>送るもの（投稿・リプライ・引用・リポスト・リアクション）に client タグ（NIP-89）「okra」を付けます。okra やほかのクライアントで「via okra」と表示されます。投稿画面の入力欄と画像・動画の圧縮は eHagaki ですが、投稿を組み立てて送るのは okra です。この端末だけの設定です。</small>
 				</span>
 			</label>
+
+			<form class="upload" aria-labelledby="upload-heading" onsubmit={saveUploadServer} novalidate>
+				<h4 id="upload-heading">画像・動画のアップロード先</h4>
+				<p class="muted small">投稿画面で選んだ画像・動画（eHagaki が圧縮したもの）と、絵文字メーカーで作った絵文字をここに送ります。この端末だけの設定です。</p>
+				<fieldset class="protocol">
+					<legend>方式</legend>
+					<label class="radio"
+						><input type="radio" name="upload-protocol" value="nip96" bind:group={uploadProtocol} /> NIP-96</label
+					>
+					<label class="radio"
+						><input type="radio" name="upload-protocol" value="blossom" bind:group={uploadProtocol} /> Blossom</label
+					>
+				</fieldset>
+				<label for="upload-url" class="field-label"
+					>{uploadProtocol === 'nip96' ? 'アップロードの API の URL' : 'Blossom サーバーの URL'}</label
+				>
+				<input
+					bind:this={uploadInput}
+					id="upload-url"
+					name="upload-url"
+					type="url"
+					inputmode="url"
+					autocomplete="off"
+					autocorrect="off"
+					autocapitalize="none"
+					spellcheck="false"
+					enterkeyhint="done"
+					list={uploadProtocol === 'nip96' ? 'nip96-presets' : undefined}
+					placeholder={uploadProtocol === 'nip96' ? NIP96_PRESETS[0].url : 'https://blossom.example.com'}
+					aria-invalid={uploadInvalid ? 'true' : undefined}
+					aria-describedby="upload-url-help"
+					bind:value={uploadUrl}
+					oninput={() => (uploadInvalid = false)}
+				/>
+				<datalist id="nip96-presets">
+					{#each NIP96_PRESETS as p (p.url)}<option value={p.url}>{p.label}</option>{/each}
+				</datalist>
+				<p id="upload-url-help" class="small" class:error={uploadInvalid} class:muted={!uploadInvalid} aria-live="polite">
+					{#if uploadInvalid}https:// で始まる URL を入れてください。{:else if uploadProtocol === 'nip96'}例：{NIP96_PRESETS.map((p) => p.label).join('・')}（候補から選べます）。eHagaki で選んでいた NIP-96 の送り先が端末に残っていれば、それを引き継いでいます。{:else}Blossom（BUD-02）のサーバーの URL（例：https://blossom.primal.net）。{/if}
+				</p>
+				<div class="row">
+					<button type="submit">保存</button>
+				</div>
+				<p class="muted small">今の送り先：{settings.uploadServer.protocol === 'nip96' ? 'NIP-96' : 'Blossom'}　{settings.uploadServer.url}</p>
+			</form>
 		</details>
 
 		<details
@@ -574,6 +646,41 @@
 		align-items: flex-start;
 		margin: 0.5rem 0;
 	}
+	.upload {
+		margin-top: 0.8rem;
+	}
+	.protocol {
+		border: none;
+		margin: 0.4rem 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.2rem;
+	}
+	.protocol legend {
+		padding: 0;
+		margin-bottom: 0.2rem;
+		font-size: 0.85rem;
+	}
+	.radio {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-height: 44px;
+	}
+	.radio input {
+		width: 1.1rem;
+		height: 1.1rem;
+		accent-color: var(--accent);
+	}
+	.field-label {
+		display: block;
+		font-size: 0.85rem;
+		margin: 0.3rem 0 0.25rem;
+	}
+	.upload input[aria-invalid='true'] {
+		border-color: var(--danger);
+	}
 	.check input {
 		/* 説明が長い項目でもチェックボックスが縮まないように */
 		flex: none;
@@ -624,6 +731,7 @@
 		min-width: 0;
 	}
 	input[type='text'],
+	input[type='url'],
 	textarea {
 		font: inherit;
 		font-size: 0.9rem;

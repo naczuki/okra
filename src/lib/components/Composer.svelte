@@ -1,14 +1,17 @@
 <script lang="ts">
+	import { customEmojis } from '../nostr/session.svelte';
 	import { auth } from '../stores/auth.svelte';
 	import {
 		closeComposer,
 		composer,
 		EHAGAKI_BASE,
 		EHAGAKI_MODULE,
+		emojiCatalog,
 		setComposerElement,
+		submitComposerPost,
+		uploadComposerMedia,
 		type EHagakiComposerElement
 	} from '../stores/composer.svelte';
-	import { settings } from '../stores/settings.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 
 	let host = $state<HTMLElement>();
@@ -24,7 +27,9 @@
 			return;
 		}
 		if (!composer.wanted || mountedFor === pk) return;
-		teardown();
+		// 別のアカウントのものが残っていれば外してから置き直す。開いている状態（open）は変えない
+		// （前は open も閉じていたので、読み込む前に投稿ボタンを押すとシートがすぐ閉じていた）
+		removeElement();
 		void mount(pk, host);
 	});
 
@@ -36,42 +41,43 @@
 			if (mountedFor !== pk) return;
 			const el = document.createElement('ehagaki-composer') as EHagakiComposerElement;
 			el.assetBase = EHAGAKI_BASE;
-			// 自分側の window.nostr（nostr-login）で eHagaki にもログインする
-			el.autoLogin = true;
+			// Host-owned Composer Lite：投稿の組み立て・署名・送信とアップロードは okra がする。
+			// つなぐ前に一度だけ設定する（あとから変えられない）
+			el.configureHostOwned({
+				submit: submitComposerPost,
+				uploadMedia: uploadComposerMedia,
+				contentWarningEnabled: true,
+				hashtagPinEnabled: true
+			});
 			el.addEventListener('ehagaki-post-success', () => {
 				toast('投稿しました');
 				closeComposer();
 				el.setContext({ reply: null, quotes: null }).catch(() => {});
 			});
-			el.addEventListener('ehagaki-post-error', (e) => {
-				const code = (e as CustomEvent<{ code: string }>).detail?.code;
-				toast(`投稿に失敗しました（${code}）`, true);
-			});
+			// 投稿の失敗は submitComposerPost が理由つきで知らせる（ここでは重ねて出さない）
 			el.addEventListener('ehagaki-initialization-error', (e) => {
 				composer.error = (e as CustomEvent<{ message: string }>).detail?.message ?? '初期化に失敗しました';
 			});
-			// client タグ（NIP-89）は okra の設定に合わせる。eHagaki が付ける名前は「eHagaki」で、変えられない
-			const settingsReady = el.setSettings({
-				locale: 'ja',
-				themeMode: 'system',
-				clientTagEnabled: !!settings.clientTag
-			});
+			const settingsReady = el.setSettings({ locale: 'ja', themeMode: 'system' });
+			const emojisReady = el.setCustomEmojis(emojiCatalog(customEmojis()));
 			target.append(el);
 			element = el;
 			setComposerElement(el);
 			await el.whenReady();
 			await settingsReady;
+			await emojisReady.catch(() => {});
 			if (element === el) composer.ready = true;
 		} catch (e) {
 			composer.error = `投稿画面（eHagaki）を読み込めませんでした：${errorText(e)}`;
 		}
 	}
 
-	// 設定で client タグのオン・オフを変えたら、読み込み済みの eHagaki にも伝える
+	// 自分のカスタム絵文字（絵文字リストと、そこから参照している絵文字セット）が変わったら eHagaki にも渡し直す。
+	// Lite は自分ではリレーから読まない
 	$effect(() => {
-		const enabled = !!settings.clientTag;
+		const catalog = emojiCatalog(customEmojis());
 		if (!composer.ready || !element) return;
-		element.setSettings({ clientTagEnabled: enabled }).catch(() => {});
+		element.setCustomEmojis(catalog).catch(() => {});
 	});
 
 	// スマホのキーボード対策。Android の Chrome（既定）も iPhone の Safari も、キーボードが出ると
@@ -114,11 +120,16 @@
 		};
 	});
 
-	function teardown() {
+	function removeElement() {
 		element?.remove();
 		element = null;
 		mountedFor = null;
 		setComposerElement(null);
+	}
+
+	/** ログアウトしたとき：eHagaki を外して閉じる */
+	function teardown() {
+		removeElement();
 		composer.open = false;
 		composer.wanted = false;
 	}
