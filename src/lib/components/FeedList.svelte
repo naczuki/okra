@@ -74,6 +74,10 @@
 <div class="foot" bind:this={sentinel}>
 	{#if loading}
 		<span>読み込み中…</span>
+	{:else if shownItems.length === 0 && feed?.sparse && !exhausted}
+		<!-- 手元で絞るタイムライン（メディアなど）は、読んだ範囲に無くても前にあるかもしれない -->
+		<p class="none">読み込んだ範囲には見つかりませんでした</p>
+		<button type="button" onclick={onmore}>さらに前を探す</button>
 	{:else if shownItems.length === 0}
 		<span>{empty}</span>
 	{:else if exhausted && shown >= shownItems.length}
@@ -106,6 +110,9 @@
 		text-align: center;
 		color: var(--muted);
 		font-size: 0.9rem;
+	}
+	.none {
+		margin: 0 0 0.75rem;
 	}
 	button {
 		font: inherit;

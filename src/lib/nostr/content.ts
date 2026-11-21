@@ -130,6 +130,11 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 	return tokens;
 }
 
+/** 本文に画像・動画があるか（表示のとき Media で出すものと同じ判定。プロフィールの「メディア」タブで使う） */
+export function hasMedia(event: NostrEvent): boolean {
+	return tokenize(event).some((t) => t.type === 'image' || t.type === 'video');
+}
+
 /**
  * ハッシュタグがカラーコード（#RRGGBB）なら、その色（#付き）を返す。
  * nostter と同じく16進6桁だけを色とみなす（3桁・8桁は色見本を出さない）。

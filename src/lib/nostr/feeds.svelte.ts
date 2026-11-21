@@ -45,6 +45,19 @@ export function profileFilters(pubkey: string): LazyFilter[] {
 	return [{ kinds: PROFILE_KINDS, authors: [pubkey] }];
 }
 
+/**
+ * プロフィールの「メディア」タブ：その人の投稿（kind:1。リポストは除く）のうち、本文に画像・動画があるもの。
+ * リレーでは本文で絞れないので、手元で hasMedia で絞る（Feed の accept）
+ */
+export function profileMediaFilters(pubkey: string): LazyFilter[] {
+	return [{ kinds: [1], authors: [pubkey] }];
+}
+
+/** プロフィールの「リアクション」タブ：その人が付けたリアクション（NIP-25 kind:7） */
+export function profileReactionFilters(pubkey: string): LazyFilter[] {
+	return [{ kinds: [7], authors: [pubkey] }];
+}
+
 /** チャンネル（NIP-28）：そのチャンネルへの書き込み（kind:42） */
 export function channelFilters(id: string): LazyFilter[] {
 	return [{ kinds: [42], '#e': [id] }];

@@ -6,7 +6,8 @@
 	import { displayName, profiles, requestProfile } from '../nostr/cache.svelte';
 	import { fetchLatest } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
-	import { profileFilters } from '../nostr/feeds.svelte';
+	import { profileFilters, profileMediaFilters, profileReactionFilters } from '../nostr/feeds.svelte';
+	import { hasMedia } from '../nostr/content';
 	import { npubOf } from '../nostr/nip19';
 	import { searchNotes } from '../nostr/search';
 	import type { NostrEvent } from '../nostr/types';
@@ -50,12 +51,32 @@
 	const feed = new Feed(() => profileFilters(pubkey), feedOpts);
 	// 「前後のタイムライン」は、この人の投稿の前後（同じリレーで探す）
 	provideTimelineSource(() => ({ type: 'profile', pubkey, relays: [...writeRelays] }));
+	// 「メディア」タブ：その人の投稿のうち、本文に画像・動画があるもの（リレーでは絞れないので手元で絞る。
+	// 1回に多めに読み、出せた件数が少なければ続けて遡る）
+	const media = new Feed(() => profileMediaFilters(pubkey), {
+		...feedOpts,
+		accept: hasMedia,
+		sparse: true,
+		pageSize: 100
+	});
 	// 「記事」タブ：その人の長文記事（NIP-23 kind:30023）だけ
 	const articles = new Feed(() => [{ kinds: [30023], authors: [pubkey] }], feedOpts);
-	let tab = $state<'notes' | 'articles'>('notes');
+	// 「リアクション」タブ：その人が付けたリアクション（NIP-25 kind:7）
+	const reactions = new Feed(() => profileReactionFilters(pubkey), feedOpts);
+
+	type Tab = 'notes' | 'media' | 'articles' | 'reactions';
+	const TABS: { id: Tab; label: string; feed: Feed; empty: string }[] = [
+		{ id: 'notes', label: '投稿', feed, empty: 'まだ何もありません' },
+		{ id: 'media', label: 'メディア', feed: media, empty: '画像・動画のある投稿はまだありません' },
+		{ id: 'articles', label: '記事', feed: articles, empty: '長文記事はまだありません' },
+		{ id: 'reactions', label: 'リアクション', feed: reactions, empty: 'リアクションはまだありません' }
+	];
+	let tab = $state<Tab>('notes');
+	const current = $derived(TABS.find((t) => t.id === tab) ?? TABS[0]);
 	let relaysReady = $state(false);
+	// 「投稿」以外のタブは、開いたときに読み込む（書き込みリレーが分かってから）
 	$effect(() => {
-		if (tab === 'articles' && relaysReady) void articles.start();
+		if (tab !== 'notes' && relaysReady) void current.feed.start();
 	});
 
 	$effect(() => {
@@ -75,8 +96,7 @@
 			});
 		return () => {
 			alive = false;
-			feed.stop();
-			articles.stop();
+			for (const t of TABS) t.feed.stop();
 		};
 	});
 
@@ -168,10 +188,9 @@
 		</form>
 
 		<div class="tabs" role="tablist" aria-label="表示するもの">
-			<button type="button" role="tab" aria-selected={tab === 'notes'} onclick={() => (tab = 'notes')}>投稿</button>
-			<button type="button" role="tab" aria-selected={tab === 'articles'} onclick={() => (tab = 'articles')}>
-				記事
-			</button>
+			{#each TABS as t (t.id)}
+				<button type="button" role="tab" aria-selected={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
+			{/each}
 		</div>
 
 		{#if results}
@@ -182,14 +201,15 @@
 				<Note {event} />
 			{/each}
 		{:else}
-			{@const current = tab === 'notes' ? feed : articles}
+			{@const shown = current.feed}
+			<!-- 読み込みを始める前（書き込みリレーを調べている間）も「読み込み中」にする -->
 			<FeedList
-				feed={current}
-				items={current.items}
-				loading={current.loading || (tab === 'articles' && !current.started)}
-				exhausted={current.exhausted}
-				onmore={() => current.loadMore()}
-				empty={tab === 'articles' ? '長文記事はまだありません' : 'まだ何もありません'}
+				feed={shown}
+				items={shown.items}
+				loading={shown.loading || !shown.started}
+				exhausted={shown.exhausted}
+				onmore={() => shown.loadMore()}
+				empty={current.empty}
 				muteExcept={pubkey}
 			>
 				{#snippet item(event: NostrEvent)}
@@ -340,9 +360,11 @@
 		border-bottom: 1px solid var(--border);
 	}
 	.tabs button {
-		flex: 1;
+		/* 4つ並ぶので、文字数の違う見出しが狭い画面でも1行に収まるよう、文字の幅に合わせて分ける */
+		flex: 1 1 auto;
+		white-space: nowrap;
 		font: inherit;
-		padding: 0.55rem;
+		padding: 0.55rem 0.4rem;
 		background: none;
 		border: none;
 		border-bottom: 2px solid transparent;
