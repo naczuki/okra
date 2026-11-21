@@ -25,7 +25,9 @@ vi.mock('./client', () => ({
 	subscribe: () => ({ update() {}, close() {} })
 }));
 
-const { addMyRepost, reactions, repostedByMe, reposts, trackMine } = await import('./reactions.svelte');
+const { addMyRepost, loadQuotes, quotes, reactions, repostedByMe, reposts, trackMine } = await import(
+	'./reactions.svelte'
+);
 const { registerDeletion } = await import('./deletions.svelte');
 
 let n = 0;
@@ -109,5 +111,32 @@ describe('trackMine', () => {
 		trackMine(target, OTHER);
 		expect(repostedByMe(target)).toBe(false);
 		await flush();
+	});
+});
+
+describe('loadQuotes（NIP-18 の q タグ）', () => {
+	it('q タグでその投稿を引用しているものを探し、新しい順に並べる', async () => {
+		const target = ev({ kind: 1, pubkey: OTHER });
+		const older = ev({ kind: 1, created_at: 10, tags: [['q', target.id, 'wss://r.test']] });
+		const newer = ev({ kind: 1111, created_at: 20, tags: [['q', target.id]] });
+		relay.events = [
+			older,
+			newer,
+			// リレーが絞らずに返してきた、関係ないもの・引用ではない種類は使わない
+			ev({ kind: 1, tags: [['q', '9'.repeat(64)]] }),
+			ev({ kind: 6, tags: [['q', target.id]] })
+		];
+		await loadQuotes(target);
+		expect(relay.filters.at(-1)).toEqual({ kinds: [1, 42, 1111], '#q': [target.id] });
+		expect(quotes.get(target.id)?.map((e) => e.id)).toEqual([newer.id, older.id]);
+	});
+
+	it('記事などは、今の版の ID とアドレスの両方で探す', async () => {
+		const article = ev({ kind: 30023, pubkey: OTHER, tags: [['d', 'quoted']] });
+		const address = `30023:${OTHER}:quoted`;
+		relay.events = [ev({ kind: 1, tags: [['q', address]] })];
+		await loadQuotes(article);
+		expect(relay.filters.at(-1)).toEqual({ kinds: [1, 42, 1111], '#q': [article.id, address] });
+		expect(quotes.get(address)).toHaveLength(1);
 	});
 });

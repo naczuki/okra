@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emojiTags, isSafeUrl, reactionTarget, replyInfo } from './tags';
+import { emojiTags, isSafeUrl, reactionTarget, replyAuthorHint, replyInfo } from './tags';
 import { groupReactions } from './reactions.svelte';
 import { replaceableCreatedAt } from './client';
 import type { NostrEvent } from './types';
@@ -48,6 +48,22 @@ describe('replyInfo（NIP-10）', () => {
 	});
 	it('e タグが無ければ返信ではない', () => {
 		expect(replyInfo(ev([['p', A]]))).toEqual({});
+	});
+});
+
+describe('replyAuthorHint（NIP-10 の e タグの5番目）', () => {
+	it('p タグの無い返信でも、返信先の e タグの5番目から作者が分かる', () => {
+		expect(replyAuthorHint(ev([['e', A, '', 'root', C]]))).toBe(C);
+	});
+	it('root と reply があれば reply の方の作者', () => {
+		expect(replyAuthorHint(ev([['e', A, '', 'root', B], ['e', B, '', 'reply', C]]))).toBe(C);
+	});
+	it('5番目が無い・公開鍵の形でないときは分からない', () => {
+		expect(replyAuthorHint(ev([['e', A, '', 'root']]))).toBeUndefined();
+		expect(replyAuthorHint(ev([['e', A, '', 'root', 'xyz']]))).toBeUndefined();
+	});
+	it('返信でなければ分からない', () => {
+		expect(replyAuthorHint(ev([['p', A]]))).toBeUndefined();
 	});
 });
 

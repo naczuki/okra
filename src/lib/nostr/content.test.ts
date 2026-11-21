@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { emojify, hasMedia, hashtagColor, resolveTagRefs, tokenize, type Token } from './content';
+import { emojify, hasMedia, hashtagColor, previewText, resolveTagRefs, tokenize, type Token } from './content';
 import type { NostrEvent } from './types';
 
 const ID = 'a'.repeat(64);
@@ -139,5 +139,15 @@ describe('hasMedia：プロフィールの「メディア」タブに出すか',
 		expect(hasMedia(ev('https://x.test/page'))).toBe(false);
 		expect(hasMedia(ev(':smile:', [['emoji', 'smile', 'https://x.test/smile.png']]))).toBe(false);
 		expect(hasMedia(ev('文字だけ', [['imeta', 'url https://x.test/a.png', 'm image/png']]))).toBe(false);
+	});
+});
+
+describe('previewText', () => {
+	it('nostr: の参照を除き、改行と空白を1つにまとめる', () => {
+		const nevent = nip19.neventEncode({ id: ID });
+		expect(previewText(ev(`そうそう\n\nかつや\nてんや\n\nnostr:${nevent}`))).toBe('そうそう かつや てんや');
+	});
+	it('参照だけなら空', () => {
+		expect(previewText(ev(`nostr:${nip19.noteEncode(ID)}`))).toBe('');
 	});
 });

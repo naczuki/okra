@@ -329,7 +329,7 @@
 					<button type="button" onclick={openDefaultReactionPicker}>変更</button>
 				</div>
 				<p class="muted small">
-					リアクションのボタンを押すと、1タップでこれを送ります（もう一度押すと取り消し）。横の <Icon name="plus" size="1em" /> でほかの絵文字、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・zap の一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
+					リアクションのボタンを押すと、1タップでこれを送ります（もう一度押すと取り消し）。横の <Icon name="plus" size="1em" /> でほかの絵文字、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・引用・zap の一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
 				</p>
 			{/if}
 		</details>

@@ -168,3 +168,14 @@ export function emojify(
 	if (last < text.length) tokens.push({ type: 'text', text: text.slice(last) });
 	return tokens;
 }
+
+/**
+ * 一覧で1行に出す本文の抜粋。nostr: の参照（引用元の nevent・npub など）は除き、
+ * 空白・改行は1つの空白にまとめる
+ */
+export function previewText(event: NostrEvent): string {
+	return resolveTagRefs(event.content, event.tags)
+		.replace(/nostr:[a-z]+1[02-9ac-hj-np-z]+/gi, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
