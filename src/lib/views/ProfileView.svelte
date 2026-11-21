@@ -4,7 +4,7 @@
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
 	import { onDestroy } from 'svelte';
-	import { displayName, profiles, refreshProfile, requestProfile } from '../nostr/cache.svelte';
+	import { displayName, profileEvent, profiles, refreshProfile, requestProfile } from '../nostr/cache.svelte';
 	import { fetchLatest } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
 	import {
@@ -36,6 +36,14 @@
 	import { isActiveStatus } from '../nostr/status';
 	import { clock } from '../stores/ui.svelte';
 	import { provideTimelineSource } from '../stores/timelineSource';
+	import PopupMenu from '../components/PopupMenu.svelte';
+	import MenuItem from '../components/MenuItem.svelte';
+	import Sheet from '../components/Sheet.svelte';
+	import ProfileAbout from '../components/ProfileAbout.svelte';
+	import { showEventInfo } from '../stores/eventInfo.svelte';
+	import { openView } from '../stores/nav.svelte';
+	import type { RelayConfig } from '../nostr/types';
+	import { parseInput } from '../nostr/links';
 
 	let { pubkey }: { pubkey: string } = $props();
 
@@ -65,6 +73,10 @@
 	let writeRelays: string[] = [];
 	// その人の読み込みリレー（NIP-65）。「TL」タブは、その人が npub でログインしたときと同じくここから読む
 	let theirReadRelays = $state.raw<string[]>([]);
+	// その人のリレーリスト（NIP-65 kind:10002）そのものと、読み終えたか（「リレー」の一覧に出す）
+	let relayListEvent = $state.raw<NostrEvent | undefined>();
+	let relayListChecked = $state(false);
+	const theirRelays = $derived<RelayConfig[]>(parseRelayList(relayListEvent));
 	const feedOpts = {
 		relays: () => (writeRelays.length ? writeRelays : undefined),
 		withDefault: true
@@ -123,7 +135,10 @@
 			{ kinds: [10002], authors: [pubkey] },
 			{ relays: settings.indexRelays, withDefault: true, timeout: 5000 }
 		);
-		if (!ev || closed) return;
+		if (closed) return;
+		relayListChecked = true;
+		if (!ev) return;
+		if (!relayListEvent || relayListEvent.created_at <= ev.created_at) relayListEvent = ev;
 		const list = parseRelayList(ev).filter((r) => r.url.startsWith('wss://'));
 		writeRelays = list
 			.filter((r) => r.write)
@@ -184,6 +199,12 @@
 			results = null;
 			return;
 		}
+		// 秘密鍵（nsec）は検索リレーに送らない
+		if (parseInput(query)?.type === 'secret') {
+			query = '';
+			toast('秘密鍵（nsec）は検索しません。人に見せたり、どこかに貼ったりしないでください', true);
+			return;
+		}
 		searching = true;
 		try {
 			results = await searchNotes(query, [pubkey]);
@@ -192,6 +213,27 @@
 		} finally {
 			searching = false;
 		}
+	}
+
+	// 「その他」：プロフィール（kind:0）の JSON・受け取ったリレーと、その人のリレー（kind:10002）
+	const uid = $props.id();
+	let moreOpen = $state(false);
+	let moreButton = $state<HTMLElement>();
+	let relaysOpen = $state(false);
+
+	function showProfileJson() {
+		const kind0 = profileEvent(pubkey);
+		if (kind0) showEventInfo(kind0, 'プロフィール（kind:0）');
+		else toast('プロフィール（kind:0）が見つかっていません', true);
+	}
+
+	function openRelay(url: string) {
+		relaysOpen = false;
+		openView({ type: 'relay', url });
+	}
+
+	function relayMode(r: RelayConfig): string {
+		return r.read && r.write ? '読み・書き' : r.read ? '読み' : '書き';
 	}
 
 	async function copyNpub() {
@@ -212,14 +254,14 @@
 		<div class="profile">
 			<Avatar {pubkey} size={72} />
 			<div class="names">
-				<strong><EmojiText text={displayName(pubkey)} emojis={profile?.emojis} /></strong>
-				{#if handle}<span class="sub">@<EmojiText text={handle} emojis={profile?.emojis} /></span>{/if}
+				<strong><EmojiText text={displayName(pubkey)} emojis={profile?.emojis} sets={profile?.emojiSets} tappable /></strong>
+				{#if handle}<span class="sub">@<EmojiText text={handle} emojis={profile?.emojis} sets={profile?.emojiSets} tappable /></span>{/if}
 				{#if profile?.nip05}<span class="sub">{profile.nip05}</span>{/if}
 				<button type="button" class="npub" onclick={copyNpub} title="コピー">{npub.slice(0, 16)}…</button>
 				{#if followsMe}<span class="follows-you">フォローされています</span>{/if}
 			</div>
-			{#if auth.pubkey && !isMe}
-				<div class="actions">
+			<div class="actions">
+				{#if auth.pubkey && !isMe}
 					<button
 						type="button"
 						class="follow"
@@ -237,8 +279,22 @@
 						onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}
 						>{muted ? 'ミュート解除' : 'ミュート'}</button
 					>
-				</div>
-			{/if}
+				{/if}
+				<button
+					bind:this={moreButton}
+					type="button"
+					class="more"
+					aria-label="その他"
+					title="その他"
+					aria-expanded={moreOpen}
+					popovertarget="{uid}-more"><Icon name="more" /></button
+				>
+				<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
+					<MenuItem icon="relay" onclick={() => (relaysOpen = true)}>リレー</MenuItem>
+					<MenuItem icon="code" onclick={showProfileJson}>JSON・受け取ったリレー（kind:0）</MenuItem>
+					<MenuItem icon="copy" onclick={copyNpub}>npub をコピー</MenuItem>
+				</PopupMenu>
+			</div>
 		</div>
 		<div class="status-row">
 			<UserStatus {pubkey} always wrap />
@@ -251,8 +307,8 @@
 		{#if muted}
 			<p class="muted-note">この人をミュートしています。タイムラインや通知には出しません（このページでは表示します）。</p>
 		{/if}
-		{#if profile?.about}
-			<p class="about"><EmojiText text={profile.about} emojis={profile.emojis} /></p>
+		{#if profile?.about || profile?.website}
+			<ProfileAbout {profile} />
 		{/if}
 
 		<form class="search" onsubmit={search}>
@@ -312,6 +368,41 @@
 {#if isMe}
 	<StatusEditor bind:open={statusEditorOpen} />
 {/if}
+
+<Sheet bind:open={relaysOpen} title="{displayName(pubkey)} のリレー">
+	{#if !relayListChecked}
+		<p class="sheet-note">読み込み中…</p>
+	{:else if !relayListEvent}
+		<p class="sheet-note">リレーリスト（NIP-65 kind:10002）が見つかりませんでした。</p>
+	{:else}
+		{#if theirRelays.length === 0}
+			<p class="sheet-note">リレーリスト（kind:10002）にリレーが書かれていません。</p>
+		{:else}
+			<ul class="relay-list">
+				{#each theirRelays as r (r.url)}
+					<li>
+						<button type="button" class="relay-row" onclick={() => openRelay(r.url)} title="このリレーのタイムラインを開く">
+							<Icon name="relay" size="1.05em" />
+							<span class="relay-url">{r.url}</span>
+							<span class="relay-mode">{relayMode(r)}</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		<p class="sheet-note">
+			リレーリスト（NIP-65 kind:10002）の内容です。押すと、そのリレーのタイムラインを開きます。
+		</p>
+		<button
+			type="button"
+			class="sheet-link"
+			onclick={() => {
+				relaysOpen = false;
+				if (relayListEvent) showEventInfo(relayListEvent, 'リレーリスト（kind:10002）');
+			}}><Icon name="code" size="1em" />JSON・受け取ったリレー（kind:10002）</button
+		>
+	{/if}
+</Sheet>
 
 <style>
 	.banner {
@@ -444,18 +535,80 @@
 		font-size: 0.8rem;
 		font-family: ui-monospace, monospace;
 	}
-	.about {
+	.more {
+		display: inline-grid;
+		place-items: center;
+		font: inherit;
+		min-width: 34px;
+		min-height: 34px;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+	}
+	.more[aria-expanded='true'] {
+		background: var(--surface-2);
+	}
+	.relay-list {
+		list-style: none;
 		margin: 0;
-		padding: 0.2rem 1rem 0.6rem;
-		white-space: pre-wrap;
+		padding: 0;
+		display: grid;
+		gap: 0.3rem;
+	}
+	.relay-row {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		width: 100%;
+		font: inherit;
+		font-size: 0.88rem;
+		text-align: left;
+		padding: 0.4rem 0.65rem;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+		min-height: 40px;
+	}
+	.relay-row:hover {
+		background: var(--surface-2);
+	}
+	.relay-url {
+		flex: 1;
+		min-width: 0;
 		overflow-wrap: anywhere;
-		font-size: 0.92rem;
+	}
+	.relay-mode {
+		flex: none;
+		font-size: 0.75rem;
+		padding: 0.05rem 0.5rem;
+		border-radius: 999px;
+		background: var(--surface-2);
+		color: var(--muted);
+	}
+	.sheet-note {
+		margin: 0.5rem 0 0;
+		color: var(--muted);
+		font-size: 0.8rem;
 		line-height: 1.6;
 	}
-	/* カスタム絵文字で行間が開かないよう、高さを行の高さと同じにして上にそろえる */
-	.about :global(.custom-emoji) {
-		height: 1.6em;
-		vertical-align: top;
+	.sheet-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		margin-top: 0.6rem;
+		font: inherit;
+		font-size: 0.82rem;
+		padding: 0.3rem 0.85rem;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+		min-height: 34px;
 	}
 	.search {
 		display: flex;

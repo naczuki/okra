@@ -25,7 +25,7 @@
 	import { mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
 	import { threadRootOf } from '../nostr/mutelist';
 	import { muteThread, muteUser, unmuteThread, unmuteUser } from '../stores/mute';
-	import { reactionEmojiUrl } from '../nostr/tags';
+	import { reactionEmoji as reactionEmojiOf } from '../nostr/tags';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
 	import UserStatus from './UserStatus.svelte';
@@ -35,6 +35,7 @@
 	import MenuSection from './MenuSection.svelte';
 	import { timelineSourceGetter } from '../stores/timelineSource';
 	import { addMyRepost, reactionKey, repostedByMe } from '../nostr/reactions.svelte';
+	import { showEventInfo } from '../stores/eventInfo.svelte';
 
 	let {
 		event,
@@ -116,7 +117,7 @@
 		void (threadMuted ? unmuteThread(threadRoot) : muteThread(threadRoot));
 	}
 
-	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiUrl(event) : undefined);
+	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiOf(event) : undefined);
 
 	// 前後のタイムライン：この投稿が出ているタイムライン（タブ・画面が知らせる。分からなければホーム）で出す
 	const timelineSource = timelineSourceGetter();
@@ -168,6 +169,24 @@
 	}
 </script>
 
+<!-- ログインしていないとき（URL で開いて読むだけのとき）は「その他」の読むだけの項目だけ出す -->
+{#snippet guestFooter()}
+	<footer>
+		<button
+			bind:this={moreButton}
+			type="button"
+			class="more"
+			aria-label="その他"
+			aria-expanded={moreOpen}
+			popovertarget="{uid}-more"><Icon name="more" /></button
+		>
+		<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
+			<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
+			<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
+		</PopupMenu>
+	</footer>
+{/snippet}
+
 {#if deleted}
 	<!-- 削除要求（NIP-09）が出ているものは出さない -->
 {:else if event.kind === 30023}
@@ -210,7 +229,12 @@
 				<time class="time" title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			</header>
 			<p class="reacted">
-				が <ReactionContent content={event.content} emojiUrl={reactionEmoji} /> でリアクション
+				が <ReactionContent
+					content={event.content}
+					emojiUrl={reactionEmoji?.url}
+					emojiSet={reactionEmoji?.address}
+					tappable
+				/> でリアクション
 			</p>
 			<ReactionTarget {event} />
 			{#if auth.pubkey}
@@ -238,6 +262,7 @@
 					>
 					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
 						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
+						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
 						{#if mine}
 							<MenuItem icon="trash" danger onclick={remove}>取り消す</MenuItem>
 						{:else}
@@ -249,6 +274,8 @@
 						{/if}
 					</PopupMenu>
 				</footer>
+			{:else}
+				{@render guestFooter()}
 			{/if}
 		</div>
 	</article>
@@ -309,6 +336,7 @@
 					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
 						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
 						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
+						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
 						{#if mine}
 							<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
 						{/if}
@@ -328,6 +356,8 @@
 						{/if}
 					</PopupMenu>
 				</footer>
+			{:else}
+				{@render guestFooter()}
 			{/if}
 		</div>
 	</article>

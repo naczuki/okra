@@ -17,7 +17,7 @@
 	<div>
 		<ChannelTimeline {id} {relays} active>
 			{#snippet actions()}
-				<ChannelActions {id} {relays} />
+				{#if auth.pubkey}<ChannelActions {id} {relays} />{/if}
 			{/snippet}
 		</ChannelTimeline>
 	</div>

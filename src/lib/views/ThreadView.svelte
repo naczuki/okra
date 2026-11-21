@@ -1,18 +1,25 @@
 <script lang="ts">
 	import Note from '../components/Note.svelte';
-	import { eventCache, requestEvent } from '../nostr/cache.svelte';
+	import { eventCache, missingEvents, requestEvent } from '../nostr/cache.svelte';
 	import { Feed } from '../nostr/feed.svelte';
-	import { commentInfo, replyInfo } from '../nostr/tags';
+	import { addressOf, commentInfo, replyInfo } from '../nostr/tags';
+	import { replaceView } from '../stores/nav.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import ViewFrame from './ViewFrame.svelte';
 	import { mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
 	import { threadRootOf } from '../nostr/mutelist';
 	import { unmuteThread } from '../stores/mute';
 
-	let { id, relays = [] }: { id: string; relays?: string[] } = $props();
+	let { id, relays = [], author }: { id: string; relays?: string[]; author?: string } = $props();
 
-	$effect(() => requestEvent(id, relays));
+	$effect(() => requestEvent(id, relays, author));
 	const event = $derived(eventCache.get(id));
+
+	// ID だけで開いたもの（検索欄・URL の note／nevent）がチャンネル（kind:40）や長文記事（kind:30023）なら、その画面で開き直す
+	$effect(() => {
+		if (event?.kind === 40) replaceView({ type: 'channel', id: event.id, relays });
+		else if (event?.kind === 30023) replaceView({ type: 'article', address: addressOf(event), relays });
+	});
 
 	function parentOf(e: NostrEvent): string | undefined {
 		if (e.kind === 42) return e.tags.find((t) => t[0] === 'e' && t[3] === 'reply')?.[1];
@@ -82,6 +89,8 @@
 		{/each}
 		{#if event}
 			<Note {event} highlight />
+		{:else if missingEvents.has(id)}
+			<p class="msg">投稿が見つかりませんでした</p>
 		{:else}
 			<p class="msg">投稿を読み込み中…</p>
 		{/if}

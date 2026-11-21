@@ -22,11 +22,15 @@ export interface Profile {
 	picture?: string;
 	banner?: string;
 	about?: string;
+	/** kind:0 の website（http(s) の URL だけ） */
+	website?: string;
 	nip05?: string;
 	lud16?: string;
 	lud06?: string;
 	/** kind:0 の emoji タグ（shortcode -> url） */
 	emojis: Record<string, string>;
+	/** kind:0 の emoji タグの絵文字セット（shortcode -> kind:30030 のアドレス。NIP-30 の4つ目の値があるものだけ） */
+	emojiSets?: Record<string, string>;
 	created_at: number;
 }
 

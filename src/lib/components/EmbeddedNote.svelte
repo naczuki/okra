@@ -11,7 +11,7 @@
 	import UserName from './UserName.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
-	import { reactionEmojiUrl } from '../nostr/tags';
+	import { reactionEmoji as reactionEmojiOf } from '../nostr/tags';
 
 	let {
 		id,
@@ -26,7 +26,7 @@
 		if (!given) requestEvent(id, relays, author);
 	});
 	const event = $derived(given ?? eventCache.get(id));
-	const reactionEmoji = $derived(event?.kind === 7 ? reactionEmojiUrl(event) : undefined);
+	const reactionEmoji = $derived(event?.kind === 7 ? reactionEmojiOf(event) : undefined);
 </script>
 
 {#if event?.kind === 30023 && !isDeleted(event)}
@@ -37,7 +37,12 @@
 		<div class="head">
 			<Avatar pubkey={event.pubkey} size={20} link />
 			<UserName pubkey={event.pubkey} />
-			<span class="muted what">が <ReactionContent content={event.content} emojiUrl={reactionEmoji} /> でリアクション</span>
+			<span class="muted what">が <ReactionContent
+					content={event.content}
+					emojiUrl={reactionEmoji?.url}
+					emojiSet={reactionEmoji?.address}
+					tappable
+				/> でリアクション</span>
 			<time>{absoluteTime(event.created_at, clock.now)}</time>
 		</div>
 		{#if depth < 2}

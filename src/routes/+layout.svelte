@@ -12,7 +12,11 @@
 	import { endSession, session, startSession } from '#lib/nostr/session.svelte.js';
 	import { auth, initAuth } from '#lib/stores/auth.svelte.js';
 	import { composer } from '#lib/stores/composer.svelte.js';
-	import { viewStack } from '#lib/stores/nav.svelte.js';
+	import { viewKey, viewStack } from '#lib/stores/nav.svelte.js';
+	import EventInfoDialog from '#lib/components/EventInfoDialog.svelte';
+	import EmojiInfoDialog from '#lib/components/EmojiInfoDialog.svelte';
+	import Main from '#lib/Main.svelte';
+	import RelayView from '#lib/views/RelayView.svelte';
 	import ArticleView from '#lib/views/ArticleView.svelte';
 	import AroundView from '#lib/views/AroundView.svelte';
 	import ChannelView from '#lib/views/ChannelView.svelte';
@@ -58,14 +62,15 @@
 	});
 </script>
 
+<Main />
 {@render children()}
 
 {#if top}
-	{#key stack.length}
+	{#key `${stack.length}:${viewKey(top)}`}
 		{#if top.type === 'profile'}
 			<ProfileView pubkey={top.pubkey} />
 		{:else if top.type === 'thread'}
-			<ThreadView id={top.id} relays={top.relays} />
+			<ThreadView id={top.id} relays={top.relays} author={top.author} />
 		{:else if top.type === 'search'}
 			<SearchView query={top.query} />
 		{:else if top.type === 'settings'}
@@ -76,6 +81,8 @@
 			<ChannelView id={top.id} relays={top.relays} />
 		{:else if top.type === 'around'}
 			<AroundView id={top.id} at={top.at} source={top.source} />
+		{:else if top.type === 'relay'}
+			<RelayView url={top.url} />
 		{/if}
 	{/key}
 {/if}
@@ -83,5 +90,7 @@
 <Composer />
 <ReactionPicker />
 <ZapDialog />
+<EventInfoDialog />
+<EmojiInfoDialog />
 <ConfirmDialog />
 <Toasts />

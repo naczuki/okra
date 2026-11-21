@@ -99,6 +99,18 @@ html.scroll-locked {
 	object-fit: contain;
 }
 
+/* 押せるカスタム絵文字（EmojiImage）。見た目は絵文字の画像だけ */
+.emoji-tap {
+	all: unset;
+	display: inline;
+	cursor: pointer;
+	border-radius: 4px;
+}
+.emoji-tap:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;

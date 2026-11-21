@@ -417,6 +417,8 @@ export function endSession() {
 	session.pinnedChannels = [];
 	session.followSets = [];
 	session.appSettings = { defaultReaction: DEFAULT_REACTION };
+	// ログインしていなくても、URL で開いた投稿・プロフィールなどを読めるように、読み込み用の既定リレーを置く
+	setRelays(settings.fallbackRelays.map((url) => ({ url, read: true, write: false })));
 }
 
 // ---- チャンネルのピン留め（NIP-78 kind:30078） ----
@@ -561,6 +563,60 @@ export async function updateAppSettings(change: (current: AppSettings) => AppSet
 export type EmojiDestination = { kind: 10030 } | { kind: 30030; d: string };
 
 /**
+ * 追加する emoji タグ。自分の絵文字リスト（kind:10030）に入れるときは、元の絵文字セットのアドレス（NIP-30 の4つ目）も残す。
+ * 絵文字セット（kind:30030）に入れるときは、その絵文字はそのセットのものになるので付けない
+ */
+export function emojiTagFor(dest: EmojiDestination, emoji: CustomEmoji): string[] {
+	const tag = ['emoji', emoji.shortcode, emoji.url];
+	if (dest.kind === 10030 && emoji.address?.startsWith('30030:')) tag.push(emoji.address);
+	return tag;
+}
+
+/** 自分の絵文字リスト（kind:10030）が、この絵文字セット（kind:30030 のアドレス）を入れているか */
+export function hasEmojiSetRef(address: string): boolean {
+	return !!session.emojiList?.tags.some((t) => t[0] === 'a' && t[1] === address);
+}
+
+/** 追加先（絵文字リスト・自分の絵文字セット）に、同じショートコードの絵文字があるか */
+export function emojiInDestination(dest: EmojiDestination, shortcode: string): boolean {
+	const event =
+		dest.kind === 10030 ? session.emojiList : session.myEmojiSets.find((e) => dTag(e) === dest.d);
+	return !!event?.tags.some((t) => t[0] === 'emoji' && t[1] === shortcode);
+}
+
+/**
+ * ほかの人の絵文字セット（kind:30030）を、セットごと自分の絵文字リスト（kind:10030）に入れる（NIP-51 の a タグ）。
+ * 中身は写さないので、作った人がセットを更新すると自分の側にも反映される。
+ * 絵文字リストは丸ごと置き換わる形式なので、必ず最新版を取ってから足す（content と既存のタグはそのまま残す）
+ */
+export async function addEmojiSetRef(address: string, relayHint = ''): Promise<NostrEvent> {
+	const pubkey = session.pubkey;
+	if (!pubkey) throw new Error('ログインしていません');
+	if (!address.startsWith('30030:')) throw new Error('絵文字セット（kind:30030）ではありません');
+	const latest = await fetchLatest({ kinds: [10030], authors: [pubkey] }, { ...ownDataRelays(), timeout: 8000 });
+	if (!latest && session.emojiList) {
+		// 取得に失敗した可能性があるので、上書きして消してしまわないよう止める
+		throw new Error('絵文字リストの最新版を取得できませんでした。時間をおいて試してください');
+	}
+	const tags = latest ? latest.tags.map((t) => [...t]) : [];
+	if (tags.some((t) => t[0] === 'a' && t[1] === address)) {
+		throw new Error('この絵文字セットはもう入っています');
+	}
+	tags.push(relayHint ? ['a', address, relayHint] : ['a', address]);
+	const event = await publish({
+		kind: 10030,
+		content: latest?.content ?? '',
+		tags,
+		created_at: replaceableCreatedAt(latest)
+	});
+	session.emojiList = event;
+	saveCache(pubkey);
+	// 足したセットの絵文字をピッカーで使えるように読み込む
+	void loadReferencedEmojiSets().then(() => saveCache(pubkey));
+	return event;
+}
+
+/**
  * 絵文字を絵文字リスト／絵文字セットに追記する。
  * どちらも丸ごと置き換わる形式なので、必ず最新版を取得してから追記する。
  * content（非公開項目の暗号文）と既存のタグはそのまま残す。
@@ -585,7 +641,7 @@ export async function addEmojiTo(dest: EmojiDestination, emoji: CustomEmoji): Pr
 	if (tags.some((t) => t[0] === 'emoji' && t[1] === emoji.shortcode)) {
 		throw new Error(`:${emoji.shortcode}: はすでに登録されています`);
 	}
-	tags.push(['emoji', emoji.shortcode, emoji.url]);
+	tags.push(emojiTagFor(dest, emoji));
 
 	const event = await publish({
 		kind: dest.kind,

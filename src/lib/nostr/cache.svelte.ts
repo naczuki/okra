@@ -2,7 +2,8 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { fetchEvents, subscribe, type Subscription } from './client';
 import type { NostrEvent, Profile } from './types';
 import { settings } from '../stores/settings.svelte';
-import { addressOf, emojiTags, isSafeUrl } from './tags';
+import { addressOf, emojiSetsOf, emojiTags, isSafeUrl } from './tags';
+import { shortNpub } from './links';
 
 // ---- プロフィール（kind:0） ----
 
@@ -22,6 +23,14 @@ let liveIndexProfiles: { sub: Subscription; relays: string } | undefined;
 const PROFILE_LIVE_MAX = 500;
 const PROFILE_LIVE_CHUNK = 250;
 
+/** kind:0 の website。https:// などが無いもの（example.com）は https:// を補う。http(s) 以外は使わない */
+export function websiteUrl(value: string | undefined): string | undefined {
+	const v = value?.trim();
+	if (!v) return undefined;
+	const url = /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`;
+	return isSafeUrl(url) ? url : undefined;
+}
+
 export function parseProfile(event: NostrEvent): Profile | undefined {
 	try {
 		const json = JSON.parse(event.content) as Record<string, unknown>;
@@ -33,10 +42,12 @@ export function parseProfile(event: NostrEvent): Profile | undefined {
 			picture: isSafeUrl(str(json.picture)) ? str(json.picture) : undefined,
 			banner: isSafeUrl(str(json.banner)) ? str(json.banner) : undefined,
 			about: str(json.about),
+			website: websiteUrl(str(json.website)),
 			nip05: str(json.nip05),
 			lud16: str(json.lud16),
 			lud06: str(json.lud06),
 			emojis: Object.fromEntries(emojiTags(event).map((e) => [e.shortcode, e.url])),
+			emojiSets: emojiSetsOf(event),
 			created_at: event.created_at
 		};
 	} catch {
@@ -44,11 +55,19 @@ export function parseProfile(event: NostrEvent): Profile | undefined {
 	}
 }
 
+/** 使っているプロフィールの元のイベント（kind:0）。プロフィール画面の「JSON・受け取ったリレー」に使う */
+const profileEvents = new Map<string, NostrEvent>();
+
+export function profileEvent(pubkey: string): NostrEvent | undefined {
+	return profileEvents.get(pubkey);
+}
+
 export function putProfileEvent(event: NostrEvent) {
 	const current = profiles.get(event.pubkey);
 	if (current && current.created_at >= event.created_at) return;
 	const profile = parseProfile(event);
 	if (profile) {
+		profileEvents.set(event.pubkey, event);
 		profiles.set(event.pubkey, profile);
 		missingProfiles.delete(event.pubkey);
 	}
@@ -129,9 +148,18 @@ function updateLiveProfiles() {
 	}
 }
 
-export function displayName(pubkey: string): string {
+/** プロフィールの名前（display_name、無ければ name）。どちらも無ければ undefined */
+export function profileName(pubkey: string): string | undefined {
 	const p = profiles.get(pubkey);
-	return p?.display_name || p?.name || pubkey.slice(0, 8);
+	return p?.display_name || p?.name || undefined;
+}
+
+/**
+ * 画面に出す名前。名前の無い人（プロフィールが見つからない人を含む）は npub を短くした形（npub1nlnj…j7fd）。
+ * 16 進の先頭だと、プロフィール画面などに出す npub と見比べても同じ人か分からないため
+ */
+export function displayName(pubkey: string): string {
+	return profileName(pubkey) ?? shortNpub(pubkey);
 }
 
 // ---- イベント（ID指定） ----

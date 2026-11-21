@@ -9,7 +9,8 @@ export type Token =
 	| { type: 'image'; url: string }
 	| { type: 'video'; url: string }
 	| { type: 'nostr'; raw: string; pointer: Pointer }
-	| { type: 'emoji'; shortcode: string; url: string }
+	/** address は絵文字セット（kind:30030）のアドレス（NIP-30 の4つ目の値。あれば） */
+	| { type: 'emoji'; shortcode: string; url: string; address?: string }
 	| { type: 'hashtag'; tag: string };
 
 const IMAGE_EXT = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)$/i;
@@ -92,7 +93,12 @@ function withQuoteHints(pointer: Pointer, tags: string[][]): Pointer {
 export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> = {}): Token[] {
 	const content = resolveTagRefs(event.content, event.tags);
 	const emojis: Record<string, string> = { ...extraEmojis };
-	for (const e of emojiTags(event)) emojis[e.shortcode] = e.url;
+	const sets: Record<string, string> = {};
+	for (const e of emojiTags(event)) {
+		emojis[e.shortcode] = e.url;
+		if (e.address) sets[e.shortcode] = e.address;
+		else delete sets[e.shortcode];
+	}
 	const imeta = imetaTypes(event);
 
 	const tokens: Token[] = [];
@@ -119,7 +125,7 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 			else pushText(m[2]);
 		} else if (m[3]) {
 			const code = m[3].slice(1, -1);
-			if (emojis[code]) tokens.push({ type: 'emoji', shortcode: code, url: emojis[code] });
+			if (emojis[code]) tokens.push({ type: 'emoji', shortcode: code, url: emojis[code], address: sets[code] });
 			else pushText(m[3]);
 		} else if (m[4]) {
 			tokens.push({ type: 'hashtag', tag: m[4].slice(1) });
@@ -143,8 +149,12 @@ export function hashtagColor(tag: string): string | undefined {
 	return /^[0-9a-fA-F]{6}$/.test(tag) ? `#${tag}` : undefined;
 }
 
-/** 名前などの短い文字列のカスタム絵文字だけ置き換える */
-export function emojify(text: string, emojis: Record<string, string>): Token[] {
+/** 名前などの短い文字列のカスタム絵文字だけ置き換える（sets はショートコード → 絵文字セットのアドレス） */
+export function emojify(
+	text: string,
+	emojis: Record<string, string>,
+	sets: Record<string, string> = {}
+): Token[] {
 	const tokens: Token[] = [];
 	let last = 0;
 	for (const m of text.matchAll(/:([a-zA-Z0-9_-]+):/g)) {
@@ -152,7 +162,7 @@ export function emojify(text: string, emojis: Record<string, string>): Token[] {
 		if (!url) continue;
 		const index = m.index ?? 0;
 		if (index > last) tokens.push({ type: 'text', text: text.slice(last, index) });
-		tokens.push({ type: 'emoji', shortcode: m[1], url });
+		tokens.push({ type: 'emoji', shortcode: m[1], url, address: sets[m[1]] });
 		last = index + m[0].length;
 	}
 	if (last < text.length) tokens.push({ type: 'text', text: text.slice(last) });

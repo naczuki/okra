@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { classify, NOTIFICATION_LABEL, type NotificationType } from '../nostr/notifications';
-	import { reactionEmojiUrl } from '../nostr/tags';
+	import { reactionEmoji as reactionEmojiOf } from '../nostr/tags';
 	import { repostReaction } from '../stores/reactionRepost';
 	import type { NostrEvent } from '../nostr/types';
 	import { clock, fullTime, absoluteTime } from '../stores/ui.svelte';
@@ -22,7 +22,7 @@
 	});
 	const verified = $derived(event.kind !== 9735 || zapVerdict(event) === 'ok');
 	const info = $derived(verified ? classify(event, me) : undefined);
-	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiUrl(event) : undefined);
+	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiOf(event) : undefined);
 	// 自分がリポストしたリアクションは、リポストのボタンに色を付ける
 	const reposted = $derived(event.kind === 7 && repostedByMe(reactionKey(event)));
 	// 通知の種類ごとのアイコン（Icon.svelte）
@@ -58,7 +58,12 @@
 						<!-- リアクションは種類のアイコンの代わりに、付けられた絵文字そのものを左端（アイコンの列の位置）から出す。
 						     横長のものは縮めずにそのまま出し、名前の側を次の行に回す。画面の幅に収まらないときだけ縮める -->
 						<span class="reaction"
-							><ReactionContent content={event.content} emojiUrl={reactionEmoji} /></span
+							><ReactionContent
+								content={event.content}
+								emojiUrl={reactionEmoji?.url}
+								emojiSet={reactionEmoji?.address}
+								tappable
+							/></span
 						>
 					{/if}
 					<span class="who">
