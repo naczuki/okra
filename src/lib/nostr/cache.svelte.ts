@@ -66,6 +66,21 @@ async function flushProfiles() {
 	}
 }
 
+/**
+ * この人のプロフィールを今すぐ取り直す（画面の再読み込み用）。
+ * requestProfile と違い、前に問い合わせた人・見つからなかった人でももう一度探しに行く。
+ * relays を渡すと、インデックスリレーと既定の読み込みリレーに加えてそこも探す（その人の書き込みリレーなど）
+ */
+export async function refreshProfile(pubkey: string, relays: string[] = []): Promise<void> {
+	requestedProfiles.add(pubkey);
+	const events = await fetchEvents(
+		{ kinds: [0], authors: [pubkey] },
+		{ relays: [...new Set([...settings.indexRelays, ...relays])], withDefault: true, timeout: 8000 }
+	);
+	for (const e of events) putProfileEvent(e);
+	if (!profiles.has(pubkey)) missingProfiles.add(pubkey);
+}
+
 export function displayName(pubkey: string): string {
 	const p = profiles.get(pubkey);
 	return p?.display_name || p?.name || pubkey.slice(0, 8);

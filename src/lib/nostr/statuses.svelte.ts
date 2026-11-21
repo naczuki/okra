@@ -54,6 +54,15 @@ async function flush() {
 	}
 }
 
+/** この人のステータスを今すぐ取り直す（画面の再読み込み用） */
+export async function refreshStatus(pubkey: string): Promise<void> {
+	const events = await fetchEvents(
+		{ kinds: [STATUS_KIND], authors: [pubkey], '#d': D_TAGS },
+		{ timeout: 8000 }
+	);
+	for (const e of events) putStatusEvent(e);
+}
+
 function updateLive() {
 	const authors = order.slice(-LIVE_MAX);
 	if (authors.length === 0) return;
