@@ -8,6 +8,8 @@ import {
 } from 'rx-nostr';
 import { verifier } from '@rx-nostr/crypto';
 import type { EventParams, NostrEvent, RelayConfig } from './types';
+import { relayKey } from './relays';
+import { trimOldest } from './bounded';
 import { settings } from '../stores/settings.svelte';
 
 export type { LazyFilter };
@@ -25,8 +27,8 @@ export const rxNostr = createRxNostr({
  * 自分が送ったものは、受け付けたリレーも入れる
  */
 const seenOn = new Map<string, string[]>();
-
-const relayKey = (url: string) => url.trim().toLowerCase().replace(/\/+$/, '');
+/** seenOn に覚えておくイベントの数（届いたイベント全部が入るので、超えたら古く入れたものから忘れる） */
+const SEEN_MAX = 20_000;
 
 /** 検索リレーは ID 指定の取得に応じないことがあるので、リレーヒントには使わない */
 function isSearchRelay(url: string): boolean {
@@ -47,8 +49,10 @@ export function seenRelays(id: string): string[] {
 function addSeen(id: string, url: string) {
 	if (!url) return;
 	const list = seenOn.get(id);
-	if (!list) seenOn.set(id, [url]);
-	else if (!list.some((u) => relayKey(u) === relayKey(url))) list.push(url);
+	if (!list) {
+		seenOn.set(id, [url]);
+		trimOldest(seenOn, SEEN_MAX);
+	} else if (!list.some((u) => relayKey(u) === relayKey(url))) list.push(url);
 }
 
 function remember(packet: EventPacket) {
@@ -103,6 +107,15 @@ export function streamEvents(
 	onBatch: (events: NostrEvent[]) => void,
 	opts: QueryOptions = {}
 ): Promise<NostrEvent[]> {
+	return streamEventsWithStats(filters, onBatch, opts).then((r) => r.events);
+}
+
+/** streamEvents と同じ。加えてリレーごとの件数・最古時刻と、時間切れで終えたかを返す */
+export function streamEventsWithStats(
+	filters: LazyFilter | LazyFilter[],
+	onBatch: (events: NostrEvent[]) => void,
+	opts: QueryOptions = {}
+): Promise<FetchResult> {
 	let buffer: NostrEvent[] = [];
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const flush = () => {
@@ -121,28 +134,37 @@ export function streamEvents(
 	}).then((r) => {
 		clearTimeout(timer);
 		flush();
-		return r.events;
+		return r;
 	});
+}
+
+export interface FetchResult {
+	events: NostrEvent[];
+	stats: RelayStats;
+	/** 全部のリレーの返事（EOSE）がそろう前に、timeout で打ち切った */
+	timedOut: boolean;
 }
 
 /** fetchEvents と同じ。加えてリレーごとの件数・最古時刻を返す（ページングの判断用） */
 export function fetchEventsWithStats(
 	filters: LazyFilter | LazyFilter[],
 	opts: QueryOptions & { onEvent?: (event: NostrEvent) => void } = {}
-): Promise<{ events: NostrEvent[]; stats: RelayStats }> {
+): Promise<FetchResult> {
 	return new Promise((resolve) => {
 		const req = createRxBackwardReq();
 		const events = new Map<string, NostrEvent>();
 		const stats: RelayStats = new Map();
 		let finished = false;
-		const finish = () => {
+		const finish = (timedOut = false) => {
 			if (finished) return;
 			finished = true;
 			clearTimeout(timer);
 			sub?.unsubscribe();
-			resolve({ events: [...events.values()], stats });
+			resolve({ events: [...events.values()], stats, timedOut });
 		};
-		const timer = setTimeout(finish, opts.timeout ?? 12_000);
+		// rx-nostr の eoseTimeout は、ほかの購読も含めてイベントが途切れたときにしか効かない
+		// （全部の購読で共有している流れに掛かっているため）。EOSE を返さないリレーがあると、ここまで待つ
+		const timer = setTimeout(() => finish(true), opts.timeout ?? 12_000);
 		const sub = rxNostr.use(req, useOptions(opts)).subscribe({
 			next: (packet) => {
 				remember(packet);
@@ -155,8 +177,8 @@ export function fetchEventsWithStats(
 					opts.onEvent?.(packet.event as NostrEvent);
 				}
 			},
-			complete: finish,
-			error: finish
+			complete: () => finish(),
+			error: () => finish()
 		});
 		req.emit(filters);
 		req.over();
