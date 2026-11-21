@@ -78,7 +78,8 @@
 	}
 
 	const reply = $derived(event.kind === 1 ? replyInfo(event).reply : undefined);
-	// 送ったクライアントの名前（NIP-89 の client タグ）。時刻の左に「via 〇〇」で出す
+	// 送ったクライアントの名前（NIP-89 の client タグ）。カードの右下（ボタンの行の下）に「via 〇〇」で出す。
+	// リポストは、リポストした人の行（上の行）の時刻の左に出す（右下は中の投稿の via になるため）
 	const via = $derived(clientName(event));
 	const mine = $derived(!!auth.pubkey && event.pubkey === auth.pubkey);
 	// 自分がリポストした投稿は、リポストのボタンに色を付ける（自分のリポストがタイムラインに出ていればそれも使う）
@@ -176,6 +177,11 @@
 	}
 </script>
 
+<!-- via（クライアント名）。カードの右下。「その他」がボタンの行の右端なので、その下の行に右寄せで出す -->
+{#snippet viaLine()}
+	{#if via}<p class="via-line" title="via {via}">via {via}</p>{/if}
+{/snippet}
+
 <!-- ログインしていないとき（URL で開いて読むだけのとき）は「その他」の読むだけの項目だけ出す -->
 {#snippet guestFooter()}
 	<footer>
@@ -234,7 +240,6 @@
 		<div class="main">
 			<header>
 				<UserName pubkey={event.pubkey} full />
-				{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 				<time class="time" title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			</header>
 			<p class="reacted">
@@ -286,6 +291,7 @@
 			{:else}
 				{@render guestFooter()}
 			{/if}
+			{@render viaLine()}
 		</div>
 	</article>
 {:else}
@@ -294,7 +300,6 @@
 		<div class="main">
 			<header>
 				<UserName pubkey={event.pubkey} full />
-				{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 				<button type="button" class="time" title={fullTime(event.created_at)} onclick={openThread}>
 					{absoluteTime(event.created_at, clock.now)}
 				</button>
@@ -369,6 +374,7 @@
 			{:else}
 				{@render guestFooter()}
 			{/if}
+			{@render viaLine()}
 		</div>
 	</article>
 {/if}
@@ -407,20 +413,29 @@
 		margin-left: auto;
 		flex: none;
 	}
-	/* via（クライアント名）は時刻のすぐ左。縮めるのは名前の方で、via は長いときだけ決まった幅で切る */
-	.via {
+	/* リポストの via は、リポストした人の行の時刻のすぐ左。縮めるのは名前の方で、via は長いときだけ決まった幅で切る */
+	.repost-head .via {
 		margin-left: auto;
 		flex: none;
 		max-width: 9em;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		color: var(--muted);
 		font-size: 0.72rem;
 	}
-	.via + time,
-	.via + .time {
+	.repost-head .via + time {
 		margin-left: 0;
+	}
+	/* 投稿の via はカードの右下。長いときは見た目だけ「…」にする（文字列は切らない） */
+	.via-line {
+		margin: 0.1rem 0 0;
+		text-align: right;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--muted);
+		font-size: 0.72rem;
+		line-height: 1.3;
 	}
 	.main {
 		flex: 1;
