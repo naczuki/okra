@@ -46,7 +46,13 @@ export interface Settings {
 	clientTag: boolean;
 	/** 画像・動画のアップロード先（NIP-96 か Blossom） */
 	uploadServer: UploadServer;
+	/** 投稿画面（eHagaki）での画像・動画の圧縮の強さ。none は圧縮しない（オリジナル） */
+	imageQuality: QualityLevel;
+	videoQuality: QualityLevel;
 }
+
+export type QualityLevel = 'none' | 'high' | 'medium' | 'low';
+const QUALITY_LEVELS: QualityLevel[] = ['none', 'high', 'medium', 'low'];
 
 const KEY = 'okra.settings.v1';
 
@@ -65,6 +71,17 @@ function initialUploadServer(): UploadServer {
 	return { ...DEFAULT_UPLOAD_SERVER };
 }
 
+/** 圧縮の強さの初期値。前に eHagaki（Full）の設定で選んだものが端末に残っていれば引き継ぐ。無ければ eHagaki の初期値（中） */
+function initialQuality(key: 'imageQualityLevel' | 'videoQualityLevel'): QualityLevel {
+	try {
+		const saved = localStorage.getItem(`ehagaki.web-component.v1:${key}`);
+		if (saved && (QUALITY_LEVELS as string[]).includes(saved)) return saved as QualityLevel;
+	} catch {
+		// 読めなければ初期値
+	}
+	return 'medium';
+}
+
 const defaults: Settings = {
 	dataSaver: false,
 	customEmojiInDataSaver: true,
@@ -81,13 +98,20 @@ const defaults: Settings = {
 	showStatusInDataSaver: false,
 	// eHagaki の初期値（付ける）に合わせる
 	clientTag: true,
-	uploadServer: DEFAULT_UPLOAD_SERVER
+	uploadServer: DEFAULT_UPLOAD_SERVER,
+	imageQuality: 'medium',
+	videoQuality: 'medium'
 };
 
 export const settings = $state<Settings>(
 	typeof localStorage === 'undefined'
 		? defaults
-		: loadJson(KEY, { ...defaults, uploadServer: initialUploadServer() })
+		: loadJson(KEY, {
+				...defaults,
+				uploadServer: initialUploadServer(),
+				imageQuality: initialQuality('imageQualityLevel'),
+				videoQuality: initialQuality('videoQualityLevel')
+			})
 );
 
 $effect.root(() => {

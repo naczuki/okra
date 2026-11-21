@@ -19,7 +19,8 @@
 		DEFAULT_FALLBACK_RELAYS,
 		DEFAULT_INDEX_RELAYS,
 		DEFAULT_SEARCH_RELAYS,
-		settings
+		settings,
+		type QualityLevel
 	} from '../stores/settings.svelte';
 	import { errorText, openDefaultReactionPicker, toast } from '../stores/ui.svelte';
 	import ReactionContent from '../components/ReactionContent.svelte';
@@ -31,6 +32,14 @@
 	import { openView } from '../stores/nav.svelte';
 	import { unmuteThread, unmuteUser } from '../stores/mute';
 	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
+
+	// ---- 画像・動画の圧縮（eHagaki の画面と同じ4段階・同じ名前） ----
+	const qualityOptions: { value: QualityLevel; label: string }[] = [
+		{ value: 'none', label: 'オリジナル' },
+		{ value: 'high', label: '高' },
+		{ value: 'medium', label: '中' },
+		{ value: 'low', label: '低' }
+	];
 
 	// ---- 画像・動画のアップロード先 ----
 	let uploadProtocol = $state<UploadProtocol>(untrack(() => settings.uploadServer.protocol));
@@ -374,6 +383,27 @@
 					<small>送るもの（投稿・リプライ・引用・リポスト・リアクション）に client タグ（NIP-89）「okra」を付けます。okra やほかのクライアントで「via okra」と表示されます。投稿画面の入力欄と画像・動画の圧縮は eHagaki ですが、投稿を組み立てて送るのは okra です。この端末だけの設定です。</small>
 				</span>
 			</label>
+
+			<h4>画像・動画の圧縮</h4>
+			<p class="muted small">投稿画面で画像・動画を選んだとき、アップロードする前に eHagaki が縮める強さです。この端末だけの設定で、選ぶとすぐ変わります。</p>
+			{#each [{ key: 'imageQuality', legend: '画像', hint: '高は短い辺 2048px、中は 1024px、低は 800px の WebP にします（20KB 以下と GIF は縮めません）。' }, { key: 'videoQuality', legend: '動画', hint: '' }] as group (group.key)}
+				<fieldset class="protocol" aria-describedby={group.hint ? `${group.key}-hint` : undefined}>
+					<legend>{group.legend}</legend>
+					{#each qualityOptions as o (o.value)}
+						<label class="radio"
+							><input
+								type="radio"
+								name={group.key}
+								value={o.value}
+								checked={settings[group.key as 'imageQuality' | 'videoQuality'] === o.value}
+								onchange={() => (settings[group.key as 'imageQuality' | 'videoQuality'] = o.value)}
+							/>
+							{o.label}</label
+						>
+					{/each}
+				</fieldset>
+				{#if group.hint}<p id="{group.key}-hint" class="muted small">{group.hint}</p>{/if}
+			{/each}
 
 			<form class="upload" aria-labelledby="upload-heading" onsubmit={saveUploadServer} novalidate>
 				<h4 id="upload-heading">画像・動画のアップロード先</h4>

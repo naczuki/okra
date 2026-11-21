@@ -99,6 +99,7 @@ src/
 | カラーコードの色見本 | 本文のハッシュタグが `#`＋16進6桁（例：`#ff8800`）なら、すぐ後ろにその色の丸（文字の高さ）を出す。nostter と同じく6桁だけで、3桁・8桁は出さない。nostter は `t` タグにあるハッシュタグだけを見るが、okra はこれまでどおり本文から拾ったハッシュタグ全部が対象 |
 | 画像・動画の圧縮投稿 | 圧縮は eHagaki（Lite）の画面で行い、圧縮したファイルを okra が設定のアップロード先に送る（`src/lib/nostr/upload.ts`。NIP-96 は NIP-98 の認証、Blossom は BUD-11 の認証）。画像の管理・削除は Lite に無いので使えない |
 | 投稿の組み立て | `buildPost`（`src/lib/nostr/post.ts`）。eHagaki（Full）の作り方と既定の設定に合わせる：チャンネルは kind:42、kind:1 へのリプライは kind:1（NIP-10 のマーカー付き e タグ、p はリプライ先の作者だけ）、リアクション・コメントへのリプライは NIP-22 の kind:1111、引用は q タグ（本文に無ければ末尾に `nostr:nevent…`）。client タグは `withClientTag`。送り先は自分の書き込みリレー＋チャンネルのリレー＋宛先の人の読み込みリレー（`inboxRelays`） |
+| 圧縮の強さの設定 | 設定の「投稿」の「画像・動画の圧縮」（オリジナル・高・中・低）。eHagaki（Lite）に `setSettings({ imageQualityLevel, videoQualityLevel })` で渡す（読み込んだときと変えたとき）。初期値は eHagaki（Full）で選んでいたもの（`ehagaki.web-component.v1:imageQualityLevel` など）、無ければ中 |
 | アップロード先の設定 | 設定の「投稿」。NIP-96 か Blossom と URL（NIP-96 は eHagaki の設定にあった送り先を候補に出す）。初期値は、eHagaki（Full）で選んでいた NIP-96 の送り先が localStorage（`ehagaki.web-component.v1:uploadEndpoint`）に残っていればそれ、無ければ share.yabu.me |
 | チャンネルのピン留め | NIP-78 kind:30078（`d` = `okra/pinned-channels`、content は `{"version":1,"channels":[{"id","relays"}]}`）に保存。変更時は最新版を取り直してから書く。チャンネル一覧タブ・チャンネルの画面の「ピン留め」、または設定画面（kind:10005 から選ぶか nevent / note / ID を入力）から |
 | チャンネル一覧 | 「チャンネル」タブ。ピン留め（ピン留めの順）と参加中（NIP-51 kind:10005 の順）を並べ、タップでチャンネルの画面を開く。検索欄は NIP-50 で kind:40（作成）・kind:41（更新）を検索リレーから探す（nevent / note / ID なら直接）。「一覧に追加／一覧から外す」は kind:10005 を最新版を取り直してから書き換える（content とほかのタグは残す。外すときは確認する） |

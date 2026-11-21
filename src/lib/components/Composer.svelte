@@ -12,6 +12,7 @@
 		uploadComposerMedia,
 		type EHagakiComposerElement
 	} from '../stores/composer.svelte';
+	import { settings } from '../stores/settings.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 
 	let host = $state<HTMLElement>();
@@ -58,7 +59,13 @@
 			el.addEventListener('ehagaki-initialization-error', (e) => {
 				composer.error = (e as CustomEvent<{ message: string }>).detail?.message ?? '初期化に失敗しました';
 			});
-			const settingsReady = el.setSettings({ locale: 'ja', themeMode: 'system' });
+			// 圧縮の強さは okra の設定から渡す（Lite には eHagaki の設定画面が無い。渡した値は eHagaki が保存し、圧縮のたびに読む）
+			const settingsReady = el.setSettings({
+				locale: 'ja',
+				themeMode: 'system',
+				imageQualityLevel: settings.imageQuality,
+				videoQualityLevel: settings.videoQuality
+			});
 			const emojisReady = el.setCustomEmojis(emojiCatalog(customEmojis()));
 			target.append(el);
 			element = el;
@@ -71,6 +78,13 @@
 			composer.error = `投稿画面（eHagaki）を読み込めませんでした：${errorText(e)}`;
 		}
 	}
+
+	// 設定で圧縮の強さを変えたら、読み込み済みの eHagaki にも伝える
+	$effect(() => {
+		const quality = { imageQualityLevel: settings.imageQuality, videoQualityLevel: settings.videoQuality };
+		if (!composer.ready || !element) return;
+		element.setSettings(quality).catch(() => {});
+	});
 
 	// 自分のカスタム絵文字（絵文字リストと、そこから参照している絵文字セット）が変わったら eHagaki にも渡し直す。
 	// Lite は自分ではリレーから読まない
