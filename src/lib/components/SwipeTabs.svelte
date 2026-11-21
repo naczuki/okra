@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import type { TabDef } from '../stores/tabs.svelte';
+	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
+	import ToTopButton from './ToTopButton.svelte';
 
 	let {
 		tabs,
@@ -36,9 +38,16 @@
 	const positions = new Map<string, number>();
 	let shownKey: string | undefined;
 
-	// ---- 一番上に戻るボタン：少し下（600px 以上）までスクロールしたときだけ出す ----
+	// ---- 一番上に戻るボタン（↑）：少し下（600px 以上）までスクロールしたときに出す ----
+	// 古い方を読んで新しい方を外したタイムラインでは、一番上でも出す（押すと最新を読み直す）
 	const TOP_THRESHOLD = 600;
 	let showTop = $state(false);
+	const host = new TopHost();
+	setTopHost(host);
+	let panelEls = $state<HTMLElement[]>([]);
+	/** 表示中のタブにあるタイムライン */
+	const currentFeeds = $derived(panelEls[index] ? host.feeds(panelEls[index]) : []);
+	const trimmed = $derived(currentFeeds.some((f) => f.trimmedNewer));
 
 	function onWindowScroll() {
 		if (shownKey) positions.set(shownKey, window.scrollY);
@@ -46,8 +55,7 @@
 	}
 
 	function toTop() {
-		const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-		window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
+		goTop(null, currentFeeds);
 	}
 
 	$effect(() => {
@@ -66,9 +74,8 @@
 	function select(key: string) {
 		if (!current) return;
 		if (key === current.key) {
-			// 今のタブをもう一度押したら先頭へ
-			const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-			window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
+			// 今のタブをもう一度押したら先頭へ（↑ と同じ）
+			toTop();
 			return;
 		}
 		positions.set(current.key, window.scrollY);
@@ -160,26 +167,15 @@
 		ontouchcancel={() => (touch = null)}
 	>
 		{#each tabs as tab, i (tab.key)}
-			<section class="panel" aria-label={tab.label} hidden={i !== index}>
+			<section class="panel" aria-label={tab.label} hidden={i !== index} bind:this={panelEls[i]}>
 				{@render panel(tab, !!visited[tab.key])}
 			</section>
 		{/each}
 	</div>
 </div>
 
-{#if showTop}
-	<button type="button" class="to-top" aria-label="一番上に戻る" title="一番上に戻る" onclick={toTop}>
-		<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
-			><path
-				d="M12 19V5M5.5 11.5 12 5l6.5 6.5"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2.2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-			/></svg
-		>
-	</button>
+{#if showTop || trimmed}
+	<ToTopButton onclick={toTop} />
 {/if}
 
 <style>
@@ -219,24 +215,6 @@
 		color: var(--text);
 		font-weight: 600;
 		border-bottom-color: var(--accent);
-	}
-	/* 下の真ん中に出す（右下は投稿ボタン） */
-	.to-top {
-		position: fixed;
-		left: 50%;
-		translate: -50% 0;
-		bottom: calc(1.25rem + 6px + env(safe-area-inset-bottom));
-		z-index: 10;
-		display: grid;
-		place-items: center;
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
-		border: 1px solid var(--border-strong);
-		background: var(--surface);
-		color: var(--text);
-		box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
-		cursor: pointer;
 	}
 	/* 中身が短いタブでも、画面の下までスワイプを受け付ける */
 	.panels {

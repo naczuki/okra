@@ -72,7 +72,9 @@
 		<main class="welcome">
 			<h2>のすまど。</h2>
 			<p>自分専用のNostrクライアントです。拡張機能（NIP-07）・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインしてください。</p>
-			<button type="button" onclick={login} disabled={!auth.initialized}>ログイン</button>
+			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
+			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
+			<button type="button" onclick={login}>ログイン</button>
 		</main>
 	{:else if !session.ready}
 		<Header />

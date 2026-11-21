@@ -1,7 +1,9 @@
 <script lang="ts">
 	import Icon from '../components/Icon.svelte';
+	import ToTopButton from '../components/ToTopButton.svelte';
 	import type { Snippet } from 'svelte';
 	import { closeView } from '../stores/nav.svelte';
+	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 
 	let {
@@ -107,6 +109,21 @@
 
 	const offset = $derived(refreshing ? THRESHOLD : pull);
 	const ready = $derived(pull >= THRESHOLD);
+
+	// ---- 一番上に戻るボタン（↑）：タイムラインのある画面で、少し下（600px 以上）までスクロールしたときに出す ----
+	// 古い方を読んで新しい方を外したタイムラインでは、一番上でも出す（押すと最新を読み直す）
+	const TOP_THRESHOLD = 600;
+	let scrolledDown = $state(false);
+	const host = new TopHost(() => body);
+	setTopHost(host);
+	const feeds = $derived(host.feeds());
+	const showTop = $derived(feeds.length > 0 && (scrolledDown || feeds.some((f) => f.trimmedNewer)));
+
+	function toTop() {
+		goTop(body, feeds);
+		// ↑ は一番上で消えるので、フォーカスを中身（スクロールするところ）に移す（キーボードでそのまま動かせるように）
+		body?.focus({ preventScroll: true });
+	}
 </script>
 
 <div class="frame">
@@ -141,10 +158,18 @@
 			</div>
 			<span class="visually-hidden" role="status">{refreshing ? '再読み込みしています' : ''}</span>
 		{/if}
-		<div class="body" bind:this={body}>
+		<div
+			class="body"
+			tabindex="-1"
+			bind:this={body}
+			onscroll={() => (scrolledDown = !!body && body.scrollTop > TOP_THRESHOLD)}
+		>
 			{@render children()}
 		</div>
 	</div>
+	{#if showTop}
+		<ToTopButton onclick={toTop} />
+	{/if}
 </div>
 
 <style>
@@ -212,6 +237,10 @@
 		overflow-x: clip;
 		overflow-wrap: anywhere;
 		overscroll-behavior-y: contain;
+	}
+	/* ↑ を押したあとにフォーカスを移す先。枠は出さない */
+	.body:focus {
+		outline: none;
 	}
 	.body > :global(*) {
 		max-width: 680px;
