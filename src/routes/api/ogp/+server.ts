@@ -113,7 +113,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 	try {
 		res = await fetch(target.href, {
 			headers: {
-				'user-agent': 'Mozilla/5.0 (compatible; nosmado-link-preview)',
+				'user-agent': 'Mozilla/5.0 (compatible; okra-link-preview)',
 				accept: 'text/html,application/xhtml+xml'
 			},
 			redirect: 'follow',

@@ -290,9 +290,22 @@ export function specKey(spec: EmojiSpec): string {
 	].join('|');
 }
 
-/** 名前を付けないときのショートコード（nosmado_ ＋ 見た目のハッシュ6桁）。見た目が同じなら同じ名前になる */
-export async function defaultShortcode(spec: EmojiSpec): Promise<string> {
+/** 見た目のハッシュ（16進6桁） */
+async function specHash(spec: EmojiSpec): Promise<string> {
 	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(specKey(spec)));
 	const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-	return `nosmado_${hex.slice(0, 6)}`;
+	return hex.slice(0, 6);
+}
+
+/** 名前を付けないときのショートコード（okra_ ＋ 見た目のハッシュ6桁）。見た目が同じなら同じ名前になる */
+export async function defaultShortcode(spec: EmojiSpec): Promise<string> {
+	return `okra_${await specHash(spec)}`;
+}
+
+/**
+ * アプリ名が「のすまど。」だったころのショートコード（nosmado_ ＋ 同じハッシュ）。
+ * そのころに作った同じ見た目の絵文字が自分の絵文字にあれば、作り直さずにそれを使うために探す
+ */
+export async function legacyShortcode(spec: EmojiSpec): Promise<string> {
+	return `nosmado_${await specHash(spec)}`;
 }

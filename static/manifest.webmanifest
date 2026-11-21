@@ -1,6 +1,6 @@
 {
-	"name": "のすまど。",
-	"short_name": "のすまど",
+	"name": "okra",
+	"short_name": "okra",
 	"description": "自分専用のNostrクライアント",
 	"lang": "ja",
 	"start_url": "/",

@@ -4,7 +4,7 @@ import { self } from '$app/service-worker';
 import { assets, immutable, prerendered } from '$app/manifest';
 import { version } from '$app/env';
 
-const CACHE = `nosmado-${version}`;
+const CACHE = `okra-${version}`;
 const FILES = [
 	...immutable.map((f) => f.path),
 	...assets.map((f) => f.path),

@@ -9,8 +9,12 @@
 	import { mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
 	import { threadRootOf } from '../nostr/mutelist';
 	import { unmuteThread } from '../stores/mute';
+	import { provideThreadView } from '../stores/threadView';
 
 	let { id, relays = [], author }: { id: string; relays?: string[]; author?: string } = $props();
+
+	// 一覧（▽）のリポストに「直後の投稿を取得」を出す（スレッド画面だけ）
+	provideThreadView();
 
 	$effect(() => requestEvent(id, relays, author));
 	const event = $derived(eventCache.get(id));

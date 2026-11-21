@@ -70,7 +70,7 @@
 	{#if !auth.pubkey}
 		<Header />
 		<main class="welcome">
-			<h2>のすまど。</h2>
+			<h2>okra</h2>
 			<p>自分専用のNostrクライアントです。拡張機能（NIP-07）・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインしてください。</p>
 			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->

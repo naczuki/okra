@@ -3,6 +3,7 @@ import {
 	autoLayout,
 	autoOutline,
 	defaultShortcode,
+	legacyShortcode,
 	EMOJI_HEIGHT,
 	graphemes,
 	layoutOf,
@@ -174,7 +175,7 @@ describe('ショートコード', () => {
 
 	it('見た目が同じなら同じ名前（色の大小文字・伸ばすときの揃え・縁なしの太さは無視）', async () => {
 		const a = await defaultShortcode(spec);
-		expect(a).toMatch(/^nosmado_[0-9a-f]{6}$/);
+		expect(a).toMatch(/^okra_[0-9a-f]{6}$/);
 		expect(SHORTCODE_RE.test(a)).toBe(true);
 		expect(await defaultShortcode({ ...spec, color: spec.color.toUpperCase() })).toBe(a);
 		const stretch: EmojiSpec = { ...spec, fit: 'stretch', align: 'left' };
@@ -188,5 +189,10 @@ describe('ショートコード', () => {
 		expect(await defaultShortcode({ ...spec, lines: ['えら', 'く'] })).not.toBe(a);
 		expect(await defaultShortcode({ ...spec, font: 'serif' })).not.toBe(a);
 		expect(await defaultShortcode({ ...spec, fit: 'stretch' })).not.toBe(a);
+	});
+
+	it('のすまど。だったころの名前は、同じハッシュに nosmado_ を付けたもの', async () => {
+		const a = await defaultShortcode(spec);
+		expect(await legacyShortcode(spec)).toBe(`nosmado_${a.slice('okra_'.length)}`);
 	});
 });

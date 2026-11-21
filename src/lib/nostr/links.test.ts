@@ -3,14 +3,15 @@ import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
 import { decodePointer, parseInput, pathOfPointer, pointerFromPath, shortNpub } from './links';
 
-// 例に挙がった人（npub1nlnj…j7fd）
+// 例に挙がった人（npub1nlnjcak）
 const NPUB = 'npub1nlnjcakw6xfkpuhx9kym3d20sr774pm6rue5kk93uj7lrca9lypqgqj7fd';
 const PK = '9fe72c76ced19360f2e62d89b8b54f80fdea877a1f334b58b1e4bdf1e3a5f902';
 const ID = 'e'.repeat(64);
 
 describe('shortNpub', () => {
-	it('npub の先頭9文字と末尾4文字', () => {
-		expect(shortNpub(PK)).toBe('npub1nlnj…j7fd');
+	it('npub の先頭12文字だけ（末尾は付けない）', () => {
+		expect(shortNpub(PK)).toBe('npub1nlnjcak');
+		expect(NPUB.startsWith(shortNpub(PK))).toBe(true);
 	});
 });
 
@@ -55,7 +56,7 @@ describe('parseInput', () => {
 	});
 
 	it('ふつうの言葉・空白を含む文・読めない ID は検索の言葉のまま', () => {
-		expect(parseInput('のすまど')).toBeUndefined();
+		expect(parseInput('オクラ')).toBeUndefined();
 		expect(parseInput('')).toBeUndefined();
 		expect(parseInput(`この人 ${NPUB}`)).toBeUndefined();
 		expect(parseInput('npub1xxxxxxxxxx')).toBeUndefined();

@@ -155,7 +155,7 @@ export function profileName(pubkey: string): string | undefined {
 }
 
 /**
- * 画面に出す名前。名前の無い人（プロフィールが見つからない人を含む）は npub を短くした形（npub1nlnj…j7fd）。
+ * 画面に出す名前。名前の無い人（プロフィールが見つからない人を含む）は npub を短くした形（npub1nlnjcak）。
  * 16 進の先頭だと、プロフィール画面などに出す npub と見比べても同じ人か分からないため
  */
 export function displayName(pubkey: string): string {

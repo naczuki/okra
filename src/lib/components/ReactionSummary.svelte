@@ -34,6 +34,8 @@
 	import ReactionContent from './ReactionContent.svelte';
 	import UserName from './UserName.svelte';
 	import ZapButton from './ZapButton.svelte';
+	import { afterReposts, elapsedLabel, loadAfterReposts } from '../nostr/afterRepost.svelte';
+	import { inThreadView } from '../stores/threadView';
 	import {
 		loadZaps,
 		receiptInfo,
@@ -79,6 +81,18 @@
 		putEvent(e);
 		openView({ type: 'thread', id: e.id });
 	}
+
+	// スレッド画面では、リポストした人の「リポストの直後の投稿」を取れる（押したときだけ取る）
+	const threadView = inThreadView();
+	const afterLoading = $derived(repostList.some((r) => afterReposts.get(r.id)?.state === 'loading'));
+	// まだ取っていないもの（あとから届いたリポストを含む）・返事が無かったものがあれば、ボタンを出す
+	const afterPending = $derived(
+		repostList.filter((r) => {
+			const st = afterReposts.get(r.id)?.state;
+			return st === undefined || st === 'failed';
+		})
+	);
+	const afterTried = $derived(repostList.some((r) => afterReposts.has(r.id)));
 
 	// ザップ（NIP-57 の受領書）。受け取り手の LNURL サーバーの nostrPubkey と照合して、正しいものだけ出す
 	const zapList = $derived(
@@ -254,17 +268,67 @@
 			</div>
 		</section>
 		<section>
-			<h4>リポスト {reposts.has(key) ? repostList.length : ''}</h4>
+			<div class="section-head">
+				<h4>リポスト {reposts.has(key) ? repostList.length : ''}</h4>
+				{#if threadView && (afterLoading || afterPending.length > 0)}
+					<button
+						type="button"
+						class="small"
+						disabled={afterLoading}
+						title="リポストした人が、リポストのあとに最初に書いた投稿を探します"
+						onclick={() => loadAfterReposts(afterPending)}
+						>{afterLoading ? '取得中…' : afterTried ? '直後の投稿を取得し直す' : '直後の投稿を取得'}</button
+					>
+				{/if}
+			</div>
 			{#if !reposts.has(key)}
 				<p class="muted">読み込み中…</p>
 			{/if}
 			<ul>
 				{#each repostList as r (r.id)}
-					<li>
-						<Avatar pubkey={r.pubkey} size={20} link />
-						<UserName pubkey={r.pubkey} />
-						<time class="muted">{absoluteTime(r.created_at, clock.now)}</time>
-					</li>
+					{@const after = threadView ? afterReposts.get(r.id) : undefined}
+					{#if after}
+						<!-- 1行目にリポストした人と時刻、2行目にリポストの直後の投稿（押すとその投稿を開く） -->
+						<li class="quote">
+							<Avatar pubkey={r.pubkey} size={20} link />
+							<div class="quote-body">
+								<div class="quote-head">
+									<UserName pubkey={r.pubkey} />
+									<time class="muted">{absoluteTime(r.created_at, clock.now)}</time>
+								</div>
+								{#if after.state === 'found'}
+									{@const next = after.event}
+									{@const text = previewText(next)}
+									<button
+										type="button"
+										class="quote-text"
+										title="リポストの直後の投稿を開く（{absoluteTime(next.created_at, clock.now)}）"
+										onclick={() => openQuoting(next)}
+									>
+										<span class="after-gap">{elapsedLabel(next.created_at - r.created_at)}</span>
+										{#if text}<EmojiText
+												{text}
+												emojis={Object.fromEntries(emojiTags(next).map((e) => [e.shortcode, e.url]))}
+											/>{:else}<span class="muted">（本文なし）</span>{/if}
+									</button>
+								{:else}
+									<p class="muted after-msg">
+										{after.state === 'loading'
+											? '直後の投稿を探しています…'
+											: after.state === 'none'
+												? 'リポストのあとの投稿は見つかりませんでした'
+												: 'リレーから返事がありませんでした'}
+									</p>
+								{/if}
+							</div>
+						</li>
+					{:else}
+						<li>
+							<Avatar pubkey={r.pubkey} size={20} link />
+							<UserName pubkey={r.pubkey} />
+							<time class="muted">{absoluteTime(r.created_at, clock.now)}</time>
+						</li>
+					{/if}
 				{/each}
 			</ul>
 		</section>
@@ -539,5 +603,28 @@
 	.quote-text :global(.custom-emoji) {
 		height: 1.2em;
 		vertical-align: middle;
+	}
+	/* リポストの見出しと「直後の投稿を取得」 */
+	.section-head {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-bottom: 0.3rem;
+	}
+	.section-head h4 {
+		margin: 0;
+	}
+	.section-head button {
+		margin-left: auto;
+	}
+	.after-gap {
+		color: var(--muted);
+		margin-right: 0.35em;
+		font-variant-numeric: tabular-nums;
+	}
+	.after-msg {
+		padding-top: 0.1rem;
+		font-size: 0.82rem;
 	}
 </style>

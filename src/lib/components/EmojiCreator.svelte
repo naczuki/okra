@@ -6,6 +6,7 @@
 	import type { CustomEmoji, NostrEvent } from '../nostr/types';
 	import { ensureComposer } from '../stores/composer.svelte';
 	import { loadJson, saveJson } from '../stores/storage';
+	import { rememberReaction } from '../stores/recentReactions.svelte';
 	import { closePicker, errorText, toast } from '../stores/ui.svelte';
 	import { drawTextEmoji, loadEmojiFont, shrinkEmojiImage, textEmojiFile } from '../emoji/render';
 	import {
@@ -13,6 +14,7 @@
 		PRESETS,
 		defaultShortcode,
 		layoutOf,
+		legacyShortcode,
 		sameStyle,
 		styleOfPreset,
 		textProblem,
@@ -187,7 +189,9 @@
 	/** リアクションを送り、選んだときは絵文字リスト／絵文字セットにも追加する */
 	async function sendAndSave(emoji: CustomEmoji, dest: EmojiDestination | null, alreadySaved: boolean) {
 		message = 'リアクションを送信中…';
-		await react(target, { content: `:${emoji.shortcode}:`, emoji });
+		const choice = { content: `:${emoji.shortcode}:`, emoji };
+		await react(target, choice);
+		rememberReaction(choice);
 		if (!dest || alreadySaved) return;
 		message = '絵文字を追加中…';
 		try {
@@ -203,14 +207,23 @@
 			return;
 		}
 		const custom = shortcode.trim();
-		const code = custom || autoCode || (await defaultShortcode(spec));
+		let code = custom || autoCode || (await defaultShortcode(spec));
 		if (!SHORTCODE_RE.test(code)) {
 			message = 'ショートコードは半角英数字・ハイフン・アンダースコアだけ使えます';
 			return;
 		}
 		const dest = parseDestination();
-		// 名前を付けずに作ったものは見た目で名前が決まるので、同じものが自分の絵文字にあればそれを使う
-		const own = custom ? undefined : findOwnEmoji(code);
+		// 名前を付けずに作ったものは見た目で名前が決まるので、同じものが自分の絵文字にあればそれを使う。
+		// アプリ名が「のすまど。」だったころに作ったもの（nosmado_＋同じハッシュ）も探す
+		let own = custom ? undefined : findOwnEmoji(code);
+		if (!custom && !own) {
+			const legacy = await legacyShortcode(spec);
+			const hit = findOwnEmoji(legacy);
+			if (hit) {
+				code = legacy;
+				own = hit;
+			}
+		}
 		const already = !!dest && inDestination(dest, code);
 		if (already && !own) {
 			message = `:${code}: はもう追加先にあります。ショートコードを変えてください`;
@@ -432,7 +445,7 @@
 			<input
 				type="text"
 				bind:value={shortcode}
-				placeholder={autoCode || 'nosmado_…'}
+				placeholder={autoCode || 'okra_…'}
 				autocomplete="off"
 				autocapitalize="off"
 				spellcheck="false"
@@ -445,7 +458,7 @@
 			<input
 				type="text"
 				bind:value={shortcode}
-				placeholder="例：nosmado_ok"
+				placeholder="例：okra_ok"
 				autocomplete="off"
 				autocapitalize="off"
 				spellcheck="false"

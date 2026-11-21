@@ -1,4 +1,4 @@
-// nostr-login のモーダルを日本語にし、見た目をのすまど。に合わせる（まとめたーの auth.ts から移植）。
+// nostr-login のモーダルを日本語にし、見た目を okra に合わせる（まとめたーの auth.ts から移植）。
 // nostr-login の画面は NL-* 要素の Shadow DOM の中にあるので、attachShadow を差し替えて
 // できた ShadowRoot ごとに CSS を入れ、MutationObserver で画面が変わるたびに訳し直す。
 
