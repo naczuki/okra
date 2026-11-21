@@ -45,6 +45,16 @@ export function dTag(event: NostrEvent): string {
 }
 
 /**
+ * content-warning（NIP-36）の理由。タグが無ければ undefined、理由が書かれていなければ ''。
+ * 改行などの空白は1つにまとめる
+ */
+export function contentWarning(event: NostrEvent): string | undefined {
+	const t = event.tags.find((t) => t[0] === 'content-warning');
+	if (!t) return undefined;
+	return typeof t[1] === 'string' ? t[1].replace(/\s+/g, ' ').trim() : '';
+}
+
+/**
  * 投稿したクライアントの名前（NIP-89 の client タグの2つ目の値）。無ければ undefined。
  * 改行などの空白は1つにまとめる。長いものも文字列は切らない（表示で幅に合わせて省略する。
  * 読み上げ・コピー・ページ内検索には全部の名前が使われるように）
