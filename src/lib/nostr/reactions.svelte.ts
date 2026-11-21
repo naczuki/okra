@@ -3,12 +3,16 @@ import {
 	fetchEvents,
 	relayHint,
 	publish,
+	fetchByRelay,
+	readRelays,
+	relayReachable,
 	streamEventsWithStats,
 	subscribe,
 	withClientTag,
 	type Subscription
 } from './client';
 import { isDeleted } from './deletions.svelte';
+import { relayKey } from './relays';
 import { addressOf, isAddressable, reactionEmojiUrl, reactionTarget } from './tags';
 import type { NostrEvent, ReactionChoice } from './types';
 
@@ -238,30 +242,56 @@ async function flush() {
 }
 
 /**
- * リアクションを取り切る。リレーが上限ぴったり返してきたら続きがあるとみなして遡る。
- * 遡るのは「上限まで返したリレーの最古時刻のうち最も新しいもの（watermark）」まで。
- * 一番古いところまで一気に飛ぶと、件数の多いリレーの途中が抜けるため（まとめたーで分かった問題）。
- * 届いた分はページの終わりを待たずに足す。どこかのページを打ち切ったら true
+ * リアクションを取り切る。リレーごとに、続きがありそうなら（上限ぴったり返した・途中で打ち切った）
+ * そのリレーが返した一番古い時刻から続きを聞く（リレーごとに続きの位置が違うので、まとめて1つの until にしない。
+ * 一番古いところまで一気に飛ぶと、件数の多いリレーの途中が抜けるため。まとめたーで分かった問題）。
+ *
+ * 途中で打ち切ったリレーも続きを聞くのは、件数の多い投稿で、上限までの分を届け終わる前に時間切れになったリレーを
+ * 「全部返した」と見誤らないようにするため（2026-11-22。打ち切りを4秒にしたら、リアクションが1000件以上ある投稿が
+ * 300件台で止まるようになった。前はリレー全部の受信件数だけで続きを決めていた）。
+ * 届いた分はページの終わりを待たずに足す。取り切れなかった（返事を終えないリレーがあった・ページの上限に達した）ら true
  */
 async function fetchAllReactions(target: { '#e': string[] } | { '#a': string[] }): Promise<boolean> {
-	let until: number | undefined;
-	let cut = false;
-	for (let page = 0; page < MAX_PAGES; page++) {
-		const { stats, timedOut } = await streamEventsWithStats(
-			{ kinds: [7], ...target, limit: PAGE_LIMIT, ...(until ? { until } : {}) },
-			(batch) => {
-				for (const e of batch) addReaction(e);
-			},
-			{ timeout: SUMMARY_TIMEOUT }
+	let pending: { relay: string; until?: number }[] = readRelays()
+		.filter(relayReachable)
+		.map((relay) => ({ relay }));
+	let incomplete = false;
+	for (let page = 0; page < MAX_PAGES && pending.length > 0; page++) {
+		const replies = await fetchByRelay(
+			pending.map((p) => ({
+				relay: p.relay,
+				filters: [{ kinds: [7], ...target, limit: PAGE_LIMIT, ...(p.until !== undefined ? { until: p.until } : {}) }]
+			})),
+			{
+				timeout: SUMMARY_TIMEOUT,
+				onBatch: (batch) => {
+					for (const { event } of batch) addReaction(event);
+				}
+			}
 		);
-		cut ||= timedOut;
-		const full = [...stats.values()].filter((st) => st.count >= PAGE_LIMIT);
-		if (full.length === 0) return cut;
-		const watermark = Math.max(...full.map((st) => st.oldest));
-		// 同じ秒に上限以上あると進めなくなるので、そのときは1秒だけ戻す
-		until = until !== undefined && watermark >= until ? until - 1 : watermark;
+		const next: typeof pending = [];
+		for (const p of pending) {
+			const reply = replies.get(relayKey(p.relay));
+			const events = reply?.events ?? [];
+			// 何も届かないまま時間切れになったリレーは、続きを聞いても待つだけなのであきらめる（次に開いたときに取り直す）
+			if (events.length === 0) {
+				if (!reply?.finished) incomplete = true;
+				continue;
+			}
+			if (reply?.finished && events.length < PAGE_LIMIT) continue;
+			const oldest = Math.min(...events.map((e) => e.created_at));
+			const progressed = p.until === undefined || oldest < p.until;
+			// 返事を終えないまま、前より古いものを返さなくなったリレー（EOSE を返さないリレーなど）は、そこでやめる
+			if (!reply?.finished && !progressed && events.length < PAGE_LIMIT) {
+				incomplete = true;
+				continue;
+			}
+			// 同じ秒に上限以上あると進めなくなるので、そのときは1秒だけ戻す
+			next.push({ relay: p.relay, until: p.until !== undefined && oldest >= p.until ? p.until - 1 : oldest });
+		}
+		pending = next;
 	}
-	return cut;
+	return incomplete || pending.length > 0;
 }
 
 function updateLive() {

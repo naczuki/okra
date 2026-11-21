@@ -10,16 +10,47 @@ interface Pending {
 	push(events: NostrEvent[]): void;
 	finish(opts?: { timedOut?: boolean; stats?: Map<string, { count: number; oldest: number }> }): void;
 }
-const relay = vi.hoisted(() => ({ calls: [] as Pending[] }));
+const relay = vi.hoisted(() => ({ calls: [] as Pending[], byRelay: [] as ByRelayCall[] }));
+
+/** リレーごとの問い合わせ1回分（リアクション）。リレーごとに届けて、返事を終えたかを決めて終わらせる */
+interface ByRelayCall {
+	queries: { relay: string; filters: Record<string, unknown>[] }[];
+	timeout?: number;
+	push(relay: string, events: NostrEvent[]): void;
+	finish(finishedRelays: string[]): void;
+}
 
 vi.mock('./client', () => ({
 	fetchEvents: vi.fn(async () => []),
 	fetchLatest: vi.fn(async () => undefined),
-	readRelays: () => [],
 	signEvent: vi.fn(),
 	publish: vi.fn(),
 	relayHint: () => '',
 	subscribe: () => ({ update() {}, close() {} }),
+	readRelays: () => ['wss://a.test', 'wss://b.test'],
+	relayReachable: () => true,
+	fetchByRelay: (
+		queries: ByRelayCall['queries'],
+		opts: { timeout?: number; onBatch?: (batch: { relay: string; event: NostrEvent }[]) => void }
+	) =>
+		new Promise((resolve) => {
+			const got = new Map<string, NostrEvent[]>();
+			relay.byRelay.push({
+				queries,
+				timeout: opts.timeout,
+				push(r, events) {
+					got.set(r, [...(got.get(r) ?? []), ...events]);
+					opts.onBatch?.(events.map((event) => ({ relay: r, event })));
+				},
+				finish(finishedRelays) {
+					const replies = new Map();
+					for (const q of queries) {
+						replies.set(q.relay, { finished: finishedRelays.includes(q.relay), events: got.get(q.relay) ?? [] });
+					}
+					resolve(replies);
+				}
+			});
+		}),
 	streamEventsWithStats: (filters: unknown, onBatch: (events: NostrEvent[]) => void, opts: { timeout?: number }) =>
 		new Promise((resolve) => {
 			const all: NostrEvent[] = [];
@@ -59,6 +90,7 @@ const last = () => relay.calls.at(-1)!;
 
 beforeEach(() => {
 	relay.calls = [];
+	relay.byRelay = [];
 });
 
 describe('リポスト', () => {
@@ -148,37 +180,108 @@ describe('zap の受領書', () => {
 });
 
 describe('リアクション', () => {
-	it('ページの終わりを待たずに足し、全部取り終えたら fullyLoaded にする', async () => {
+	const A = 'wss://a.test';
+	const B = 'wss://b.test';
+	const lastPage = () => relay.byRelay.at(-1)!;
+	const untilOf = (call: ByRelayCall, r: string) => call.queries.find((q) => q.relay === r)?.filters[0].until;
+	/** created_at が from から1ずつ減る、その投稿へのリアクション count 件 */
+	const reactionsTo = (id: string, count: number, from: number) =>
+		Array.from({ length: count }, (_, i) => ev({ kind: 7, content: '+', created_at: from - i, tags: [['e', id]] }));
+
+	async function open(id: string) {
+		r.trackReactions(id);
+		await vi.advanceTimersByTimeAsync(60);
+	}
+	const settle = () => vi.advanceTimersByTimeAsync(0);
+
+	beforeEach(() => {
 		vi.useFakeTimers();
-		const target = ev({});
-		r.trackReactions(target.id);
-		await vi.advanceTimersByTimeAsync(60);
-		expect(last().timeout).toBe(r.SUMMARY_TIMEOUT);
-		last().push([ev({ kind: 7, content: '+', tags: [['e', target.id]] })]);
-		expect(r.reactions.get(target.id)).toHaveLength(1);
-		expect(r.fullyLoaded.has(target.id)).toBe(false);
-		last().finish();
-		await vi.advanceTimersByTimeAsync(0);
-		expect(r.fullyLoaded.has(target.id)).toBe(true);
-		// 取り終えたものはもう問い合わせない
-		r.trackReactions(target.id);
-		await vi.advanceTimersByTimeAsync(60);
-		expect(relay.calls).toHaveLength(1);
-		vi.useRealTimers();
+		return () => vi.useRealTimers();
 	});
 
-	it('打ち切ったものは、次に開いたときに取り直す', async () => {
-		vi.useFakeTimers();
+	it('ページの終わりを待たずに足し、全部取り終えたら fullyLoaded にする', async () => {
 		const target = ev({});
-		r.trackReactions(target.id);
-		await vi.advanceTimersByTimeAsync(60);
-		last().finish({ timedOut: true });
-		await vi.advanceTimersByTimeAsync(0);
+		await open(target.id);
+		expect(lastPage().timeout).toBe(r.SUMMARY_TIMEOUT);
+		lastPage().push(A, reactionsTo(target.id, 1, 1000));
+		expect(r.reactions.get(target.id)).toHaveLength(1);
+		expect(r.fullyLoaded.has(target.id)).toBe(false);
+		lastPage().finish([A, B]);
+		await settle();
+		expect(r.fullyLoaded.has(target.id)).toBe(true);
+		expect(relay.byRelay).toHaveLength(1);
+		// 取り終えたものはもう問い合わせない
+		await open(target.id);
+		expect(relay.byRelay).toHaveLength(1);
+	});
+
+	it('上限まで返したリレーにだけ、そのリレーの一番古い時刻から続きを聞く', async () => {
+		const target = ev({});
+		await open(target.id);
+		lastPage().push(A, reactionsTo(target.id, 300, 5000));
+		lastPage().push(B, reactionsTo(target.id, 10, 9000));
+		lastPage().finish([A, B]);
+		await settle();
+		expect(relay.byRelay).toHaveLength(2);
+		expect(lastPage().queries.map((q) => q.relay)).toEqual([A]);
+		expect(untilOf(lastPage(), A)).toBe(5000 - 299);
+		lastPage().push(A, reactionsTo(target.id, 50, 4700));
+		lastPage().finish([A]);
+		await settle();
+		expect(relay.byRelay).toHaveLength(2);
+		expect(r.reactions.get(target.id)).toHaveLength(360);
+		expect(r.fullyLoaded.has(target.id)).toBe(true);
+	});
+
+	it('上限まで届け終わる前に打ち切ったリレーも、届いた一番古い時刻から続きを聞く（1000件以上が300件台で止まらない）', async () => {
+		const target = ev({});
+		await open(target.id);
+		// A は 120 件届けたところで時間切れ（返事を終えていない）
+		lastPage().push(A, reactionsTo(target.id, 120, 5000));
+		lastPage().finish([B]);
+		await settle();
+		expect(lastPage().queries.map((q) => q.relay)).toEqual([A]);
+		expect(untilOf(lastPage(), A)).toBe(5000 - 119);
+		lastPage().push(A, reactionsTo(target.id, 300, 4880));
+		lastPage().finish([A]);
+		await settle();
+		expect(untilOf(lastPage(), A)).toBe(4880 - 299);
+		lastPage().push(A, reactionsTo(target.id, 200, 4580));
+		lastPage().finish([A]);
+		await settle();
+		expect(r.reactions.get(target.id)).toHaveLength(620);
+		expect(r.fullyLoaded.has(target.id)).toBe(true);
+		// 最後は全部取り終えたので、次に開いても取り直さない
+		await open(target.id);
+		expect(relay.byRelay).toHaveLength(3);
+	});
+
+	it('何も返さないまま時間切れになったリレーはあきらめ、次に開いたときに取り直す', async () => {
+		const target = ev({});
+		await open(target.id);
+		lastPage().push(A, reactionsTo(target.id, 5, 1000));
+		lastPage().finish([A]);
+		await settle();
+		expect(relay.byRelay).toHaveLength(1);
 		expect(r.fullyLoaded.has(target.id)).toBe(true);
 		r.trackReactions(target.id);
 		expect(r.fullyLoaded.has(target.id)).toBe(false);
 		await vi.advanceTimersByTimeAsync(60);
-		expect(relay.calls).toHaveLength(2);
-		vi.useRealTimers();
+		expect(relay.byRelay).toHaveLength(2);
+	});
+
+	it('返事を終えないまま古いものを返さなくなったリレーは、そこでやめる', async () => {
+		const target = ev({});
+		await open(target.id);
+		lastPage().push(A, reactionsTo(target.id, 5, 1000));
+		lastPage().finish([B]);
+		await settle();
+		expect(untilOf(lastPage(), A)).toBe(996);
+		// 境目の1件だけ返して、また返事を終えない
+		lastPage().push(A, reactionsTo(target.id, 1, 996));
+		lastPage().finish([]);
+		await settle();
+		expect(relay.byRelay).toHaveLength(2);
+		expect(r.fullyLoaded.has(target.id)).toBe(true);
 	});
 });
