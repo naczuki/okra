@@ -200,7 +200,11 @@ async function replyTargetOf(output: ComposerOutput): Promise<NostrEvent | undef
 	const known = contextEvents.get(reply.eventId) ?? eventCache.get(reply.eventId);
 	if (known) return known;
 	const relays = reply.relayHints.filter((r) => r.startsWith('wss://'));
-	const found = await fetchEvents({ ids: [reply.eventId] }, { relays, withDefault: true, timeout: 6000 });
+	// 届いたらほかのリレーの返事は待たない（ID が同じなら中身も同じ）
+	const found = await fetchEvents(
+		{ ids: [reply.eventId] },
+		{ relays, withDefault: true, timeout: 6000, done: (got) => got.has(reply.eventId) }
+	);
 	return found.find((e) => e.id === reply.eventId);
 }
 

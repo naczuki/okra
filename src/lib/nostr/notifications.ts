@@ -10,6 +10,11 @@ export interface NotificationInfo {
 	actor: string;
 	/** 対象になった自分のイベント */
 	targetId?: string;
+	/**
+	 * 対象のイベントがあるリレー（通知のタグや nevent に書かれたリレーヒント。wss:// のもの）。
+	 * 書かれていなければ undefined
+	 */
+	targetRelays?: string[];
 	/** ザップ額（sats） */
 	sats?: number;
 	/** ザップのコメント */
@@ -59,8 +64,32 @@ function parseZap(event: NostrEvent): NotificationInfo {
 	};
 }
 
+/**
+ * 通知のイベントに書かれた、id のイベントのリレーヒント（e・E・q タグの3つ目の値と、本文の nevent のリレー）。
+ * リアクションした人のクライアントなどが、対象を受け取ったリレーを書いてくれている（大抵は自分の書き込みリレー）
+ */
+export function targetRelayHints(event: NostrEvent, id: string): string[] {
+	const hints = event.tags
+		.filter((t) => (t[0] === 'e' || t[0] === 'E' || t[0] === 'q') && t[1] === id && t[2])
+		.map((t) => t[2]);
+	for (const m of event.content.matchAll(/nostr:nevent1[02-9ac-hj-np-z]+/g)) {
+		const p = decodePointer(m[0]);
+		if (p?.type === 'event' && p.id === id) hints.push(...p.relays);
+	}
+	return [...new Set(hints.filter((r) => r.startsWith('wss://')))];
+}
+
 /** 自分宛てのイベントを通知の種類に分ける。自分の投稿は undefined */
 export function classify(event: NostrEvent, me: string): NotificationInfo | undefined {
+	const info = classifyKind(event, me);
+	if (info?.targetId) {
+		const relays = targetRelayHints(event, info.targetId);
+		if (relays.length > 0) info.targetRelays = relays;
+	}
+	return info;
+}
+
+function classifyKind(event: NostrEvent, me: string): NotificationInfo | undefined {
 	if (event.kind === 9735) {
 		const info = parseZap(event);
 		return info.actor === me ? undefined : info;

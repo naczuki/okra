@@ -1,11 +1,11 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import {
-	fetchEvents,
 	relayHint,
 	publish,
 	fetchByRelay,
 	readRelays,
 	relayReachable,
+	streamEvents,
 	streamEventsWithStats,
 	subscribe,
 	withClientTag,
@@ -170,13 +170,20 @@ async function flushMine() {
 			...(idPart.length ? [{ kinds: [7, 6, 16], authors: [me], '#e': idPart }] : []),
 			...(addressPart.length ? [{ kinds: [7, 16], authors: [me], '#a': addressPart }] : [])
 		];
-		const events = await fetchEvents(filters, { timeout: 6000 });
+		// 届いた分から色を付ける（全部のリレーの返事を待たない）
+		await streamEvents(
+			filters,
+			(events) => {
+				if (minePubkey !== me) return;
+				for (const e of events) {
+					if (e.pubkey !== me) continue;
+					if (e.kind === 7) addReaction(e);
+					else addMyRepost(e);
+				}
+			},
+			{ timeout: 6000 }
+		);
 		if (minePubkey !== me) return;
-		for (const e of events) {
-			if (e.pubkey !== me) continue;
-			if (e.kind === 7) addReaction(e);
-			else addMyRepost(e);
-		}
 	}
 }
 

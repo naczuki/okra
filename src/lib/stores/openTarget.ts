@@ -35,15 +35,18 @@ export async function openInput(target: InputTarget): Promise<boolean> {
 	if (target.type !== 'hex') return openPointer(target);
 
 	const relays = settings.indexRelays;
-	const [events, profiles] = await Promise.all([
-		fetchEvents({ ids: [target.hex] }, { withDefault: true, timeout: 6000 }),
-		fetchEvents({ kinds: [0], authors: [target.hex] }, { relays, withDefault: true, timeout: 6000 })
-	]);
+	// 投稿とプロフィールを同時に探す。投稿が届いたら、ほかのリレーやプロフィールの返事は待たずに開く
+	const profilesFetch = fetchEvents({ kinds: [0], authors: [target.hex] }, { relays, withDefault: true, timeout: 6000 });
+	const events = await fetchEvents(
+		{ ids: [target.hex] },
+		{ withDefault: true, timeout: 6000, done: (got) => got.has(target.hex) }
+	);
 	const event = events.find((e) => e.id === target.hex);
 	if (event) {
 		putEvent(event);
 		return openPointer({ type: 'event', id: event.id, relays: [], author: event.pubkey, kind: event.kind });
 	}
+	const profiles = await profilesFetch;
 	const profile = profiles.filter((e) => e.pubkey === target.hex).sort((a, b) => b.created_at - a.created_at)[0];
 	if (profile) {
 		putProfileEvent(profile);

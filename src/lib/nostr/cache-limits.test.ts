@@ -9,6 +9,12 @@ vi.mock('./client', () => ({
 		fetched.filters.push(filter);
 		return [];
 	},
+	streamEvents: async (filter: unknown) => {
+		fetched.filters.push(filter);
+		return [];
+	},
+	readRelays: () => [],
+	writeRelays: () => [],
 	subscribe: () => ({ update() {}, close() {} })
 }));
 vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: [] } }));

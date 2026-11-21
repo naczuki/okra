@@ -1,9 +1,11 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { fetchEvents, subscribe, type Subscription } from './client';
+import { fetchEvents, readRelays, streamEvents, subscribe, writeRelays, type Subscription } from './client';
 import type { NostrEvent, Profile } from './types';
 import { settings } from '../stores/settings.svelte';
+import { auth } from '../stores/auth.svelte';
 import { addressOf, emojiSetsOf, emojiTags, isSafeUrl, pictureSrc } from './tags';
 import { shortNpub } from './links';
+import { parseRelayList, relayKey } from './relays';
 import { trimOldest } from './bounded';
 
 // ---- 手元に置く件数の上限 ----
@@ -13,7 +15,8 @@ import { trimOldest } from './bounded';
 const PROFILE_MAX = 5000;
 const EVENT_MAX = 5000;
 const ADDRESS_MAX = 2000;
-const INBOX_MAX = 1000;
+/** 覚えておく人ごとのリレーリスト（kind:10002）の数 */
+const RELAY_LIST_MAX = 1000;
 /** 問い合わせ済みの印の上限（外れたものはもう一度問い合わせられる） */
 const REQUESTED_MAX = 10_000;
 /** 見つからなかったものの記録の上限 */
@@ -112,13 +115,18 @@ async function flushProfiles() {
 	updateLiveProfiles();
 	while (profileQueue.length > 0) {
 		const batch = profileQueue.splice(0, 200);
-		const events = await fetchEvents(
-			{ kinds: [0], authors: batch },
-			{ relays: settings.indexRelays, withDefault: true, timeout: 8000 }
-		);
-		for (const e of events) putProfileEvent(e);
+		// 届いた分から出す（全部のリレーの返事を待たない。あとから新しい版が届いたら置き換わる）
+		await streamEvents({ kinds: [0], authors: batch }, putProfileEvents, {
+			relays: settings.indexRelays,
+			withDefault: true,
+			timeout: 8000
+		});
 		for (const pk of batch) if (!profiles.has(pk)) addMissingProfile(pk);
 	}
+}
+
+function putProfileEvents(events: NostrEvent[]) {
+	for (const e of events) putProfileEvent(e);
 }
 
 function addMissingProfile(pubkey: string) {
@@ -135,11 +143,11 @@ export async function refreshProfile(pubkey: string, relays: string[] = []): Pro
 	markProfileRequested(pubkey);
 	rememberProfile(pubkey);
 	updateLiveProfiles();
-	const events = await fetchEvents(
-		{ kinds: [0], authors: [pubkey] },
-		{ relays: [...new Set([...settings.indexRelays, ...relays])], withDefault: true, timeout: 8000 }
-	);
-	for (const e of events) putProfileEvent(e);
+	await streamEvents({ kinds: [0], authors: [pubkey] }, putProfileEvents, {
+		relays: [...new Set([...settings.indexRelays, ...relays])],
+		withDefault: true,
+		timeout: 8000
+	});
 	if (!profiles.has(pubkey)) addMissingProfile(pubkey);
 }
 
@@ -209,13 +217,46 @@ export function putEvent(event: NostrEvent) {
 	missingEvents.delete(event.id);
 }
 
+function putEvents(events: NostrEvent[]) {
+	for (const e of events) putEvent(e);
+}
+
+/**
+ * 手元でイベントを持っているところ（読み込み中のタイムラインなど）。ID で引いて、持っていれば返す。
+ * タイムラインに出ている投稿（ホームの自分の投稿など）は、通知・引用・リポストで出すときもリレーに聞き直さない
+ */
+type EventSource = (id: string) => NostrEvent | undefined;
+const eventSources = new Set<EventSource>();
+
+/** 手元でイベントを持っているところを登録する。外す関数を返す */
+export function addEventSource(find: EventSource): () => void {
+	eventSources.add(find);
+	return () => {
+		eventSources.delete(find);
+	};
+}
+
+function findLocalEvent(id: string): NostrEvent | undefined {
+	for (const find of eventSources) {
+		const event = find(id);
+		if (event?.id === id) return event;
+	}
+	return undefined;
+}
+
 /**
  * ID 指定でイベントを取りに行く（まとめて問い合わせる）。
- * 既定リレー＋リレーヒントで見つからなければ、作者が分かっているものは
- * 作者の書き込みリレー（NIP-65）にも探しに行く。（まとめたーの探し方と同じ）
+ * タイムラインなどが持っていればそれを使う。無ければ既定リレー＋リレーヒントに聞き、
+ * 自分の投稿は自分の書き込みリレーにも最初から一緒に聞く。
+ * 見つからなければ、作者が分かっているものは作者の書き込みリレー（NIP-65）にも探しに行く。（まとめたーの探し方と同じ）
  */
 export function requestEvent(id: string, relays: string[] = [], author?: string) {
 	if (eventCache.has(id) || requestedEvents.has(id)) return;
+	const local = findLocalEvent(id);
+	if (local) {
+		putEvent(local);
+		return;
+	}
 	requestedEvents.add(id);
 	trimOldest(requestedEvents, REQUESTED_MAX);
 	eventQueue.push({ id, relays, author });
@@ -225,27 +266,56 @@ export function requestEvent(id: string, relays: string[] = [], author?: string)
 
 const wsOnly = (rs: string[]) => rs.filter((r) => r.startsWith('wss://'));
 
+/** ID 指定の取得で、探している ID が全部届いたか（届いたらほかのリレーを待たずに終える） */
+const hasAll = (ids: string[]) => (received: ReadonlyMap<string, NostrEvent>) =>
+	ids.every((id) => received.has(id));
+
+/** 作者が自分（me）のものがあれば、自分の書き込みリレー（自分の投稿は必ずここにある） */
+function ownWriteRelaysFor(me: string | null, authors: (string | undefined)[]): string[] {
+	return me && authors.includes(me) ? writeRelays() : [];
+}
+
+/** 作者の書き込みリレーのうち、まだ聞いていないもの（最大5つ） */
+function unaskedRelays(relays: string[] | undefined, asked: Set<string>): string[] {
+	return (relays ?? []).filter((r) => !asked.has(relayKey(r))).slice(0, 5);
+}
+
 async function flushEvents() {
 	const queue = eventQueue;
 	eventQueue = [];
-	const hints = [...new Set(wsOnly(queue.flatMap((q) => q.relays)))];
+	const me = auth.pubkey;
+	const ownWrite = ownWriteRelaysFor(me, queue.map((q) => q.author));
+	const hints = [...new Set(wsOnly([...queue.flatMap((q) => q.relays), ...ownWrite]))];
+	// 届いた分から入れる（引用などの表示は eventCache を見ているので、入ったところで出る）
 	for (let i = 0; i < queue.length; i += 100) {
 		const ids = queue.slice(i, i + 100).map((q) => q.id);
-		const events = await fetchEvents({ ids }, { relays: hints, withDefault: true, timeout: 8000 });
-		for (const e of events) putEvent(e);
+		await streamEvents({ ids }, putEvents, {
+			relays: hints,
+			withDefault: true,
+			timeout: 8000,
+			done: hasAll(ids)
+		});
 	}
 
-	// 見つからなかったもの：作者の書き込みリレーを探す
+	// 見つからなかったもの：作者の書き込みリレーを探す（同時に。もう聞いたリレーには聞き直さない）
+	const asked = new Set([...hints, ...readRelays()].map(relayKey));
 	const notFound = queue.filter((q) => !eventCache.has(q.id));
-	const authors = [...new Set(notFound.map((q) => q.author).filter((a): a is string => !!a))];
+	const authors = [
+		...new Set(
+			notFound
+				.map((q) => q.author)
+				.filter((a): a is string => !!a && !(ownWrite.length > 0 && a === me))
+		)
+	];
 	const writeRelaysOf = await authorWriteRelays(authors);
-	for (const author of authors) {
-		const relays = writeRelaysOf.get(author) ?? [];
-		if (relays.length === 0) continue;
-		const ids = notFound.filter((q) => q.author === author).map((q) => q.id);
-		const events = await fetchEvents({ ids }, { relays, timeout: 8000 });
-		for (const e of events) putEvent(e);
-	}
+	await Promise.all(
+		authors.map((author) => {
+			const relays = unaskedRelays(writeRelaysOf.get(author), asked);
+			if (relays.length === 0) return;
+			const ids = notFound.filter((q) => q.author === author).map((q) => q.id);
+			return streamEvents({ ids }, putEvents, { relays, timeout: 8000, done: hasAll(ids) });
+		})
+	);
 	for (const q of notFound) {
 		if (eventCache.has(q.id)) continue;
 		missingEvents.add(q.id);
@@ -253,28 +323,45 @@ async function flushEvents() {
 	}
 }
 
-/** 作者ごとの書き込みリレー（NIP-65 kind:10002、最大5つ） */
-async function authorWriteRelays(authors: string[]): Promise<Map<string, string[]>> {
-	const out = new Map<string, string[]>();
-	if (authors.length === 0) return out;
-	const lists = await fetchEvents(
-		{ kinds: [10002], authors },
-		{ relays: settings.indexRelays, withDefault: true, timeout: 6000 }
-	);
-	for (const list of lists.sort((a, b) => a.created_at - b.created_at)) {
-		out.set(
-			list.pubkey,
-			wsOnly(
-				list.tags
-					.filter((t) => t[0] === 'r' && t[1] && (!t[2] || t[2] === 'write'))
-					.map((t) => t[1])
-			).slice(0, 5)
+// ---- 人ごとのリレーリスト（NIP-65 kind:10002） ----
+
+/** 人ごとのリレーリストの最新版。一度調べた人は覚えておく（見つからなかった人は次にまた調べる） */
+const relayLists = new Map<string, NostrEvent>();
+
+async function relayListsOf(pubkeys: string[], timeout: number): Promise<Map<string, NostrEvent>> {
+	const unknown = pubkeys.filter((pk) => !relayLists.has(pk));
+	if (unknown.length > 0) {
+		const lists = await fetchEvents(
+			{ kinds: [10002], authors: unknown },
+			{ relays: settings.indexRelays, withDefault: true, timeout }
 		);
+		for (const list of lists) {
+			if (list.kind !== 10002 || !unknown.includes(list.pubkey)) continue;
+			const cur = relayLists.get(list.pubkey);
+			if (!cur || cur.created_at < list.created_at) relayLists.set(list.pubkey, list);
+		}
+		trimOldest(relayLists, RELAY_LIST_MAX);
+	}
+	const out = new Map<string, NostrEvent>();
+	for (const pk of pubkeys) {
+		const list = relayLists.get(pk);
+		if (list) out.set(pk, list);
 	}
 	return out;
 }
 
-const inboxCache = new Map<string, string[]>();
+/**
+ * 人ごとの書き込みリレー（NIP-65 kind:10002 の write。wss:// のもの、書かれている順）。
+ * 一度調べた人は覚えておくので、同じ人について何度も問い合わせない
+ */
+export async function authorWriteRelays(authors: string[], timeout = 6000): Promise<Map<string, string[]>> {
+	const out = new Map<string, string[]>();
+	if (authors.length === 0) return out;
+	for (const [pk, list] of await relayListsOf(authors, timeout)) {
+		out.set(pk, wsOnly(parseRelayList(list).filter((r) => r.write).map((r) => r.url)));
+	}
+	return out;
+}
 
 /**
  * 宛先の人たちの読み込みリレー（NIP-65 kind:10002 の read、1人3つまで）。
@@ -283,30 +370,15 @@ const inboxCache = new Map<string, string[]>();
  */
 export async function inboxRelays(pubkeys: string[], timeout = 3000): Promise<string[]> {
 	const authors = [...new Set(pubkeys)].slice(0, 10);
-	const unknown = authors.filter((pk) => !inboxCache.has(pk));
-	if (unknown.length > 0) {
-		const lists = await fetchEvents(
-			{ kinds: [10002], authors: unknown },
-			{ relays: settings.indexRelays, withDefault: true, timeout }
-		);
-		const latest = new Map<string, NostrEvent>();
-		for (const list of lists) {
-			const cur = latest.get(list.pubkey);
-			if (!cur || cur.created_at < list.created_at) latest.set(list.pubkey, list);
-		}
-		for (const pk of unknown) {
-			const list = latest.get(pk);
-			if (!list) continue;
-			inboxCache.set(
-				pk,
-				wsOnly(
-					list.tags.filter((t) => t[0] === 'r' && t[1] && (!t[2] || t[2] === 'read')).map((t) => t[1])
-				).slice(0, 3)
-			);
-		}
-		trimOldest(inboxCache, INBOX_MAX);
-	}
-	return [...new Set(authors.flatMap((pk) => inboxCache.get(pk) ?? []))];
+	if (authors.length === 0) return [];
+	const lists = await relayListsOf(authors, timeout);
+	return [
+		...new Set(
+			[...lists.values()].flatMap((list) =>
+				wsOnly(parseRelayList(list).filter((r) => r.read).map((r) => r.url)).slice(0, 3)
+			)
+		)
+	];
 }
 
 // ---- アドレス指定のイベント（記事など。kind:pubkey:d で最新版） ----
@@ -343,34 +415,46 @@ export function requestAddress(kind: number, pubkey: string, identifier: string,
 	addressTimer = setTimeout(flushAddresses, 100);
 }
 
+function putAddressables(events: NostrEvent[]) {
+	for (const e of events) putAddressable(e);
+}
+
 async function flushAddresses() {
 	const queue = addressQueue;
 	addressQueue = [];
-	const hints = [...new Set(wsOnly(queue.flatMap((q) => q.relays)))];
+	const me = auth.pubkey;
+	const ownWrite = ownWriteRelaysFor(me, queue.map((q) => q.pubkey));
+	const hints = [...new Set(wsOnly([...queue.flatMap((q) => q.relays), ...ownWrite]))];
 	const filterOf = (q: (typeof queue)[number]) => ({
 		kinds: [q.kind],
 		authors: [q.pubkey],
 		'#d': [q.identifier]
 	});
+	// 届いた分から入れる（あとから新しい版が届いたら置き換わる）
 	for (let i = 0; i < queue.length; i += 30) {
-		const events = await fetchEvents(queue.slice(i, i + 30).map(filterOf), {
+		await streamEvents(queue.slice(i, i + 30).map(filterOf), putAddressables, {
 			relays: hints,
 			withDefault: true,
 			timeout: 8000
 		});
-		for (const e of events) putAddressable(e);
 	}
-	// 見つからなかったものは作者の書き込みリレーを探す
+	// 見つからなかったものは作者の書き込みリレーを探す（同時に。もう聞いたリレーには聞き直さない）
+	const asked = new Set([...hints, ...readRelays()].map(relayKey));
 	const notFound = queue.filter((q) => !addressCache.has(addressKey(q.kind, q.pubkey, q.identifier)));
-	const writeRelaysOf = await authorWriteRelays([...new Set(notFound.map((q) => q.pubkey))]);
-	for (const [author, relays] of writeRelaysOf) {
-		if (relays.length === 0) continue;
-		const events = await fetchEvents(
-			notFound.filter((q) => q.pubkey === author).map(filterOf),
-			{ relays, timeout: 8000 }
-		);
-		for (const e of events) putAddressable(e);
-	}
+	const authors = [...new Set(notFound.map((q) => q.pubkey))].filter(
+		(a) => !(ownWrite.length > 0 && a === me)
+	);
+	const writeRelaysOf = await authorWriteRelays(authors);
+	await Promise.all(
+		authors.map((author) => {
+			const relays = unaskedRelays(writeRelaysOf.get(author), asked);
+			if (relays.length === 0) return;
+			return streamEvents(notFound.filter((q) => q.pubkey === author).map(filterOf), putAddressables, {
+				relays,
+				timeout: 8000
+			});
+		})
+	);
 	for (const q of notFound) {
 		const key = addressKey(q.kind, q.pubkey, q.identifier);
 		if (addressCache.has(key)) continue;

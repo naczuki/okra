@@ -82,4 +82,25 @@ describe('classify', () => {
 		const zap = ev(9735, [['p', YOU], ['P', ME], ['description', '{}']], '', 'c'.repeat(64));
 		expect(classify(zap, ME)).toBeUndefined();
 	});
+
+	it('対象のリレーヒント（e タグの3つ目、wss:// のもの）を対象と一緒に返す', () => {
+		const info = classify(
+			ev(7, [['e', 'b'.repeat(64), 'wss://other.example'], ['e', MY_NOTE, 'wss://mine.example'], ['p', ME]], '+'),
+			ME
+		);
+		expect(info).toEqual({
+			type: 'reaction',
+			actor: YOU,
+			targetId: MY_NOTE,
+			targetRelays: ['wss://mine.example']
+		});
+		// ws:// や空のヒントは使わない
+		expect(classify(ev(6, [['e', MY_NOTE, 'ws://plain.example'], ['p', ME]]), ME)?.targetRelays).toBeUndefined();
+	});
+
+	it('引用は q タグと nevent のリレーヒントも使う', () => {
+		const nevent = nip19.neventEncode({ id: MY_NOTE, relays: ['wss://nevent.example'] });
+		const info = classify(ev(1, [['q', MY_NOTE, 'wss://q.example'], ['p', ME]], `nostr:${nevent}`), ME);
+		expect(info?.targetRelays).toEqual(['wss://q.example', 'wss://nevent.example']);
+	});
 });

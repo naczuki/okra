@@ -19,6 +19,12 @@ vi.mock('./client', () => ({
 		relay.filters.push(filters);
 		return relay.events;
 	}),
+	// 自分のリアクション・リポストも届いた分から色を付ける
+	streamEvents: vi.fn(async (filters: unknown, onBatch: (events: NostrEvent[]) => void) => {
+		relay.filters.push(filters);
+		onBatch(relay.events);
+		return relay.events;
+	}),
 	// ▽ の一覧（リポスト・引用・リアクション）は届いた分から出す
 	streamEventsWithStats: vi.fn(async (filters: unknown, onBatch: (events: NostrEvent[]) => void) => {
 		relay.filters.push(filters);

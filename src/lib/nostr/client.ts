@@ -83,6 +83,15 @@ interface QueryOptions {
 	timeout?: number;
 }
 
+interface FetchOptions extends QueryOptions {
+	/**
+	 * 新しいイベントが届くたびに、それまでに届いたもの（ID -> イベント）を渡して呼ぶ。
+	 * true を返したら、ほかのリレーの返事を待たずに終える。
+	 * ID 指定の取得で、探していたものが全部届いたときに使う（ID が同じなら中身も同じなので、ほかを待つ意味が無い）
+	 */
+	done?: (received: ReadonlyMap<string, NostrEvent>) => boolean;
+}
+
 function useOptions(opts: QueryOptions) {
 	if (!opts.relays || opts.relays.length === 0) return undefined;
 	return { on: { relays: opts.relays, defaultReadRelays: !!opts.withDefault } };
@@ -94,7 +103,7 @@ export type RelayStats = Map<string, { count: number; oldest: number }>;
 /** 過去のイベントを取得する（全リレーのEOSEかタイムアウトで終わる） */
 export function fetchEvents(
 	filters: LazyFilter | LazyFilter[],
-	opts: QueryOptions = {}
+	opts: FetchOptions = {}
 ): Promise<NostrEvent[]> {
 	return fetchEventsWithStats(filters, opts).then((r) => r.events);
 }
@@ -105,7 +114,7 @@ export function fetchEvents(
 export function streamEvents(
 	filters: LazyFilter | LazyFilter[],
 	onBatch: (events: NostrEvent[]) => void,
-	opts: QueryOptions = {}
+	opts: FetchOptions = {}
 ): Promise<NostrEvent[]> {
 	return streamEventsWithStats(filters, onBatch, opts).then((r) => r.events);
 }
@@ -114,7 +123,7 @@ export function streamEvents(
 export function streamEventsWithStats(
 	filters: LazyFilter | LazyFilter[],
 	onBatch: (events: NostrEvent[]) => void,
-	opts: QueryOptions = {}
+	opts: FetchOptions = {}
 ): Promise<FetchResult> {
 	let buffer: NostrEvent[] = [];
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -148,7 +157,7 @@ export interface FetchResult {
 /** fetchEvents と同じ。加えてリレーごとの件数・最古時刻を返す（ページングの判断用） */
 export function fetchEventsWithStats(
 	filters: LazyFilter | LazyFilter[],
-	opts: QueryOptions & { onEvent?: (event: NostrEvent) => void } = {}
+	opts: FetchOptions & { onEvent?: (event: NostrEvent) => void } = {}
 ): Promise<FetchResult> {
 	return new Promise((resolve) => {
 		const req = createRxBackwardReq();
@@ -175,6 +184,7 @@ export function fetchEventsWithStats(
 				if (!events.has(packet.event.id)) {
 					events.set(packet.event.id, packet.event as NostrEvent);
 					opts.onEvent?.(packet.event as NostrEvent);
+					if (opts.done?.(events)) finish();
 				}
 			},
 			complete: () => finish(),

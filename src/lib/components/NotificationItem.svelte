@@ -83,7 +83,7 @@
 				</div>
 				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
 				{#if info.targetId}
-					<EmbeddedNote id={info.targetId} author={me} />
+					<EmbeddedNote id={info.targetId} relays={info.targetRelays} author={me} />
 				{/if}
 				{#if info.type === 'reaction'}
 					<!-- リアクション（kind:7）そのものへのリアクションと、リアクションのリポスト -->
