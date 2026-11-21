@@ -6,6 +6,8 @@
 	import NaddrEmbed from './NaddrEmbed.svelte';
 	import LinkPreview from './LinkPreview.svelte';
 	import Media from './Media.svelte';
+	import YouTube from './YouTube.svelte';
+	import { youtubeVideo } from '../nostr/youtube';
 	import UserName from './UserName.svelte';
 	import EmojiImage from './EmojiImage.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
@@ -14,8 +16,11 @@
 
 	const tokens = $derived(tokenize(event));
 	const emojiImages = $derived(showCustomEmoji());
+	// 本文の後ろに出すカード（最初の2つのリンク）。YouTube の動画はプレーヤー、ほかはリンクプレビュー
 	const links = $derived(
-		[...new Set(tokens.filter((t) => t.type === 'link').map((t) => t.url))].slice(0, 2)
+		[...new Set(tokens.filter((t) => t.type === 'link').map((t) => t.url))]
+			.slice(0, 2)
+			.map((url) => ({ url, video: youtubeVideo(url) }))
 	);
 
 	function shortUrl(url: string) {
@@ -70,8 +75,8 @@
 					rel="noopener noreferrer">{t.raw.slice(0, 24)}…</a
 				>{/if}{/if}{/each}
 </div>
-{#each links as url (url)}
-	<LinkPreview {url} />
+{#each links as { url, video } (url)}
+	{#if video}<YouTube {video} />{:else}<LinkPreview {url} />{/if}
 {/each}
 
 <style>

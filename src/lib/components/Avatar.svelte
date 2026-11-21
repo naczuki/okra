@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { profiles, requestProfile, displayName, profileName } from '../nostr/cache.svelte';
-	import { shortNpub } from '../nostr/links';
+	import { profiles, requestProfile, displayName } from '../nostr/cache.svelte';
+	import { isImageDataUrl } from '../nostr/tags';
 	import { openView } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
+	import { gazeAvatar } from './gazeAvatar.svelte';
 
 	let {
 		pubkey,
@@ -19,14 +20,12 @@
 
 	const profile = $derived(profiles.get(pubkey));
 	let failedUrl = $state('');
-	const hue = $derived(parseInt(pubkey.slice(0, 6), 16) % 360);
-	// 名前の無い人は npub の「npub1」の次の文字（みんな N にならないように）
-	const initial = $derived(
-		[...(profileName(pubkey) ?? shortNpub(pubkey).slice(5))][0]?.toUpperCase() ?? '?'
-	);
-	const showImage = $derived(
-		!!profile?.picture && !settings.dataSaver && failedUrl !== profile.picture
-	);
+	// data: のアイコンは読み込みの通信が無いので、通信量を抑えるモードでも出す
+	const picture = $derived.by(() => {
+		const url = profile?.picture;
+		if (!url || failedUrl === url) return undefined;
+		return settings.dataSaver && !isImageDataUrl(url) ? undefined : url;
+	});
 
 	function open(e: MouseEvent) {
 		// 引用カードなど、外側のタップ（スレッドを開くなど）は動かさない
@@ -36,10 +35,12 @@
 </script>
 
 {#snippet face()}
-	{#if showImage && profile?.picture}
+	<!-- アイコンが無い・出さない・読み込めなかったときは、公開鍵から作った絵（DiceBear の Gaze） -->
+	{@const src = picture ?? gazeAvatar(pubkey)}
+	{#if src}
 		<img
 			class="avatar"
-			src={profile.picture}
+			{src}
 			alt=""
 			width={size}
 			height={size}
@@ -48,17 +49,12 @@
 			referrerpolicy="no-referrer"
 			style:width="{size}px"
 			style:height="{size}px"
-			onerror={() => (failedUrl = profile?.picture ?? '')}
+			onerror={() => {
+				if (picture) failedUrl = picture;
+			}}
 		/>
 	{:else}
-		<span
-			class="avatar placeholder"
-			aria-hidden="true"
-			style:width="{size}px"
-			style:height="{size}px"
-			style:font-size="{size * 0.45}px"
-			style:background="hsl({hue} 30% 52%)">{initial}</span
-		>
+		<span class="avatar" aria-hidden="true" style:width="{size}px" style:height="{size}px"></span>
 	{/if}
 {/snippet}
 
@@ -82,13 +78,6 @@
 		border-radius: 50%;
 		object-fit: cover;
 		background: var(--surface-2);
-	}
-	.placeholder {
-		display: inline-grid;
-		place-items: center;
-		color: #fff;
-		font-weight: 600;
-		line-height: 1;
 	}
 	.avatar-link {
 		all: unset;

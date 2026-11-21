@@ -24,7 +24,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - ホームTLには、フォローしている人のチャンネルへの書き込み（NIP-28 kind:42）も出す。どのチャンネルかを添え、タップでそのチャンネルを開く
 - チャンネル一覧のタブ：ピン留めと参加中のチャンネル（kind:10005）を並べ、タップでそのチャンネルを開く。検索（NIP-50）で探して、一覧（kind:10005）に追加・ピン留めできる
 - 通知に出すもの：リアクション、リプライ・メンション、リポスト・引用、ザップ、NIP-22コメント（kind:1111）
-- 通信量を抑えるモードで止めるもの：画像・動画（タップしたときだけ読み込む）、アイコン、リンクプレビュー、記事のサムネイル。カスタム絵文字は設定で止められる（初期値は止めない。止めたときはショートコードを文字で出す）
+- 通信量を抑えるモードで止めるもの：画像・動画・YouTube のプレーヤー（タップしたときだけ読み込む）、アイコン（`data:` の画像は読み込みの通信が無いので出す）、リンクプレビュー、記事のサムネイル、YouTube のサムネイル。カスタム絵文字は設定で止められる（初期値は止めない。止めたときはショートコードを文字で出す）
 - 通信量モードの切り替えは、ヘッダーに常設したボタンで1タップ。設定は端末ごと
 - リアクション数：各ポストでは最初は出さない。一覧のボタンでリアクション（絵文字ごとの数と誰が付けたか）とリポスト（誰か）の一覧を開く。一覧は開いたときだけ取得する
 - リアクションのボタンは「デフォルトの絵文字（1タップで送信、付けてあれば取り消し）」「プラスのアイコン（ピッカー）」「下向きの山形のアイコン（一覧）」の3つ。「+」のリアクションは星（SVGのアイコン）で表示（まとめたーと同じ、るみるみ準拠）
@@ -53,7 +53,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - リアクション一覧は、見た目が同じリアクション（「+」と「⭐」、異体字セレクタだけ違うもの、画像のURLが同じカスタム絵文字など）をまとめて数え、「絵文字＋数」の右に付けた人を字下げして並べる（例：「⭐2 ◯あああ／　　◯いいい」）
 - リアクション（kind:7）そのものをリポストできる（[NIP-18](https://github.com/nostr-protocol/nips/blob/master/18.md)のkind:16、kタグは7）
 - アイコンのタップでもプロフィールを開く。名前はdisplay_nameとnameの両方を出す（同じなら1つ）
-- 名前（display_name・name）の無い人は、npub の先頭12文字（例：`npub1nlnjcak`）で出す。もとは公開鍵（16進）の先頭8文字だったが、プロフィール画面に出す npub と見比べても同じ人か分からなかったため npub の先頭9文字と末尾4文字（`npub1nlnj…j7fd`）にし、さらに先頭からだけにした（どちらも2026-11-21 にユーザーと決めた）。アイコンの無い人の丸には、名前の1文字目（名前が無ければ npub の「npub1」の次の文字）を出す
+- 名前（display_name・name）の無い人は、npub の先頭12文字（例：`npub1nlnjcak`）で出す。もとは公開鍵（16進）の先頭8文字だったが、プロフィール画面に出す npub と見比べても同じ人か分からなかったため npub の先頭9文字と末尾4文字（`npub1nlnj…j7fd`）にし、さらに先頭からだけにした（どちらも2026-11-21 にユーザーと決めた）。アイコンの無い人の丸には、[DiceBear の Gaze](https://www.dicebear.com/styles/gaze/) の絵を、公開鍵を種にして手元で作って出す（2026-11-21 にユーザーから頼まれて、名前の1文字目から変えた。アイコンを読み込めなかった人・通信量を抑えるモードでアイコンを止めている人も同じ）
+- アイコン（kind:0 の `picture`）は http(s) の URL に加えて、画像そのものを入れた `data:image/…` も出す（2026-11-21 にユーザーから頼まれた。`npub1eqw8nx0hya3cwvtc0rje6lpjzzf6gvuh0mngz898dhp6juuwrp5s5uzduw` のアイコンが base64 の途中に空白の入った `data:image/png` で、http(s) だけ使っていたため出ていなかった）
 - ほかの人のプロフィール（kind:0）が更新されたら、タイムラインを見ている間もその場で反映する。直近に画面に出た500人分の新着を購読する（ステータスと同じやり方）
 - グローバルタブでは見るリレーを選べる（端末ごと）。タイムラインには一番上に戻るボタンを出す（下の真ん中。右下は投稿ボタン）
 - 長文記事の表示はまとめたーを踏襲する（本文中のnevent・naddrを段落の途中でもカードにする、見出しなどの見た目）。ただしNIP-23に従い、本文中のHTMLは文字として出す
@@ -112,6 +113,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | タブの表示・非表示 | 使わないタブを隠す | — | — |
 | リレーリストの編集 | 読み込み・書き込みリレーを編集して保存する | — | [NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md) kind:10002 |
 | ミュート・ミュート解除 | ユーザーとスレッドをミュートする・解除する。端末・クライアント間で共有 | — | [NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10000、[NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md) |
+| YouTube の動画 | 本文の YouTube の動画のリンクに、サムネイルと再生のボタンを出し、押したらその場でプレーヤーを読み込む（2026-11-21 にユーザーから頼まれた） | — | [YouTube 埋め込みプレーヤーのパラメータ](https://developers.google.com/youtube/player_parameters)・[動画や再生リストを埋め込む](https://support.google.com/youtube/answer/171780) |
 | アイコンからプロフィール | タイムラインのアイコンをタップしてもユーザーページを開く | — | — |
 | display_nameとnameの表示 | 両方出す（同じなら1つだけ） | — | [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md)・[NIP-24](https://github.com/nostr-protocol/nips/blob/master/24.md)（kind:0） |
 | グローバルのリレー選択 | グローバルタブで見るリレーを選ぶ | — | — |
@@ -198,6 +200,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login） | window.nostrを用意し、拡張機能（NIP-07）・NIP-46・nsecの直接入力をまとめて扱う。まとめたーと同じパッチ（QR接続を取り消したあとAmberなどで接続できなくなる問題）を当て、画面を日本語化する。NIP-55は後回し |
 | 投稿 | eHagaki Full Web Component＋auto-login | eHagakiは自分側のwindow.nostrでログインするので、ログインは1回。アップロード・画像管理・送信はeHagaki |
 | 長文記事の表示 | marked＋DOMPurify | まとめたーと同じ |
+| アイコンの無い人の絵 | DiceBear（@dicebear/core＋@dicebear/styles の Gaze） | core は MIT、Gaze の絵は CC0 1.0（DiceBear 作）。v10 の使い方（`new Style(definition)`・`new Avatar(style, { seed })`）で、公開鍵を種にして手元で SVG を作る |
 | QRコード | uqr（MIT） | ザップの請求書のQR。BOLT 11のとおり大文字にして作り、白地に黒のSVGで描く |
 | ホスティング | Cloudflare Workers＋Static Assets（@sveltejs/adapter-cloudflare、wrangler.jsonc） | まとめたーと同じ。SvelteKitのドキュメントでは、adapter-cloudflareはWorkers Static Assets向けに出力する（Pagesからの移行手順も載っている）。リンクプレビューのOGP取得はWorker上のサーバールート（/api/ogp） |
 | デプロイ | Workers Builds（Git連携） | `main`へのpushで本番、それ以外のブランチはプレビュー（PRにプレビューURL）。設定の注意はREADMEに書いた |
@@ -254,6 +257,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - 実機での案内画面の真ん中のログインボタン（開発環境のChromiumで、返事をしない偽の拡張機能を置いた場合に、修正後は真ん中でも開くことまでを確かめた）
 - 実際のリレーでの「リポストの直後の投稿」（この作業環境からはリレーに WebSocket でつなげないため、開発環境の Chromium で、ページの中に偽のリレーを置き、署名したテスト用の投稿を返して確かめた：3分後・2時間後の投稿が出ること、リポストの前の投稿とその次の投稿は出ないこと、何も書いていない人は「見つかりませんでした」になること、押すとその投稿を開くこと、プロフィール画面の一覧にはボタンが出ないこと）
 - 実機でのピッカーの最近使った絵文字（開発環境の Chromium で、偽の拡張機能でログインしたことにして、入力欄から送ったものが先頭に入ること・保存が無いときは前の固定の並びになることを確かめた）
+- 実機での `data:` のアイコン・Gaze の絵・YouTube のプレーヤー（開発環境の Chromium で、表示と、押してプレーヤーが読み込まれるところまで確かめた。再生できるかは、この作業環境では動画によって違った）
 
 ## 出典
 
@@ -290,6 +294,9 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [LUD-12 Comments in payRequest](https://github.com/lnurl/luds/blob/luds/12.md) — lnurl/luds（GitHub）。2026-11-20に確認
 - [LUD-16 Paying to static internet identifiers](https://github.com/lnurl/luds/blob/luds/16.md) — lnurl/luds（GitHub）。2026-11-20に確認
 - [BOLT #11: Invoice Protocol for Lightning Payments](https://github.com/lightning/bolts/blob/master/11-payment-encoding.md) — lightning/bolts（GitHub）。QRコードには大文字を使う（SHOULD）。2026-11-20に確認
+- [Gaze](https://www.dicebear.com/styles/gaze/) — DiceBear（掲載ページ：DiceBear のスタイル一覧の Gaze）。作者は DiceBear、ライセンスは CC0 1.0、JS での使い方（`@dicebear/core`・`@dicebear/styles`、v10）。2026-11-21 に確認。版（@dicebear/core 10.7.0・@dicebear/styles 10.6.0）とライセンス（core は MIT、styles は LICENSE.md でスタイルごと。Gaze は CC0 1.0）は npm レジストリと配布物の LICENSE.md で 2026-11-21 に確認
+- [YouTube Embedded Players and Player Parameters](https://developers.google.com/youtube/player_parameters) — Google for Developers（YouTube）。埋め込みの URL（`/embed/VIDEO_ID`）、`autoplay`・`playsinline`・`start`。2026-11-21 に確認
+- [動画や再生リストを埋め込む（Embed videos & playlists）](https://support.google.com/youtube/answer/171780) — YouTube ヘルプ。プライバシー強化モード（`youtube-nocookie.com`）、埋め込み側は HTTP Referer を送ること（無いと error 153）。2026-11-21 に確認
 - [uqr](https://www.npmjs.com/package/uqr) — npm（リポジトリ：[unjs/uqr](https://github.com/unjs/uqr)）。MIT。版・ライセンスはnpmレジストリで2026-11-20に確認
 - [eHagaki README](https://github.com/Lokuyow/ehagaki) — Lokuyow/ehagaki（GitHub）
 - [eHagaki 埋め込み・統合ガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/EMBEDDING.md) — Lokuyow/ehagaki（GitHub）

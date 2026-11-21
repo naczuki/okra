@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emojiTags, isSafeUrl, reactionTarget, replyAuthorHint, replyInfo } from './tags';
+import { emojiTags, isSafeUrl, pictureSrc, reactionTarget, replyAuthorHint, replyInfo } from './tags';
 import { groupReactions } from './reactions.svelte';
 import { replaceableCreatedAt } from './client';
 import type { NostrEvent } from './types';
@@ -20,6 +20,30 @@ describe('isSafeUrl', () => {
 		expect(isSafeUrl('data:image/png;base64,AAAA')).toBe(false);
 		expect(isSafeUrl('not a url')).toBe(false);
 		expect(isSafeUrl(undefined)).toBe(false);
+	});
+});
+
+describe('pictureSrc', () => {
+	it('http(s) の URL はそのまま', () => {
+		expect(pictureSrc('https://x.test/a.png')).toBe('https://x.test/a.png');
+		expect(pictureSrc(' http://x.test/a.png ')).toBe('http://x.test/a.png');
+	});
+	it('data: の画像を通し、base64 の途中の空白・改行は除く', () => {
+		expect(pictureSrc('data:image/png;base64,iVBO Rw0K\nGgoA')).toBe('data:image/png;base64,iVBORw0KGgoA');
+		expect(pictureSrc('data:image/jpeg;base64,/9j/')).toBe('data:image/jpeg;base64,/9j/');
+		expect(pictureSrc('DATA:image/webp;base64,UklG')).toBe('DATA:image/webp;base64,UklG');
+		// base64 でない SVG は空白も中身なので変えない
+		expect(pictureSrc('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E')).toBe(
+			'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E'
+		);
+	});
+	it('画像でない data:・ほかのスキームは使わない', () => {
+		expect(pictureSrc('data:text/html;base64,PHNjcmlwdD4=')).toBeUndefined();
+		expect(pictureSrc('data:image/x-icon;base64,AAAA')).toBeUndefined();
+		expect(pictureSrc('javascript:alert(1)')).toBeUndefined();
+		expect(pictureSrc('not a url')).toBeUndefined();
+		expect(pictureSrc('')).toBeUndefined();
+		expect(pictureSrc(undefined)).toBeUndefined();
 	});
 });
 
