@@ -1,8 +1,8 @@
 // NIP-57 ザップ：LNURL-pay の問い合わせ、ザップリクエストの送信、受領書の取得と検証
-import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { SvelteMap } from 'svelte/reactivity';
 import { missingProfiles, profiles, putProfileEvent, requestProfile } from './cache.svelte';
-import { fetchEvents, fetchLatest, readRelays, signEvent, streamEventsWithStats, subscribe } from './client';
-import { mergeEvents, reactionKey, SUMMARY_TIMEOUT } from './reactions.svelte';
+import { fetchEvents, fetchLatest, readRelays, signEvent, subscribe } from './client';
+import { reactionKey } from './reactions.svelte';
 import { parseRelayList } from './relays';
 import { isAddressable } from './tags';
 import type { NostrEvent } from './types';
@@ -122,25 +122,23 @@ export function requestZapVerification(event: NostrEvent) {
 /** キー（reactionKey）-> そのイベントへのザップの受領書 */
 export const zapReceipts = new SvelteMap<string, NostrEvent[]>();
 const zapsRequested = new Set<string>();
-/** 受領書を取り終えたキー（検証は別。取っている間は「読み込み中…」を出す） */
-export const zapsLoaded = new SvelteSet<string>();
 
-/** ▽ を開いたときに受領書を取る（届いた分から出す。打ち切ったら次に開いたときに取り直す） */
 export async function loadZaps(event: NostrEvent) {
 	const key = reactionKey(event);
 	if (zapsRequested.has(key)) return;
 	zapsRequested.add(key);
-	zapsLoaded.delete(key);
 	const filters: { kinds: number[]; '#e'?: string[]; '#a'?: string[] }[] = [
 		{ kinds: [9735], '#e': [event.id] }
 	];
 	if (isAddressable(event)) filters.push({ kinds: [9735], '#a': [key] });
-	const { timedOut } = await streamEventsWithStats(filters, (batch) => mergeEvents(zapReceipts, key, batch), {
-		timeout: SUMMARY_TIMEOUT
-	});
-	if (!zapReceipts.has(key)) zapReceipts.set(key, []);
-	zapsLoaded.add(key);
-	if (timedOut) zapsRequested.delete(key);
+	const events = await fetchEvents(filters, { timeout: 8000 });
+	addZapReceipts(key, events);
+}
+
+function addZapReceipts(key: string, events: NostrEvent[]) {
+	const byId = new Map<string, NostrEvent>();
+	for (const e of [...(zapReceipts.get(key) ?? []), ...events]) byId.set(e.id, e);
+	zapReceipts.set(key, [...byId.values()].sort((a, b) => b.created_at - a.created_at));
 }
 
 // ---- ザップを送る ----
@@ -247,7 +245,7 @@ export function watchZapReceipt(plan: ZapPlan, invoice: string, onReceipt: (even
 			const bolt11 = event.tags.find((t) => t[0] === 'bolt11')?.[1]?.toLowerCase();
 			if (bolt11 !== target || !isValidZapReceipt(event, plan.pay.nostrPubkey)) return;
 			const key = plan.target ? reactionKey(plan.target) : undefined;
-			if (key && zapReceipts.has(key)) mergeEvents(zapReceipts, key, [event]);
+			if (key && zapReceipts.has(key)) addZapReceipts(key, [event]);
 			onReceipt(event);
 		},
 		{ relays: plan.relays, withDefault: true }
