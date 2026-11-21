@@ -2,17 +2,148 @@
 	import Icon from '../components/Icon.svelte';
 	import type { Snippet } from 'svelte';
 	import { closeView } from '../stores/nav.svelte';
+	import { errorText, toast } from '../stores/ui.svelte';
 
-	let { title, children }: { title: string; children: Snippet } = $props();
+	let {
+		title,
+		children,
+		onrefresh
+	}: {
+		title: string;
+		children: Snippet;
+		/**
+		 * 画面の中身を読み直す。渡すと、ヘッダーに再読み込みのボタンを出し、
+		 * 中身の一番上で下に引っ張って離しても読み直す（重ねた画面ではブラウザの「引っ張って更新」が起きないため）
+		 */
+		onrefresh?: () => Promise<unknown>;
+	} = $props();
+
+	/** これだけ引っ張って離すと読み直す（px。指の動きの半分だけ動かす） */
+	const THRESHOLD = 64;
+	/** 引っ張れる上限（px） */
+	const MAX_PULL = 96;
+	/** すぐ終わっても回っているのが見えるよう、最低これだけ出しておく（ms） */
+	const MIN_SPIN = 400;
+
+	let body: HTMLDivElement | undefined = $state();
+	let pull = $state(0);
+	let dragging = $state(false);
+	let refreshing = $state(false);
+
+	async function refresh() {
+		if (!onrefresh || refreshing) return;
+		refreshing = true;
+		const started = performance.now();
+		try {
+			await onrefresh();
+		} catch (err) {
+			toast(errorText(err), true);
+		} finally {
+			const rest = MIN_SPIN - (performance.now() - started);
+			if (rest > 0) await new Promise((r) => setTimeout(r, rest));
+			refreshing = false;
+		}
+	}
+
+	// 引っ張って更新：一番上にいるときに、最初の動きが下向き（縦）なら引っ張る操作として扱う。
+	// それ以外（上向き・横向き、途中から始めたもの）はふつうのスクロールのまま触らない
+	$effect(() => {
+		const el = body;
+		if (!el || !onrefresh) return;
+		let startX = 0;
+		let startY = 0;
+		let mode: 'undecided' | 'pull' | 'ignore' = 'ignore';
+
+		const reset = () => {
+			mode = 'ignore';
+			dragging = false;
+			pull = 0;
+		};
+		const onstart = (e: TouchEvent) => {
+			if (refreshing || e.touches.length !== 1 || el.scrollTop > 0) {
+				mode = 'ignore';
+				return;
+			}
+			startX = e.touches[0].clientX;
+			startY = e.touches[0].clientY;
+			mode = 'undecided';
+		};
+		const onmove = (e: TouchEvent) => {
+			if (mode === 'ignore') return;
+			if (e.touches.length !== 1) return reset();
+			const dx = e.touches[0].clientX - startX;
+			const dy = e.touches[0].clientY - startY;
+			if (mode === 'undecided') {
+				if (dx === 0 && dy === 0) return;
+				if (dy <= 0 || Math.abs(dx) > dy || el.scrollTop > 0) {
+					mode = 'ignore';
+					return;
+				}
+				mode = 'pull';
+				dragging = true;
+			}
+			// 引っ張っている間は、中身のスクロール（端での跳ね返りなどの効果も）を止める
+			if (e.cancelable) e.preventDefault();
+			pull = Math.min(MAX_PULL, Math.max(0, dy / 2));
+		};
+		const onend = () => {
+			const go = mode === 'pull' && pull >= THRESHOLD;
+			reset();
+			if (go) void refresh();
+		};
+
+		el.addEventListener('touchstart', onstart, { passive: true });
+		// preventDefault するので passive にしない
+		el.addEventListener('touchmove', onmove, { passive: false });
+		el.addEventListener('touchend', onend);
+		el.addEventListener('touchcancel', reset);
+		return () => {
+			el.removeEventListener('touchstart', onstart);
+			el.removeEventListener('touchmove', onmove);
+			el.removeEventListener('touchend', onend);
+			el.removeEventListener('touchcancel', reset);
+		};
+	});
+
+	const offset = $derived(refreshing ? THRESHOLD : pull);
+	const ready = $derived(pull >= THRESHOLD);
 </script>
 
 <div class="frame">
 	<header>
 		<button type="button" aria-label="戻る" onclick={closeView}><Icon name="arrow-left" size={22} /></button>
 		<h2>{title}</h2>
+		{#if onrefresh}
+			<button
+				type="button"
+				class="reload"
+				class:spinning={refreshing}
+				aria-label="この画面を再読み込み"
+				title="再読み込み"
+				aria-busy={refreshing}
+				onclick={refresh}><Icon name="refresh" size={20} /></button
+			>
+		{/if}
 	</header>
-	<div class="body">
-		{@render children()}
+	<div class="main">
+		{#if onrefresh}
+			<div
+				class="pull"
+				class:dragging
+				class:ready
+				class:spinning={refreshing}
+				style:--offset="{offset}px"
+				style:--turn={refreshing ? 0 : Math.min(pull / THRESHOLD, 1.5)}
+				style:opacity={Math.min(1, offset / 32)}
+				aria-hidden="true"
+			>
+				<Icon name="refresh" size={20} />
+			</div>
+			<span class="visually-hidden" role="status">{refreshing ? '再読み込みしています' : ''}</span>
+		{/if}
+		<div class="body" bind:this={body}>
+			{@render children()}
+		</div>
 	</div>
 </div>
 
@@ -35,6 +166,9 @@
 		border-bottom: 1px solid var(--border);
 		flex: none;
 	}
+	header:has(.reload) {
+		padding-right: 0.4rem;
+	}
 	header button {
 		display: grid;
 		place-items: center;
@@ -53,11 +187,22 @@
 		background: var(--surface-2);
 	}
 	h2 {
+		flex: 1;
+		min-width: 0;
 		margin: 0;
 		font-size: 1rem;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.main {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		/* 引っ張る前の丸（上に隠してある）をヘッダーに重ねない */
+		overflow: clip;
 	}
 	.body {
 		flex: 1;
@@ -71,5 +216,55 @@
 	.body > :global(*) {
 		max-width: 680px;
 		margin-inline: auto;
+	}
+
+	/* 引っ張って更新の丸：引っ張った分だけ上から下りてきて、矢印が回る */
+	.pull {
+		position: absolute;
+		top: 0;
+		left: 50%;
+		z-index: 1;
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+		color: var(--muted);
+		pointer-events: none;
+		transform: translate(-50%, calc(var(--offset) - 48px));
+		transition:
+			transform 0.2s ease,
+			opacity 0.2s ease;
+	}
+	.pull.dragging {
+		transition: none;
+	}
+	.pull.ready,
+	.pull.spinning {
+		color: var(--accent);
+	}
+	.pull > :global(svg) {
+		rotate: calc(var(--turn) * 270deg);
+	}
+	.pull.spinning > :global(svg),
+	.reload.spinning > :global(svg) {
+		animation: spin 0.8s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			rotate: 360deg;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.pull {
+			transition: none;
+		}
+		.pull.spinning > :global(svg),
+		.reload.spinning > :global(svg) {
+			animation: none;
+		}
 	}
 </style>

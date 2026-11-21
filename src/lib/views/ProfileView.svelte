@@ -3,7 +3,8 @@
 	import EmojiText from '../components/EmojiText.svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
-	import { displayName, profiles, requestProfile } from '../nostr/cache.svelte';
+	import { onDestroy } from 'svelte';
+	import { displayName, profiles, refreshProfile, requestProfile } from '../nostr/cache.svelte';
 	import { fetchLatest } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
 	import { profileFilters, profileMediaFilters, profileReactionFilters } from '../nostr/feeds.svelte';
@@ -21,7 +22,7 @@
 	import StatusEditor from '../components/StatusEditor.svelte';
 	import ZapButton from '../components/ZapButton.svelte';
 	import Icon from '../components/Icon.svelte';
-	import { statuses } from '../nostr/statuses.svelte';
+	import { refreshStatus, statuses } from '../nostr/statuses.svelte';
 	import { isActiveStatus } from '../nostr/status';
 	import { clock } from '../stores/ui.svelte';
 	import { provideTimelineSource } from '../stores/timelineSource';
@@ -74,31 +75,56 @@
 	let tab = $state<Tab>('notes');
 	const current = $derived(TABS.find((t) => t.id === tab) ?? TABS[0]);
 	let relaysReady = $state(false);
-	// 「投稿」以外のタブは、開いたときに読み込む（書き込みリレーが分かってから）
+	// 「投稿」以外のタブは、開いたときに読み込む（書き込みリレーが分かってから）。
+	// 再読み込みで止めたタブも、次に開いたときにここで読み込む（「投稿」も含む）
 	$effect(() => {
-		if (tab !== 'notes' && relaysReady) void current.feed.start();
+		if (relaysReady) void current.feed.start();
 	});
+
+	/** 画面を閉じた（閉じたあとに読み込みを始めない） */
+	let closed = false;
+	onDestroy(() => (closed = true));
+
+	/** その人の書き込みリレー（NIP-65、最大4つ）を調べる。見つからなければ前の値のまま */
+	async function loadWriteRelays() {
+		const ev = await fetchLatest(
+			{ kinds: [10002], authors: [pubkey] },
+			{ relays: settings.indexRelays, withDefault: true, timeout: 5000 }
+		);
+		if (!ev || closed) return;
+		writeRelays = ev.tags
+			.filter((t) => t[0] === 'r' && t[1]?.startsWith('wss://') && (!t[2] || t[2] === 'write'))
+			.map((t) => t[1])
+			.slice(0, 4);
+	}
 
 	$effect(() => {
 		let alive = true;
-		fetchLatest({ kinds: [10002], authors: [pubkey] }, { relays: settings.indexRelays, withDefault: true, timeout: 5000 })
-			.then((ev) => {
-				if (!alive) return;
-				writeRelays = (ev?.tags ?? [])
-					.filter((t) => t[0] === 'r' && t[1]?.startsWith('wss://') && (!t[2] || t[2] === 'write'))
-					.map((t) => t[1])
-					.slice(0, 4);
-			})
-			.finally(() => {
-				if (!alive) return;
-				relaysReady = true;
-				void feed.start();
-			});
+		void loadWriteRelays().finally(() => {
+			if (!alive || closed) return;
+			relaysReady = true;
+			void feed.start();
+		});
 		return () => {
 			alive = false;
 			for (const t of TABS) t.feed.stop();
 		};
 	});
+
+	/**
+	 * 画面の再読み込み（引っ張って更新・ヘッダーのボタン）。ステータス・書き込みリレーを取り直し、
+	 * 開いているタブを読み直す（ほかのタブは次に開いたとき）。プロフィールは、前に見つからなかった人でも
+	 * その人の書き込みリレーまで探し直す。取れたプロフィールはアプリ全体で使うので、ホームなどの表示も変わる
+	 */
+	async function refresh() {
+		const status = refreshStatus(pubkey);
+		await loadWriteRelays();
+		if (closed) return;
+		relaysReady = true;
+		for (const t of TABS) t.feed.stop();
+		void current.feed.start();
+		await Promise.all([refreshProfile(pubkey, writeRelays), status]);
+	}
 
 	// 個人ページ内検索（NIP-50、authors にこの人だけ）
 	let query = $state('');
@@ -131,7 +157,7 @@
 	}
 </script>
 
-<ViewFrame title={displayName(pubkey)}>
+<ViewFrame title={displayName(pubkey)} onrefresh={refresh}>
 	<div>
 		{#if profile?.banner && !settings.dataSaver}
 			<img class="banner" src={profile.banner} alt="" referrerpolicy="no-referrer" />
