@@ -1,11 +1,14 @@
 <script lang="ts">
-	// 各ポストのリアクション：1タップでデフォルト、＋でピッカー、▽ でリアクション・リポストの一覧。
-	// 件数は最初は出さず、▽ を開いたときだけ取りに行く（通信量と初期表示の軽さのため）
+	// 各ポストのリアクション：1タップでデフォルト、＋でピッカー、▽ でリアクション・リポスト・引用・zap の一覧。
+	// 件数は最初は出さず、▽ を開いたときだけ取りに行く（通信量と初期表示の軽さのため）。
+	// 投稿のボタンは「リプライ・リポスト・リアクション・zap・▽」、一覧の中は「リアクション・リポスト・引用・zap」の順
 	import { deleteEvents, isDeleted } from '../nostr/deletions.svelte';
 	import {
 		fullyLoaded,
 		groupReactions,
+		loadQuotes,
 		loadReposts,
+		quotes,
 		react,
 		reactionKey,
 		reactionGroupKey,
@@ -17,7 +20,11 @@
 	} from '../nostr/reactions.svelte';
 	import { session } from '../nostr/session.svelte';
 	import { mutedPubkeys } from '../nostr/mutes.svelte';
-	import { reactionEmojiUrl, reactionEmoji as reactionEmojiOf } from '../nostr/tags';
+	import { emojiTags, reactionEmojiUrl, reactionEmoji as reactionEmojiOf } from '../nostr/tags';
+	import { putEvent } from '../nostr/cache.svelte';
+	import { previewText } from '../nostr/content';
+	import { openView } from '../stores/nav.svelte';
+	import EmojiText from './EmojiText.svelte';
 	import { repostReaction } from '../stores/reactionRepost';
 	import Icon from './Icon.svelte';
 	import type { NostrEvent } from '../nostr/types';
@@ -26,6 +33,7 @@
 	import Avatar from './Avatar.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import UserName from './UserName.svelte';
+	import ZapButton from './ZapButton.svelte';
 	import {
 		loadZaps,
 		receiptInfo,
@@ -34,7 +42,14 @@
 		zapVerdict
 	} from '../nostr/zaps.svelte';
 
-	let { event }: { event: NostrEvent } = $props();
+	let {
+		event,
+		zap = false
+	}: {
+		event: NostrEvent;
+		/** リアクションと ▽ の間に zap のボタンを出す（投稿のボタン列で使う） */
+		zap?: boolean;
+	} = $props();
 
 	const key = $derived(reactionKey(event));
 	const me = $derived(session.pubkey);
@@ -55,6 +70,15 @@
 		(reposts.get(key) ?? []).filter((e) => !isDeleted(e) && !mutedPubkeys.has(e.pubkey))
 	);
 	const loaded = $derived(fullyLoaded.has(key));
+	// 引用（NIP-18 の q タグ）。本文は1行の抜粋で出し、押すとその投稿を開く
+	const quoteList = $derived(
+		(quotes.get(key) ?? []).filter((e) => !isDeleted(e) && !mutedPubkeys.has(e.pubkey))
+	);
+
+	function openQuoting(e: NostrEvent) {
+		putEvent(e);
+		openView({ type: 'thread', id: e.id });
+	}
 
 	// ザップ（NIP-57 の受領書）。受け取り手の LNURL サーバーの nostrPubkey と照合して、正しいものだけ出す
 	const zapList = $derived(
@@ -95,6 +119,7 @@
 		if (expanded) {
 			trackReactions(key);
 			void loadReposts(event);
+			void loadQuotes(event);
 			void loadZaps(event);
 		}
 	}
@@ -159,12 +184,13 @@
 			}}><Icon name="plus" size={16} /></button
 		>
 	</span>
+	{#if zap}<ZapButton {event} />{/if}
 	<button
 		type="button"
 		class="toggle"
 		aria-expanded={expanded}
-		aria-label="リアクション・リポスト・zap の一覧"
-		title="リアクション・リポスト・zap の一覧"
+		aria-label="リアクション・リポスト・引用・zap の一覧"
+		title="リアクション・リポスト・引用・zap の一覧"
 		onclick={toggle}><Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} /></button
 	>
 </div>
@@ -228,6 +254,47 @@
 			</div>
 		</section>
 		<section>
+			<h4>リポスト {reposts.has(key) ? repostList.length : ''}</h4>
+			{#if !reposts.has(key)}
+				<p class="muted">読み込み中…</p>
+			{/if}
+			<ul>
+				{#each repostList as r (r.id)}
+					<li>
+						<Avatar pubkey={r.pubkey} size={20} link />
+						<UserName pubkey={r.pubkey} />
+						<time class="muted">{absoluteTime(r.created_at, clock.now)}</time>
+					</li>
+				{/each}
+			</ul>
+		</section>
+		<section>
+			<h4>引用 {quotes.has(key) ? quoteList.length : ''}</h4>
+			{#if !quotes.has(key)}
+				<p class="muted">読み込み中…</p>
+			{/if}
+			<ul>
+				{#each quoteList as q (q.id)}
+					{@const text = previewText(q)}
+					<li class="quote">
+						<Avatar pubkey={q.pubkey} size={20} link />
+						<div class="quote-body">
+							<div class="quote-head">
+								<UserName pubkey={q.pubkey} />
+								<time class="muted">{absoluteTime(q.created_at, clock.now)}</time>
+							</div>
+							<button type="button" class="quote-text" title="この引用を開く" onclick={() => openQuoting(q)}>
+								{#if text}<EmojiText
+										{text}
+										emojis={Object.fromEntries(emojiTags(q).map((e) => [e.shortcode, e.url]))}
+									/>{:else}<span class="muted">（本文なし）</span>{/if}
+							</button>
+						</div>
+					</li>
+				{/each}
+			</ul>
+		</section>
+		<section>
 			<h4>
 				<Icon name="zap" size="1.1em" /><span class="visually-hidden">zap</span>
 				{zapReceipts.has(key) && zapPending === 0 ? validZaps.length : ''}
@@ -253,21 +320,6 @@
 					受領書を確かめられなかったもの・発行元が合わなかったもの {zapHidden} 件は出していません
 				</p>
 			{/if}
-		</section>
-		<section>
-			<h4>リポスト {reposts.has(key) ? repostList.length : ''}</h4>
-			{#if !reposts.has(key)}
-				<p class="muted">読み込み中…</p>
-			{/if}
-			<ul>
-				{#each repostList as r (r.id)}
-					<li>
-						<Avatar pubkey={r.pubkey} size={20} link />
-						<UserName pubkey={r.pubkey} />
-						<time class="muted">{absoluteTime(r.created_at, clock.now)}</time>
-					</li>
-				{/each}
-			</ul>
 		</section>
 	</div>
 {/if}
@@ -442,5 +494,50 @@
 	.small-note {
 		margin-top: 0.3rem;
 		font-size: 0.78rem;
+	}
+	/* 引用：1行目に名前と時刻、2行目に本文の抜粋（押すとその投稿を開く） */
+	.quote {
+		align-items: flex-start;
+	}
+	.quote-body {
+		flex: 1;
+		min-width: 0;
+	}
+	.quote-head {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-width: 0;
+		min-height: 20px;
+	}
+	.quote-head time {
+		margin-left: auto;
+		flex: none;
+	}
+	.quote-text {
+		display: block;
+		width: 100%;
+		min-height: 0;
+		padding: 0.1rem 0 0;
+		border: none;
+		border-radius: 0;
+		text-align: left;
+		color: var(--text);
+		font-size: 0.85rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.quote-text:hover {
+		background: none;
+		text-decoration: underline;
+	}
+	.quote-text:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.quote-text :global(.custom-emoji) {
+		height: 1.2em;
+		vertical-align: middle;
 	}
 </style>

@@ -73,6 +73,16 @@ export function replyInfo(event: NostrEvent): { root?: string; reply?: string } 
 	return { root: positional[0][1], reply: positional.at(-1)![1] };
 }
 
+/**
+ * NIP-10：返信先の投稿の作者。返信先（replyInfo の reply）を指す e タグの5番目の値。
+ * p タグを付けずに、ここにだけ作者を入れて返信するクライアントがある
+ */
+export function replyAuthorHint(event: NostrEvent): string | undefined {
+	const { reply } = replyInfo(event);
+	if (!reply) return undefined;
+	return event.tags.find((t) => t[0] === 'e' && t[1] === reply && HEX64_RE.test(t[4] ?? ''))?.[4];
+}
+
 /** 本文中の @ 宛先として表示する p タグ */
 export function mentionedPubkeys(event: NostrEvent): string[] {
 	return [...new Set(tagValues(event, 'p'))];

@@ -78,6 +78,34 @@ export async function loadReposts(event: NostrEvent) {
 	reposts.set(key, [...byId.values()].sort((a, b) => b.created_at - a.created_at));
 }
 
+/** キー -> そのイベントを引用している投稿（NIP-18 の q タグ） */
+export const quotes = new SvelteMap<string, NostrEvent[]>();
+const quotesRequested = new Set<string>();
+
+/** 引用として探す種類（通知の引用と同じ：投稿・チャンネルの書き込み・コメント） */
+const QUOTE_KINDS = [1, 42, 1111];
+
+/**
+ * ▽ を開いたときに引用を取る。q タグで探すので、本文に nostr:nevent… を書いただけで
+ * q タグの無い引用は、リレーに問い合わせる手段が無く出ない
+ */
+export async function loadQuotes(event: NostrEvent) {
+	const key = reactionKey(event);
+	if (quotesRequested.has(key)) return;
+	quotesRequested.add(key);
+	// 記事などは、今の版の ID とアドレスの両方で引用されうる
+	const refs = isAddressable(event) ? [event.id, key] : [event.id];
+	const events = await fetchEvents({ kinds: QUOTE_KINDS, '#q': refs }, { timeout: 8000 });
+	// リレーが条件どおりに絞らなかったときに備えて、手元でも q タグを確かめる
+	const byId = new Map<string, NostrEvent>();
+	for (const e of [...(quotes.get(key) ?? []), ...events]) {
+		if (QUOTE_KINDS.includes(e.kind) && e.tags.some((t) => t[0] === 'q' && refs.includes(t[1]))) {
+			byId.set(e.id, e);
+		}
+	}
+	quotes.set(key, [...byId.values()].sort((a, b) => b.created_at - a.created_at));
+}
+
 // ---- 自分のリアクションとリポストだけ先に調べる（「付けた」「リポストした」と分かるようにするため。軽い） ----
 const mineTracked = new Set<string>();
 let mineQueue: string[] = [];

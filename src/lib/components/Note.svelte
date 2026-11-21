@@ -3,7 +3,7 @@
 	import { channels, loadChannel, type ChannelInfo } from '../nostr/channels.svelte';
 	import { eventCache, putEvent } from '../nostr/cache.svelte';
 	import { neventOf } from '../nostr/nip19';
-	import { channelRef, replyInfo } from '../nostr/tags';
+	import { channelRef, replyAuthorHint, replyInfo } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote, openReply } from '../stores/composer.svelte';
@@ -29,7 +29,6 @@
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
 	import UserStatus from './UserStatus.svelte';
-	import ZapButton from './ZapButton.svelte';
 	import PopupMenu from './PopupMenu.svelte';
 	import MenuItem from './MenuItem.svelte';
 	import MenuSection from './MenuSection.svelte';
@@ -96,9 +95,15 @@
 	let moreOpen = $state(false);
 	let moreButton = $state<HTMLElement>();
 	let repostButton = $state<HTMLElement>();
-	const replyTo = $derived(
-		[...new Set(event.tags.filter((t) => t[0] === 'p').map((t) => t[1]))].slice(0, 3)
-	);
+	// 「〜への返信」に出す人。p タグ（NIP-10）が無い返信もあるので、そのときは
+	// 返信先の e タグの5番目の値（作者）、それも無ければ手元にある返信先の投稿の作者にする
+	const replyTo = $derived.by(() => {
+		const ps = [...new Set(event.tags.filter((t) => t[0] === 'p' && t[1]).map((t) => t[1]))];
+		if (ps.length > 0) return ps.slice(0, 3);
+		if (!reply) return [];
+		const author = replyAuthorHint(event) ?? eventCache.get(reply)?.pubkey;
+		return author ? [author] : [];
+	});
 	let menuOpen = $state(false);
 
 	// ミュート（「⋯」から）。スレッドは最初の投稿の ID で登録する
@@ -299,7 +304,7 @@
 				<CommentTarget {event} />
 			{:else if reply}
 				<button type="button" class="reply-to" onclick={() => openView({ type: 'thread', id: reply })}>
-					<Icon name="reply-to" size="1.1em" /> {#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} への返信
+					<Icon name="reply-to" size="1.1em" /> {#if replyTo.length > 0}{#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} への返信{:else}投稿への返信{/if}
 				</button>
 			{/if}
 			<NoteContent {event} />
@@ -323,8 +328,8 @@
 						<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
 						<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
 					</PopupMenu>
-					<ZapButton {event} />
-					<ReactionSummary {event} />
+					<!-- 並びは「リプライ・リポスト・リアクション・zap・▽（一覧）」。zap は ReactionSummary がリアクションと ▽ の間に出す -->
+					<ReactionSummary {event} zap />
 					<button
 						bind:this={moreButton}
 						type="button"
