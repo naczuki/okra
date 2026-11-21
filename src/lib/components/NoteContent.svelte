@@ -12,8 +12,13 @@
 	import UserName from './UserName.svelte';
 	import EmojiImage from './EmojiImage.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
+	import { contentWarning } from '../nostr/tags';
 
 	let { event, depth = 0 }: { event: NostrEvent; depth?: number } = $props();
+
+	// content-warning（NIP-36）の付いた投稿は、理由だけ出して本文・画像・リンクのカードを隠す。タップで開く（開いたら閉じられる）
+	const warning = $derived(contentWarning(event));
+	let revealed = $state(false);
 
 	const tokens = $derived(tokenize(event));
 	// タイムラインでは画像を小さいサムネイル（切らずに全体）にして横に並べる。スレッド画面では今までどおり大きく
@@ -40,6 +45,22 @@
 	}
 </script>
 
+{#if warning !== undefined}
+	<button
+		type="button"
+		class="cw"
+		aria-expanded={revealed}
+		onclick={(e) => {
+			e.stopPropagation();
+			revealed = !revealed;
+		}}
+		onkeydown={(e) => e.stopPropagation()}
+	>
+		<span class="cw-reason">{warning || '⚠CW'}</span>
+		<span class="cw-toggle">{revealed ? '隠す' : 'タップで表示'}</span>
+	</button>
+{/if}
+{#if warning === undefined || revealed}
 <div class="content">
 	{#each parts as t, i (i)}{#if t.type === 'text'}{t.text}{:else if t.type === 'emoji'}{#if emojiImages}<EmojiImage
 					shortcode={t.shortcode}
@@ -87,8 +108,45 @@
 {#each links as { url, video } (url)}
 	{#if video}<YouTube {video} />{:else}<LinkPreview {url} />{/if}
 {/each}
+{/if}
 
 <style>
+	/* CW の帯。理由（長ければ2行まで）と「タップで表示／隠す」 */
+	.cw {
+		all: unset;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		width: 100%;
+		margin: 0.2rem 0;
+		padding: 0.45rem 0.65rem;
+		border: 1px dashed var(--border-strong);
+		border-radius: 8px;
+		background: var(--surface-2);
+		cursor: pointer;
+		white-space: normal;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.cw:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.cw-reason {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
+	.cw-toggle {
+		flex: none;
+		color: var(--link);
+		font-size: 0.85em;
+	}
 	.content {
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientName, emojiTags, isSafeUrl, pictureSrc, reactionTarget, replyAuthorHint, replyInfo } from './tags';
+import { clientName, contentWarning, emojiTags, isSafeUrl, pictureSrc, reactionTarget, replyAuthorHint, replyInfo } from './tags';
 import { groupReactions } from './reactions.svelte';
 import { CLIENT_NAME, replaceableCreatedAt, withClientTag } from './client';
 import { settings } from '../stores/settings.svelte';
@@ -157,5 +157,13 @@ describe('withClientTag', () => {
 	it('もう client タグがあれば足さない', () => {
 		settings.clientTag = true;
 		expect(withClientTag([['client', 'x']])).toEqual([['client', 'x']]);
+	});
+});
+
+describe('contentWarning', () => {
+	it('タグが無ければ undefined、理由が無ければ空、あれば空白をまとめた理由', () => {
+		expect(contentWarning(ev([['t', 'x']]))).toBeUndefined();
+		expect(contentWarning(ev([['content-warning']]))).toBe('');
+		expect(contentWarning(ev([['content-warning', '  ネタバレ\n注意 ']]))).toBe('ネタバレ 注意');
 	});
 });
