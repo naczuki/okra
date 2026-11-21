@@ -1,5 +1,5 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { fetchEvents } from './client';
+import { fetchEvents, subscribe, type Subscription } from './client';
 import type { NostrEvent, Profile } from './types';
 import { settings } from '../stores/settings.svelte';
 import { addressOf, emojiTags, isSafeUrl } from './tags';
@@ -12,6 +12,15 @@ export const missingProfiles = new SvelteSet<string>();
 const requestedProfiles = new Set<string>();
 let profileQueue: string[] = [];
 let profileTimer: ReturnType<typeof setTimeout> | undefined;
+/** 問い合わせた順（新着の購読は直近の人だけにする） */
+let profileOrder: string[] = [];
+/** 既定の読み込みリレーでの新着の購読 */
+let liveProfiles: Subscription | undefined;
+/** インデックスリレーでの新着の購読（relays は作ったときのインデックスリレー） */
+let liveIndexProfiles: { sub: Subscription; relays: string } | undefined;
+/** 新着を購読する人数の上限と、1つのフィルタに入れる人数 */
+const PROFILE_LIVE_MAX = 500;
+const PROFILE_LIVE_CHUNK = 250;
 
 export function parseProfile(event: NostrEvent): Profile | undefined {
 	try {
@@ -49,12 +58,14 @@ export function putProfileEvent(event: NostrEvent) {
 export function requestProfile(pubkey: string) {
 	if (requestedProfiles.has(pubkey)) return;
 	requestedProfiles.add(pubkey);
+	rememberProfile(pubkey);
 	profileQueue.push(pubkey);
 	clearTimeout(profileTimer);
 	profileTimer = setTimeout(flushProfiles, 150);
 }
 
 async function flushProfiles() {
+	updateLiveProfiles();
 	while (profileQueue.length > 0) {
 		const batch = profileQueue.splice(0, 200);
 		const events = await fetchEvents(
@@ -73,12 +84,49 @@ async function flushProfiles() {
  */
 export async function refreshProfile(pubkey: string, relays: string[] = []): Promise<void> {
 	requestedProfiles.add(pubkey);
+	rememberProfile(pubkey);
+	updateLiveProfiles();
 	const events = await fetchEvents(
 		{ kinds: [0], authors: [pubkey] },
 		{ relays: [...new Set([...settings.indexRelays, ...relays])], withDefault: true, timeout: 8000 }
 	);
 	for (const e of events) putProfileEvent(e);
 	if (!profiles.has(pubkey)) missingProfiles.add(pubkey);
+}
+
+function rememberProfile(pubkey: string) {
+	profileOrder = [...profileOrder.filter((p) => p !== pubkey), pubkey].slice(-PROFILE_LIVE_MAX * 2);
+}
+
+/**
+ * 直近に問い合わせた人（最大500人）のプロフィールの更新を購読する（ステータスと同じやり方）。
+ * 既定の読み込みリレーの分はリレーを指定せずに購読する（リレーリストが変わっても付いていく）。
+ * インデックスリレーの分は別に購読する（リレーを指定した購読は作ったときのリレーのままなので、設定で変わったら作り直す）。
+ * 届いたものは手元より新しいときだけ置き換えるので、タイムラインなどの表示もその場で変わる
+ */
+function updateLiveProfiles() {
+	const authors = profileOrder.slice(-PROFILE_LIVE_MAX);
+	if (authors.length === 0) return;
+	const since = Math.floor(Date.now() / 1000);
+	const filters = [];
+	for (let i = 0; i < authors.length; i += PROFILE_LIVE_CHUNK) {
+		filters.push({ kinds: [0], authors: authors.slice(i, i + PROFILE_LIVE_CHUNK), since });
+	}
+	if (!liveProfiles) liveProfiles = subscribe(filters, putProfileEvent);
+	else liveProfiles.update(filters);
+
+	const index = [...settings.indexRelays];
+	const key = index.join(' ');
+	if (liveIndexProfiles && liveIndexProfiles.relays !== key) {
+		liveIndexProfiles.sub.close();
+		liveIndexProfiles = undefined;
+	}
+	if (index.length === 0) return;
+	if (!liveIndexProfiles) {
+		liveIndexProfiles = { sub: subscribe(filters, putProfileEvent, { relays: index }), relays: key };
+	} else {
+		liveIndexProfiles.sub.update(filters);
+	}
 }
 
 export function displayName(pubkey: string): string {
