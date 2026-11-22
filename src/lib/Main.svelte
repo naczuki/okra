@@ -145,7 +145,8 @@
 	}
 	.fab {
 		position: fixed;
-		left: max(1.25rem, calc(50vw - 340px + 1.25rem));
+		left: 50%;
+		translate: -50% 0;
 		/* 下に固定したタブの見出し（下端の余白を含む）の上に出す */
 		bottom: calc(1.25rem + max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)));
 		width: 56px;
