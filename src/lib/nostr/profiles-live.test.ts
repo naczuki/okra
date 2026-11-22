@@ -49,6 +49,9 @@ let cache: typeof import('./cache.svelte');
 
 beforeEach(async () => {
 	vi.useFakeTimers();
+	// 偽の時計は本物の「今」から始まるので、秒の境目をまたぐと since と期待値が1秒ずれて落ちる。
+	// 秒の頭に固定する（購読は150ms後・確かめるのは200ms後で、1秒に届かない）
+	vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
 	vi.resetModules();
 	subs.length = 0;
 	fake.indexRelays = ['wss://index.example'];

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// ↑（一番上に戻る）。下の真ん中に出す（右下は投稿ボタン）
+	// ↑（一番上に戻る）。下の真ん中に出す（左下は投稿ボタン）
 	let { onclick }: { onclick: () => void } = $props();
 </script>
 
@@ -21,7 +21,7 @@
 		position: fixed;
 		left: 50%;
 		translate: -50% 0;
-		bottom: calc(1.25rem + 6px + env(safe-area-inset-bottom));
+		bottom: calc(1.25rem + 6px + max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)));
 		z-index: 10;
 		display: grid;
 		place-items: center;

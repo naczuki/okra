@@ -18,11 +18,11 @@
 		class:on={settings.dataSaver}
 		aria-pressed={settings.dataSaver}
 		title={settings.dataSaver
-			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}${settings.showStatus && !settings.showStatusInDataSaver ? '・ステータス' : ''}を止めています（タップでWiFi用へ）`
-			: 'WiFi用：全部表示しています（タップでモバイル用へ）'}
+			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}${settings.showStatus && !settings.showStatusInDataSaver ? '・ステータス' : ''}を止めています（タップでFULLへ）`
+			: 'FULL：全部表示しています（タップでモバイル用へ）'}
 		onclick={toggleDataSaver}
 	>
-		<Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.15em" />{settings.dataSaver ? '節約中' : 'WiFi'}
+		<Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.15em" />{settings.dataSaver ? '節約中' : 'FULL'}
 	</button>
 
 	<button type="button" class="icon" aria-label="検索" onclick={() => openView({ type: 'search' })}>

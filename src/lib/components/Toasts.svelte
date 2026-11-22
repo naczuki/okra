@@ -12,7 +12,7 @@
 	.toasts {
 		position: fixed;
 		left: 50%;
-		bottom: calc(5.5rem + env(safe-area-inset-bottom));
+		bottom: calc(5.5rem + max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)));
 		transform: translateX(-50%);
 		display: grid;
 		gap: 0.4rem;

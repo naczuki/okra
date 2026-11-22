@@ -48,7 +48,7 @@
 	});
 
 	// 一番上を見ていない間は、新着を上に差し込まない（見ている投稿が動かないように）。
-	// 一番上＝タイムラインの先頭（top）が見えている。タブはヘッダーとタブの見出しの下から、
+	// 一番上＝タイムラインの先頭（top）が見えている。タブはヘッダーの下から（タブの見出しは画面の下）、
 	// 重ねた画面は中身のスクロールの上端から見る
 	$effect(() => {
 		const marker = top;
@@ -85,8 +85,29 @@
 	let shown = $state(PAGE);
 	const visible = $derived(shownItems.slice(0, shown));
 
+	/**
+	 * 読み込みが終わって古い方へ進めたら、下端がまだ見えているかを見直す（見えていれば続けて読む）。
+	 * IntersectionObserver は見え始めたときにしか知らせないため、読み込み中に下端が見えたままだと
+	 * 止まってしまう。進めなかった（一番古い投稿が変わらなかった）ときは続けず、「もっと見る」を出す
+	 * （リレーが返事をしないときに問い合わせ続けないように）
+	 */
+	let rearm = $state(0);
+	let wasLoading = false;
+	let oldestAtStart: string | undefined;
+	$effect(() => {
+		const now = loading;
+		untrack(() => {
+			const oldest = items.at(-1)?.id;
+			if (now && !wasLoading) oldestAtStart = oldest;
+			else if (!now && wasLoading && oldest !== oldestAtStart) rearm++;
+			wasLoading = now;
+		});
+	});
+
 	$effect(() => {
 		if (!sentinel) return;
+		// 付け直すと、その時点で見えているかが改めて知らされる
+		void rearm;
 		const io = new IntersectionObserver(
 			(entries) => {
 				if (!entries.some((e) => e.isIntersecting)) return;
