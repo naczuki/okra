@@ -8,6 +8,8 @@
 	import LinkPreview from './LinkPreview.svelte';
 	import Media from './Media.svelte';
 	import YouTube from './YouTube.svelte';
+	import Tweet from './Tweet.svelte';
+	import { tweetPost } from '../nostr/twitter';
 	import { youtubeVideo } from '../nostr/youtube';
 	import UserName from './UserName.svelte';
 	import EmojiImage from './EmojiImage.svelte';
@@ -27,11 +29,11 @@
 	/** 押したときに大きく出す画面で前後に送る画像（この投稿の画像全部） */
 	const images = $derived(tokens.flatMap((t) => (t.type === 'image' ? [t.url] : [])));
 	const emojiImages = $derived(showCustomEmoji());
-	// 本文の後ろに出すカード（最初の2つのリンク）。YouTube の動画はプレーヤー、ほかはリンクプレビュー
+	// 本文の後ろに出すカード（最初の2つのリンク）。YouTube の動画はプレーヤー、X のポストは埋め込み、ほかはリンクプレビュー
 	const links = $derived(
 		[...new Set(tokens.filter((t) => t.type === 'link').map((t) => t.url))]
 			.slice(0, 2)
-			.map((url) => ({ url, video: youtubeVideo(url) }))
+			.map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url) }))
 	);
 
 	function shortUrl(url: string) {
@@ -105,8 +107,8 @@
 					rel="noopener noreferrer">{t.raw.slice(0, 24)}…</a
 				>{/if}{/if}{/each}
 </div>
-{#each links as { url, video } (url)}
-	{#if video}<YouTube {video} />{:else}<LinkPreview {url} />{/if}
+{#each links as { url, video, tweet } (url)}
+	{#if video}<YouTube {video} />{:else if tweet}<Tweet post={tweet} />{:else}<LinkPreview {url} />{/if}
 {/each}
 {/if}
 
