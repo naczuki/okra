@@ -36,7 +36,7 @@
 <style>
 	.fab {
 		position: fixed;
-		right: max(1.25rem, calc(50vw - 340px + 1.25rem));
+		left: max(1.25rem, calc(50vw - 340px + 1.25rem));
 		bottom: calc(1.25rem + env(safe-area-inset-bottom));
 		width: 56px;
 		height: 56px;

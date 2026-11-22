@@ -14,7 +14,7 @@
 		/** 表示中のタブの key */
 		active?: string;
 		panel: Snippet<[TabDef, boolean]>;
-		/** タブの上に、タブの見出しと一緒に固定して出すもの（ヘッダー） */
+		/** タブの上に固定して出すもの（ヘッダー）。タブの見出しは画面の下に固定する */
 		header?: Snippet;
 	} = $props();
 
@@ -25,6 +25,14 @@
 
 	let tabbar = $state<HTMLElement>();
 	let topHeight = $state(0);
+	let bottomHeight = $state(0);
+
+	// 下に固定したタブの見出しの高さ（下端の余白を含む）を、投稿ボタン・↑・通知・中身の下の余白に知らせる
+	$effect(() => {
+		const root = document.documentElement;
+		root.style.setProperty('--bottom-bar', `${bottomHeight}px`);
+		return () => root.style.removeProperty('--bottom-bar');
+	});
 	/** 一度でも表示したタブ（表示したときに読み込みを始める） */
 	let visited = $state<Record<string, boolean>>({});
 
@@ -145,16 +153,6 @@
 <div class="tabs" style:--tabs-offset="{topHeight}px">
 	<div class="top" bind:offsetHeight={topHeight}>
 		{@render header?.()}
-		<nav class="tabbar" bind:this={tabbar} aria-label="タブ">
-			{#each tabs as tab, i (tab.key)}
-				<button
-					type="button"
-					class:active={i === index}
-					aria-current={i === index ? 'page' : undefined}
-					onclick={() => select(tab.key)}>{tab.label}</button
-				>
-			{/each}
-		</nav>
 	</div>
 
 	<!-- スワイプは補助（同じことはタブの見出しのボタンでできる） -->
@@ -172,6 +170,18 @@
 			</section>
 		{/each}
 	</div>
+
+	<!-- タブの見出しは画面の下に固定する -->
+	<nav class="tabbar" bind:this={tabbar} bind:offsetHeight={bottomHeight} aria-label="タブ">
+		{#each tabs as tab, i (tab.key)}
+			<button
+				type="button"
+				class:active={i === index}
+				aria-current={i === index ? 'page' : undefined}
+				onclick={() => select(tab.key)}>{tab.label}</button
+			>
+		{/each}
+	</nav>
 </div>
 
 {#if showTop || trimmed}
@@ -184,14 +194,23 @@
 		top: 0;
 		z-index: 15;
 		background: var(--surface);
+		border-bottom: 1px solid var(--border);
 	}
+	/* 画面の下に固定する（幅はアプリの本体と同じ） */
 	.tabbar {
-		position: relative;
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		margin: 0 auto;
+		max-width: 680px;
+		z-index: 15;
 		display: flex;
 		overflow-x: auto;
 		scrollbar-width: none;
-		border-bottom: 1px solid var(--border);
+		border-top: 1px solid var(--border);
 		background: var(--surface);
+		padding-bottom: env(safe-area-inset-bottom);
 	}
 	.tabbar::-webkit-scrollbar {
 		display: none;
@@ -203,7 +222,7 @@
 		padding: 0.6rem 0.9rem;
 		background: none;
 		border: none;
-		border-bottom: 2px solid transparent;
+		border-top: 2px solid transparent;
 		color: var(--muted);
 		cursor: pointer;
 		max-width: 12em;
@@ -214,11 +233,12 @@
 	.tabbar button.active {
 		color: var(--text);
 		font-weight: 600;
-		border-bottom-color: var(--accent);
+		border-top-color: var(--accent);
 	}
-	/* 中身が短いタブでも、画面の下までスワイプを受け付ける */
+	/* 中身が短いタブでも、画面の下までスワイプを受け付ける。下のタブの見出しに隠れない分を空ける */
 	.panels {
 		min-height: calc(100dvh - var(--tabs-offset, 0px));
+		padding-bottom: var(--bottom-bar, 0px);
 	}
 	.panel[hidden] {
 		display: none;
