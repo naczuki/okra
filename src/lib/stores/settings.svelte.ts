@@ -16,7 +16,7 @@ export const DEFAULT_FALLBACK_RELAYS = [
 export const DEFAULT_INDEX_RELAYS = ['wss://directory.yabu.me', 'wss://purplepag.es'];
 
 export interface Settings {
-	/** true＝モバイル用（通信量を抑える）、false＝WiFi用（全部表示） */
+	/** true＝モバイル用（通信量を抑える）、false＝FULL（全部表示） */
 	dataSaver: boolean;
 	/** モバイル用でもカスタム絵文字を表示する（false ならショートコードを文字で出す） */
 	customEmojiInDataSaver: boolean;

@@ -113,7 +113,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | チャンネルのピン留め | チャンネルを使いやすくピン留めする | — | [NIP-28](https://github.com/nostr-protocol/nips/blob/master/28.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10005、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
 | スワイプでタブ切替 | 左右スワイプでタブを切り替える（アニメーションなし） | streets | — |
 | カスタム絵文字をその場で作る | 文字や画像からその場で作って送る。選べば絵文字リストにも追加する | streets | [NIP-30](https://github.com/nostr-protocol/nips/blob/master/30.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10030 / 30030 |
-| 通信量モード切替 | WiFi用（画像など全部表示）とモバイル用（通信量を抑える）をすぐ切り替える。モバイル用でカスタム絵文字を出すかは設定で選ぶ | — | — |
+| 通信量モード切替 | FULL（画像など全部表示。ボタンの表示は「FULL」。2026-11-22 にユーザーから「WiFi」から変えるよう頼まれた）とモバイル用（通信量を抑える）をすぐ切り替える。モバイル用でカスタム絵文字を出すかは設定で選ぶ | — | — |
 | デフォルトリアクション | 決めておいた絵文字を1タップで送る。端末間で同期 | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md)、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
 | 長文記事のMarkdown表示 | 長文記事をカードで出し、全文をMarkdownで読む | — | [NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md) |
 | NIP-22コメントの表示 | kind:1111をタイムライン・通知・スレッド・記事のコメント欄に出す | — | [NIP-22](https://github.com/nostr-protocol/nips/blob/master/22.md) |
