@@ -13,7 +13,7 @@
 		type: 'image' | 'video';
 		/** 押したときに大きく出す画面で前後に送る画像（その投稿の画像全部） */
 		gallery?: string[];
-		/** 小さいサムネイル（高さ 120px まで、切らずに全体）で出す。タイムライン用 */
+		/** 小さいサムネイル（高さ 180px まで、切らずに全体）で出す。タイムライン用 */
 		thumb?: boolean;
 	} = $props();
 
@@ -95,7 +95,7 @@
 		/* 読み込む前も押せる大きさを取っておく（小さい画像は引き伸ばさずに真ん中に出す） */
 		min-width: 48px;
 		min-height: 48px;
-		max-height: 120px;
+		max-height: 180px;
 		object-fit: scale-down;
 		border-radius: 8px;
 	}
