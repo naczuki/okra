@@ -1,12 +1,14 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
+	import { settings } from '../stores/settings.svelte';
 	import { tweetEmbedUrl, type TweetPost } from '../nostr/twitter';
 
 	let { post }: { post: TweetPost } = $props();
 
-	// 最初は何も読み込まず、押したら公式埋め込み（iframe）を読み込む。
-	// X への通信はこのタップまで発生しないので、節約モードでも追加の分岐は要らない
-	let loaded = $state(false);
+	// フルモードでは最初から公式埋め込み（iframe）を読み込む。
+	// 節約モードでは最初は何も読み込まず、押してから読み込む（X への通信はタップまで発生しない）
+	let tapped = $state(false);
+	const loaded = $derived(tapped || !settings.dataSaver);
 	let height = $state(300);
 
 	// 埋め込み側が postMessage で送ってくる高さ通知と対応付ける ID
@@ -25,7 +27,7 @@
 	function load(e: MouseEvent) {
 		// 引用カードの中では、外側のタップ（スレッドを開く）は動かさない
 		e.stopPropagation();
-		loaded = true;
+		tapped = true;
 	}
 
 	// 埋め込み側からの高さ通知（twttr.private.resize）を受けて iframe の高さを合わせる。
