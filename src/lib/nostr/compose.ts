@@ -184,12 +184,18 @@ export function previewTokens(text: string, resolved: ReadonlyMap<string, Compos
 	return out;
 }
 
+/** 全角の英数字・記号（！〜～）を半角にする。1文字は1文字のままなので、位置は変わらない */
+export function toHalfWidth(text: string): string {
+	return text.replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+}
+
 /**
  * カーソルの直前が :xx（入力中のショートコード）なら、その位置と文字。eHagaki と同じく、
- * :: や /: のあと（完成した :name: のすぐあとは除く）と、URL の中では候補を出さない
+ * :: や /: のあと（完成した :name: のすぐあとは除く）と、URL の中では候補を出さない。
+ * 日本語のキーボードで打った全角の「：」や英数字も、半角と同じに扱う（query は半角にしたもの）
  */
 export function emojiQueryAt(text: string, caret: number): { start: number; query: string } | null {
-	const before = text.slice(0, caret);
+	const before = toHalfWidth(text.slice(0, caret));
 	const m = /:([\p{L}\p{N}_+-]{1,64})$/u.exec(before);
 	if (!m) return null;
 	const start = m.index;
