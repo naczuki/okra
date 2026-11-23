@@ -10,8 +10,7 @@ const FILES = [
 	// 大きい（動画のものは合わせて 1.5MB ほど）うえ、動画を添付したとき・canvas で WebP を書き出せないブラウザで
 	// 画像を添付したときにだけ読むため
 	...immutable.map((f) => f.path).filter((p) => !p.endsWith('.wasm') && !/(^|\/)_app\/immutable\/workers\//.test(p)),
-	// 取り込んだ eHagaki（static/vendor、約5.6MB）は先に取っておかない。投稿画面を開いたときにだけ読む
-	...assets.map((f) => f.path).filter((p) => !/^\/?vendor\//.test(p)),
+	...assets.map((f) => f.path),
 	...prerendered.map((f) => f.path)
 ];
 

@@ -39,21 +39,13 @@ export interface Settings {
 	showStatus: boolean;
 	/** モバイル用でもステータスを出す */
 	showStatusInDataSaver: boolean;
-	/**
-	 * 自分が送るもの（投稿・リポスト・リアクション）にクライアント名（NIP-89 の client タグ）「okra」を付ける。
-	 * 投稿も okra が組み立てて送る（eHagaki は Host-owned Composer Lite で、入力と画像・動画の圧縮だけ）
-	 */
+	/** 自分が送るもの（投稿・リポスト・リアクション）にクライアント名（NIP-89 の client タグ）「okra」を付ける */
 	clientTag: boolean;
 	/** 画像・動画のアップロード先（NIP-96 か Blossom） */
 	uploadServer: UploadServer;
 	/** 投稿画面での画像・動画の圧縮の強さ。none は圧縮しない（オリジナル） */
 	imageQuality: QualityLevel;
 	videoQuality: QualityLevel;
-	/**
-	 * 投稿画面を eHagaki ではなく okra のもの（作っている途中）にする。
-	 * eHagaki と見比べられるように、できあがるまでは切り替えにしておく（初期値はオフ＝eHagaki）
-	 */
-	newComposer: boolean;
 }
 
 export type QualityLevel = 'none' | 'high' | 'medium' | 'low';
@@ -105,8 +97,7 @@ const defaults: Settings = {
 	clientTag: true,
 	uploadServer: DEFAULT_UPLOAD_SERVER,
 	imageQuality: 'medium',
-	videoQuality: 'medium',
-	newComposer: false
+	videoQuality: 'medium'
 };
 
 export const settings = $state<Settings>(

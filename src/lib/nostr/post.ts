@@ -3,8 +3,8 @@ import { replyInfo } from './tags';
 import type { EventParams, NostrEvent } from './types';
 
 /**
- * eHagaki（Host-owned Composer Lite）から投稿のときに渡されるもの（`submit(output)` の output）。
- * tags にはハッシュタグ・CW・カスタム絵文字・imeta だけが入り、e/p/q/a/k/client は入らない。
+ * 投稿画面が作る投稿の材料（compose.ts の composeOutput）。形は、前に使っていた eHagaki（Host-owned Composer Lite）の
+ * `submit(output)` の output と同じ。tags にはハッシュタグ・CW・カスタム絵文字・imeta だけが入り、e/p/q/a/k/client は入らない。
  * 返信・引用・チャンネルは context に ID・リレーヒント・作者だけで入る（相手の kind は入らない）
  */
 export interface PostRef {
@@ -36,7 +36,7 @@ export class PostBuildError extends Error {
 	}
 }
 
-/** 参照を表すタグ（okra が決める）。eHagaki から来たタグにあっても使わない */
+/** 参照を表すタグ（ここで決める）。投稿の材料のタグにあっても使わない */
 const STRUCTURAL = new Set(['e', 'p', 'q', 'a', 'k', 'E', 'P', 'A', 'K', 'I', 'i', 'client']);
 const HEX64 = /^[0-9a-f]{64}$/;
 const INLINE_REF = /nostr:(nevent1[a-z0-9]+|note1[a-z0-9]+)/gi;

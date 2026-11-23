@@ -1,10 +1,10 @@
 <script lang="ts">
 	/**
-	 * okra の投稿画面（eHagaki の代わり。作っている途中なので、設定の「新しい投稿画面」で切り替える）。
+	 * 投稿画面（2026-11-23 に eHagaki から替えた）。
 	 * 今あるもの：本文・リプライ・引用・チャンネル・CW・ハッシュタグ・画像と動画の添付（縮めてアップロード）・
 	 * カスタム絵文字（: の候補・ピッカー（リアクションのピッカーを使い回す）・入力欄の下のプレビュー）・
 	 * メンション（@ の候補。本文には @名前 と書き、送るときに nostr:npub… にする）。
-	 * 組み立て・署名・送信は eHagaki のときと同じ（submitComposerPost）
+	 * 組み立て・署名・送信は submitComposerPost（eHagaki を使っていたころからのもの）
 	 */
 	import { tick, untrack } from 'svelte';
 	import { displayName, profiles } from '../nostr/cache.svelte';
@@ -38,6 +38,7 @@
 		target
 	} from '../stores/composer.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
+	import { longBytes, sizeChange } from '../media/size';
 	import { openPostEmojiPicker, picker } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import EmojiImage from './EmojiImage.svelte';
@@ -414,9 +415,13 @@
 		{#if draft.media.length > 0}
 			<ul class="media" aria-label="添付した画像・動画">
 				{#each draft.media as a (a.id)}
+					{@const size = sizeChange(a.originalSize, a.processedSize)}
 					<li
 						class:error={a.status === 'error'}
-						title={a.error ?? (a.status === 'processing' ? `${a.name}（縮めています）` : a.status === 'uploading' ? `${a.name}（アップロード中）` : a.name)}
+						title={a.error ??
+							(a.status === 'processing'
+								? `${a.name}：${longBytes(a.originalSize)}（縮めています）`
+								: `${a.name}：${size.long}${a.status === 'uploading' ? '。アップロード中' : ''}`)}
 					>
 						{#if a.kind === 'video'}
 							<!-- 動画は最初のコマを出す（音は出さない） -->
@@ -431,6 +436,9 @@
 									? `縮小 ${Math.round(a.progress * 100)}%`
 									: statusLabel[a.status]}</span
 							>
+						{:else}
+							<!-- 元の大きさ → 縮めたあとの大きさ（縮めなかったときは元の大きさだけ） -->
+							<span class="status size" aria-label={size.long}>{size.short}</span>
 						{/if}
 						<button type="button" class="remove" aria-label="{a.name} を外す" onclick={() => removeAttachment(a.id)}
 							><Icon name="close" size={14} /></button
@@ -638,6 +646,12 @@
 		text-align: center;
 		color: #fff;
 		background: rgb(0 0 0 / 0.6);
+	}
+	.media .status.size {
+		/* 「1.7M→190K」がサムネイルの幅に収まるように */
+		font-size: 0.6rem;
+		letter-spacing: -0.02em;
+		white-space: nowrap;
 	}
 	.media li.error .status {
 		background: var(--danger);

@@ -48,7 +48,7 @@ export async function initAuth() {
 		description: '拡張機能・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインします',
 		// 投稿・フォロー（NIP-02 kind:3）・リポスト・リアクション・チャンネル投稿・コメント（NIP-22 kind:1111）・削除・ミュート・
 		// リレーリスト・チャンネル一覧・絵文字・ピン留めと、画像のアップロードの認証（Blossom kind:24242 / NIP-98 kind:27235）。
-		// 投稿とアップロードも okra が署名する（eHagaki は Host-owned Composer Lite）。
+		// 投稿とアップロードも okra が署名する。
 		// ミュートの非公開の項目（NIP-51）の暗号化・復号（NIP-44、古い NIP-04 の復号）。
 		// ザップリクエスト（NIP-57 kind:9734）とステータス（NIP-38 kind:30315）
 		perms: [

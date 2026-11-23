@@ -19,8 +19,7 @@
 		"postinstall": "patch-package",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"cf:preview": "npm run build && wrangler preview",
-		"vendor:ehagaki": "node scripts/vendor-ehagaki.mjs"
+		"cf:preview": "npm run build && wrangler preview"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-cloudflare": "^9.0.0",
