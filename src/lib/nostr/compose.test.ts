@@ -3,9 +3,18 @@ import {
 	composeContent,
 	composeOutput,
 	contentWarningTags,
+	emojiAlias,
+	emojiQueryAt,
+	emojiTags,
 	hashtagsOf,
 	hashtagTags,
-	imetaTag
+	imetaTag,
+	insertEmojiText,
+	previewTokens,
+	resolveEmojis,
+	searchEmojis,
+	usableEmojis,
+	type ComposerEmoji
 } from './compose';
 import { buildPost } from './post';
 
@@ -114,5 +123,88 @@ describe('composeOutput', () => {
 			['e', ID1, '', 'root', A],
 			['p', A]
 		]);
+	});
+});
+
+const WAVE: ComposerEmoji = { shortcode: 'wave', url: 'https://x.test/wave.png' };
+const WAVE_SET: ComposerEmoji = { shortcode: 'wave', url: 'https://y.test/wave.webp', address: `30030:${A}:set` };
+const OK: ComposerEmoji = { shortcode: 'ok_hand', url: 'https://x.test/ok.png' };
+
+describe('カスタム絵文字', () => {
+	it('使えるのはショートコード（文字・数字・_ + -、64文字まで）と http(s) の URL が正しいものだけ', () => {
+		expect(
+			usableEmojis([
+				WAVE,
+				{ shortcode: 'わーい', url: 'https://x.test/a.png' },
+				{ shortcode: 'bad space', url: 'https://x.test/a.png' },
+				{ shortcode: 'x', url: 'javascript:alert(1)' },
+				{ shortcode: 'y'.repeat(65), url: 'https://x.test/a.png' }
+			]).map((e) => e.shortcode)
+		).toEqual(['wave', 'わーい']);
+	});
+
+	it('同じ名前で違う絵文字がもう本文にあれば _2・_3 を付ける（同じ絵文字・本文から消えた名前はそのまま使う）', () => {
+		expect(emojiAlias(WAVE, {}, '')).toBe('wave');
+		expect(emojiAlias(WAVE, { wave: WAVE }, ':wave:')).toBe('wave');
+		expect(emojiAlias(WAVE_SET, { wave: WAVE }, 'a :wave:')).toBe('wave_2');
+		expect(emojiAlias(WAVE_SET, { wave: WAVE, wave_2: OK }, ':wave: :wave_2:')).toBe('wave_3');
+		expect(emojiAlias(WAVE_SET, { wave: WAVE }, '消した')).toBe('wave');
+	});
+
+	it('本文の :name: は、選んだもの → 自分の絵文字の順に探す。emoji タグは出てくる順で、セットのアドレスは4つ目', () => {
+		const resolved = resolveEmojis(':ok_hand: と :wave_2: と :wave: :none: :ok_hand:', { wave_2: WAVE_SET }, [WAVE, OK]);
+		expect([...resolved.keys()]).toEqual(['ok_hand', 'wave_2', 'wave']);
+		expect(emojiTags(resolved)).toEqual([
+			['emoji', 'ok_hand', 'https://x.test/ok.png'],
+			['emoji', 'wave_2', 'https://y.test/wave.webp', `30030:${A}:set`],
+			['emoji', 'wave', 'https://x.test/wave.png']
+		]);
+	});
+
+	it('プレビューは絵文字になるところだけ分ける', () => {
+		const resolved = resolveEmojis('a:wave:b:none:', {}, [WAVE]);
+		expect(previewTokens('a:wave:b:none:', resolved)).toEqual([
+			{ type: 'text', text: 'a' },
+			{ type: 'emoji', name: 'wave', emoji: WAVE },
+			{ type: 'text', text: 'b:none:' }
+		]);
+	});
+
+	it('入力中の :xx を見つける（:: ・ /: ・ URL の中では出さない。完成した絵文字のすぐあとは出す）', () => {
+		expect(emojiQueryAt('こんにちは :wa', 10)).toEqual({ start: 6, query: 'wa' });
+		expect(emojiQueryAt(':wa', 3)).toEqual({ start: 0, query: 'wa' });
+		expect(emojiQueryAt(':wave::ok', 9)).toEqual({ start: 6, query: 'ok' });
+		expect(emojiQueryAt('a::ok', 5)).toBeNull();
+		expect(emojiQueryAt('https://x.test/:ok', 18)).toBeNull();
+		expect(emojiQueryAt('see https://x.test:8080', 23)).toBeNull();
+		expect(emojiQueryAt(':wave:', 6)).toBeNull();
+		expect(emojiQueryAt(':', 1)).toBeNull();
+		expect(emojiQueryAt(':わー', 3)).toEqual({ start: 0, query: 'わー' });
+		// カーソルより後ろは見ない
+		expect(emojiQueryAt(':wa rest', 3)).toEqual({ start: 0, query: 'wa' });
+	});
+
+	it('候補は小文字の部分一致で、前方一致を先に。30件まで', () => {
+		const list = [OK, { shortcode: 'Hand', url: 'https://x.test/h.png' }, WAVE];
+		expect(searchEmojis(list, 'HAND').map((e) => e.shortcode)).toEqual(['Hand', 'ok_hand']);
+		const many = Array.from({ length: 40 }, (_, i) => ({ shortcode: `e${i}`, url: 'https://x.test/e.png' }));
+		expect(searchEmojis(many, 'e')).toHaveLength(30);
+	});
+
+	it('入力中の :xx を :name: に置き換え、カーソルはそのあと', () => {
+		expect(insertEmojiText('やあ :wa です', 3, 6, 'wave')).toEqual({ text: 'やあ :wave: です', caret: 9 });
+	});
+
+	it('composeOutput：emoji タグは content-warning と imeta の間（eHagaki と同じ順）', () => {
+		const output = composeOutput({
+			text: 'やあ :wave_2: #Hi',
+			media: [{ url: 'https://x.test/a.webp', m: 'image/webp' }],
+			contentWarning: { enabled: true, reason: '' },
+			context: empty,
+			emojis: { wave_2: WAVE_SET },
+			catalog: [WAVE]
+		});
+		expect(output.tags.map((t) => t[0])).toEqual(['t', 'content-warning', 't', 'emoji', 'imeta']);
+		expect(output.tags[3]).toEqual(['emoji', 'wave_2', 'https://y.test/wave.webp', `30030:${A}:set`]);
 	});
 });

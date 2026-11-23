@@ -87,19 +87,158 @@ export function composeContent(text: string, urls: string[]): string {
 	return [...(body ? [body] : []), ...urls].join('\n');
 }
 
+// ---- カスタム絵文字（NIP-30） ----
+
+/** 投稿で使えるカスタム絵文字（address は絵文字セット kind:30030 のアドレス。emoji タグの4つ目） */
+export interface ComposerEmoji {
+	shortcode: string;
+	url: string;
+	address?: string;
+}
+
+/** ショートコードに使える文字（eHagaki の setCustomEmojis が受け付けるものと同じ） */
+const SHORTCODE = /^[\p{L}\p{N}_+-]{1,64}$/u;
+/** 本文の中の :shortcode: */
+const EMOJI_IN_TEXT = /:([\p{L}\p{N}_+-]{1,64}):/gu;
+
+function isHttpUrl(url: string): boolean {
+	try {
+		const { protocol } = new URL(url);
+		return protocol === 'https:' || protocol === 'http:';
+	} catch {
+		return false;
+	}
+}
+
+/** 自分の絵文字のうち、投稿に使えるもの（ショートコードと URL が正しいもの） */
+export function usableEmojis(emojis: readonly ComposerEmoji[]): ComposerEmoji[] {
+	return emojis.filter((e) => SHORTCODE.test(e.shortcode) && isHttpUrl(e.url));
+}
+
+function sameEmoji(a: ComposerEmoji, b: ComposerEmoji): boolean {
+	return a.url === b.url && (a.address ?? '') === (b.address ?? '');
+}
+
+/** 本文に :name: があるか */
+function usedInText(text: string, name: string): boolean {
+	return text.includes(`:${name}:`);
+}
+
+/**
+ * 絵文字を入れるときに本文に書く名前。eHagaki と同じく、同じ名前の違う絵文字がもう本文にあれば _2・_3… を付ける。
+ * chosen は「本文に書いた名前 → 選んだ絵文字」
+ */
+export function emojiAlias(emoji: ComposerEmoji, chosen: Readonly<Record<string, ComposerEmoji>>, text: string): string {
+	const free = (name: string) => {
+		const other = chosen[name];
+		return !other || sameEmoji(other, emoji) || !usedInText(text, name);
+	};
+	if (free(emoji.shortcode)) return emoji.shortcode;
+	for (let n = 2; ; n++) {
+		const name = `${emoji.shortcode}_${n}`;
+		// 64 文字を超えるときは付けられないので、元の名前で上書きする
+		if (name.length > 64) return emoji.shortcode;
+		if (free(name)) return name;
+	}
+}
+
+/**
+ * 本文の :name: に当たる絵文字。選んで入れたもの（chosen）を先に、無ければ自分の絵文字の同じショートコード（最初のもの）。
+ * 名前 → 絵文字（本文に出てくる順）
+ */
+export function resolveEmojis(
+	text: string,
+	chosen: Readonly<Record<string, ComposerEmoji>>,
+	catalog: readonly ComposerEmoji[]
+): Map<string, ComposerEmoji> {
+	const out = new Map<string, ComposerEmoji>();
+	for (const m of text.matchAll(EMOJI_IN_TEXT)) {
+		const name = m[1];
+		if (out.has(name)) continue;
+		const emoji = chosen[name] ?? catalog.find((e) => e.shortcode === name);
+		if (emoji) out.set(name, emoji);
+	}
+	return out;
+}
+
+/** emoji タグ（NIP-30）。セットの絵文字は4つ目にセットのアドレス（eHagaki と同じ） */
+export function emojiTags(resolved: ReadonlyMap<string, ComposerEmoji>): string[][] {
+	return [...resolved].map(([name, e]) => ['emoji', name, e.url, ...(e.address ? [e.address] : [])]);
+}
+
+/** プレビュー用に、本文を文字と絵文字に分ける */
+export type PreviewToken = { type: 'text'; text: string } | { type: 'emoji'; name: string; emoji: ComposerEmoji };
+
+export function previewTokens(text: string, resolved: ReadonlyMap<string, ComposerEmoji>): PreviewToken[] {
+	const out: PreviewToken[] = [];
+	let last = 0;
+	for (const m of text.matchAll(EMOJI_IN_TEXT)) {
+		const emoji = resolved.get(m[1]);
+		if (!emoji) continue;
+		const index = m.index ?? 0;
+		if (index > last) out.push({ type: 'text', text: text.slice(last, index) });
+		out.push({ type: 'emoji', name: m[1], emoji });
+		last = index + m[0].length;
+	}
+	if (last < text.length) out.push({ type: 'text', text: text.slice(last) });
+	return out;
+}
+
+/**
+ * カーソルの直前が :xx（入力中のショートコード）なら、その位置と文字。eHagaki と同じく、
+ * :: や /: のあと（完成した :name: のすぐあとは除く）と、URL の中では候補を出さない
+ */
+export function emojiQueryAt(text: string, caret: number): { start: number; query: string } | null {
+	const before = text.slice(0, caret);
+	const m = /:([\p{L}\p{N}_+-]{1,64})$/u.exec(before);
+	if (!m) return null;
+	const start = m.index;
+	const prev = before.slice(0, start);
+	const prevChar = prev.at(-1);
+	if (prevChar === '/') return null;
+	if (prevChar === ':' && !/:[\p{L}\p{N}_+-]{1,64}:$/u.test(prev)) return null;
+	const lastSpace = Math.max(prev.lastIndexOf(' '), prev.lastIndexOf('\n'), prev.lastIndexOf('\t'), prev.lastIndexOf('\u3000'));
+	if (/^[a-z][a-z0-9+.-]*:\/\/\S*$/i.test(before.slice(lastSpace + 1))) return null;
+	return { start, query: m[1] };
+}
+
+/** 候補（ショートコードの小文字の部分一致。前方一致を先に。eHagaki と同じく 30 件まで） */
+export function searchEmojis(catalog: readonly ComposerEmoji[], query: string, limit = 30): ComposerEmoji[] {
+	const q = query.toLowerCase();
+	const prefix: ComposerEmoji[] = [];
+	const rest: ComposerEmoji[] = [];
+	for (const e of catalog) {
+		const s = e.shortcode.toLowerCase();
+		if (s.startsWith(q)) prefix.push(e);
+		else if (s.includes(q)) rest.push(e);
+	}
+	return [...prefix, ...rest].slice(0, limit);
+}
+
+/** 本文の from〜to を :name: に置き換える。カーソルは絵文字のすぐあと */
+export function insertEmojiText(text: string, from: number, to: number, name: string): { text: string; caret: number } {
+	const inserted = `:${name}:`;
+	return { text: text.slice(0, from) + inserted + text.slice(to), caret: from + inserted.length };
+}
+
 export interface ComposeInput {
 	text: string;
 	media: UploadedMedia[];
 	contentWarning: ContentWarning;
 	context: ComposerOutput['context'];
+	/** 選んで入れた絵文字（本文に書いた名前 → 絵文字） */
+	emojis?: Readonly<Record<string, ComposerEmoji>>;
+	/** 自分の絵文字（手で打ったショートコードにも使う） */
+	catalog?: readonly ComposerEmoji[];
 }
 
-/** 入力から buildPost に渡すものを作る。タグの順は eHagaki と同じ（t → content-warning → imeta） */
+/** 入力から buildPost に渡すものを作る。タグの順は eHagaki と同じ（t → content-warning → emoji → imeta） */
 export function composeOutput(input: ComposeInput): ComposerOutput {
 	const tTags = hashtagTags(input.text);
 	const tags = [
 		...tTags,
 		...contentWarningTags(tTags, input.contentWarning),
+		...emojiTags(resolveEmojis(input.text, input.emojis ?? {}, input.catalog ?? [])),
 		...input.media.filter((m) => m.url && m.m).map(imetaTag)
 	];
 	return {
