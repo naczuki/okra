@@ -2,7 +2,7 @@
 	/**
 	 * okra の投稿画面（eHagaki の代わり。作っている途中なので、設定の「新しい投稿画面」で切り替える）。
 	 * 今あるもの：本文・リプライ・引用・チャンネル・CW・ハッシュタグ・画像の添付（縮めてアップロード）・
-	 * カスタム絵文字（: の候補・ピッカー・入力欄の下のプレビュー）。
+	 * カスタム絵文字（: の候補・ピッカー（リアクションのピッカーを使い回す）・入力欄の下のプレビュー）。
 	 * 組み立て・署名・送信は eHagaki のときと同じ（submitComposerPost）
 	 */
 	import { tick } from 'svelte';
@@ -20,7 +20,6 @@
 	import type { NostrEvent } from '../nostr/types';
 	import {
 		addFiles,
-		composer,
 		composerEmojis,
 		draft,
 		removeAttachment,
@@ -29,6 +28,7 @@
 		target
 	} from '../stores/composer.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
+	import { openPostEmojiPicker, picker } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import EmojiImage from './EmojiImage.svelte';
 	import EmojiText from './EmojiText.svelte';
@@ -41,7 +41,13 @@
 	$effect(() => {
 		if (draft.focusRequest === 0) return;
 		const el = textarea;
-		requestAnimationFrame(() => el?.focus({ preventScroll: true }));
+		requestAnimationFrame(() => {
+			if (!el) return;
+			el.focus({ preventScroll: true });
+			// 書きかけがあれば続きから
+			el.setSelectionRange(el.value.length, el.value.length);
+			readCaret();
+		});
 	});
 
 	const pending = $derived(draft.media.some((m) => m.status === 'processing' || m.status === 'uploading'));
@@ -84,10 +90,16 @@
 		if (textarea) caret = { start: textarea.selectionStart, end: textarea.selectionEnd };
 	}
 
-	/** カーソルの直前が :xx なら候補を出す（変換中は出さない） */
-	function updateSuggest(composing = false) {
+	/** 変換中（未確定）か。Gboard の日本語キーボードでは、英字も確定するまで未確定のまま */
+	let composing = false;
+
+	/**
+	 * カーソルの直前が :xx なら候補を出す。変換中（未確定）の文字も見る
+	 * （Gboard の日本語キーボードで :wave と打つと未確定のままなので、確定を待つと候補が出ない）
+	 */
+	function updateSuggest() {
 		readCaret();
-		if (composing || !textarea || caret.start !== caret.end) {
+		if (!textarea || caret.start !== caret.end) {
 			suggest = null;
 			return;
 		}
@@ -116,30 +128,48 @@
 		suggest = null;
 		if (refocus) {
 			await tick();
+			if (document.activeElement !== textarea) textarea?.focus({ preventScroll: true });
 			textarea?.setSelectionRange(r.caret, r.caret);
 		}
 	}
 
 	function pickSuggestion(emoji: ComposerEmoji) {
-		if (suggest) void insertEmoji(emoji, suggest.start, suggest.end, true);
-	}
-
-	/** ピッカーを開くときはキーボードを閉じて、シートを縦に伸ばす。入力欄をタップすると閉じる */
-	function togglePicker() {
-		if (composer.picker) {
-			composer.picker = false;
-			textarea?.focus();
-			textarea?.setSelectionRange(caret.start, caret.end);
-			return;
+		if (!suggest || !textarea) return;
+		let { start, end } = suggest;
+		if (composing) {
+			// 未確定のまま本文を書き換えると、キーボード（IME）が未確定の文字をもう一度入れることがあるので、
+			// いったん入力欄から離して確定させてから入れ、入力欄に戻す（キーボードはそのまま）
+			textarea.blur();
+			composing = false;
+			const q = emojiQueryAt(textarea.value, textarea.selectionStart);
+			if (q) ({ start, end } = { start: q.start, end: textarea.selectionStart });
+			draft.text = textarea.value;
 		}
-		if (document.activeElement === textarea) readCaret();
-		textarea?.blur();
-		suggest = null;
-		composer.picker = true;
+		void insertEmoji(emoji, start, end, true);
 	}
 
-	let pickerQuery = $state('');
-	const pickerItems = $derived(pickerQuery.trim() ? searchEmojis(catalog, pickerQuery.trim(), 1000) : catalog);
+	/**
+	 * ピッカー：リアクションのピッカーを使い回す（端末の絵文字・文字の入力欄は出さない。「作る」は使える）。
+	 * 選んだらカーソルの位置に入れて、入力欄に戻る
+	 */
+	let refocusAfterPicker = false;
+	function openPicker() {
+		if (document.activeElement === textarea) readCaret();
+		suggest = null;
+		openPostEmojiPicker((emoji) => {
+			void insertEmoji(emoji, caret.start, caret.end, false);
+			refocusAfterPicker = true;
+		});
+	}
+	$effect(() => {
+		if (picker.open || !refocusAfterPicker) return;
+		refocusAfterPicker = false;
+		// ピッカー（ダイアログ）が閉じて、開いたボタンにフォーカスが戻ったあとで入力欄へ
+		requestAnimationFrame(() => {
+			textarea?.focus({ preventScroll: true });
+			textarea?.setSelectionRange(caret.start, caret.end);
+		});
+	});
 
 	function onKeydown(e: KeyboardEvent) {
 		const composing = e.isComposing || e.keyCode === 229;
@@ -231,13 +261,16 @@
 			bind:this={textarea}
 			bind:value={draft.text}
 			onkeydown={onKeydown}
-			oninput={(e) => updateSuggest(e instanceof InputEvent && e.isComposing)}
-			oncompositionend={() => updateSuggest()}
+			oninput={() => updateSuggest()}
+			oncompositionstart={() => (composing = true)}
+			oncompositionend={() => {
+				composing = false;
+				updateSuggest();
+			}}
 			onkeyup={(e) => {
 				if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateSuggest();
 			}}
 			onclick={() => updateSuggest()}
-			onfocus={() => (composer.picker = false)}
 			onblur={() => {
 				readCaret();
 				suggest = null;
@@ -277,38 +310,6 @@
 		{/if}
 	</div>
 
-	{#if composer.picker}
-		<div class="picker" role="group" aria-label="カスタム絵文字">
-			<input
-				type="search"
-				bind:value={pickerQuery}
-				placeholder="絵文字を探す"
-				aria-label="カスタム絵文字を探す"
-				enterkeyhint="search"
-				onkeydown={(e) => noImplicitSubmit(e)}
-			/>
-			{#if catalog.length === 0}
-				<p class="note">カスタム絵文字がありません。絵文字リスト（kind:10030）に入れた絵文字と、そこから参照している絵文字セットが出ます。</p>
-			{:else if pickerItems.length === 0}
-				<p class="note">見つかりませんでした</p>
-			{:else}
-				<ul class="grid" class:codes={!emojiImages}>
-					{#each pickerItems as e (`${e.shortcode}|${e.url}`)}
-						<li>
-							<button
-								type="button"
-								title=":{e.shortcode}:"
-								aria-label=":{e.shortcode}:"
-								onclick={() => void insertEmoji(e, caret.start, caret.end, false)}
-								>{#if emojiImages}<img src={e.url} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}:{e.shortcode}:{/if}</button
-							>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</div>
-	{/if}
-
 	{#if suggest && candidates.length > 0}
 		<div class="suggest" role="group" aria-label="絵文字の候補" bind:this={suggestList}>
 			{#each candidates as e, i (`${e.shortcode}|${e.url}`)}
@@ -347,11 +348,10 @@
 		<button
 			type="button"
 			class="tool"
-			class:on-accent={composer.picker}
 			aria-label="カスタム絵文字"
-			aria-pressed={composer.picker}
 			title="カスタム絵文字"
-			onclick={togglePicker}><Icon name="smile" size={20} /></button
+			disabled={draft.sending}
+			onclick={openPicker}><Icon name="smile" size={20} /></button
 		>
 		<span class="spacer"></span>
 		{#if failed}
@@ -531,11 +531,6 @@
 		background: var(--warn-soft);
 		border-color: var(--warn);
 	}
-	.tool.on-accent {
-		color: var(--accent);
-		background: var(--accent-soft);
-		border-color: var(--accent);
-	}
 	.preview {
 		flex: none;
 		margin: 0;
@@ -594,70 +589,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	.picker {
-		display: flex;
-		flex-direction: column;
-		gap: 0.4rem;
-		/* 縦に伸ばしたシートの下半分くらい（残りは本文の欄） */
-		flex: 0 0 55%;
-		min-height: 0;
-		padding: 0.4rem 0.75rem;
-		border-top: 1px solid var(--border);
-	}
-	.picker input {
-		flex: none;
-		font: inherit;
-		font-size: max(16px, 1rem);
-		padding: 0.35rem 0.6rem;
-		border: 1px solid var(--border-strong);
-		border-radius: 8px;
-		background: var(--surface);
-		color: var(--text);
-	}
-	.picker .note {
-		margin: 0;
-		font-size: 0.85rem;
-		color: var(--muted);
-	}
-	.grid {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-		align-content: start;
-		gap: 0.2rem;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.grid.codes {
-		grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-	}
-	.grid button {
-		display: grid;
-		place-items: center;
-		width: 100%;
-		min-height: 44px;
-		padding: 0.2rem;
-		font: inherit;
-		font-size: 0.75rem;
-		border: none;
-		border-radius: 8px;
-		background: none;
-		color: var(--text);
-		cursor: pointer;
-		overflow-wrap: anywhere;
-	}
-	.grid button:hover {
-		background: var(--accent-soft);
-	}
-	.grid img {
-		width: 32px;
-		height: 32px;
-		object-fit: contain;
 	}
 	.spacer {
 		flex: 1;

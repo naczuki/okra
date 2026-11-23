@@ -103,18 +103,47 @@
 	// 見えている範囲はページの上をずれて動けるので、fixed のシートもそのままだと一緒に画面の上でずれる。
 	// そこで、開いている間はシートを見えている範囲の上端からの位置に置き直し（offsetTop の分ずらす）、
 	// 高さを見えている高さ以下に合わせる。
-	// eHagaki（Web Component）は自分の枠の中でしかキーボードに合わせないので、枠をこちらで合わせる必要がある
+	// eHagaki（Web Component）は自分の枠の中でしかキーボードに合わせないので、枠をこちらで合わせる必要がある。
+	// ただしずれを後から追うと、キーボードを出したまま TL をスクロールしたときにシートが揺れて見える（2026-11-23 に実機で）。
+	// そこで okra の投稿画面では、VirtualKeyboard API（Chromium 94〜、Safari は未対応）で開いている間だけ
+	// キーボードをページに重ねる設定（overlaysContent）にして、見えている範囲を縮めない＝ずれないようにする。
+	// キーボードの高さは geometrychange で受け取る。使えないブラウザでは、これまでどおりずれを追う
 	let keyboardInset = $state(0);
 	let visibleHeight = $state<number | null>(null);
 	let viewportTop = $state(0);
+
+	interface VirtualKeyboardLike extends EventTarget {
+		overlaysContent: boolean;
+		readonly boundingRect: DOMRect;
+	}
 
 	$effect(() => {
 		if (!composer.open) return;
 		const vv = window.visualViewport;
 		if (!vv) return;
+		const vk = settings.newComposer
+			? (navigator as Navigator & { virtualKeyboard?: VirtualKeyboardLike }).virtualKeyboard
+			: undefined;
+		let overlay = false;
+		if (vk) {
+			try {
+				vk.overlaysContent = true;
+				overlay = vk.overlaysContent === true;
+			} catch {
+				overlay = false;
+			}
+		}
 		let frame = 0;
 		const measure = () => {
 			frame = 0;
+			if (overlay && vk) {
+				// キーボードはページに重なっている（見えている範囲は縮まない）。高さはキーボードの大きさから
+				const kb = Math.max(0, Math.round(vk.boundingRect.height));
+				keyboardInset = kb;
+				visibleHeight = kb > 0 ? Math.floor(window.innerHeight - kb) : null;
+				viewportTop = vv.scale > 1.01 ? 0 : Math.max(0, Math.round(vv.offsetTop));
+				return;
+			}
 			// ピンチで拡大しているときは合わせない（シートが縮んで見づらくなるため）
 			if (vv.scale > 1.01) {
 				keyboardInset = 0;
@@ -138,11 +167,20 @@
 		vv.addEventListener('resize', update);
 		vv.addEventListener('scroll', follow);
 		vv.addEventListener('scroll', update);
+		if (overlay) vk?.addEventListener('geometrychange', update);
 		return () => {
 			if (frame) cancelAnimationFrame(frame);
 			vv.removeEventListener('resize', update);
 			vv.removeEventListener('scroll', follow);
 			vv.removeEventListener('scroll', update);
+			if (overlay && vk) {
+				vk.removeEventListener('geometrychange', update);
+				try {
+					vk.overlaysContent = false;
+				} catch {
+					// 戻せなくても続ける
+				}
+			}
 			keyboardInset = 0;
 			visibleHeight = null;
 			viewportTop = 0;
@@ -164,10 +202,15 @@
 		composer.wanted = false;
 	}
 
+	/** ダイアログ（絵文字のピッカーなど）の中か */
+	const inDialog = (target: EventTarget | null) => target instanceof Element && !!target.closest('dialog');
+
 	function onKeydown(e: KeyboardEvent) {
 		// 変換中の Esc は変換の取り消しなので閉じない
-		// 投稿画面の中で使った Esc（絵文字の候補を閉じるなど）でも閉じない
-		if (e.key === 'Escape' && composer.open && !e.isComposing && !e.defaultPrevented) closeComposer();
+		// 投稿画面の中で使った Esc（絵文字の候補を閉じるなど）と、上に開いたダイアログ（絵文字のピッカー）の Esc でも閉じない
+		if (e.key === 'Escape' && composer.open && !e.isComposing && !e.defaultPrevented && !inDialog(e.target)) {
+			closeComposer();
+		}
 	}
 
 	// 開いていても、シートの外のスワイプは下の画面（タイムライン・重ねた画面の中身）がそのままスクロールする。
@@ -177,7 +220,9 @@
 	$effect(() => {
 		if (!composer.open) return;
 		let downOutside = false;
-		const outside = (target: EventTarget | null) => !(target instanceof Node && sheet?.contains(target));
+		// 上に開いたダイアログ（絵文字のピッカーなど）の中のタップは、シートの外でも閉じない
+		const outside = (target: EventTarget | null) =>
+			!(target instanceof Node && sheet?.contains(target)) && !inDialog(target);
 		const onPointerDown = (e: PointerEvent) => {
 			downOutside = outside(e.target);
 		};
@@ -214,7 +259,6 @@
 	bind:this={sheet}
 	class="sheet"
 	class:open={composer.open}
-	class:tall={composer.picker && settings.newComposer}
 	class:keyboard={keyboardInset > 0}
 	style:--keyboard-inset="{keyboardInset}px"
 	style:--visible-height={visibleHeight === null ? null : `${visibleHeight}px`}
@@ -280,10 +324,6 @@
 			transform 0.22s ease,
 			opacity 0.22s ease,
 			visibility 0s linear 0.22s;
-	}
-	/* カスタム絵文字のピッカーを開いているとき（キーボードは閉じる）は縦に伸ばす。上端の位置は変えない */
-	.sheet.tall {
-		--sheet-height: min(72svh, calc(var(--visible-height, 100svh) - 9svh));
 	}
 	.sheet.keyboard {
 		/* 下端はキーボードの上なので、ホームバーの分の余白はいらない */

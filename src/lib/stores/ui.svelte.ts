@@ -1,4 +1,4 @@
-import type { NostrEvent } from '../nostr/types';
+import type { CustomEmoji, NostrEvent } from '../nostr/types';
 
 // ---- 時刻表示用の時計（日付が変わったら表示を「月/日」付きに切り替える） ----
 export const clock = $state({ now: Math.floor(Date.now() / 1000) });
@@ -49,14 +49,29 @@ export const picker = $state({
 	/** リアクションする相手（purpose が 'default' のときは null） */
 	target: null as NostrEvent | null,
 	mode: 'pick' as 'pick' | 'create',
-	/** react＝リアクションを送る、default＝デフォルトのリアクションを選ぶ */
-	purpose: 'react' as 'react' | 'default'
+	/** react＝リアクションを送る、default＝デフォルトのリアクションを選ぶ、post＝投稿画面の本文に絵文字を入れる */
+	purpose: 'react' as 'react' | 'default' | 'post',
+	/** purpose が post のとき：選んだ（作った）カスタム絵文字を本文に入れる */
+	onPost: null as ((emoji: CustomEmoji) => void) | null
 });
 
 export function openPicker(target: NostrEvent, mode: 'pick' | 'create' = 'pick') {
 	picker.target = target;
 	picker.mode = mode;
 	picker.purpose = 'react';
+	picker.onPost = null;
+	picker.open = true;
+}
+
+/**
+ * 投稿画面から：カスタム絵文字を選んで（または作って）本文に入れる。
+ * リアクションのピッカーをそのまま使い、端末の絵文字と文字の入力欄は出さない
+ */
+export function openPostEmojiPicker(onPost: (emoji: CustomEmoji) => void) {
+	picker.target = null;
+	picker.mode = 'pick';
+	picker.purpose = 'post';
+	picker.onPost = onPost;
 	picker.open = true;
 }
 
@@ -65,10 +80,12 @@ export function openDefaultReactionPicker() {
 	picker.target = null;
 	picker.mode = 'pick';
 	picker.purpose = 'default';
+	picker.onPost = null;
 	picker.open = true;
 }
 
 export function closePicker() {
 	picker.open = false;
 	picker.target = null;
+	picker.onPost = null;
 }

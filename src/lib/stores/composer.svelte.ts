@@ -77,9 +77,7 @@ export const composer = $state({
 	ready: false,
 	error: '',
 	/** 今の文脈の説明（「〇〇へのリプライ」など） */
-	label: '',
-	/** okra の投稿画面で、カスタム絵文字のピッカーを開いている（シートを縦に伸ばす） */
-	picker: false
+	label: ''
 });
 
 let element: EHagakiComposerElement | null = null;
@@ -247,7 +245,6 @@ export function openQuote(event: NostrEvent) {
 
 export function closeComposer() {
 	composer.open = false;
-	composer.picker = false;
 }
 
 // ---- Host-owned Composer Lite の handler（投稿・アップロード） ----
@@ -416,7 +413,6 @@ export function resetDraft() {
 	draft.contentWarning = false;
 	draft.contentWarningReason = '';
 	draft.emojis = {};
-	composer.picker = false;
 }
 
 /** 投稿に使えるカスタム絵文字（自分の絵文字リストと、そこから参照している絵文字セット） */

@@ -13,6 +13,7 @@ import {
 	previewTokens,
 	resolveEmojis,
 	searchEmojis,
+	toHalfWidth,
 	usableEmojis,
 	type ComposerEmoji
 } from './compose';
@@ -184,6 +185,13 @@ describe('カスタム絵文字', () => {
 		expect(emojiQueryAt(':wa rest', 3)).toEqual({ start: 0, query: 'wa' });
 	});
 
+	it('全角の「：」や英数字（日本語のキーボードの未確定の文字など）も半角と同じに扱う', () => {
+		expect(emojiQueryAt('やあ：ｗａ', 5)).toEqual({ start: 2, query: 'wa' });
+		expect(emojiQueryAt('やあ：wa', 5)).toEqual({ start: 2, query: 'wa' });
+		expect(emojiQueryAt(':ｏｋ_', 4)).toEqual({ start: 0, query: 'ok_' });
+		expect(emojiQueryAt('ｈｔｔｐｓ：／／ｘ', 10)).toBeNull();
+	});
+
 	it('候補は小文字の部分一致で、前方一致を先に。30件まで', () => {
 		const list = [OK, { shortcode: 'Hand', url: 'https://x.test/h.png' }, WAVE];
 		expect(searchEmojis(list, 'HAND').map((e) => e.shortcode)).toEqual(['Hand', 'ok_hand']);
@@ -206,5 +214,13 @@ describe('カスタム絵文字', () => {
 		});
 		expect(output.tags.map((t) => t[0])).toEqual(['t', 'content-warning', 't', 'emoji', 'imeta']);
 		expect(output.tags[3]).toEqual(['emoji', 'wave_2', 'https://y.test/wave.webp', `30030:${A}:set`]);
+	});
+});
+
+describe('toHalfWidth', () => {
+	it('全角の英数字・記号を半角にし、長さは変えない', () => {
+		const text = '：ｗａｖｅ＿１！かな';
+		expect(toHalfWidth(text)).toBe(':wave_1!かな');
+		expect(toHalfWidth(text)).toHaveLength(text.length);
 	});
 });

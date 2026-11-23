@@ -31,10 +31,21 @@
 	} from '../emoji/textEmoji';
 
 	let {
-		target,
+		target = null,
 		initialText = '',
-		onback
-	}: { target: NostrEvent; initialText?: string; onback: () => void } = $props();
+		onback,
+		onpost
+	}: {
+		target?: NostrEvent | null;
+		initialText?: string;
+		onback: () => void;
+		/** 投稿画面から開いたとき：作った絵文字でリアクションせず、これに渡して本文に入れる */
+		onpost?: (emoji: CustomEmoji) => void;
+	} = $props();
+	/** 投稿に入れるために作る（リアクションしない） */
+	const forPost = $derived(!!onpost);
+	/** 「送る」の代わりの言葉 */
+	const useVerb = $derived(forPost ? '入れ' : '送り');
 
 	// ---- 前回使った見た目（端末ごと） ----
 	const STYLE_KEY = 'okra.emojiMaker.v1';
@@ -183,8 +194,26 @@
 		return (await uploadFile(f, settings.uploadServer)).url;
 	}
 
-	/** リアクションを送り、選んだときは絵文字リスト／絵文字セットにも追加する */
+	/**
+	 * リアクションを送り（投稿画面からなら本文に入れ）、選んだときは絵文字リスト／絵文字セットにも追加する。
+	 * 投稿画面からのときは、追加してから本文に入れる（追加に失敗しても、作った絵文字は本文に入れる）
+	 */
 	async function sendAndSave(emoji: CustomEmoji, dest: EmojiDestination | null, alreadySaved: boolean) {
+		if (onpost) {
+			let saveError: unknown;
+			if (dest && !alreadySaved) {
+				message = '絵文字を追加中…';
+				try {
+					await addEmojiTo(dest, emoji);
+				} catch (err) {
+					saveError = err;
+				}
+			}
+			onpost(emoji);
+			if (saveError) toast(`本文には入れましたが、絵文字の追加に失敗しました：${errorText(saveError)}`, true);
+			return;
+		}
+		if (!target) throw new Error('リアクションする投稿がありません');
 		message = 'リアクションを送信中…';
 		const choice = { content: `:${emoji.shortcode}:`, emoji };
 		await react(target, choice);
@@ -244,10 +273,10 @@
 			saveJson(STYLE_KEY, { style: $state.snapshot(style) });
 			toast(
 				own
-					? `:${code}: を送りました（前に作ったものを使いました）`
+					? `:${code}: を${useVerb}ました（前に作ったものを使いました）`
 					: dest
-						? `:${code}: を作って送り、追加しました`
-						: `:${code}: を作って送りました`
+						? `:${code}: を作って${useVerb}、追加しました`
+						: `:${code}: を作って${useVerb}ました`
 			);
 			closePicker();
 		} catch (err) {
@@ -282,7 +311,7 @@
 			}
 			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
 			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest, false);
-			toast(dest ? `:${code}: を作って送り、追加しました` : `:${code}: を作って送りました`);
+			toast(dest ? `:${code}: を作って${useVerb}、追加しました` : `:${code}: を作って${useVerb}ました`);
 			closePicker();
 		} catch (err) {
 			message = errorText(err);
@@ -339,7 +368,7 @@
 				<div class="actual">
 					<span>実際の大きさ</span>
 					<span>本文 <img class="custom-emoji" src={previewUrl} alt="" /> の中</span>
-					<span class="react">リアクション <img class="custom-emoji" src={previewUrl} alt="" /></span>
+					{#if !forPost}<span class="react">リアクション <img class="custom-emoji" src={previewUrl} alt="" /></span>{/if}
 				</div>
 			{/if}
 		</div>
@@ -503,7 +532,7 @@
 	<label>
 		<span>追加先</span>
 		<select bind:value={destination}>
-			<option value="none">追加しない（リアクションを送るだけ）</option>
+			<option value="none">{forPost ? '追加しない（本文に入れるだけ）' : '追加しない（リアクションを送るだけ）'}</option>
 			<option value="10030">自分の絵文字リスト（kind:10030）</option>
 			{#each sets as s (dTag(s))}
 				<option value="30030:{dTag(s)}">絵文字セット「{eventTitle(s)}」（kind:30030）</option>
@@ -514,7 +543,11 @@
 	{#if message}<p class="message" role="status">{message}</p>{/if}
 
 	<button type="submit" class="primary" disabled={busy || (tab === 'text' && (isEmpty || !!problem))}>
-		{destination === 'none' ? '作ってリアクションする' : '作ってリアクションし、追加する'}
+		{#if forPost}
+			{destination === 'none' ? '作って本文に入れる' : '作って本文に入れ、追加する'}
+		{:else}
+			{destination === 'none' ? '作ってリアクションする' : '作ってリアクションし、追加する'}
+		{/if}
 	</button>
 </form>
 

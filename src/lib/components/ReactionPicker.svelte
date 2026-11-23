@@ -8,6 +8,7 @@
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import { recentReactions, rememberReaction } from '../stores/recentReactions.svelte';
 	import { graphemes } from '../emoji/textEmoji';
+	import type { CustomEmoji } from '../nostr/types';
 
 	let dialog = $state<HTMLDialogElement>();
 	let query = $state('');
@@ -49,6 +50,15 @@
 	}
 
 	const isDefault = $derived(picker.purpose === 'default');
+	/** 投稿画面から開いたとき：選んだカスタム絵文字を本文に入れる（端末の絵文字・文字の入力欄は出さない） */
+	const isPost = $derived(picker.purpose === 'post');
+	// 投稿画面からのときは、最近使ったもののうちカスタム絵文字だけ出す
+	const quick = $derived(isPost ? recent.filter((c) => c.emoji) : recent);
+
+	function pickForPost(emoji: CustomEmoji) {
+		picker.onPost?.(emoji);
+		closePicker();
+	}
 	const current = $derived(session.appSettings.defaultReaction);
 
 	async function send(choice: ReactionChoice) {
@@ -83,11 +93,12 @@
 	onclick={lightDismissFallback}
 >
 	{#if picker.open}
-		{#if picker.mode === 'create' && picker.target}
+		{#if picker.mode === 'create' && (picker.target || isPost)}
 			<EmojiCreator
 				target={picker.target}
 				initialText={query.trim()}
 				onback={() => (picker.mode = 'pick')}
+				onpost={isPost ? (e) => picker.onPost?.(e) : undefined}
 			/>
 		{:else}
 			<div class="inner">
@@ -95,6 +106,8 @@
 					<strong>
 						{#if isDefault}
 							デフォルトのリアクションを選ぶ
+						{:else if isPost}
+							本文にカスタム絵文字を入れる
 						{:else}
 							リアクション{picker.target?.kind === 7 ? '（リアクションへ）' : ''}
 						{/if}
@@ -107,21 +120,24 @@
 					</p>
 				{/if}
 
+				{#if quick.length > 0}
 				<ul class="row quick" aria-label="最近使った絵文字">
-					{#each recent as c (reactionGroupKey(c.content, c.emoji?.url))}
+					{#each quick as c (reactionGroupKey(c.content, c.emoji?.url))}
 						<li>
 							<button
 								type="button"
 								class={wide(c) ? 'code-btn' : 'emoji-btn'}
 								title={c.content}
 								disabled={sending}
-								onclick={() => send(c)}
+								onclick={() => (isPost && c.emoji ? pickForPost(c.emoji) : send(c))}
 							>
 								<ReactionContent content={c.content} emojiUrl={c.emoji?.url} />
 							</button>
 						</li>
 					{/each}
 				</ul>
+				{/if}
+				{#if !isPost}
 				<form
 					class="row"
 					onsubmit={(e) => {
@@ -138,6 +154,7 @@
 					/>
 					<button type="submit" disabled={sending || !text.trim()}>送る</button>
 				</form>
+				{/if}
 				<div class="row">
 					<input type="search" bind:value={query} placeholder="カスタム絵文字を探す" aria-label="カスタム絵文字を探す" />
 					{#if !isDefault}
@@ -158,7 +175,7 @@
 								class={emojiImages ? 'emoji-btn' : 'code-btn'}
 								title=":{e.shortcode}:"
 								disabled={sending}
-								onclick={() => send({ content: `:${e.shortcode}:`, emoji: e })}
+								onclick={() => (isPost ? pickForPost(e) : send({ content: `:${e.shortcode}:`, emoji: e }))}
 							>
 								{#if emojiImages}
 									<img src={e.url} alt=":{e.shortcode}:" loading="lazy" referrerpolicy="no-referrer" />
