@@ -21,6 +21,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - eHagakiの投稿履歴・下書き・上げた画像の管理（一覧・削除）は、Liteには無いので使えなくなった
 - 投稿シートを開いている間も、シートの外のスワイプでタイムライン（重ねた画面ならその中身）をスクロールできるようにする。シートは画面に固定し、シートの上のスワイプでは後ろを動かさない。外のタップで閉じるのは前のまま（2026-11-23 にユーザーから頼まれた。前はページ全体のスクロールを止めていたので、キーボードを出すとシートごとページがずれて動き、閉じるとスクロールできなかった）。開いている間はブラウザの「引っ張って更新」を止める（書きかけが消えないように）
 - 投稿シートは、TLをスクロールしても画面の上で動かないようにする（2026-11-23 にユーザーから頼まれた。URLバーの出入りで位置と高さが計算し直されて少し動いていた）
+- okraの投稿画面のメンション（段階3）：「@」に続けて打つと候補を出す。並びはリプライ先・引用元の人 → フォローしている人 → 手元にプロフィールがある人。本文には `@表示名` と書いて入力欄の下のプレビューで色を付け、送るときに `nostr:npub1…` にして、メンションした人に `p` タグを付ける（NIP-27 の例のとおり。通知が届く）
 - 段階2の手直し（2026-11-23 にユーザーから頼まれた）：キーボードを出したまま TL をスクロールするとシートが動く→開いている間はキーボードをページに重ねる（VirtualKeyboard API）。Gboard の日本語キーボードでショートコードを打つと未確定のままで候補が出ない→未確定の文字も見て候補を出す。ピッカーはリアクションのピッカーを使い回し（端末の絵文字・文字の入力欄は出さない）、「作る」（絵文字メーカー）も使えるようにする
 - okraの投稿画面のカスタム絵文字（段階2）：「:」に続けて打つと入力欄の下に候補を出し、ツールバーのボタンでピッカーを開く。入力欄は `:shortcode:` の文字のままで、下のプレビューで画像にする。手で打ったショートコードも自分の絵文字にあればタグにする（eHagakiは選んで入れたものだけ）
 - eHagakiの代わりに、okraの投稿画面を自前で作る（2026-11-23 にユーザーと決めた）。要るもの：本文・リプライ・引用・チャンネル・CW・ハッシュタグ・画像と動画の添付（圧縮してアップロード）・カスタム絵文字の入力（`:` の候補とピッカー）・メンションの候補（Liteには無い）。入力欄はtextareaにして、カスタム絵文字は入力欄の中ではなく下のプレビューで画像にする（入力欄の中に画像を出すcontenteditableは、日本語入力やメンションで壊れやすいため）。段階ごとにPRを分ける：1. 土台（本文・文脈・引用・CW・ハッシュタグ・画像）→ 2. カスタム絵文字 → 3. メンション → 4. 動画 → 5. eHagakiを外す。できあがるまでは設定の「新しい投稿画面を使う（試験中）」で切り替え、初期値はeHagaki。投稿の中身（タグの作り方・画像の圧縮の強さ）はeHagakiに合わせる（2026-11-17 公開の配布物で確認）
@@ -334,6 +335,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [YouTube の埋め込みプレーヤーのパラメータのページ](https://developers.google.com/youtube/player_parameters) — Google for Developers（YouTube）。ページの題名は、取得した内容に入っておらず確認できていない。埋め込みの URL（`/embed/VIDEO_ID`）、`autoplay`・`playsinline`・`start`。2026-11-21 に確認
 - [Embed videos & playlists - YouTube Help](https://support.google.com/youtube/answer/171780) — YouTube ヘルプ。プライバシー強化モード（`youtube-nocookie.com`）、埋め込み側は HTTP Referer を送ること（無いと error 153）。2026-11-21 に確認
 - [uqr](https://www.npmjs.com/package/uqr) — npm（リポジトリ：[unjs/uqr](https://github.com/unjs/uqr)）。MIT。版・ライセンスはnpmレジストリで2026-11-20に確認
+- [NIP-27 Text Note References](https://github.com/nostr-protocol/nips/blob/master/27.md) — nostr-protocol/nips（GitHub）。本文のメンションは NIP-21 の書き方（`nostr:nprofile1…`、または `nostr:npub1…`）。例では `p` タグを付けている。`p` タグについての決まり（MUST・SHOULD・MAY）は書かれておらず、「Clients may give the user the option to include or not include tags for mentioned events or profiles」とある。@ で候補を出す書き方の例（2026-11-23に確認）
 - [VirtualKeyboard: overlaysContent property](https://developer.mozilla.org/en-US/docs/Web/API/VirtualKeyboard/overlaysContent) — MDN Web Docs。true にするとキーボードが出てもブラウザが表示領域を縮めず、キーボードが重なる。Baseline ではない（2026-11-23に確認。互換性の表は取得した内容に入っていなかった）
 - [Chrome for Developers の VirtualKeyboard API のページ](https://developer.chrome.com/docs/web-platform/virtual-keyboard) — Chrome for Developers（Thomas Steiner）。Chromium 94 からデスクトップとモバイルで使える、geometrychange と boundingRect（2026-11-23に確認。題名は取得した内容に出ていなかった）
 - [Chrome for Developers のブログの URL バーの大きさの変化についての記事](https://developer.chrome.com/blog/url-bar-resizing) — Chrome for Developers（David Bokan）。fixed の要素は URL バーの出入りで大きさが変わる（2026-11-23に確認。題名・日付は取得した内容に出ていなかった）

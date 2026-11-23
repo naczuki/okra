@@ -1,12 +1,19 @@
 import type { CustomEmoji, NostrEvent } from '../nostr/types';
 import { neventOf } from '../nostr/nip19';
-import { customEmojis } from '../nostr/session.svelte';
+import { customEmojis, session } from '../nostr/session.svelte';
 import type { ChannelInfo } from '../nostr/channels.svelte';
-import { displayName, eventCache, inboxRelays, profiles, putEvent } from '../nostr/cache.svelte';
+import { displayName, eventCache, inboxRelays, profiles, putEvent, requestProfile } from '../nostr/cache.svelte';
 import { fetchEvents, publish, relayHint, withClientTag } from '../nostr/client';
 import { buildPost, channelRelaysOf, type ChannelPostRef, type ComposerOutput, type PostRef } from '../nostr/post';
 import { sha256Hex, uploadFile, type UploadResult } from '../nostr/upload';
-import { composeOutput, usableEmojis, type ComposerEmoji, type UploadedMedia } from '../nostr/compose';
+import {
+	composeOutput,
+	usableEmojis,
+	type ComposerEmoji,
+	type MentionCandidate,
+	type UploadedMedia
+} from '../nostr/compose';
+import { mutedPubkeys } from '../nostr/mutes.svelte';
 import { compressImage } from '../media/image';
 import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
@@ -117,6 +124,8 @@ export const draft = $state({
 	media: [] as Attachment[],
 	/** 候補・ピッカーから入れたカスタム絵文字（本文に書いた名前 → 絵文字） */
 	emojis: {} as Record<string, ComposerEmoji>,
+	/** 候補から入れたメンション（本文に書いた名前 → 公開鍵）。送るときに nostr:npub… にする */
+	mentions: {} as Record<string, string>,
 	sending: false,
 	/** 入力欄にフォーカスを移す合図（開くたびに増やす） */
 	focusRequest: 0
@@ -413,6 +422,7 @@ export function resetDraft() {
 	draft.contentWarning = false;
 	draft.contentWarningReason = '';
 	draft.emojis = {};
+	draft.mentions = {};
 }
 
 /** 投稿に使えるカスタム絵文字（自分の絵文字リストと、そこから参照している絵文字セット） */
@@ -434,6 +444,7 @@ export async function submitDraft(): Promise<void> {
 			media: draft.media.map((m) => m.media!),
 			contentWarning: { enabled: draft.contentWarning, reason: draft.contentWarningReason },
 			emojis: draft.emojis,
+			mentions: draft.mentions,
 			catalog: composerEmojis(),
 			context: {
 				reply: target.reply ? postRefOf(target.reply) : null,
@@ -453,4 +464,38 @@ export async function submitDraft(): Promise<void> {
 	} finally {
 		draft.sending = false;
 	}
+}
+
+// ---- メンションの候補 ----
+
+let followProfilesRequested = false;
+
+/** フォローしている人のプロフィールを取りに行く（名前で探せるように。メンションの候補を初めて出すときに一度だけ） */
+export function requestFollowProfiles() {
+	if (followProfilesRequested) return;
+	followProfilesRequested = true;
+	for (const pk of session.follows) requestProfile(pk);
+}
+
+/**
+ * メンションの候補にする人。リプライ先の作者と、そのリプライに出てくる人・引用元の作者を先に（rank 0）、
+ * 次にフォローしている人（rank 1）、ほかに手元にプロフィールがある人（rank 2）。自分とミュートしている人は除く
+ */
+export function mentionCandidates(): MentionCandidate[] {
+	const out: MentionCandidate[] = [];
+	const seen = new Set<string>();
+	const push = (pubkey: string, rank: number) => {
+		if (!pubkey || seen.has(pubkey) || pubkey === auth.pubkey || mutedPubkeys.has(pubkey)) return;
+		seen.add(pubkey);
+		const p = profiles.get(pubkey);
+		out.push({ pubkey, displayName: p?.display_name ?? '', name: p?.name ?? '', nip05: p?.nip05 ?? '', rank });
+	};
+	if (target.reply) {
+		push(target.reply.pubkey, 0);
+		for (const t of target.reply.tags) if (t[0] === 'p' && /^[0-9a-f]{64}$/.test(t[1] ?? '')) push(t[1], 0);
+	}
+	for (const q of target.quotes) push(q.pubkey, 0);
+	for (const pk of session.follows) push(pk, 1);
+	for (const pk of profiles.keys()) push(pk, 2);
+	return out;
 }

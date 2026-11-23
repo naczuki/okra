@@ -58,6 +58,23 @@ function inlineQuotes(content: string): { id: string; relay: string; author?: st
 	return out;
 }
 
+const INLINE_PROFILE = /nostr:(npub1[a-z0-9]+|nprofile1[a-z0-9]+)/gi;
+
+/** 本文中の nostr:npub1… / nostr:nprofile1…（NIP-27 のメンション）の公開鍵 */
+function inlineMentions(content: string): string[] {
+	const out: string[] = [];
+	for (const m of content.matchAll(INLINE_PROFILE)) {
+		try {
+			const decoded = nip19.decode(m[1].toLowerCase());
+			if (decoded.type === 'npub') out.push(decoded.data);
+			else if (decoded.type === 'nprofile') out.push(decoded.data.pubkey);
+		} catch {
+			continue;
+		}
+	}
+	return out;
+}
+
 function quoteUri(q: PostRef): string {
 	return `nostr:${nip19.neventEncode({
 		id: q.eventId,
@@ -111,6 +128,7 @@ function commentReplyTags(target: NostrEvent, hint: string): string[][] | undefi
  * - 返信の p タグは返信先の作者だけ（eHagaki の「リプライ通知」の既定＝返信先だけに通知）
  * - 引用は q タグ。引用元の作者の p タグは付けない（eHagaki の「引用通知」の既定＝オフ）。本文に無い引用は末尾に nostr:nevent… を足す
  * - 本文中の nostr:nevent… / nostr:note… も q タグにする
+ * - 本文中の nostr:npub… / nostr:nprofile…（メンション）は p タグにする
  * client タグはここでは付けない（設定を見て呼ぶ側が足す）
  */
 export function buildPost(output: ComposerOutput, opts: { replyTarget?: NostrEvent } = {}): EventParams {
@@ -183,6 +201,8 @@ export function buildPost(output: ComposerOutput, opts: { replyTarget?: NostrEve
 	}
 	for (const q of quotes) addQ(q.eventId, q.relayHints[0] || '', q.authorPubkey);
 	for (const q of inlineQuotes(content)) addQ(q.id, q.relay, q.author);
+	// 本文のメンション（nostr:npub… / nostr:nprofile…）の人に p タグ（NIP-27 の例のとおり。通知が届く）
+	for (const pk of inlineMentions(content)) addP(pk);
 
 	for (const t of output.tags) {
 		if (t.length === 0 || STRUCTURAL.has(t[0])) continue;

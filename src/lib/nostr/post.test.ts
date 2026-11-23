@@ -183,6 +183,13 @@ describe('buildPost', () => {
 		expect(p.content.startsWith('nostr:nevent1')).toBe(true);
 	});
 
+	it('本文のメンション（nostr:npub… / nostr:nprofile…）の人に p タグ。返信先の作者と重ねない', () => {
+		const target = ev(ID1, A, 1);
+		const content = `@ nostr:${nip19.npubEncode(B)} と nostr:${nip19.nprofileEncode({ pubkey: C, relays: ['wss://r.test'] })} と nostr:${nip19.npubEncode(A)}`;
+		const p = buildPost(out(content, { reply: { eventId: ID1, relayHints: [], authorPubkey: A } }), { replyTarget: target });
+		expect(p.tags.filter((t) => t[0] === 'p')).toEqual([['p', A], ['p', B], ['p', C]]);
+	});
+
 	it('自分への返信でも p タグは付ける（ほかのクライアントと同じ）', () => {
 		const p = buildPost(out('a', { reply: { eventId: ID1, relayHints: [], authorPubkey: ME } }), {
 			replyTarget: ev(ID1, ME, 1)

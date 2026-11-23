@@ -10,13 +10,22 @@ import {
 	hashtagTags,
 	imetaTag,
 	insertEmojiText,
+	insertMentionText,
+	applyMentions,
+	hasMentions,
+	mentionAlias,
+	mentionLabel,
+	mentionQueryAt,
+	searchMentions,
 	previewTokens,
+	type MentionCandidate,
 	resolveEmojis,
 	searchEmojis,
 	toHalfWidth,
 	usableEmojis,
 	type ComposerEmoji
 } from './compose';
+import * as nip19 from 'nostr-tools/nip19';
 import { buildPost } from './post';
 
 const A = 'a'.repeat(64);
@@ -222,5 +231,81 @@ describe('toHalfWidth', () => {
 		const text = '：ｗａｖｅ＿１！かな';
 		expect(toHalfWidth(text)).toBe(':wave_1!かな');
 		expect(toHalfWidth(text)).toHaveLength(text.length);
+	});
+});
+
+const B = 'b'.repeat(64);
+const C = 'c'.repeat(64);
+
+describe('メンション', () => {
+	it('入力中の @xx を見つける（@ だけでもよい。メールアドレス・URL の中では出さない。全角の＠も）', () => {
+		expect(mentionQueryAt('やあ @na', 6)).toEqual({ start: 3, query: 'na' });
+		expect(mentionQueryAt('@', 1)).toEqual({ start: 0, query: '' });
+		expect(mentionQueryAt('こんにちは@なつ', 8)).toEqual({ start: 5, query: 'なつ' });
+		expect(mentionQueryAt('やあ＠ｎａ', 5)).toEqual({ start: 2, query: 'na' });
+		expect(mentionQueryAt('mail me a@b', 11)).toBeNull();
+		expect(mentionQueryAt('https://x.test/@na', 18)).toBeNull();
+		expect(mentionQueryAt('@na me', 6)).toBeNull();
+	});
+
+	it('本文に書く名前：空白は1つ、@ は除く。空なら代わりの名前', () => {
+		expect(mentionLabel('  なつき  @home\n', 'npub1x')).toBe('なつき home');
+		expect(mentionLabel('@@', 'npub1x')).toBe('npub1x');
+	});
+
+	it('同じ名前の別の人がもう本文にいれば _2 を付ける（同じ人・本文から消えた名前はそのまま）', () => {
+		expect(mentionAlias('なつき', A, {}, '')).toBe('なつき');
+		expect(mentionAlias('なつき', A, { なつき: A }, '@なつき ')).toBe('なつき');
+		expect(mentionAlias('なつき', B, { なつき: A }, 'やあ @なつき ')).toBe('なつき_2');
+		expect(mentionAlias('なつき', B, { なつき: A }, '消した')).toBe('なつき');
+	});
+
+	it('@名前 を nostr:npub… にする。長い名前を先に見る・メールアドレスの中は替えない・英数字が続けば空白を入れる', () => {
+		const npubA = nip19.npubEncode(A);
+		const npubB = nip19.npubEncode(B);
+		const chosen = { nat: A, natsuki: B };
+		expect(applyMentions('@natsuki と @nat さん', chosen)).toBe(`nostr:${npubB} と nostr:${npubA} さん`);
+		expect(applyMentions('x@nat', chosen)).toBe('x@nat');
+		expect(applyMentions('@natです @natX', { nat: A })).toBe(`nostr:${npubA}です nostr:${npubA} X`);
+		expect(hasMentions('なし', chosen)).toBe(false);
+		expect(hasMentions('a @nat', chosen)).toBe(true);
+	});
+
+	it('入れると「@名前 」（すぐあとに空白。もともと空白があれば重ねない）', () => {
+		expect(insertMentionText('やあ @na', 3, 6, 'なつき')).toEqual({ text: 'やあ @なつき ', caret: 8 });
+		expect(insertMentionText('@na です', 0, 3, 'なつき')).toEqual({ text: '@なつき です', caret: 5 });
+	});
+
+	it('候補：表示名・名前の前方一致 → 部分一致 → nip05 の順、同じなら rank（リプライ先 → フォロー → ほか）の順', () => {
+		const list: MentionCandidate[] = [
+			{ pubkey: A, displayName: 'Ana', name: 'ana', nip05: '', rank: 2 },
+			{ pubkey: B, displayName: 'Banana', name: '', nip05: '', rank: 1 },
+			{ pubkey: C, displayName: 'Cat', name: '', nip05: 'anna@x.test', rank: 0 }
+		];
+		expect(searchMentions(list, 'an').map((c) => c.pubkey)).toEqual([A, B, C]);
+		expect(searchMentions(list, '').map((c) => c.pubkey)).toEqual([C, B, A]);
+		expect(searchMentions(list, nip19.npubEncode(B).slice(0, 12)).map((c) => c.pubkey)).toEqual([B]);
+		expect(searchMentions(list, 'zzz')).toEqual([]);
+	});
+
+	it('プレビューはメンションと絵文字を分ける', () => {
+		expect(previewTokens('@nat :wave:', resolveEmojis('@nat :wave:', {}, [WAVE]), { nat: A })).toEqual([
+			{ type: 'mention', label: 'nat', pubkey: A },
+			{ type: 'text', text: ' ' },
+			{ type: 'emoji', name: 'wave', emoji: WAVE }
+		]);
+	});
+
+	it('composeOutput：本文は nostr:npub… になり、buildPost で p タグが付く。名前の # はハッシュタグにしない', () => {
+		const output = composeOutput({
+			text: 'やあ @猫 #tag',
+			media: [],
+			contentWarning: { enabled: false, reason: '' },
+			context: empty,
+			mentions: { '猫': B, 'x #notag': C }
+		});
+		expect(output.content).toBe(`やあ nostr:${nip19.npubEncode(B)} #tag`);
+		const params = buildPost(output);
+		expect(params.tags).toEqual([['p', B], ['t', 'tag']]);
 	});
 });

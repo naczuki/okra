@@ -1,3 +1,4 @@
+import * as nip19 from 'nostr-tools/nip19';
 import type { ComposerOutput } from './post';
 
 /**
@@ -166,10 +167,13 @@ export function emojiTags(resolved: ReadonlyMap<string, ComposerEmoji>): string[
 	return [...resolved].map(([name, e]) => ['emoji', name, e.url, ...(e.address ? [e.address] : [])]);
 }
 
-/** プレビュー用に、本文を文字と絵文字に分ける */
-export type PreviewToken = { type: 'text'; text: string } | { type: 'emoji'; name: string; emoji: ComposerEmoji };
+/** プレビュー用に、本文を文字と絵文字・メンションに分ける */
+export type PreviewToken =
+	| { type: 'text'; text: string }
+	| { type: 'emoji'; name: string; emoji: ComposerEmoji }
+	| { type: 'mention'; label: string; pubkey: string };
 
-export function previewTokens(text: string, resolved: ReadonlyMap<string, ComposerEmoji>): PreviewToken[] {
+function emojiTokens(text: string, resolved: ReadonlyMap<string, ComposerEmoji>): PreviewToken[] {
 	const out: PreviewToken[] = [];
 	let last = 0;
 	for (const m of text.matchAll(EMOJI_IN_TEXT)) {
@@ -182,6 +186,27 @@ export function previewTokens(text: string, resolved: ReadonlyMap<string, Compos
 	}
 	if (last < text.length) out.push({ type: 'text', text: text.slice(last) });
 	return out;
+}
+
+export function previewTokens(
+	text: string,
+	resolved: ReadonlyMap<string, ComposerEmoji>,
+	mentions: Readonly<Record<string, string>> = {}
+): PreviewToken[] {
+	const out: PreviewToken[] = [];
+	let last = 0;
+	for (const m of findMentions(text, mentions)) {
+		if (m.index > last) out.push(...emojiTokens(text.slice(last, m.index), resolved));
+		out.push({ type: 'mention', label: m.label, pubkey: m.pubkey });
+		last = m.index + m.label.length + 1;
+	}
+	if (last < text.length) out.push(...emojiTokens(text.slice(last), resolved));
+	return out;
+}
+
+/** 本文に、選んで入れたメンションがあるか */
+export function hasMentions(text: string, mentions: Readonly<Record<string, string>>): boolean {
+	return findMentions(text, mentions).length > 0;
 }
 
 /** 全角の英数字・記号（！〜～）を半角にする。1文字は1文字のままなので、位置は変わらない */
@@ -227,6 +252,116 @@ export function insertEmojiText(text: string, from: number, to: number, name: st
 	return { text: text.slice(0, from) + inserted + text.slice(to), caret: from + inserted.length };
 }
 
+// ---- メンション（NIP-27） ----
+
+/** メンションの候補にする人（rank が小さいほど前。0＝リプライ先・引用元など、1＝フォロー、2＝ほか） */
+export interface MentionCandidate {
+	pubkey: string;
+	displayName: string;
+	name: string;
+	nip05: string;
+	rank: number;
+}
+
+/** @ の前に来てもよくない文字（メールアドレス・URL の中の @ では候補を出さない） */
+const MENTION_BLOCKED_BEFORE = /[A-Za-z0-9._%+\-/]/;
+
+/**
+ * カーソルの直前が @xx（入力中のメンション）なら、その位置と文字（@ だけでもよい）。
+ * 空白と @ は含めない。全角の「＠」・英数字も半角と同じに扱う
+ */
+export function mentionQueryAt(text: string, caret: number): { start: number; query: string } | null {
+	const before = toHalfWidth(text.slice(0, caret));
+	const m = /@([^\s\u3000@]{0,32})$/u.exec(before);
+	if (!m) return null;
+	const prev = before.slice(0, m.index).at(-1);
+	if (prev && MENTION_BLOCKED_BEFORE.test(prev)) return null;
+	return { start: m.index, query: m[1] };
+}
+
+/** 本文に書く名前（空白は1つにまとめ、@ は除く。長すぎるものは切る） */
+export function mentionLabel(displayName: string, fallback: string): string {
+	const label = displayName.replace(/@/g, '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+	return label || fallback;
+}
+
+/** 本文に @label があるか（前の文字が @ の前に来てもよい文字のときだけ数える） */
+function mentionUsedInText(text: string, label: string): boolean {
+	const token = `@${label}`;
+	for (let i = text.indexOf(token); i >= 0; i = text.indexOf(token, i + 1)) {
+		const prev = text[i - 1];
+		if (!prev || !MENTION_BLOCKED_BEFORE.test(prev)) return true;
+	}
+	return false;
+}
+
+/** メンションを入れるときの名前。同じ名前の別の人がもう本文にいれば _2・_3… を付ける */
+export function mentionAlias(label: string, pubkey: string, chosen: Readonly<Record<string, string>>, text: string): string {
+	const free = (name: string) => !chosen[name] || chosen[name] === pubkey || !mentionUsedInText(text, name);
+	if (free(label)) return label;
+	for (let n = 2; ; n++) if (free(`${label}_${n}`)) return `${label}_${n}`;
+}
+
+/** 本文の中の @label（選んで入れたもの）。長い名前を先に見て、短い名前が長い名前の一部に当たらないようにする */
+function findMentions(text: string, chosen: Readonly<Record<string, string>>): { index: number; label: string; pubkey: string }[] {
+	const labels = Object.keys(chosen).sort((a, b) => b.length - a.length);
+	const out: { index: number; label: string; pubkey: string }[] = [];
+	const taken = new Array<boolean>(text.length).fill(false);
+	for (const label of labels) {
+		const token = `@${label}`;
+		for (let i = text.indexOf(token); i >= 0; i = text.indexOf(token, i + 1)) {
+			const prev = text[i - 1];
+			if (prev && MENTION_BLOCKED_BEFORE.test(prev)) continue;
+			if (taken.slice(i, i + token.length).some(Boolean)) continue;
+			taken.fill(true, i, i + token.length);
+			out.push({ index: i, label, pubkey: chosen[label] });
+		}
+	}
+	return out.sort((a, b) => a.index - b.index);
+}
+
+/**
+ * 本文の @label を nostr:npub… にする（NIP-27）。すぐあとに英数字が続くときは、npub の続きと読まれないよう空白を入れる
+ */
+export function applyMentions(text: string, chosen: Readonly<Record<string, string>>): string {
+	let out = '';
+	let last = 0;
+	for (const m of findMentions(text, chosen)) {
+		out += text.slice(last, m.index) + `nostr:${nip19.npubEncode(m.pubkey)}`;
+		last = m.index + m.label.length + 1;
+		if (/^[A-Za-z0-9]/.test(text.slice(last))) out += ' ';
+	}
+	return out + text.slice(last);
+}
+
+/** 候補を探す（表示名・名前の前方一致 → 部分一致 → nip05 → npub の順、同じなら rank の順）。query が空なら rank の順 */
+export function searchMentions(candidates: readonly MentionCandidate[], query: string, limit = 20): MentionCandidate[] {
+	const q = query.toLowerCase();
+	const scored: { c: MentionCandidate; score: number; order: number }[] = [];
+	candidates.forEach((c, order) => {
+		let score: number;
+		if (!q) score = 0;
+		else {
+			const names = [c.displayName, c.name].map((n) => n.toLowerCase()).filter(Boolean);
+			if (names.some((n) => n.startsWith(q))) score = 0;
+			else if (names.some((n) => n.includes(q))) score = 1;
+			else if (c.nip05.toLowerCase().includes(q)) score = 2;
+			else if (q.startsWith('npub1') ? nip19.npubEncode(c.pubkey).startsWith(q) : false) score = 3;
+			else return;
+		}
+		scored.push({ c, score, order });
+	});
+	scored.sort((a, b) => a.score - b.score || a.c.rank - b.c.rank || a.order - b.order);
+	return scored.slice(0, limit).map((s) => s.c);
+}
+
+/** 本文の @名前 を、ひと続きの文字として入れる（すぐあとに空白を付ける）。カーソルは空白のあと */
+export function insertMentionText(text: string, from: number, to: number, label: string): { text: string; caret: number } {
+	const inserted = `@${label} `;
+	const rest = text.slice(to).replace(/^ /, '');
+	return { text: text.slice(0, from) + inserted + rest, caret: from + inserted.length };
+}
+
 export interface ComposeInput {
 	text: string;
 	media: UploadedMedia[];
@@ -236,20 +371,24 @@ export interface ComposeInput {
 	emojis?: Readonly<Record<string, ComposerEmoji>>;
 	/** 自分の絵文字（手で打ったショートコードにも使う） */
 	catalog?: readonly ComposerEmoji[];
+	/** 選んで入れたメンション（本文に書いた名前 → 公開鍵）。送るときに nostr:npub… にする */
+	mentions?: Readonly<Record<string, string>>;
 }
 
 /** 入力から buildPost に渡すものを作る。タグの順は eHagaki と同じ（t → content-warning → emoji → imeta） */
 export function composeOutput(input: ComposeInput): ComposerOutput {
-	const tTags = hashtagTags(input.text);
+	// メンションの名前（表示名）に # や :x: が入っていても、ハッシュタグ・絵文字にしない
+	const body = applyMentions(input.text, input.mentions ?? {});
+	const tTags = hashtagTags(body);
 	const tags = [
 		...tTags,
 		...contentWarningTags(tTags, input.contentWarning),
-		...emojiTags(resolveEmojis(input.text, input.emojis ?? {}, input.catalog ?? [])),
+		...emojiTags(resolveEmojis(body, input.emojis ?? {}, input.catalog ?? [])),
 		...input.media.filter((m) => m.url && m.m).map(imetaTag)
 	];
 	return {
 		content: composeContent(
-			input.text,
+			body,
 			input.media.map((m) => m.url)
 		),
 		tags,
