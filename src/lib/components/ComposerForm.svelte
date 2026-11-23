@@ -231,6 +231,9 @@
 		min-height: 2.8em;
 		resize: none;
 		line-height: 1.5;
+		/* 本文の欄の中のスクロールが端まで来ても、下の画面に伝えない */
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 	.cw {
 		flex: none;
@@ -243,6 +246,7 @@
 		padding: 0;
 		list-style: none;
 		overflow-x: auto;
+		overscroll-behavior: contain;
 		flex: none;
 	}
 	.media li {

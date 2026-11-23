@@ -56,10 +56,13 @@
 	const stack = $derived(viewStack());
 	const top = $derived(stack.at(-1));
 
-	// タブはページ自体をスクロールさせているので、上に重ねた画面・投稿画面を開いている間は
-	// 下のページが動かない（「引っ張って更新」も起きない）ようにする。スクロール位置はそのまま残る
+	// タブはページ自体をスクロールさせているので、上に重ねた画面を開いている間は
+	// 下のページが動かない（「引っ張って更新」も起きない）ようにする。スクロール位置はそのまま残る。
+	// 投稿画面を開いている間は止めない（シートの外のスワイプでタイムラインを読めるように）。
+	// ただしブラウザの「引っ張って更新」は止める（再読み込みで書きかけが消えるため）
 	$effect(() => {
-		document.documentElement.classList.toggle('scroll-locked', !!top || composer.open);
+		document.documentElement.classList.toggle('scroll-locked', !!top);
+		document.documentElement.classList.toggle('composer-open', composer.open);
 	});
 </script>
 
