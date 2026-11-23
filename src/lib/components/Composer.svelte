@@ -1,101 +1,17 @@
 <script lang="ts">
-	import { customEmojis } from '../nostr/session.svelte';
+	/**
+	 * 投稿シート（画面の上寄りに浮かぶ枠）。中身は okra の投稿画面（ComposerForm.svelte）。
+	 * 前は eHagaki（Host-owned Composer Lite）を埋め込んでいたが、2026-11-23 に外した
+	 */
 	import { auth } from '../stores/auth.svelte';
-	import {
-		closeComposer,
-		composer,
-		EHAGAKI_BASE,
-		EHAGAKI_MODULE,
-		emojiCatalog,
-		resetDraft,
-		setComposerElement,
-		submitComposerPost,
-		uploadComposerMedia,
-		type EHagakiComposerElement
-	} from '../stores/composer.svelte';
-	import { settings } from '../stores/settings.svelte';
-	import { errorText, toast } from '../stores/ui.svelte';
+	import { closeComposer, composer, resetDraft } from '../stores/composer.svelte';
 	import ComposerForm from './ComposerForm.svelte';
 
-	let host = $state<HTMLElement>();
-	let element: EHagakiComposerElement | null = null;
-	let mountedFor: string | null = null;
-
-	// ログインしている間だけ eHagaki を1つ置く（1ドキュメント1インスタンスの制約）
+	// ログアウトしたら閉じて、書きかけを消す（ほかのアカウントでログインし直したときに残らないように）
 	$effect(() => {
-		const pk = auth.pubkey;
-		if (!host) return;
-		if (!pk) {
-			teardown();
-			return;
-		}
-		// okra の投稿画面にしているときは eHagaki を読み込まない
-		if (settings.newComposer) return;
-		if (!composer.wanted || mountedFor === pk) return;
-		// 別のアカウントのものが残っていれば外してから置き直す。開いている状態（open）は変えない
-		// （前は open も閉じていたので、読み込む前に投稿ボタンを押すとシートがすぐ閉じていた）
-		removeElement();
-		void mount(pk, host);
-	});
-
-	async function mount(pk: string, target: HTMLElement) {
-		mountedFor = pk;
-		composer.error = '';
-		try {
-			await import(/* @vite-ignore */ EHAGAKI_MODULE);
-			if (mountedFor !== pk) return;
-			const el = document.createElement('ehagaki-composer') as EHagakiComposerElement;
-			el.assetBase = EHAGAKI_BASE;
-			// Host-owned Composer Lite：投稿の組み立て・署名・送信とアップロードは okra がする。
-			// つなぐ前に一度だけ設定する（あとから変えられない）
-			el.configureHostOwned({
-				submit: submitComposerPost,
-				uploadMedia: uploadComposerMedia,
-				contentWarningEnabled: true,
-				hashtagPinEnabled: true
-			});
-			el.addEventListener('ehagaki-post-success', () => {
-				toast('投稿しました');
-				closeComposer();
-				el.setContext({ reply: null, quotes: null }).catch(() => {});
-			});
-			// 投稿の失敗は submitComposerPost が理由つきで知らせる（ここでは重ねて出さない）
-			el.addEventListener('ehagaki-initialization-error', (e) => {
-				composer.error = (e as CustomEvent<{ message: string }>).detail?.message ?? '初期化に失敗しました';
-			});
-			// 圧縮の強さは okra の設定から渡す（Lite には eHagaki の設定画面が無い。渡した値は eHagaki が保存し、圧縮のたびに読む）
-			const settingsReady = el.setSettings({
-				locale: 'ja',
-				themeMode: 'system',
-				imageQualityLevel: settings.imageQuality,
-				videoQualityLevel: settings.videoQuality
-			});
-			const emojisReady = el.setCustomEmojis(emojiCatalog(customEmojis()));
-			target.append(el);
-			element = el;
-			setComposerElement(el);
-			await el.whenReady();
-			await settingsReady;
-			await emojisReady.catch(() => {});
-			if (element === el) composer.ready = true;
-		} catch (e) {
-			composer.error = `投稿画面（eHagaki）を読み込めませんでした：${errorText(e)}`;
-		}
-	}
-
-	// 設定で圧縮の強さを変えたら、読み込み済みの eHagaki にも伝える
-	$effect(() => {
-		const quality = { imageQualityLevel: settings.imageQuality, videoQualityLevel: settings.videoQuality };
-		if (!composer.ready || !element) return;
-		element.setSettings(quality).catch(() => {});
-	});
-
-	// 自分のカスタム絵文字（絵文字リストと、そこから参照している絵文字セット）が変わったら eHagaki にも渡し直す。
-	// Lite は自分ではリレーから読まない
-	$effect(() => {
-		const catalog = emojiCatalog(customEmojis());
-		if (!composer.ready || !element) return;
-		element.setCustomEmojis(catalog).catch(() => {});
+		if (auth.pubkey) return;
+		resetDraft();
+		composer.open = false;
 	});
 
 	// スマホのキーボード対策。Android の Chrome（既定）も iPhone の Safari も、キーボードが出ると
@@ -103,9 +19,8 @@
 	// 見えている範囲はページの上をずれて動けるので、fixed のシートもそのままだと一緒に画面の上でずれる。
 	// そこで、開いている間はシートを見えている範囲の上端からの位置に置き直し（offsetTop の分ずらす）、
 	// 高さを見えている高さ以下に合わせる。
-	// eHagaki（Web Component）は自分の枠の中でしかキーボードに合わせないので、枠をこちらで合わせる必要がある。
 	// ただしずれを後から追うと、キーボードを出したまま TL をスクロールしたときにシートが揺れて見える（2026-11-23 に実機で）。
-	// そこで okra の投稿画面では、VirtualKeyboard API（Chromium 94〜、Safari は未対応）で開いている間だけ
+	// そこで、VirtualKeyboard API（Chromium 94〜、Safari は未対応）で開いている間だけ
 	// キーボードをページに重ねる設定（overlaysContent）にして、見えている範囲を縮めない＝ずれないようにする。
 	// キーボードの高さは geometrychange で受け取る。使えないブラウザでは、これまでどおりずれを追う
 	let keyboardInset = $state(0);
@@ -121,9 +36,7 @@
 		if (!composer.open) return;
 		const vv = window.visualViewport;
 		if (!vv) return;
-		const vk = settings.newComposer
-			? (navigator as Navigator & { virtualKeyboard?: VirtualKeyboardLike }).virtualKeyboard
-			: undefined;
+		const vk = (navigator as Navigator & { virtualKeyboard?: VirtualKeyboardLike }).virtualKeyboard;
 		let overlay = false;
 		if (vk) {
 			try {
@@ -186,21 +99,6 @@
 			viewportTop = 0;
 		};
 	});
-
-	function removeElement() {
-		element?.remove();
-		element = null;
-		mountedFor = null;
-		setComposerElement(null);
-	}
-
-	/** ログアウトしたとき：eHagaki を外して閉じる */
-	function teardown() {
-		removeElement();
-		resetDraft();
-		composer.open = false;
-		composer.wanted = false;
-	}
 
 	/** ダイアログ（絵文字のピッカーなど）の中か */
 	const inDialog = (target: EventTarget | null) => target instanceof Element && !!target.closest('dialog');
@@ -272,14 +170,7 @@
 		<span class="label">{composer.label || '投稿'}</span>
 		<button type="button" onclick={closeComposer}>閉じる</button>
 	</div>
-	{#if settings.newComposer}
-		<div class="form-host"><ComposerForm /></div>
-	{:else if composer.error}
-		<p class="error">{composer.error}</p>
-	{:else if !composer.ready}
-		<p class="loading">投稿画面を準備しています…</p>
-	{/if}
-	<div class="host" bind:this={host} hidden={settings.newComposer}></div>
+	<div class="form-host"><ComposerForm /></div>
 </div>
 
 <style>
@@ -369,28 +260,8 @@
 		color: var(--text);
 		cursor: pointer;
 	}
-	.host,
 	.form-host {
 		flex: 1;
 		min-height: 0;
-	}
-	.host[hidden] {
-		display: none;
-	}
-	.host :global(ehagaki-composer) {
-		display: block;
-		height: 100%;
-	}
-	.error,
-	.loading {
-		margin: 0;
-		padding: 0.75rem 1rem;
-		font-size: 0.9rem;
-	}
-	.error {
-		color: var(--danger);
-	}
-	.loading {
-		color: var(--muted);
 	}
 </style>

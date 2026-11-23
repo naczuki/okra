@@ -496,7 +496,7 @@
 		<fieldset>
 			<legend>画像</legend>
 			<label class="file">
-				<span>ファイルからアップロード（eHagaki。高さ128pxまでに縮めて送ります。動く画像はそのまま）</span>
+				<span>ファイルからアップロード（高さ128pxまでに縮めて、設定のアップロード先に送ります。動く画像はそのまま）</span>
 				<input
 					type="file"
 					accept="image/*"

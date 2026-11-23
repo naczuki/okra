@@ -12,11 +12,11 @@ export { DEFAULT_UPLOAD_SERVER, isHttpUrl, NIP96_PRESETS, type UploadProtocol, t
  */
 export interface UploadResult {
 	url: string;
-	/** imeta に入れる値（eHagaki Lite が受け付けるものだけ） */
+	/** imeta に入れる値（下の IMETA_KEYS の項目だけ） */
 	imeta: Record<string, string>;
 }
 
-/** eHagaki Lite の uploadMedia が受け付ける imeta の項目 */
+/** アップロード先の応答から imeta に入れる項目（前に使っていた eHagaki Lite が受け付けていたものと同じ） */
 const IMETA_KEYS = ['alt', 'blurhash', 'dim', 'm', 'ox', 'size', 'x'] as const;
 
 function pickImeta(values: Record<string, string | undefined>): Record<string, string> {

@@ -1,11 +1,15 @@
-import type { CustomEmoji, NostrEvent } from '../nostr/types';
-import { neventOf } from '../nostr/nip19';
+/**
+ * 投稿画面（ComposerForm.svelte）の状態と、投稿の組み立て・送信・添付のアップロード。
+ * 2026-11-23 までは eHagaki（Host-owned Composer Lite）を埋め込んでいた。投稿の組み立て（buildPost）と
+ * 送信（submitComposerPost）はそのころからのもの
+ */
+import type { NostrEvent } from '../nostr/types';
 import { customEmojis, session } from '../nostr/session.svelte';
 import type { ChannelInfo } from '../nostr/channels.svelte';
 import { displayName, eventCache, inboxRelays, profiles, putEvent, requestProfile } from '../nostr/cache.svelte';
 import { fetchEvents, publish, relayHint, withClientTag } from '../nostr/client';
 import { buildPost, channelRelaysOf, type ChannelPostRef, type ComposerOutput, type PostRef } from '../nostr/post';
-import { sha256Hex, uploadFile, type UploadResult } from '../nostr/upload';
+import { sha256Hex, uploadFile } from '../nostr/upload';
 import {
 	composeOutput,
 	usableEmojis,
@@ -20,77 +24,13 @@ import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
 import { errorText, toast } from './ui.svelte';
 
-export { EHAGAKI_BASE, EHAGAKI_MODULE } from './ehagakiAssets';
-
-interface ChannelContext {
-	reference: string;
-	relays?: string[];
-	name?: string | null;
-	about?: string | null;
-	picture?: string | null;
-}
-
-interface ComposerContext {
-	content?: string | null;
-	reply?: string | null;
-	quotes?: string[] | null;
-	channel?: ChannelContext | null;
-	preloadedEvents?: Record<string, NostrEvent>;
-	preloadedProfiles?: Record<string, { displayName: string | null; picture: string | null }>;
-}
-
-/** eHagaki が圧縮したファイルと一緒に渡す情報 */
-export interface UploadMetadata {
-	originalName: string;
-	originalSize: number;
-	originalType: string;
-	processedName: string;
-	processedSize: number;
-	processedType: string;
-	ox?: string;
-	width?: number;
-	height?: number;
-	blurhash?: string;
-}
-
-export interface HostOwnedConfig {
-	submit(output: ComposerOutput, opts: { signal: AbortSignal; shortcutId?: string }): Promise<{ eventId: string } | void>;
-	uploadMedia?(file: File, metadata: UploadMetadata, opts: { signal: AbortSignal }): Promise<UploadResult>;
-	contentWarningEnabled?: boolean;
-	hashtagPinEnabled?: boolean;
-}
-
-/** setCustomEmojis に渡す絵文字（setAddress は絵文字セットのアドレス＝emoji タグの4つ目） */
-interface CatalogEmoji {
-	shortcode: string;
-	url: string;
-	setAddress?: string;
-}
-
-/** 使う範囲だけの型（WEB_COMPONENT.md の公開API。Host-owned Composer Lite） */
-export interface EHagakiComposerElement extends HTMLElement {
-	assetBase: string;
-	configureHostOwned(config: HostOwnedConfig): void;
-	setCustomEmojis(catalog: CatalogEmoji[]): Promise<void>;
-	whenReady(): Promise<void>;
-	setSettings(settings: Record<string, unknown>): Promise<readonly string[]>;
-	setContext(context: ComposerContext): Promise<void>;
-	focusEditor(): Promise<void>;
-}
-
 export const composer = $state({
 	open: false,
-	/** eHagaki を読み込む（初期表示を軽くするため、使うときか少し後まで読み込まない） */
-	wanted: false,
-	ready: false,
-	error: '',
 	/** 今の文脈の説明（「〇〇へのリプライ」など） */
 	label: ''
 });
 
-let element: EHagakiComposerElement | null = null;
-
-/** 今の文脈（返信先・引用元・チャンネル）。okra の投稿画面が表示と投稿の組み立てに使う */
+/** 今の文脈（返信先・引用元・チャンネル）。投稿画面が表示と投稿の組み立てに使う */
 class ComposerTarget {
 	reply = $state.raw<NostrEvent | null>(null);
 	quotes = $state.raw<NostrEvent[]>([]);
@@ -105,7 +45,7 @@ class ComposerTarget {
 
 export const target = new ComposerTarget();
 
-/** 添付した画像・動画（okra の投稿画面）。選んだらすぐ縮めてアップロードする */
+/** 添付した画像・動画。選んだらすぐ縮めてアップロードする */
 export interface Attachment {
 	id: number;
 	name: string;
@@ -115,12 +55,16 @@ export interface Attachment {
 	status: 'processing' | 'uploading' | 'done' | 'error';
 	/** 縮めている途中の進み具合（0〜1。動画だけ） */
 	progress?: number;
+	/** 選んだファイルの大きさ（バイト） */
+	originalSize: number;
+	/** 縮めたあとの大きさ（バイト。縮めなかったときは元と同じ） */
+	processedSize?: number;
 	error?: string;
 	/** アップロードが済んだら、imeta に入れる値 */
 	media?: UploadedMedia;
 }
 
-/** okra の投稿画面の入力。閉じても残し、投稿できたら消す（eHagaki も閉じても入力が残っていた） */
+/** 投稿画面の入力。閉じても残し、投稿できたら消す（前に使っていた eHagaki も、閉じても入力が残っていた） */
 export const draft = $state({
 	text: '',
 	contentWarning: false,
@@ -135,132 +79,35 @@ export const draft = $state({
 	focusRequest: 0
 });
 
-export function setComposerElement(el: EHagakiComposerElement | null) {
-	element = el;
-	if (!el) composer.ready = false;
-}
-
-export function getComposerElement() {
-	return composer.ready ? element : null;
-}
-
-/** eHagaki の準備ができるまで待つ（画像アップロードなど、投稿画面を開かずに使うとき） */
-export function ensureComposer(timeoutMs = 30_000): Promise<EHagakiComposerElement> {
-	composer.wanted = true;
-	return new Promise((resolve, reject) => {
-		const started = Date.now();
-		const check = () => {
-			const el = getComposerElement();
-			if (el) return resolve(el);
-			if (composer.error) return reject(new Error(composer.error));
-			if (Date.now() - started > timeoutMs) {
-				return reject(new Error('投稿画面（eHagaki）の準備が終わりませんでした'));
-			}
-			setTimeout(check, 200);
-		};
-		check();
-	});
-}
-
-/** 手が空いたときに先に読み込んでおく */
-export function prefetchComposer(delayMs = 6000) {
-	setTimeout(() => {
-		const go = () => (composer.wanted = true);
-		if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 5000 });
-		else go();
-	}, delayMs);
-}
-
 /** 返信先・引用元として渡した投稿（投稿を組み立てるときに返信先の kind・スレッドを見るため） */
 const contextEvents = new Map<string, NostrEvent>();
 
-function preload(events: NostrEvent[]): Pick<ComposerContext, 'preloadedEvents' | 'preloadedProfiles'> {
-	const preloadedEvents: Record<string, NostrEvent> = {};
-	const preloadedProfiles: Record<string, { displayName: string | null; picture: string | null }> = {};
-	for (const e of events) {
-		contextEvents.set(e.id, e);
-		preloadedEvents[e.id] = e;
-		const p = profiles.get(e.pubkey);
-		preloadedProfiles[e.pubkey] = { displayName: displayName(e.pubkey), picture: p?.picture ?? null };
-	}
-	return { preloadedEvents, preloadedProfiles };
-}
-
-function channelContext(channel: ChannelInfo): ChannelContext {
-	return {
-		reference: neventOf(channel.createEvent),
-		relays: channel.relays.filter((r) => r.startsWith('wss://')),
-		name: channel.name || null,
-		about: channel.about || null,
-		picture: channel.picture ?? null
-	};
-}
-
-async function apply(
-	context: ComposerContext,
-	label: string,
-	next: { reply: NostrEvent | null; quotes: NostrEvent[]; channel: ChannelInfo | null }
-) {
+function apply(label: string, next: { reply: NostrEvent | null; quotes: NostrEvent[]; channel: ChannelInfo | null }) {
 	target.setAll(next);
 	composer.open = true;
 	composer.label = label;
-	if (settings.newComposer) {
-		// okra の投稿画面（eHagaki を読み込まない）。入力欄にフォーカスを移す
-		draft.focusRequest++;
-		return;
-	}
-	if (!composer.ready) {
-		try {
-			await ensureComposer();
-		} catch (e) {
-			composer.error = e instanceof Error ? e.message : String(e);
-			return;
-		}
-	}
-	if (!element) return;
-	try {
-		await element.setContext(context);
-		await element.focusEditor();
-	} catch (e) {
-		composer.error = e instanceof Error ? e.message : String(e);
-	}
+	// 入力欄にフォーカスを移す
+	draft.focusRequest++;
 }
 
 /** 新規投稿（チャンネルのタブからならそのチャンネルへ） */
 export function openNewPost(channel?: ChannelInfo) {
-	void apply(
-		{ reply: null, quotes: null, channel: channel ? channelContext(channel) : null },
-		channel ? `#${channel.name} に投稿` : '',
-		{ reply: null, quotes: [], channel: channel ?? null }
-	);
+	apply(channel ? `#${channel.name} に投稿` : '', { reply: null, quotes: [], channel: channel ?? null });
 }
 
 export function openReply(event: NostrEvent, channel?: ChannelInfo) {
-	void apply(
-		{
-			reply: neventOf(event),
-			quotes: null,
-			channel: channel ? channelContext(channel) : null,
-			...preload([event])
-		},
-		`${displayName(event.pubkey)} へのリプライ`,
-		{ reply: event, quotes: [], channel: channel ?? null }
-	);
+	apply(`${displayName(event.pubkey)} へのリプライ`, { reply: event, quotes: [], channel: channel ?? null });
 }
 
 export function openQuote(event: NostrEvent) {
-	void apply(
-		{ reply: null, quotes: [neventOf(event)], channel: null, ...preload([event]) },
-		`${displayName(event.pubkey)} の投稿を引用`,
-		{ reply: null, quotes: [event], channel: null }
-	);
+	apply(`${displayName(event.pubkey)} の投稿を引用`, { reply: null, quotes: [event], channel: null });
 }
 
 export function closeComposer() {
 	composer.open = false;
 }
 
-// ---- Host-owned Composer Lite の handler（投稿・アップロード） ----
+// ---- 投稿の送信 ----
 
 /** 返信先の投稿：渡したもの、手元にあるもの、無ければリレーに聞く */
 async function replyTargetOf(output: ComposerOutput): Promise<NostrEvent | undefined> {
@@ -278,7 +125,7 @@ async function replyTargetOf(output: ComposerOutput): Promise<NostrEvent | undef
 }
 
 /**
- * 投稿ボタンが押されたとき（eHagaki の submit）。kind・参照のタグを決めて client タグを足し、署名して送る。
+ * 投稿する。kind・参照のタグを決めて client タグを足し、署名して送る。
  * 送り先は自分の書き込みリレーに、チャンネルのリレーと、宛先（p タグ）の人の読み込みリレーを足す（eHagaki と同じ）
  */
 export async function submitComposerPost(
@@ -300,38 +147,7 @@ export async function submitComposerPost(
 	}
 }
 
-/** 画像・動画が選ばれたとき（eHagaki が圧縮したあと）。設定のアップロード先に送る */
-export async function uploadComposerMedia(
-	file: File,
-	_metadata: UploadMetadata,
-	{ signal }: { signal: AbortSignal }
-): Promise<UploadResult> {
-	try {
-		return await uploadFile(file, settings.uploadServer, { signal });
-	} catch (e) {
-		if (!signal.aborted) toast(`アップロードに失敗しました：${errorText(e)}`, true);
-		throw e;
-	}
-}
-
-/** eHagaki の setCustomEmojis が受け付ける絵文字だけにする（1つでも不正なものがあると全体が拒否されるため） */
-const LITE_SHORTCODE = /^[\p{L}\p{N}_+-]{1,64}$/u;
-
-export function emojiCatalog(emojis: CustomEmoji[]): CatalogEmoji[] {
-	const out: CatalogEmoji[] = [];
-	for (const e of emojis) {
-		if (!LITE_SHORTCODE.test(e.shortcode) || !/^https?:\/\//.test(e.url)) continue;
-		try {
-			new URL(e.url);
-		} catch {
-			continue;
-		}
-		out.push({ shortcode: e.shortcode, url: e.url, ...(e.address ? { setAddress: e.address } : {}) });
-	}
-	return out;
-}
-
-// ---- okra の投稿画面（eHagaki の代わり。設定の「新しい投稿画面」で切り替える） ----
+// ---- 添付・入力 ----
 
 const attachmentControllers = new Map<number, AbortController>();
 let attachmentSeq = 0;
@@ -372,7 +188,7 @@ async function processAttachment(id: number, file: File, signal: AbortSignal) {
 				}
 			: await compressImage(file, settings.imageQuality, signal);
 		if (signal.aborted) return;
-		updateAttachment(id, { status: 'uploading' });
+		updateAttachment(id, { status: 'uploading', processedSize: processed.file.size });
 		const result = await uploadFile(processed.file, settings.uploadServer, { signal });
 		if (signal.aborted) return;
 		const r = result.imeta;
@@ -409,7 +225,14 @@ export function addFiles(files: Iterable<File>) {
 		const id = ++attachmentSeq;
 		const controller = new AbortController();
 		attachmentControllers.set(id, controller);
-		draft.media.push({ id, name: file.name, kind, preview: URL.createObjectURL(file), status: 'processing' });
+		draft.media.push({
+			id,
+			name: file.name,
+			kind,
+			preview: URL.createObjectURL(file),
+			status: 'processing',
+			originalSize: file.size
+		});
 		void processAttachment(id, file, controller.signal);
 	}
 }

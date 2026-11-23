@@ -10,10 +10,10 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 
 アプリ名は okra、リポジトリ名と Cloudflare の Worker 名も okra（2026-11-21 にユーザーから頼まれて「のすまど。」から変えた。アイコンはオクラの輪切り）。保存してあるデータの名前（端末の localStorage のキー `okra.…`、アプリ専用データ（NIP-78）の `d` の `okra/…`）も揃えた。そのため、端末の設定と、端末間で同期するデフォルトのリアクション・チャンネルのピン留めは okra では最初から（リセットされてよいとユーザーから聞いた。前の名前の `nosmado.…`・`nosmado/…` で保存したものは読まない）
 
-- Webアプリとして作る方向（端末通知がいらず、投稿はeHagakiを埋め込むため）
+- Webアプリとして作る方向（端末通知がいらず、投稿はeHagakiを埋め込むため。2026-11-23 に投稿画面は自前にした）
 - 使う端末は、メインがAndroidのChrome、サブがiPadのSafariとWindowsのChrome（2026-11-21に確認）。画面の作りや実機での確認は、この3つを前提にする
 - 端末通知は使わない。通知はnostterのようにタイムラインの中に出す（ホームTLに自分宛ての通知を混ぜる。設定でオフにできる）。別に通知タブも置く
-- 投稿画面はeHagakiのHost-owned Composer Lite（Web Component）を埋め込む。入力欄・カスタム絵文字の入力・画像と動画の圧縮はeHagaki、投稿の組み立て・署名・送信と画像・動画のアップロードはokra（2026-11-21 にユーザーと決めて Full Web Component から替えた。投稿に client タグ「okra」を付けるため。ユーザーは「画像・動画の圧縮さえできればeHagakiじゃなくてもいいくらい」）。eHagakiは投稿画面を初めて開いたとき（またはタイムラインが出てしばらくしてから）読み込む。配布物はokraのリポジトリに取り込んでokraから配る（2026-11-21のコードレビューの指摘で、GitHub Pagesから実行時に読み込むのをやめた。配信元の更新・乗っ取りがそのままokraのオリジンで動いてしまうため。eHagakiの更新は、取り込み直して確かめたときだけ反映される。手順はREADMEの「eHagaki の取り込み」）
+- 投稿画面は okra の自前のもの（2026-11-23 に eHagaki を外した。下の「eHagakiの代わりに…」）。それまでは次のとおり：投稿画面はeHagakiのHost-owned Composer Lite（Web Component）を埋め込む。入力欄・カスタム絵文字の入力・画像と動画の圧縮はeHagaki、投稿の組み立て・署名・送信と画像・動画のアップロードはokra（2026-11-21 にユーザーと決めて Full Web Component から替えた。投稿に client タグ「okra」を付けるため。ユーザーは「画像・動画の圧縮さえできればeHagakiじゃなくてもいいくらい」）。eHagakiは投稿画面を初めて開いたとき（またはタイムラインが出てしばらくしてから）読み込む。配布物はokraのリポジトリに取り込んでokraから配る（2026-11-21のコードレビューの指摘で、GitHub Pagesから実行時に読み込むのをやめた。配信元の更新・乗っ取りがそのままokraのオリジンで動いてしまうため。eHagakiの更新は、取り込み直して確かめたときだけ反映される。手順はREADMEの「eHagaki の取り込み」）
 - 投稿の組み立ては、それまでのeHagaki（Full）の作り方と既定の設定に合わせる。チャンネルはkind:42（チャンネルのrootのeタグを先頭に）、リプライ先がkind:1ならkind:1（NIP-10のマーカー付きeタグ。スレッドの最初の投稿をroot、リプライ先をreplyにし、作者を5番目に入れる）、kind:7かkind:1111ならNIP-22のkind:1111（コメントへのリプライはスレッドの元の大文字のタグを引き継ぐ）。それ以外のkindにはリプライしない。リプライのpタグはリプライ先の作者だけ（eHagakiの「リプライ通知」の既定）。引用はqタグで、作者のpタグは付けない（「引用通知」の既定はオフ）。本文に無い引用は末尾に`nostr:nevent…`を足す。本文中の`nostr:nevent…`・`nostr:note…`もqタグにする。ハッシュタグ・CW・カスタム絵文字・imetaはeHagakiが作ったタグをそのまま使う
 - 投稿の送り先は、自分の書き込みリレーに、チャンネルのリレーと、宛先（pタグ）の人の読み込みリレー（NIP-65、1人3つまで）を足す（eHagakiもそうしていた）
 - 画像・動画のアップロード先は設定の「投稿」で選ぶ（NIP-96かBlossom、端末ごと）。初期値は、前にeHagakiの設定で選んだNIP-96の送り先が端末に残っていればそれ（localStorageの`ehagaki.web-component.v1:uploadEndpoint`）、無ければeHagakiの日本語の既定と同じshare.yabu.me。eHagakiがIndexedDBに持っていたアップロード先の一覧（Blossomを含む）は読まない。NIP-96は、設定のURLのサーバーの`/.well-known/nostr/nip96.json`を読み、その`api_url`に送る（NIP-96の手順。delegated_to_urlは1回たどり、読めなければ設定のURLのまま）。share.yabu.meは`api_url`が`https://yabu.me/api/v2/media`で、eHagakiもそこに送っていた（配布コードで確認。2026-11-21にユーザーに聞かれて気づき直した。それまでokraは設定のURLにそのまま送っていた）。認証はNIP-96がNIP-98（kind:27235。uタグは実際に送るURL）、BlossomがBUD-11（kind:24242。Base64url、blossom.primal.netだけふつうのBase64。eHagakiと同じ）
@@ -25,7 +25,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - okraの投稿画面のメンション（段階3）：「@」に続けて打つと候補を出す。並びはリプライ先・引用元の人 → フォローしている人 → 手元にプロフィールがある人。本文には `@表示名` と書いて入力欄の下のプレビューで色を付け、送るときに `nostr:npub1…` にして、メンションした人に `p` タグを付ける（NIP-27 の例のとおり。通知が届く）
 - 段階2の手直し（2026-11-23 にユーザーから頼まれた）：キーボードを出したまま TL をスクロールするとシートが動く→開いている間はキーボードをページに重ねる（VirtualKeyboard API）。Gboard の日本語キーボードでショートコードを打つと未確定のままで候補が出ない→未確定の文字も見て候補を出す。ピッカーはリアクションのピッカーを使い回し（端末の絵文字・文字の入力欄は出さない）、「作る」（絵文字メーカー）も使えるようにする
 - okraの投稿画面のカスタム絵文字（段階2）：「:」に続けて打つと入力欄の下に候補を出し、ツールバーのボタンでピッカーを開く。入力欄は `:shortcode:` の文字のままで、下のプレビューで画像にする。手で打ったショートコードも自分の絵文字にあればタグにする（eHagakiは選んで入れたものだけ）
-- eHagakiの代わりに、okraの投稿画面を自前で作る（2026-11-23 にユーザーと決めた）。要るもの：本文・リプライ・引用・チャンネル・CW・ハッシュタグ・画像と動画の添付（圧縮してアップロード）・カスタム絵文字の入力（`:` の候補とピッカー）・メンションの候補（Liteには無い）。入力欄はtextareaにして、カスタム絵文字は入力欄の中ではなく下のプレビューで画像にする（入力欄の中に画像を出すcontenteditableは、日本語入力やメンションで壊れやすいため）。段階ごとにPRを分ける：1. 土台（本文・文脈・引用・CW・ハッシュタグ・画像）→ 2. カスタム絵文字 → 3. メンション → 4. 動画 → 5. eHagakiを外す。できあがるまでは設定の「新しい投稿画面を使う（試験中）」で切り替え、初期値はeHagaki。投稿の中身（タグの作り方・画像の圧縮の強さ）はeHagakiに合わせる（2026-11-17 公開の配布物で確認）
+- eHagakiの代わりに、okraの投稿画面を自前で作る（2026-11-23 にユーザーと決めた。段階5で eHagaki と切り替えの設定を外し、投稿画面は okra のものだけになった。添付のサムネイルには元の大きさと縮めたあとの大きさを出す（同じ日にユーザーから頼まれた））。要るもの：本文・リプライ・引用・チャンネル・CW・ハッシュタグ・画像と動画の添付（圧縮してアップロード）・カスタム絵文字の入力（`:` の候補とピッカー）・メンションの候補（Liteには無い）。入力欄はtextareaにして、カスタム絵文字は入力欄の中ではなく下のプレビューで画像にする（入力欄の中に画像を出すcontenteditableは、日本語入力やメンションで壊れやすいため）。段階ごとにPRを分ける：1. 土台（本文・文脈・引用・CW・ハッシュタグ・画像）→ 2. カスタム絵文字 → 3. メンション → 4. 動画 → 5. eHagakiを外す。できあがるまでは設定の「新しい投稿画面を使う（試験中）」で切り替え、初期値はeHagaki。投稿の中身（タグの作り方・画像の圧縮の強さ）はeHagakiに合わせる（2026-11-17 公開の配布物で確認）
 - ログインはnostr-loginで行う（拡張機能・NIP-46・nsecの直接入力）。nsecのボタンはまとめたーと同じく目立たない色にする。Androidの署名アプリ連携（NIP-55）は後回し
 - 左右スワイプで切り替えるタブ：ホーム（フォローTL）、通知、ピン留めチャンネル（1チャンネル1タブ）、チャンネル一覧、グローバル、リスト（タブの中でフォローセットkind:30000を選ぶ）
 - タブはアニメーションなしでパッと切り替える（スワイプでも見出しを押しても）。タブごとのスクロール位置は覚えておいて戻す
@@ -115,8 +115,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | リアクションのリポスト | リアクション（kind:7）そのものをリポストする（通知のリアクション行と、リアクションの一覧から） | — | [NIP-18](https://github.com/nostr-protocol/nips/blob/master/18.md)（kind:16） |
 | フォロー内検索 | フォローしている人の投稿だけから検索する | るみるみ | [NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)（authorsにフォロー一覧） |
 | 個人ページ内検索 | その人のページから、その人の投稿だけを検索する | Twitter | [NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)（authorsにその人） |
-| 画像・動画の圧縮投稿 | 圧縮してから投稿する（圧縮はeHagaki、アップロードはokra） | eHagaki | eHagaki埋め込み（Host-owned Composer Lite）、[NIP-96](https://github.com/nostr-protocol/nips/blob/master/96.md)、[Blossom BUD-02](https://github.com/hzrd149/blossom/blob/master/buds/02.md) |
-| 画像の管理・削除 | アップロードした画像を管理・削除する（eHagakiをLiteにしたので今は使えない） | eHagaki | [BUD-12](https://github.com/hzrd149/blossom/blob/master/buds/12.md) |
+| 画像・動画の圧縮投稿 | 圧縮してから投稿する（圧縮もアップロードもokra。前はeHagakiが圧縮していた） | eHagaki | 画像は canvas の WebP（@jsquash/webp）、動画は Mediabunny、[NIP-96](https://github.com/nostr-protocol/nips/blob/master/96.md)、[Blossom BUD-02](https://github.com/hzrd149/blossom/blob/master/buds/02.md) |
+| 画像の管理・削除 | アップロードした画像を管理・削除する（eHagakiをLiteにしたときから使えない。eHagakiを外したので、作るなら自前で） | eHagaki | [BUD-12](https://github.com/hzrd149/blossom/blob/master/buds/12.md) |
 | チャンネルのピン留め | チャンネルを使いやすくピン留めする | — | [NIP-28](https://github.com/nostr-protocol/nips/blob/master/28.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10005、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
 | スワイプでタブ切替 | 左右スワイプでタブを切り替える（アニメーションなし） | streets | — |
 | カスタム絵文字をその場で作る | 文字や画像からその場で作って送る。選べば絵文字リストにも追加する | streets | [NIP-30](https://github.com/nostr-protocol/nips/blob/master/30.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10030 / 30030 |
@@ -230,7 +230,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | フレームワーク | SvelteKit 3＋Svelte 5（SSRなしのSPA、トップは事前生成） | `/npub1…` などの ID のページは事前生成せず、Worker が空の画面を返す |
 | Nostr通信 | rx-nostr＋@rx-nostr/crypto（署名検証） | まとめたーで使用。eHagakiも使っている |
 | ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login） | window.nostrを用意し、拡張機能（NIP-07）・NIP-46・nsecの直接入力をまとめて扱う。まとめたーと同じパッチ（QR接続を取り消したあとAmberなどで接続できなくなる問題）を当て、画面を日本語化する。NIP-55は後回し |
-| 投稿 | eHagaki Host-owned Composer Lite | 入力欄・カスタム絵文字の入力・画像と動画の圧縮はeHagaki。投稿の組み立て・署名・送信とアップロードはokra（Fullから2026-11-21に替えた） |
+| 投稿 | okra の投稿画面（自前） | 2026-11-23 まではeHagaki Host-owned Composer Lite（入力欄・カスタム絵文字の入力・画像と動画の圧縮はeHagaki。2026-11-21 に Full から替えた） |
 | 長文記事の表示 | marked＋DOMPurify | まとめたーと同じ |
 | アイコンの無い人の絵 | DiceBear（@dicebear/core＋@dicebear/styles の Gaze） | core は MIT、Gaze の絵は CC0 1.0（DiceBear 作）。v10 の使い方（`new Style(definition)`・`new Avatar(style, { seed })`）で、公開鍵を種にして手元で SVG を作る |
 | 動画の圧縮（okraの投稿画面） | Mediabunny（MPL-2.0）を Web Worker で。AAC を書き出せないブラウザでは @mediabunny/aac-encoder（MPL-2.0） | eHagakiと同じやり方。どちらも動画を添付したときだけ読む |
@@ -250,7 +250,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | cagliostr.compile-error.net | 未確認 | 未確認 | この環境からは接続拒否（403）。るみるみも使用 |
 | relay.nostr.band | 未確認 | 未確認 | 接続がタイムアウト。るみるみのコメントでは長い条件で結果が返らない |
 
-eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/EMBEDDING.md)より）：
+eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/EMBEDDING.md)より。2026-11-23 に eHagaki を外したので、今は使っていない。選んだときの記録）：
 
 | 方式 | ログイン・署名・送信 | アップロード・メディア管理 |
 | --- | --- | --- |
@@ -262,7 +262,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 
 ## 未決事項
 
-- 長文記事への新しいコメント（kind:1111）をどう書くか。eHagakiは記事へのリプライを受け付けないので、自前で作るかどうか
+- 長文記事への新しいコメント（kind:1111）をどう書くか。eHagakiは記事へのリプライを受け付けなかったので保留にしていた（投稿画面を自前にしたので、作るなら作れる）
 - ほかの人の削除要求をどこまで反映するか（今は自分の削除要求だけ）
 - [NIP-42](https://github.com/nostr-protocol/nips/blob/master/42.md)のAUTHに対応するか。NIP-78はkind:30078の読み書きにAUTHを求めることを勧めている（SHOULD）ので、そうしているリレーではピン留め・設定が読み書きできない
 - 分割ザップ（`zap` タグで受け取り手が複数）に対応するか
@@ -274,7 +274,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 
 - 実機でのログインと、投稿・リアクション・削除・デフォルトリアクションの保存・絵文字作成などの書き込み（開発環境に署名手段がないため。確かめるときは`localStorage`の`debug:dryrun`を`1`にすると、署名だけして送らない）
 - 絵文字作成の実際のアップロード（開発環境では`uploadFile()`を差し替え、署名も偽物にして、送る内容までを確かめた）。Safari・Firefoxでの文字の描画と書き出し（WebPを書き出せないブラウザではPNGになる）
-- スマホでキーボードを出したときの投稿画面（eHagaki）のはみ出し（投稿シートを見えている範囲＝visualViewportに合わせる対策をした。開発環境ではvisualViewportを差し替えて位置だけ確かめた。実機では未確認）
+- スマホでキーボードを出したときの投稿画面のはみ出し（投稿シートを見えている範囲＝visualViewportに合わせる対策と、Chrome では開いている間キーボードをページに重ねる設定をした。開発環境ではvisualViewportと VirtualKeyboard API を差し替えて確かめた）
 - 実際のリレーで、コメント（kind:1111）・リアクションへのリプライとチャンネルの書き込みを送ること（組み立てはテストで確かめた。開発環境の Chromium では、偽のリレーと偽の署名で、ふつうの投稿とkind:1へのリプライが正しいタグで送られることまでを確かめた）
 - チャンネル一覧（kind:10005）の追加・削除とリレーリスト（kind:10002）の保存の書き込み（署名手段がないため）
 - 実機でのブラウザ標準の「引っ張って更新」とスワイプでのタブ切り替え（開発環境の Chromium で、ページ自体がスクロールしていること・縦の overscroll-behavior が auto であること・タッチのスワイプで切り替わることまで確かめた）。ホーム画面に追加したアプリ（PWA）で「引っ張って更新」が使えるかは確認できていない

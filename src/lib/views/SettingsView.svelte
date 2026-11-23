@@ -33,7 +33,7 @@
 	import { unmuteThread, unmuteUser } from '../stores/mute';
 	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
 
-	// ---- 画像・動画の圧縮（eHagaki の画面と同じ4段階・同じ名前） ----
+	// ---- 画像・動画の圧縮（前に使っていた eHagaki の画面と同じ4段階・同じ名前） ----
 	const qualityOptions: { value: QualityLevel; label: string }[] = [
 		{ value: 'none', label: 'オリジナル' },
 		{ value: 'high', label: '高' },
@@ -376,25 +376,19 @@
 			ontoggle={(e) => setSectionOpen('post', e.currentTarget.open)}
 		>
 			<summary>投稿</summary>
-			<label class="check">
-				<input type="checkbox" bind:checked={settings.newComposer} />
-				<span>
-					新しい投稿画面を使う（試験中）
-					<small>投稿画面を eHagaki から okra のものに替えます。今使えるのは、本文・リプライ・引用・CW・ハッシュタグ・画像と動画の添付（縮めてアップロード）・カスタム絵文字（「:」に続けて打つと候補が出ます。ピッカーからも選べます）・メンション（「@」に続けて打つと候補が出ます）です。Ctrl＋Enter（Mac は ⌘＋Enter）でも投稿できます。この端末だけの設定です。</small>
-				</span>
-			</label>
+			<p class="muted small">投稿画面では、「:」に続けて打つとカスタム絵文字の、「@」に続けて打つとメンションの候補が出ます。Ctrl＋Enter（Mac は ⌘＋Enter）でも投稿できます。</p>
 
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.clientTag} />
 				<span>
 					投稿にクライアント名を付ける
-					<small>送るもの（投稿・リプライ・引用・リポスト・リアクション）に client タグ（NIP-89）「okra」を付けます。okra やほかのクライアントで「via okra」と表示されます。投稿画面の入力欄と画像・動画の圧縮は eHagaki ですが、投稿を組み立てて送るのは okra です。この端末だけの設定です。</small>
+					<small>送るもの（投稿・リプライ・引用・リポスト・リアクション）に client タグ（NIP-89）「okra」を付けます。okra やほかのクライアントで「via okra」と表示されます。この端末だけの設定です。</small>
 				</span>
 			</label>
 
 			<h4>画像・動画の圧縮</h4>
-			<p class="muted small">投稿画面で画像・動画を選んだとき、アップロードする前に縮める強さです（新しい投稿画面では okra が、そうでなければ eHagaki が縮めます。どちらも同じ強さ）。この端末だけの設定で、選ぶとすぐ変わります。</p>
-			{#each [{ key: 'imageQuality', legend: '画像', hint: '高は短い辺 2048px、中は 1024px、低は 800px の WebP にします（20KB 以下と GIF は縮めません）。' }, { key: 'videoQuality', legend: '動画', hint: '' }] as group (group.key)}
+			<p class="muted small">投稿画面で画像・動画を選んだとき、アップロードする前に縮める強さです。この端末だけの設定で、選ぶとすぐ変わります。</p>
+			{#each [{ key: 'imageQuality', legend: '画像', hint: '高は短い辺 2048px、中は 1024px、低は 800px の WebP にします（20KB 以下と GIF は縮めません）。' }, { key: 'videoQuality', legend: '動画', hint: '高は長い辺 1280px、中は 640px、低は 320px の MP4（H.264・AAC）にします（200KB 以下は縮めません）。' }] as group (group.key)}
 				<fieldset class="protocol" aria-describedby={group.hint ? `${group.key}-hint` : undefined}>
 					<legend>{group.legend}</legend>
 					{#each qualityOptions as o (o.value)}
@@ -415,7 +409,7 @@
 
 			<form class="upload" aria-labelledby="upload-heading" onsubmit={saveUploadServer} novalidate>
 				<h4 id="upload-heading">画像・動画のアップロード先</h4>
-				<p class="muted small">投稿画面で選んだ画像・動画（eHagaki が圧縮したもの）と、絵文字メーカーで作った絵文字をここに送ります。この端末だけの設定です。</p>
+				<p class="muted small">投稿画面で選んだ画像・動画（縮めたもの）と、絵文字メーカーで作った絵文字をここに送ります。この端末だけの設定です。</p>
 				<fieldset class="protocol">
 					<legend>方式</legend>
 					<label class="radio"
