@@ -2,7 +2,8 @@
 	/**
 	 * okra の投稿画面（eHagaki の代わり。作っている途中なので、設定の「新しい投稿画面」で切り替える）。
 	 * 今あるもの：本文・リプライ・引用・チャンネル・CW・ハッシュタグ・画像の添付（縮めてアップロード）・
-	 * カスタム絵文字（: の候補・ピッカー（リアクションのピッカーを使い回す）・入力欄の下のプレビュー）。
+	 * カスタム絵文字（: の候補・ピッカー（リアクションのピッカーを使い回す）・入力欄の下のプレビュー）・
+	 * メンション（@ の候補。本文には @名前 と書き、送るときに nostr:npub… にする）。
 	 * 組み立て・署名・送信は eHagaki のときと同じ（submitComposerPost）
 	 */
 	import { tick } from 'svelte';
@@ -10,10 +11,16 @@
 	import {
 		emojiAlias,
 		emojiQueryAt,
+		hasMentions,
 		insertEmojiText,
+		insertMentionText,
+		mentionAlias,
+		mentionLabel,
+		mentionQueryAt,
 		previewTokens,
 		resolveEmojis,
 		searchEmojis,
+		searchMentions,
 		type ComposerEmoji
 	} from '../nostr/compose';
 	import { emojiTags, eventTitle } from '../nostr/tags';
@@ -22,6 +29,8 @@
 		addFiles,
 		composerEmojis,
 		draft,
+		mentionCandidates,
+		requestFollowProfiles,
 		removeAttachment,
 		removeQuote,
 		submitDraft,
@@ -76,15 +85,31 @@
 	const emojiImages = $derived(showCustomEmoji());
 	/** 本文の絵文字（選んだもの・自分の絵文字のショートコード）と、入力欄の下のプレビュー */
 	const resolved = $derived(resolveEmojis(draft.text, draft.emojis, catalog));
-	const preview = $derived(emojiImages && resolved.size > 0 ? previewTokens(draft.text, resolved) : null);
+	/** プレビュー：本文に絵文字（画像で出すとき）かメンションがあるときだけ出す */
+	const preview = $derived.by(() => {
+		const emojis = emojiImages ? resolved : new Map<string, ComposerEmoji>();
+		if (emojis.size === 0 && !hasMentions(draft.text, draft.mentions)) return null;
+		return previewTokens(draft.text, emojis, draft.mentions);
+	});
 
 	/** 最後のカーソルの位置（ピッカーで入れるときに使う。入力欄から離れても覚えておく） */
 	let caret = { start: 0, end: 0 };
-	/** 入力中の :xx（候補を出している範囲） */
-	let suggest = $state<{ start: number; end: number; query: string } | null>(null);
+	/** 入力中の :xx（絵文字）か @xx（メンション）。候補を出している範囲 */
+	type Suggest = { kind: 'emoji' | 'mention'; start: number; end: number; query: string };
+	let suggest = $state<Suggest | null>(null);
 	let active = $state(0);
-	const candidates = $derived(suggest ? searchEmojis(catalog, suggest.query) : []);
+	const emojiCandidates = $derived(suggest?.kind === 'emoji' ? searchEmojis(catalog, suggest.query) : []);
+	const mentionResults = $derived(suggest?.kind === 'mention' ? searchMentions(mentionCandidates(), suggest.query) : []);
+	const candidateCount = $derived(suggest?.kind === 'mention' ? mentionResults.length : emojiCandidates.length);
 	let suggestList = $state<HTMLElement>();
+
+	/** カーソルの直前の :xx か @xx */
+	function queryAt(text: string, pos: number): Omit<Suggest, 'end'> | null {
+		const e = emojiQueryAt(text, pos);
+		if (e) return { kind: 'emoji', ...e };
+		const m = mentionQueryAt(text, pos);
+		return m ? { kind: 'mention', ...m } : null;
+	}
 
 	function readCaret() {
 		if (textarea) caret = { start: textarea.selectionStart, end: textarea.selectionEnd };
@@ -94,7 +119,7 @@
 	let composing = false;
 
 	/**
-	 * カーソルの直前が :xx なら候補を出す。変換中（未確定）の文字も見る
+	 * カーソルの直前が :xx・@xx なら候補を出す。変換中（未確定）の文字も見る
 	 * （Gboard の日本語キーボードで :wave と打つと未確定のままなので、確定を待つと候補が出ない）
 	 */
 	function updateSuggest() {
@@ -103,13 +128,15 @@
 			suggest = null;
 			return;
 		}
-		const q = emojiQueryAt(textarea.value, caret.start);
+		const q = queryAt(textarea.value, caret.start);
 		if (!q) {
 			suggest = null;
 			return;
 		}
-		if (!suggest || suggest.start !== q.start || suggest.query !== q.query) active = 0;
-		suggest = { start: q.start, end: caret.start, query: q.query };
+		// メンションの候補を初めて出すとき、フォローしている人のプロフィールを取りに行く（名前で探せるように）
+		if (q.kind === 'mention') requestFollowProfiles();
+		if (!suggest || suggest.kind !== q.kind || suggest.start !== q.start || suggest.query !== q.query) active = 0;
+		suggest = { ...q, end: caret.start };
 	}
 
 	// 選んでいる候補が見えるように横にずらす
@@ -133,19 +160,38 @@
 		}
 	}
 
-	function pickSuggestion(emoji: ComposerEmoji) {
+	/** from〜to を @名前 にする。同じ名前の別の人がもう本文にいれば _2 などの名前で入れる */
+	async function insertMention(pubkey: string, from: number, to: number) {
+		const label = mentionAlias(mentionLabel(displayName(pubkey), displayName(pubkey)), pubkey, draft.mentions, draft.text);
+		const r = insertMentionText(draft.text, from, to, label);
+		draft.mentions[label] = pubkey;
+		draft.text = r.text;
+		caret = { start: r.caret, end: r.caret };
+		suggest = null;
+		await tick();
+		if (document.activeElement !== textarea) textarea?.focus({ preventScroll: true });
+		textarea?.setSelectionRange(r.caret, r.caret);
+	}
+
+	/** 候補を選んだとき（i 番目） */
+	function pickSuggestion(i: number) {
 		if (!suggest || !textarea) return;
+		const kind = suggest.kind;
+		const emoji = kind === 'emoji' ? emojiCandidates[i] : undefined;
+		const person = kind === 'mention' ? mentionResults[i] : undefined;
+		if (!emoji && !person) return;
 		let { start, end } = suggest;
 		if (composing) {
 			// 未確定のまま本文を書き換えると、キーボード（IME）が未確定の文字をもう一度入れることがあるので、
 			// いったん入力欄から離して確定させてから入れ、入力欄に戻す（キーボードはそのまま）
 			textarea.blur();
 			composing = false;
-			const q = emojiQueryAt(textarea.value, textarea.selectionStart);
-			if (q) ({ start, end } = { start: q.start, end: textarea.selectionStart });
+			const q = queryAt(textarea.value, textarea.selectionStart);
+			if (q && q.kind === kind) ({ start, end } = { start: q.start, end: textarea.selectionStart });
 			draft.text = textarea.value;
 		}
-		void insertEmoji(emoji, start, end, true);
+		if (emoji) void insertEmoji(emoji, start, end, true);
+		else if (person) void insertMention(person.pubkey, start, end);
 	}
 
 	/**
@@ -174,8 +220,8 @@
 	function onKeydown(e: KeyboardEvent) {
 		const composing = e.isComposing || e.keyCode === 229;
 		// 候補を出しているとき：↑↓で選び、Enter・Tab で入れる、Esc で候補だけ閉じる（変換中のキーは使わない）
-		if (suggest && candidates.length > 0 && !composing) {
-			const n = candidates.length;
+		if (suggest && candidateCount > 0 && !composing) {
+			const n = candidateCount;
 			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 				e.preventDefault();
 				active = (active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
@@ -183,7 +229,7 @@
 			}
 			if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey) || e.key === 'Tab') {
 				e.preventDefault();
-				pickSuggestion(candidates[active]);
+				pickSuggestion(active);
 				return;
 			}
 			if (e.key === 'Escape') {
@@ -281,12 +327,12 @@
 		></textarea>
 
 		{#if preview}
-			<p class="preview" aria-label="絵文字のプレビュー">
+			<p class="preview" aria-label="プレビュー">
 				{#each preview as t, i (i)}{#if t.type === 'emoji'}<EmojiImage
 							shortcode={t.name}
 							url={t.emoji.url}
 							address={t.emoji.address}
-						/>{:else}{t.text}{/if}{/each}
+						/>{:else if t.type === 'mention'}<span class="mention">@{t.label}</span>{:else}{t.text}{/if}{/each}
 			</p>
 		{/if}
 
@@ -310,19 +356,35 @@
 		{/if}
 	</div>
 
-	{#if suggest && candidates.length > 0}
+	{#if suggest?.kind === 'emoji' && emojiCandidates.length > 0}
 		<div class="suggest" role="group" aria-label="絵文字の候補" bind:this={suggestList}>
-			{#each candidates as e, i (`${e.shortcode}|${e.url}`)}
+			{#each emojiCandidates as e, i (`${e.shortcode}|${e.url}`)}
 				<!-- 押しても入力欄からフォーカスを外さない（キーボードを閉じない） -->
 				<button
 					type="button"
 					aria-current={i === active ? 'true' : undefined}
 					title=":{e.shortcode}:"
 					onpointerdown={(ev) => ev.preventDefault()}
-					onclick={() => pickSuggestion(e)}
+					onclick={() => pickSuggestion(i)}
 					>{#if emojiImages}<img src={e.url} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}<span
 						>:{e.shortcode}:</span
 					></button
+				>
+			{/each}
+		</div>
+	{:else if suggest?.kind === 'mention' && mentionResults.length > 0}
+		<div class="suggest" role="group" aria-label="メンションの候補" bind:this={suggestList}>
+			{#each mentionResults as c, i (c.pubkey)}
+				<button
+					type="button"
+					class="person"
+					aria-current={i === active ? 'true' : undefined}
+					title={c.nip05 || c.name || displayName(c.pubkey)}
+					onpointerdown={(ev) => ev.preventDefault()}
+					onclick={() => pickSuggestion(i)}
+					><Avatar pubkey={c.pubkey} size={24} /><span>{displayName(c.pubkey)}</span>{#if c.name && c.name !== c.displayName}<small
+							>@{c.name}</small
+						>{/if}</button
 				>
 			{/each}
 		</div>
@@ -589,6 +651,22 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.suggest .person {
+		max-width: 14rem;
+		padding-left: 0.25rem;
+	}
+	.suggest small {
+		flex: none;
+		max-width: 6rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--muted);
+	}
+	.preview .mention {
+		color: var(--link);
+		font-weight: 600;
 	}
 	.spacer {
 		flex: 1;
