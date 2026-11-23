@@ -14,7 +14,8 @@ import {
 	type UploadedMedia
 } from '../nostr/compose';
 import { mutedPubkeys } from '../nostr/mutes.svelte';
-import { compressImage } from '../media/image';
+import { compressImage, type ProcessedImage } from '../media/image';
+import { compressVideo } from '../media/video';
 import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
 import { errorText, toast } from './ui.svelte';
@@ -104,13 +105,16 @@ class ComposerTarget {
 
 export const target = new ComposerTarget();
 
-/** 添付した画像（okra の投稿画面）。選んだらすぐ縮めてアップロードする */
+/** 添付した画像・動画（okra の投稿画面）。選んだらすぐ縮めてアップロードする */
 export interface Attachment {
 	id: number;
 	name: string;
+	kind: 'image' | 'video';
 	/** 選んだファイルの表示用（Object URL） */
 	preview: string;
 	status: 'processing' | 'uploading' | 'done' | 'error';
+	/** 縮めている途中の進み具合（0〜1。動画だけ） */
+	progress?: number;
 	error?: string;
 	/** アップロードが済んだら、imeta に入れる値 */
 	media?: UploadedMedia;
@@ -358,7 +362,15 @@ async function processAttachment(id: number, file: File, signal: AbortSignal) {
 	try {
 		// ox は縮める前のファイルの SHA-256（NIP-94）
 		const ox = await sha256Hex(file).catch(() => undefined);
-		const processed = await compressImage(file, settings.imageQuality, signal);
+		// 動画は大きさ（dim）を入れない（eHagaki も画像だけ入れていた）
+		const processed: ProcessedImage = file.type.startsWith('video/')
+			? {
+					file: await compressVideo(file, settings.videoQuality, {
+						signal,
+						onProgress: (progress) => updateAttachment(id, { progress })
+					})
+				}
+			: await compressImage(file, settings.imageQuality, signal);
 		if (signal.aborted) return;
 		updateAttachment(id, { status: 'uploading' });
 		const result = await uploadFile(processed.file, settings.uploadServer, { signal });
@@ -386,17 +398,18 @@ async function processAttachment(id: number, file: File, signal: AbortSignal) {
 	}
 }
 
-/** 画像を添付する（今は画像だけ。動画はこれから） */
+/** 画像・動画を添付する */
 export function addFiles(files: Iterable<File>) {
 	for (const file of files) {
-		if (!file.type.startsWith('image/')) {
-			toast(`今は画像だけ添付できます（${file.name}）`, true);
+		const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : null;
+		if (!kind) {
+			toast(`画像か動画を選んでください（${file.name}）`, true);
 			continue;
 		}
 		const id = ++attachmentSeq;
 		const controller = new AbortController();
 		attachmentControllers.set(id, controller);
-		draft.media.push({ id, name: file.name, preview: URL.createObjectURL(file), status: 'processing' });
+		draft.media.push({ id, name: file.name, kind, preview: URL.createObjectURL(file), status: 'processing' });
 		void processAttachment(id, file, controller.signal);
 	}
 }

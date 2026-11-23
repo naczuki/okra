@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * okra の投稿画面（eHagaki の代わり。作っている途中なので、設定の「新しい投稿画面」で切り替える）。
-	 * 今あるもの：本文・リプライ・引用・チャンネル・CW・ハッシュタグ・画像の添付（縮めてアップロード）・
+	 * 今あるもの：本文・リプライ・引用・チャンネル・CW・ハッシュタグ・画像と動画の添付（縮めてアップロード）・
 	 * カスタム絵文字（: の候補・ピッカー（リアクションのピッカーを使い回す）・入力欄の下のプレビュー）・
 	 * メンション（@ の候補。本文には @名前 と書き、送るときに nostr:npub… にする）。
 	 * 組み立て・署名・送信は eHagaki のときと同じ（submitComposerPost）
@@ -412,15 +412,25 @@
 		{/if}
 
 		{#if draft.media.length > 0}
-			<ul class="media" aria-label="添付した画像">
+			<ul class="media" aria-label="添付した画像・動画">
 				{#each draft.media as a (a.id)}
 					<li
 						class:error={a.status === 'error'}
 						title={a.error ?? (a.status === 'processing' ? `${a.name}（縮めています）` : a.status === 'uploading' ? `${a.name}（アップロード中）` : a.name)}
 					>
-						<img src={a.preview} alt={a.name} />
+						{#if a.kind === 'video'}
+							<!-- 動画は最初のコマを出す（音は出さない） -->
+							<video src={a.preview} muted playsinline preload="metadata" aria-label={a.name}></video>
+							<span class="kind" aria-hidden="true"><Icon name="video" size={12} /></span>
+						{:else}
+							<img src={a.preview} alt={a.name} />
+						{/if}
 						{#if a.status !== 'done'}
-							<span class="status" role="status">{statusLabel[a.status]}</span>
+							<span class="status" role="status"
+								>{a.status === 'processing' && a.progress !== undefined
+									? `縮小 ${Math.round(a.progress * 100)}%`
+									: statusLabel[a.status]}</span
+							>
 						{/if}
 						<button type="button" class="remove" aria-label="{a.name} を外す" onclick={() => removeAttachment(a.id)}
 							><Icon name="close" size={14} /></button
@@ -471,8 +481,8 @@
 		<button
 			type="button"
 			class="tool"
-			aria-label="画像を添付"
-			title="画像を添付"
+			aria-label="画像・動画を添付"
+			title="画像・動画を添付"
 			disabled={draft.sending}
 			onclick={() => fileInput?.click()}><Icon name="image" size={20} /></button
 		>
@@ -501,7 +511,7 @@
 		<button type="submit" class="send" disabled={!canSend}>{draft.sending ? '送信中…' : '投稿'}</button>
 	</div>
 
-	<input bind:this={fileInput} type="file" accept="image/*" multiple hidden onchange={onFiles} />
+	<input bind:this={fileInput} type="file" accept="image/*,video/*" multiple hidden onchange={onFiles} />
 </form>
 
 <style>
@@ -602,11 +612,23 @@
 	.media li.error {
 		border-color: var(--danger);
 	}
-	.media img {
+	.media img,
+	.media video {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
 		display: block;
+	}
+	.media .kind {
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		display: inline-grid;
+		place-items: center;
+		padding: 2px;
+		border-radius: 4px;
+		color: #fff;
+		background: rgb(0 0 0 / 0.55);
 	}
 	.media .status {
 		position: absolute;
