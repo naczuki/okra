@@ -6,8 +6,8 @@
 	 * メンション（@ の候補。本文には @名前 と書き、送るときに nostr:npub… にする）。
 	 * 組み立て・署名・送信は eHagaki のときと同じ（submitComposerPost）
 	 */
-	import { tick } from 'svelte';
-	import { displayName } from '../nostr/cache.svelte';
+	import { tick, untrack } from 'svelte';
+	import { displayName, profiles } from '../nostr/cache.svelte';
 	import {
 		emojiAlias,
 		emojiQueryAt,
@@ -21,7 +21,8 @@
 		resolveEmojis,
 		searchEmojis,
 		searchMentions,
-		type ComposerEmoji
+		type ComposerEmoji,
+		type MentionCandidate
 	} from '../nostr/compose';
 	import { emojiTags, eventTitle } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
@@ -99,8 +100,25 @@
 	let suggest = $state<Suggest | null>(null);
 	let active = $state(0);
 	const emojiCandidates = $derived(suggest?.kind === 'emoji' ? searchEmojis(catalog, suggest.query) : []);
-	const mentionResults = $derived(suggest?.kind === 'mention' ? searchMentions(mentionCandidates(), suggest.query) : []);
+	/**
+	 * メンションの候補。届いたプロフィールで並びが変わり続けると、押そうとしたボタンが入れ替わって押せないので、
+	 * 打ったときに作り、プロフィールが届いたら 0.3 秒ごとにまとめて作り直す（押している間は作り直さない）
+	 */
+	let mentionResults = $state<MentionCandidate[]>([]);
 	const candidateCount = $derived(suggest?.kind === 'mention' ? mentionResults.length : emojiCandidates.length);
+
+	function refreshMentions() {
+		mentionResults = suggest?.kind === 'mention' ? searchMentions(mentionCandidates(), suggest.query) : [];
+	}
+
+	$effect(() => {
+		if (suggest?.kind !== 'mention') return;
+		void profiles.size;
+		const timer = setTimeout(() => {
+			if (!pressed) untrack(refreshMentions);
+		}, 300);
+		return () => clearTimeout(timer);
+	});
 	let suggestList = $state<HTMLElement>();
 
 	/** カーソルの直前の :xx か @xx */
@@ -135,8 +153,10 @@
 		}
 		// メンションの候補を初めて出すとき、フォローしている人のプロフィールを取りに行く（名前で探せるように）
 		if (q.kind === 'mention') requestFollowProfiles();
-		if (!suggest || suggest.kind !== q.kind || suggest.start !== q.start || suggest.query !== q.query) active = 0;
+		const changed = !suggest || suggest.kind !== q.kind || suggest.start !== q.start || suggest.query !== q.query;
+		if (changed) active = 0;
 		suggest = { ...q, end: caret.start };
+		if (changed && q.kind === 'mention') untrack(refreshMentions);
 	}
 
 	// 選んでいる候補が見えるように横にずらす
@@ -173,14 +193,27 @@
 		textarea?.setSelectionRange(r.caret, r.caret);
 	}
 
-	/** 候補を選んだとき（i 番目） */
-	function pickSuggestion(i: number) {
-		if (!suggest || !textarea) return;
-		const kind = suggest.kind;
-		const emoji = kind === 'emoji' ? emojiCandidates[i] : undefined;
-		const person = kind === 'mention' ? mentionResults[i] : undefined;
-		if (!emoji && !person) return;
-		let { start, end } = suggest;
+	type Pick = { kind: 'emoji'; emoji: ComposerEmoji } | { kind: 'mention'; pubkey: string };
+
+	/** i 番目の候補 */
+	function candidateAt(i: number): Pick | undefined {
+		if (suggest?.kind === 'emoji') {
+			const emoji = emojiCandidates[i];
+			return emoji ? { kind: 'emoji', emoji } : undefined;
+		}
+		const person = mentionResults[i];
+		return person ? { kind: 'mention', pubkey: person.pubkey } : undefined;
+	}
+
+	/** 候補を選んだとき */
+	function pickSuggestion(pick: Pick | undefined) {
+		if (!pick || !textarea) return;
+		const kind = pick.kind;
+		// 入力欄から一瞬フォーカスが外れて候補を消したあとでも入れられるよう、無ければ今の本文から探し直す
+		const current = suggest?.kind === kind ? suggest : null;
+		const found = current ? null : queryAt(textarea.value, caret.start);
+		if (!current && found?.kind !== kind) return;
+		let { start, end } = current ?? { start: found!.start, end: caret.start };
 		if (composing) {
 			// 未確定のまま本文を書き換えると、キーボード（IME）が未確定の文字をもう一度入れることがあるので、
 			// いったん入力欄から離して確定させてから入れ、入力欄に戻す（キーボードはそのまま）
@@ -190,8 +223,52 @@
 			if (q && q.kind === kind) ({ start, end } = { start: q.start, end: textarea.selectionStart });
 			draft.text = textarea.value;
 		}
-		if (emoji) void insertEmoji(emoji, start, end, true);
-		else if (person) void insertMention(person.pubkey, start, end);
+		if (pick.kind === 'emoji') void insertEmoji(pick.emoji, start, end, true);
+		else void insertMention(pick.pubkey, start, end);
+	}
+
+	/**
+	 * 候補のボタンは、指を離したとき（pointerup）に入れる。押したときにどの候補かを覚えておくので、
+	 * そのあいだに候補の並びが変わったり、ボタンが作り直されたりしても入る。click を待たないのは、
+	 * Android の Chrome では click の前に入力欄からフォーカスが外れて候補が消え、click が届かないことがあるため。
+	 * 指が動いた（横にスクロールした）ときは入れない。キーボードで押したとき（click だけが来る）は click で入れる
+	 */
+	let pressed: { pick: Pick; x: number; y: number; id: number } | null = null;
+	let pickedAt = 0;
+
+	function onCandidateDown(e: PointerEvent, pick: Pick) {
+		// 入力欄からフォーカスを外さない（キーボードを閉じない）
+		e.preventDefault();
+		pressed = { pick, x: e.clientX, y: e.clientY, id: e.pointerId };
+		const up = (ev: PointerEvent) => {
+			if (ev.pointerId !== pressed?.id) return;
+			const p = pressed;
+			pressed = null;
+			removeEventListener('pointerup', up, true);
+			removeEventListener('pointercancel', cancel, true);
+			if (ev.type !== 'pointerup' || Math.hypot(ev.clientX - p.x, ev.clientY - p.y) > 12) return;
+			pickedAt = performance.now();
+			pickSuggestion(p.pick);
+		};
+		const cancel = up;
+		addEventListener('pointerup', up, true);
+		addEventListener('pointercancel', cancel, true);
+	}
+
+	function onCandidateClick(pick: Pick) {
+		// 指・マウスで押したときは pointerup で入れているので、すぐあとの click は使わない
+		if (performance.now() - pickedAt < 800) return;
+		pickSuggestion(pick);
+	}
+
+	/** 入力欄から離れたら候補を消す。すぐには消さない（候補のボタンを押したときの pointerup に間に合うように） */
+	let blurTimer: ReturnType<typeof setTimeout> | undefined;
+	function onTextareaBlur() {
+		readCaret();
+		clearTimeout(blurTimer);
+		blurTimer = setTimeout(() => {
+			if (document.activeElement !== textarea && !pressed) suggest = null;
+		}, 400);
 	}
 
 	/**
@@ -229,7 +306,7 @@
 			}
 			if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey) || e.key === 'Tab') {
 				e.preventDefault();
-				pickSuggestion(active);
+				pickSuggestion(candidateAt(active));
 				return;
 			}
 			if (e.key === 'Escape') {
@@ -317,10 +394,8 @@
 				if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateSuggest();
 			}}
 			onclick={() => updateSuggest()}
-			onblur={() => {
-				readCaret();
-				suggest = null;
-			}}
+			onfocus={() => clearTimeout(blurTimer)}
+			onblur={onTextareaBlur}
 			placeholder="いまどうしてる？"
 			aria-label="本文"
 			rows="3"
@@ -364,8 +439,9 @@
 					type="button"
 					aria-current={i === active ? 'true' : undefined}
 					title=":{e.shortcode}:"
-					onpointerdown={(ev) => ev.preventDefault()}
-					onclick={() => pickSuggestion(i)}
+					onpointerdown={(ev) => onCandidateDown(ev, { kind: 'emoji', emoji: e })}
+					onmousedown={(ev) => ev.preventDefault()}
+					onclick={() => onCandidateClick({ kind: 'emoji', emoji: e })}
 					>{#if emojiImages}<img src={e.url} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}<span
 						>:{e.shortcode}:</span
 					></button
@@ -380,8 +456,9 @@
 					class="person"
 					aria-current={i === active ? 'true' : undefined}
 					title={c.nip05 || c.name || displayName(c.pubkey)}
-					onpointerdown={(ev) => ev.preventDefault()}
-					onclick={() => pickSuggestion(i)}
+					onpointerdown={(ev) => onCandidateDown(ev, { kind: 'mention', pubkey: c.pubkey })}
+					onmousedown={(ev) => ev.preventDefault()}
+					onclick={() => onCandidateClick({ kind: 'mention', pubkey: c.pubkey })}
 					><Avatar pubkey={c.pubkey} size={24} /><span>{displayName(c.pubkey)}</span>{#if c.name && c.name !== c.displayName}<small
 							>@{c.name}</small
 						>{/if}</button
