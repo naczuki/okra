@@ -377,6 +377,14 @@
 		>
 			<summary>投稿</summary>
 			<label class="check">
+				<input type="checkbox" bind:checked={settings.newComposer} />
+				<span>
+					新しい投稿画面を使う（試験中）
+					<small>投稿画面を eHagaki から okra のものに替えます。今使えるのは、本文・リプライ・引用・CW・ハッシュタグ・画像の添付（縮めてアップロード）です。カスタム絵文字の入力・メンション・動画はこれから足します（それまでは eHagaki の画面で）。Ctrl＋Enter（Mac は ⌘＋Enter）でも投稿できます。この端末だけの設定です。</small>
+				</span>
+			</label>
+
+			<label class="check">
 				<input type="checkbox" bind:checked={settings.clientTag} />
 				<span>
 					投稿にクライアント名を付ける
@@ -385,7 +393,7 @@
 			</label>
 
 			<h4>画像・動画の圧縮</h4>
-			<p class="muted small">投稿画面で画像・動画を選んだとき、アップロードする前に eHagaki が縮める強さです。この端末だけの設定で、選ぶとすぐ変わります。</p>
+			<p class="muted small">投稿画面で画像・動画を選んだとき、アップロードする前に縮める強さです（新しい投稿画面では okra が、そうでなければ eHagaki が縮めます。どちらも同じ強さ）。この端末だけの設定で、選ぶとすぐ変わります。</p>
 			{#each [{ key: 'imageQuality', legend: '画像', hint: '高は短い辺 2048px、中は 1024px、低は 800px の WebP にします（20KB 以下と GIF は縮めません）。' }, { key: 'videoQuality', legend: '動画', hint: '' }] as group (group.key)}
 				<fieldset class="protocol" aria-describedby={group.hint ? `${group.key}-hint` : undefined}>
 					<legend>{group.legend}</legend>

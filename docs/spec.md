@@ -19,6 +19,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - 画像・動画のアップロード先は設定の「投稿」で選ぶ（NIP-96かBlossom、端末ごと）。初期値は、前にeHagakiの設定で選んだNIP-96の送り先が端末に残っていればそれ（localStorageの`ehagaki.web-component.v1:uploadEndpoint`）、無ければeHagakiの日本語の既定と同じshare.yabu.me。eHagakiがIndexedDBに持っていたアップロード先の一覧（Blossomを含む）は読まない。NIP-96は、設定のURLのサーバーの`/.well-known/nostr/nip96.json`を読み、その`api_url`に送る（NIP-96の手順。delegated_to_urlは1回たどり、読めなければ設定のURLのまま）。share.yabu.meは`api_url`が`https://yabu.me/api/v2/media`で、eHagakiもそこに送っていた（配布コードで確認。2026-11-21にユーザーに聞かれて気づき直した。それまでokraは設定のURLにそのまま送っていた）。認証はNIP-96がNIP-98（kind:27235。uタグは実際に送るURL）、BlossomがBUD-11（kind:24242。Base64url、blossom.primal.netだけふつうのBase64。eHagakiと同じ）
 - 画像・動画の圧縮の強さ（オリジナル・高・中・低。eHagakiの画面と同じ4段階・同じ名前）は設定の「投稿」で選ぶ（2026-11-21 にユーザーから頼まれた。端末ごと、初期値は前にeHagakiで選んだもの、無ければ中）。Liteには設定画面が無いので、eHagakiを読み込んだときと設定を変えたときに `setSettings()` の `imageQualityLevel`・`videoQualityLevel` で渡す。Liteでも `setSettings()` は使え（[Web Component API](https://github.com/Lokuyow/ehagaki/blob/main/docs/WEB_COMPONENT.md)の「Full self-publish と Lite Host-owned」）、渡した値をeHagakiが保存して圧縮のたびに読むことは配布コードで確かめた。画像は高が短い辺2048px・中が1024px・低が800pxのWebP、20KB以下とGIFは縮めない（配布コードで確認）
 - eHagakiの投稿履歴・下書き・上げた画像の管理（一覧・削除）は、Liteには無いので使えなくなった
+- 投稿シートを開いている間も、シートの外のスワイプでタイムライン（重ねた画面ならその中身）をスクロールできるようにする。シートは画面に固定し、シートの上のスワイプでは後ろを動かさない。外のタップで閉じるのは前のまま（2026-11-23 にユーザーから頼まれた。前はページ全体のスクロールを止めていたので、キーボードを出すとシートごとページがずれて動き、閉じるとスクロールできなかった）。開いている間はブラウザの「引っ張って更新」を止める（書きかけが消えないように）
+- eHagakiの代わりに、okraの投稿画面を自前で作る（2026-11-23 にユーザーと決めた）。要るもの：本文・リプライ・引用・チャンネル・CW・ハッシュタグ・画像と動画の添付（圧縮してアップロード）・カスタム絵文字の入力（`:` の候補とピッカー）・メンションの候補（Liteには無い）。入力欄はtextareaにして、カスタム絵文字は入力欄の中ではなく下のプレビューで画像にする（入力欄の中に画像を出すcontenteditableは、日本語入力やメンションで壊れやすいため）。段階ごとにPRを分ける：1. 土台（本文・文脈・引用・CW・ハッシュタグ・画像）→ 2. カスタム絵文字 → 3. メンション → 4. 動画 → 5. eHagakiを外す。できあがるまでは設定の「新しい投稿画面を使う（試験中）」で切り替え、初期値はeHagaki。投稿の中身（タグの作り方・画像の圧縮の強さ）はeHagakiに合わせる（2026-11-17 公開の配布物で確認）
 - ログインはnostr-loginで行う（拡張機能・NIP-46・nsecの直接入力）。nsecのボタンはまとめたーと同じく目立たない色にする。Androidの署名アプリ連携（NIP-55）は後回し
 - 左右スワイプで切り替えるタブ：ホーム（フォローTL）、通知、ピン留めチャンネル（1チャンネル1タブ）、チャンネル一覧、グローバル、リスト（タブの中でフォローセットkind:30000を選ぶ）
 - タブはアニメーションなしでパッと切り替える（スワイプでも見出しを押しても）。タブごとのスクロール位置は覚えておいて戻す
@@ -226,6 +228,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | 投稿 | eHagaki Host-owned Composer Lite | 入力欄・カスタム絵文字の入力・画像と動画の圧縮はeHagaki。投稿の組み立て・署名・送信とアップロードはokra（Fullから2026-11-21に替えた） |
 | 長文記事の表示 | marked＋DOMPurify | まとめたーと同じ |
 | アイコンの無い人の絵 | DiceBear（@dicebear/core＋@dicebear/styles の Gaze） | core は MIT、Gaze の絵は CC0 1.0（DiceBear 作）。v10 の使い方（`new Style(definition)`・`new Avatar(style, { seed })`）で、公開鍵を種にして手元で SVG を作る |
+| 画像の圧縮（okraの投稿画面） | canvasのWebP、書き出せないブラウザでは@jsquash/webp（Apache-2.0）をWorkerで | eHagakiと同じやり方。wasmは要ったときだけ読む |
 | QRコード | uqr（MIT） | ザップの請求書のQR。BOLT 11のとおり大文字にして作り、白地に黒のSVGで描く |
 | ホスティング | Cloudflare Workers＋Static Assets（@sveltejs/adapter-cloudflare、wrangler.jsonc） | まとめたーと同じ。SvelteKitのドキュメントでは、adapter-cloudflareはWorkers Static Assets向けに出力する（Pagesからの移行手順も載っている）。リンクプレビューのOGP取得はWorker上のサーバールート（/api/ogp） |
 | デプロイ | Workers Builds（Git連携） | `main`へのpushで本番、それ以外のブランチはプレビュー（PRにプレビューURL）。設定の注意はREADMEに書いた |
@@ -285,6 +288,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - 実機での `data:` のアイコン・Gaze の絵・YouTube のプレーヤー（開発環境の Chromium で、表示と、押してプレーヤーが読み込まれるところまで確かめた。再生できるかは、この作業環境では動画によって違った）
 - 実際のリレー・実際の署名での投稿（client タグ「okra」を含む）と、実際のアップロード先へのアップロード（開発環境の Chromium で、偽のログイン・偽のリレー・偽のアップロード先を置いて、eHagaki Lite で画像を選ぶと NIP-98 の認証つきで送ること、投稿に imeta・ハッシュタグ・client タグが入り署名が正しいこと、リプライが相手の読み込みリレーにも送られることまでを確かめた）。Blossom へのアップロードは、組み立て（認証ヘッダーと応答の読み取り）をテストで確かめただけ
 - 実機（AndroidのChrome・iPadのSafari・WindowsのChrome）での Lite の投稿画面（キーボードを出したときの見た目、画像の選び方）
+- okraの投稿画面（試験中）での、実際のリレー・署名・アップロード先への投稿と、実機（特にiPadのSafariでwasmのWebP書き出しを通ること、日本語入力）。開発環境のChromiumでは、偽のログイン・偽のアップロード先・`debug:dryrun`で、送るイベントの中身と署名、画像の縮み方、canvasでWebPを書き出せないふりをしたときに本番ビルドでwasmのWorkerが動くことまでを確かめた
 - 実機（AndroidのChrome・iPadのSafari・WindowsのChrome）での via の表示とヘッダーのアイコン（開発環境の Chromium で、ページの中に偽のリレーを置き、client タグ付きの投稿を返して、スレッド画面で via が出ること・タグの無い投稿には出ないこと・長い名前の切り方・ライトとダークの見た目を確かめた）
 
 ## 出典
@@ -327,6 +331,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [YouTube の埋め込みプレーヤーのパラメータのページ](https://developers.google.com/youtube/player_parameters) — Google for Developers（YouTube）。ページの題名は、取得した内容に入っておらず確認できていない。埋め込みの URL（`/embed/VIDEO_ID`）、`autoplay`・`playsinline`・`start`。2026-11-21 に確認
 - [Embed videos & playlists - YouTube Help](https://support.google.com/youtube/answer/171780) — YouTube ヘルプ。プライバシー強化モード（`youtube-nocookie.com`）、埋め込み側は HTTP Referer を送ること（無いと error 153）。2026-11-21 に確認
 - [uqr](https://www.npmjs.com/package/uqr) — npm（リポジトリ：[unjs/uqr](https://github.com/unjs/uqr)）。MIT。版・ライセンスはnpmレジストリで2026-11-20に確認
+- [@jsquash/webp](https://www.npmjs.com/package/@jsquash/webp) — npm（リポジトリ：[jamsinclair/jSquash](https://github.com/jamsinclair/jSquash)）。Apache-2.0、1.5.0（2025-05-12 公開）。版・ライセンス・公開日はnpmレジストリで2026-11-23に確認。eHagakiが同じものを使っていることは、2026-11-17 公開の配布物（`webp-*.js` のソースのパス）で確認
+- eHagaki Lite の投稿のタグの作り方（ハッシュタグの式・CW と #nsfw・imeta の項目の順）と画像の圧縮（強さ・画素数の上限・20KB 以下と GIF・アニメーションの WebP は縮めない・canvas で書き出せないときの wasm）— <https://lokuyow.github.io/ehagaki/web-component/host-owned/>の配布物（2026-11-17 公開、リポジトリの `static/vendor/ehagaki/` に取り込んだもの）の `hostOwnedComposer.ts`・`hashtagManager.ts`・`imetaTag.ts`・`editorDocumentUtils.ts`・`imageCompressionService.ts` の部分を2026-11-23に読んで確認。掲載ページ（ドキュメント）では確認できていない
 - [eHagaki README](https://github.com/Lokuyow/ehagaki) — Lokuyow/ehagaki（GitHub）
 - [eHagaki 埋め込み・統合ガイド](https://github.com/Lokuyow/ehagaki/blob/main/docs/EMBEDDING.md) — Lokuyow/ehagaki（GitHub）
 - [eHagaki Web Component API（Full self-publish と Lite Host-owned、setSettings、setContext）](https://github.com/Lokuyow/ehagaki/blob/main/docs/WEB_COMPONENT.md) — Lokuyow/ehagaki（GitHub）。2026-11-21に確認

@@ -13,9 +13,13 @@ function answer(relay: string, filters: LazyFilter[]): NostrEvent[] {
 	const events = world.get(relay) ?? [];
 	const out = new Map<string, NostrEvent>();
 	for (const f of filters) {
-		const { limit, ...rest } = f;
+		// authors は NIP-01 のとおり完全一致で、先に Set で絞る。rx-nostr の isFiltered は authors を前方一致で
+		// 1人ずつ調べるので、先頭に 0 が長く続くテスト用の公開鍵（pk()）だと1件ごとに長い比較を数百回することになり、
+		// 「フォローが多くて…」のテストが 5 秒を超えて CI で落ちていた（時間の 98% がここだった）
+		const { limit, authors, ...rest } = f;
+		const authorSet = authors ? new Set(authors) : undefined;
 		events
-			.filter((e) => isFiltered(e, rest as never))
+			.filter((e) => (!authorSet || authorSet.has(e.pubkey)) && isFiltered(e, rest as never))
 			.sort((a, b) => b.created_at - a.created_at)
 			.slice(0, limit ?? Infinity)
 			.forEach((e) => out.set(e.id, e));

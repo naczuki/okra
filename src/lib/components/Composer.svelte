@@ -7,6 +7,7 @@
 		EHAGAKI_BASE,
 		EHAGAKI_MODULE,
 		emojiCatalog,
+		resetDraft,
 		setComposerElement,
 		submitComposerPost,
 		uploadComposerMedia,
@@ -14,6 +15,7 @@
 	} from '../stores/composer.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
+	import ComposerForm from './ComposerForm.svelte';
 
 	let host = $state<HTMLElement>();
 	let element: EHagakiComposerElement | null = null;
@@ -27,6 +29,8 @@
 			teardown();
 			return;
 		}
+		// okra の投稿画面にしているときは eHagaki を読み込まない
+		if (settings.newComposer) return;
 		if (!composer.wanted || mountedFor === pk) return;
 		// 別のアカウントのものが残っていれば外してから置き直す。開いている状態（open）は変えない
 		// （前は open も閉じていたので、読み込む前に投稿ボタンを押すとシートがすぐ閉じていた）
@@ -96,11 +100,13 @@
 
 	// スマホのキーボード対策。Android の Chrome（既定）も iPhone の Safari も、キーボードが出ると
 	// 見えている範囲（visualViewport）だけが縮み、fixed の基準（レイアウトビューポート）は縮まない。
-	// 下に固定したシートがそのままだと、キーボードに隠れるか、上側（「閉じる」と eHagaki の上部）が画面外に出る。
-	// そこで、開いている間はシートの下端を見えている範囲の下端に、高さを見えている高さ以下に合わせる。
+	// 見えている範囲はページの上をずれて動けるので、fixed のシートもそのままだと一緒に画面の上でずれる。
+	// そこで、開いている間はシートを見えている範囲の上端からの位置に置き直し（offsetTop の分ずらす）、
+	// 高さを見えている高さ以下に合わせる。
 	// eHagaki（Web Component）は自分の枠の中でしかキーボードに合わせないので、枠をこちらで合わせる必要がある
 	let keyboardInset = $state(0);
 	let visibleHeight = $state<number | null>(null);
+	let viewportTop = $state(0);
 
 	$effect(() => {
 		if (!composer.open) return;
@@ -113,24 +119,33 @@
 			if (vv.scale > 1.01) {
 				keyboardInset = 0;
 				visibleHeight = null;
+				viewportTop = 0;
 				return;
 			}
 			const layoutHeight = document.documentElement.clientHeight;
 			keyboardInset = Math.max(0, Math.round(layoutHeight - (vv.offsetTop + vv.height)));
 			visibleHeight = Math.floor(vv.height);
+			viewportTop = Math.max(0, Math.round(vv.offsetTop));
 		};
 		const update = () => {
 			if (!frame) frame = requestAnimationFrame(measure);
 		};
+		// ずれ（scroll）はその場で追う（1フレーム遅れるとシートが揺れて見えるため）
+		const follow = () => {
+			if (vv.scale <= 1.01) viewportTop = Math.max(0, Math.round(vv.offsetTop));
+		};
 		measure();
 		vv.addEventListener('resize', update);
+		vv.addEventListener('scroll', follow);
 		vv.addEventListener('scroll', update);
 		return () => {
 			if (frame) cancelAnimationFrame(frame);
 			vv.removeEventListener('resize', update);
+			vv.removeEventListener('scroll', follow);
 			vv.removeEventListener('scroll', update);
 			keyboardInset = 0;
 			visibleHeight = null;
+			viewportTop = 0;
 		};
 	});
 
@@ -144,27 +159,64 @@
 	/** ログアウトしたとき：eHagaki を外して閉じる */
 	function teardown() {
 		removeElement();
+		resetDraft();
 		composer.open = false;
 		composer.wanted = false;
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && composer.open) closeComposer();
+		// 変換中の Esc は変換の取り消しなので閉じない
+		if (e.key === 'Escape' && composer.open && !e.isComposing) closeComposer();
 	}
+
+	// 開いていても、シートの外のスワイプは下の画面（タイムライン・重ねた画面の中身）がそのままスクロールする。
+	// 暗い背景はタッチを素通しにして（pointer-events: none）、外を「タップ」したときだけ閉じる。
+	// そのタップは下の投稿などに届かないように止める（届くとスレッドが開いたりする）
+	let sheet = $state<HTMLElement>();
+	$effect(() => {
+		if (!composer.open) return;
+		let downOutside = false;
+		const outside = (target: EventTarget | null) => !(target instanceof Node && sheet?.contains(target));
+		const onPointerDown = (e: PointerEvent) => {
+			downOutside = outside(e.target);
+		};
+		const onClick = (e: MouseEvent) => {
+			if (!downOutside || !outside(e.target)) return;
+			downOutside = false;
+			e.preventDefault();
+			e.stopPropagation();
+			closeComposer();
+		};
+		window.addEventListener('pointerdown', onPointerDown, true);
+		window.addEventListener('click', onClick, true);
+		return () => {
+			window.removeEventListener('pointerdown', onPointerDown, true);
+			window.removeEventListener('click', onClick, true);
+		};
+	});
+
+	// 閉じたら入力欄からフォーカスを外す（キーボードを確実に閉じる）
+	$effect(() => {
+		if (composer.open || !sheet) return;
+		const active = document.activeElement;
+		if (active instanceof HTMLElement && sheet.contains(active)) active.blur();
+	});
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
 {#if composer.open}
-	<button type="button" class="backdrop" aria-label="投稿画面を閉じる" onclick={closeComposer}></button>
+	<div class="backdrop" aria-hidden="true"></div>
 {/if}
 
 <div
+	bind:this={sheet}
 	class="sheet"
 	class:open={composer.open}
 	class:keyboard={keyboardInset > 0}
 	style:--keyboard-inset="{keyboardInset}px"
 	style:--visible-height={visibleHeight === null ? null : `${visibleHeight}px`}
+	style:--viewport-top="{viewportTop}px"
 	role="dialog"
 	aria-modal="true"
 	aria-label="投稿"
@@ -174,12 +226,14 @@
 		<span class="label">{composer.label || '投稿'}</span>
 		<button type="button" onclick={closeComposer}>閉じる</button>
 	</div>
-	{#if composer.error}
+	{#if settings.newComposer}
+		<div class="form-host"><ComposerForm /></div>
+	{:else if composer.error}
 		<p class="error">{composer.error}</p>
 	{:else if !composer.ready}
 		<p class="loading">投稿画面を準備しています…</p>
 	{/if}
-	<div class="host" bind:this={host}></div>
+	<div class="host" bind:this={host} hidden={settings.newComposer}></div>
 </div>
 
 <style>
@@ -187,8 +241,9 @@
 		position: fixed;
 		inset: 0;
 		background: rgb(0 0 0 / 0.35);
-		border: none;
 		z-index: 40;
+		/* タッチは素通しにして、外のスワイプで下の画面がスクロールするようにする（外のタップで閉じるのはスクリプトで） */
+		pointer-events: none;
 	}
 	.sheet {
 		position: fixed;
@@ -208,6 +263,10 @@
 		border-radius: 16px;
 		box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
 		z-index: 41;
+		/* シートの上のスワイプは下の画面に伝えない。中身が溢れていなくても効くように、シート自体をスクロールの入れ物にする
+		  （overflow: hidden＋overscroll-behavior。溢れていない入れ物で効くのは Chrome 144 から。Safari では効かず、下の画面が動くことがある） */
+		overflow: hidden;
+		overscroll-behavior: contain;
 		transform: translateY(-8px);
 		opacity: 0;
 		visibility: hidden;
@@ -222,6 +281,8 @@
 	}
 	.sheet.open {
 		transform: none;
+		/* キーボード表示中に見えている範囲がずれても、シートは画面の同じ位置に留める */
+		translate: 0 var(--viewport-top, 0px);
 		opacity: 1;
 		visibility: visible;
 		transition:
@@ -258,9 +319,13 @@
 		color: var(--text);
 		cursor: pointer;
 	}
-	.host {
+	.host,
+	.form-host {
 		flex: 1;
 		min-height: 0;
+	}
+	.host[hidden] {
+		display: none;
 	}
 	.host :global(ehagaki-composer) {
 		display: block;

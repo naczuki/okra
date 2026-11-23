@@ -86,9 +86,15 @@ html {
 	overscroll-behavior-x: none;
 }
 
-/* 上に重ねた画面・投稿画面を開いている間（+layout.svelte で付け外し） */
+/* 上に重ねた画面を開いている間（+layout.svelte で付け外し） */
 html.scroll-locked {
 	overflow: hidden;
+}
+
+/* 投稿画面を開いている間（+layout.svelte で付け外し）。タイムラインはスクロールできるまま、
+   ブラウザの「引っ張って更新」だけ止める（再読み込みすると書きかけが消えるため） */
+html.composer-open {
+	overscroll-behavior-y: none;
 }
 
 .custom-emoji {

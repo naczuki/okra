@@ -14,6 +14,10 @@ export default defineConfig({
 			adapter: adapter()
 		})
 	],
+	// 画像の WebP 書き出し（@jsquash/webp）の Worker。中で wasm を動的に読み込むので ES モジュールで出す
+	worker: { format: 'es' },
+	// @jsquash/webp は new URL('….wasm', import.meta.url) で wasm を読むので、開発時の事前バンドルから外す
+	optimizeDeps: { exclude: ['@jsquash/webp'] },
 	test: {
 		// *.test.ts を Node 上で動かす（まとめたーと同じ）
 		include: ['src/**/*.test.ts'],
