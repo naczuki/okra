@@ -166,7 +166,8 @@
 
 	function onKeydown(e: KeyboardEvent) {
 		// 変換中の Esc は変換の取り消しなので閉じない
-		if (e.key === 'Escape' && composer.open && !e.isComposing) closeComposer();
+		// 投稿画面の中で使った Esc（絵文字の候補を閉じるなど）でも閉じない
+		if (e.key === 'Escape' && composer.open && !e.isComposing && !e.defaultPrevented) closeComposer();
 	}
 
 	// 開いていても、シートの外のスワイプは下の画面（タイムライン・重ねた画面の中身）がそのままスクロールする。
@@ -213,6 +214,7 @@
 	bind:this={sheet}
 	class="sheet"
 	class:open={composer.open}
+	class:tall={composer.picker && settings.newComposer}
 	class:keyboard={keyboardInset > 0}
 	style:--keyboard-inset="{keyboardInset}px"
 	style:--visible-height={visibleHeight === null ? null : `${visibleHeight}px`}
@@ -247,16 +249,20 @@
 	}
 	.sheet {
 		position: fixed;
-		/* 下端ではなく、画面の上寄り（上から約8%）に浮かせて出す。
-		   キーボードは下から出るので、この位置ならキーボードとぶつからない */
-		top: 8dvh;
+		/* 高さは画面の約1/3に固定する（キーボードの表示で高さを変えない。
+		   見えている高さがそれより小さいときだけ、はみ出さないよう縮める） */
+		--sheet-height: min(33svh, calc(var(--visible-height, 100svh) - 9svh));
+		/* 画面の上寄り（上から約8%）に浮かせて出す。キーボードは下から出るので、この位置ならキーボードとぶつからない。
+		   位置は下端からの距離で決め、単位は svh（URL バーが出ているときの高さ。URL バーの出入りで変わらない）にする。
+		   Android の Chrome は、スクロールで URL バーが出入りするたびに fixed の基準の大きさを変える
+		   （上端は URL バーと一緒に動き、下端は画面の下のまま）。前の top: 8dvh・height: 33dvh だと、
+		   そのたびに位置と高さが計算し直されて、TL をスクロールするとシートが少し動いて見えた（2026-11-23） */
+		bottom: calc(100svh - 8svh - var(--sheet-height));
 		left: 0.5rem;
 		right: 0.5rem;
 		margin: 0 auto;
 		max-width: 640px;
-		/* 高さは画面の約1/3に固定する（キーボードの表示で高さを変えない。
-		   見えている高さがそれより小さいときだけ、はみ出さないよう縮める） */
-		height: min(33dvh, var(--visible-height, 100dvh));
+		height: var(--sheet-height);
 		display: flex;
 		flex-direction: column;
 		background: var(--surface);
@@ -274,6 +280,10 @@
 			transform 0.22s ease,
 			opacity 0.22s ease,
 			visibility 0s linear 0.22s;
+	}
+	/* カスタム絵文字のピッカーを開いているとき（キーボードは閉じる）は縦に伸ばす。上端の位置は変えない */
+	.sheet.tall {
+		--sheet-height: min(72svh, calc(var(--visible-height, 100svh) - 9svh));
 	}
 	.sheet.keyboard {
 		/* 下端はキーボードの上なので、ホームバーの分の余白はいらない */

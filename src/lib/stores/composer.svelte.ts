@@ -1,11 +1,12 @@
 import type { CustomEmoji, NostrEvent } from '../nostr/types';
 import { neventOf } from '../nostr/nip19';
+import { customEmojis } from '../nostr/session.svelte';
 import type { ChannelInfo } from '../nostr/channels.svelte';
 import { displayName, eventCache, inboxRelays, profiles, putEvent } from '../nostr/cache.svelte';
 import { fetchEvents, publish, relayHint, withClientTag } from '../nostr/client';
 import { buildPost, channelRelaysOf, type ChannelPostRef, type ComposerOutput, type PostRef } from '../nostr/post';
 import { sha256Hex, uploadFile, type UploadResult } from '../nostr/upload';
-import { composeOutput, type UploadedMedia } from '../nostr/compose';
+import { composeOutput, usableEmojis, type ComposerEmoji, type UploadedMedia } from '../nostr/compose';
 import { compressImage } from '../media/image';
 import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
@@ -76,7 +77,9 @@ export const composer = $state({
 	ready: false,
 	error: '',
 	/** 今の文脈の説明（「〇〇へのリプライ」など） */
-	label: ''
+	label: '',
+	/** okra の投稿画面で、カスタム絵文字のピッカーを開いている（シートを縦に伸ばす） */
+	picker: false
 });
 
 let element: EHagakiComposerElement | null = null;
@@ -114,6 +117,8 @@ export const draft = $state({
 	contentWarning: false,
 	contentWarningReason: '',
 	media: [] as Attachment[],
+	/** 候補・ピッカーから入れたカスタム絵文字（本文に書いた名前 → 絵文字） */
+	emojis: {} as Record<string, ComposerEmoji>,
 	sending: false,
 	/** 入力欄にフォーカスを移す合図（開くたびに増やす） */
 	focusRequest: 0
@@ -242,6 +247,7 @@ export function openQuote(event: NostrEvent) {
 
 export function closeComposer() {
 	composer.open = false;
+	composer.picker = false;
 }
 
 // ---- Host-owned Composer Lite の handler（投稿・アップロード） ----
@@ -409,6 +415,13 @@ export function resetDraft() {
 	draft.text = '';
 	draft.contentWarning = false;
 	draft.contentWarningReason = '';
+	draft.emojis = {};
+	composer.picker = false;
+}
+
+/** 投稿に使えるカスタム絵文字（自分の絵文字リストと、そこから参照している絵文字セット） */
+export function composerEmojis(): ComposerEmoji[] {
+	return usableEmojis(customEmojis());
 }
 
 /** 投稿ボタン。組み立て・署名・送信は eHagaki のときと同じ submitComposerPost */
@@ -424,6 +437,8 @@ export async function submitDraft(): Promise<void> {
 			text: draft.text,
 			media: draft.media.map((m) => m.media!),
 			contentWarning: { enabled: draft.contentWarning, reason: draft.contentWarningReason },
+			emojis: draft.emojis,
+			catalog: composerEmojis(),
 			context: {
 				reply: target.reply ? postRefOf(target.reply) : null,
 				quotes: target.quotes.map(postRefOf),
