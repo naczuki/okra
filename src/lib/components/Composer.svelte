@@ -192,9 +192,11 @@
 	}
 	.sheet {
 		position: fixed;
-		left: 0;
-		right: 0;
-		bottom: var(--keyboard-inset, 0px);
+		/* 下端ではなく、画面の上寄り（上から約8%）に浮かせて出す。
+		   キーボードは下から出るので、この位置ならキーボードとぶつからない */
+		top: 8dvh;
+		left: 0.5rem;
+		right: 0.5rem;
 		margin: 0 auto;
 		max-width: 640px;
 		/* 高さは画面の約1/3に固定する（キーボードの表示で高さを変えない。
@@ -203,15 +205,16 @@
 		display: flex;
 		flex-direction: column;
 		background: var(--surface);
-		border-radius: 16px 16px 0 0;
-		box-shadow: 0 -8px 30px rgb(0 0 0 / 0.2);
+		border-radius: 16px;
+		box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
 		z-index: 41;
-		transform: translateY(105%);
+		transform: translateY(-8px);
+		opacity: 0;
 		visibility: hidden;
 		transition:
 			transform 0.22s ease,
+			opacity 0.22s ease,
 			visibility 0s linear 0.22s;
-		padding-bottom: env(safe-area-inset-bottom);
 	}
 	.sheet.keyboard {
 		/* 下端はキーボードの上なので、ホームバーの分の余白はいらない */
@@ -219,8 +222,11 @@
 	}
 	.sheet.open {
 		transform: none;
+		opacity: 1;
 		visibility: visible;
-		transition: transform 0.22s ease;
+		transition:
+			transform 0.22s ease,
+			opacity 0.22s ease;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.sheet,
