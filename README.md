@@ -42,7 +42,7 @@ Workers Builds（Git 連携）の設定（**Settings** > **Build**）。設定�
 | フレームワーク | SvelteKit 3（SSRなしのSPA、トップは事前生成。`/npub1…` などの ID のページは事前生成しない）＋ Svelte 5 |
 | Nostr 通信 | rx-nostr ＋ @rx-nostr/crypto（署名検証） |
 | ログイン・署名 | @konemono/nostr-login（拡張機能 NIP-07・NIP-46・秘密鍵 nsec）。`window.nostr` を用意する |
-| 投稿 | eHagaki Host-owned Composer Lite（Web Component）。配布物を `static/vendor/ehagaki/<公開日>/host-owned/` に取り込み、okra から配る（GitHub Pages から実行時には読まない。取り込み直すのは `npm run vendor:ehagaki`。下の「eHagaki の取り込み」）。入力欄・カスタム絵文字の入力・画像と動画の圧縮は eHagaki、投稿の組み立て・署名・送信とアップロード（NIP-96／Blossom）は okra |
+| 投稿 | eHagaki Host-owned Composer Lite（Web Component）。配布物を `static/vendor/ehagaki/<公開日>/host-owned/` に取り込み、okra から配る（GitHub Pages から実行時には読まない。取り込み直すのは `npm run vendor:ehagaki`。下の「eHagaki の取り込み」）。入力欄・カスタム絵文字の入力・画像と動画の圧縮は eHagaki、投稿の組み立て・署名・送信とアップロード（NIP-96／Blossom）は okra。eHagaki の代わりの okra の投稿画面を作っている途中（設定の「新しい投稿画面を使う（試験中）」で切り替え。下の「okra の投稿画面」） |
 | QR コード | [uqr](https://www.npmjs.com/package/uqr)（MIT）。ザップの請求書の QR を作る |
 | アイコンの無い人の絵 | [DiceBear](https://www.dicebear.com/) の [Gaze](https://www.dicebear.com/styles/gaze/)（`@dicebear/core` は MIT、Gaze の絵は CC0 1.0）。公開鍵を種にして手元で SVG を作る（通信しない） |
 | PWA | `static/manifest.webmanifest` と `src/service-worker/`（アプリ本体だけキャッシュ） |
@@ -102,7 +102,9 @@ src/
 | YouTube の動画 | 本文の後ろに出すカード（最初の2つのリンク）のうち、YouTube の動画の URL（`youtube.com/watch?v=`・`youtu.be/`・`/shorts/`・`/live/`・`/embed/`、`m.`・`music.`・`youtube-nocookie.com` も。`youtubeVideo`）は、リンクプレビューの代わりにサムネイル（`i.ytimg.com` の `hqdefault`）と再生のボタンを出し、押したらその場でプレーヤー（`youtube-nocookie.com/embed/…`、自動再生、`t=`・`start=` があればその位置から）を読み込む。ショート動画は縦長。本文のリンクの文字はそのまま残す。通信量を抑えるモードではサムネイルも読み込まず「動画を読み込む」のボタンだけ出し、押したらすぐプレーヤーを開く |
 | 画像・動画の圧縮投稿 | 圧縮は eHagaki（Lite）の画面で行い、圧縮したファイルを okra が設定のアップロード先に送る（`src/lib/nostr/upload.ts`。NIP-96 はサーバーの `/.well-known/nostr/nip96.json` の `api_url` に NIP-98 の認証つきで送る（share.yabu.me なら yabu.me/api/v2/media）、Blossom は BUD-11 の認証）。画像の管理・削除は Lite に無いので使えない |
 | 投稿の組み立て | `buildPost`（`src/lib/nostr/post.ts`）。eHagaki（Full）の作り方と既定の設定に合わせる：チャンネルは kind:42、kind:1 へのリプライは kind:1（NIP-10 のマーカー付き e タグ、p はリプライ先の作者だけ）、リアクション・コメントへのリプライは NIP-22 の kind:1111、引用は q タグ（本文に無ければ末尾に `nostr:nevent…`）。client タグは `withClientTag`。送り先は自分の書き込みリレー＋チャンネルのリレー＋宛先の人の読み込みリレー（`inboxRelays`） |
-| 圧縮の強さの設定 | 設定の「投稿」の「画像・動画の圧縮」（オリジナル・高・中・低）。eHagaki（Lite）に `setSettings({ imageQualityLevel, videoQualityLevel })` で渡す（読み込んだときと変えたとき）。初期値は eHagaki（Full）で選んでいたもの（`ehagaki.web-component.v1:imageQualityLevel` など）、無ければ中 |
+| 圧縮の強さの設定 | 設定の「投稿」の「画像・動画の圧縮」（オリジナル・高・中・低）。eHagaki（Lite）に `setSettings({ imageQualityLevel, videoQualityLevel })` で渡す（読み込んだときと変えたとき）。okra の投稿画面では同じ設定で okra が縮める。初期値は eHagaki（Full）で選んでいたもの（`ehagaki.web-component.v1:imageQualityLevel` など）、無ければ中 |
+| okra の投稿画面（試験中） | `src/lib/components/ComposerForm.svelte`。設定の「投稿」の「新しい投稿画面を使う（試験中）」（端末ごと、初期値はオフ＝eHagaki）で切り替える。オンのときは eHagaki を読み込まない。今あるのは本文（textarea）・リプライ・引用（取り消せる）・チャンネル・CW・ハッシュタグ・画像の添付。Ctrl＋Enter（⌘＋Enter）でも投稿。入力は閉じても残し、投稿できたら消す。組み立て・署名・送信は eHagaki のときと同じ `submitComposerPost`（→ `buildPost`）。タグは eHagaki と同じ作り方（`src/lib/nostr/compose.ts`）：t（小文字）→ content-warning（CW をオンにしたときか #nsfw があるとき。CW をオンにして #nsfw が無ければ t の nsfw も足す）→ imeta（url・m・x・ox・size・dim の順。ox は縮める前のファイルの SHA-256）。添付の URL は本文のあとに1行ずつ並べる |
+| 画像の圧縮（okra の投稿画面） | `src/lib/media/image.ts`。eHagaki と同じ強さ（高：短い辺 2048px・品質 0.95、中：1024px・0.8、低：800px・0.5 の WebP。画素数 800 万・長い辺 8192px まで。大きくはしない）。20KB 以下・GIF・アニメーションの WebP は縮めない。縮めた結果が元より大きければ元のまま。canvas で WebP を書き出せないブラウザ（Safari など）では wasm（@jsquash/webp）を Worker で動かして書き出す（eHagaki と同じ）。それもだめなら JPEG（PNG は PNG）。縮められなかったときは元のままアップロードする。選んだらすぐ縮めてアップロードし、外すと止める |
 | アップロード先の設定 | 設定の「投稿」。NIP-96 か Blossom と URL（NIP-96 は eHagaki の設定にあった送り先を候補に出す）。初期値は、eHagaki（Full）で選んでいた NIP-96 の送り先が localStorage（`ehagaki.web-component.v1:uploadEndpoint`）に残っていればそれ、無ければ share.yabu.me |
 | チャンネルのピン留め | NIP-78 kind:30078（`d` = `okra/pinned-channels`、content は `{"version":1,"channels":[{"id","relays"}]}`）に保存。変更時は最新版を取り直してから書く。チャンネル一覧タブ・チャンネルの画面の「ピン留め」、または設定画面（kind:10005 から選ぶか nevent / note / ID を入力）から |
 | チャンネル一覧 | 「チャンネル」タブ。ピン留め（ピン留めの順）と参加中（NIP-51 kind:10005 の順）を並べ、タップでチャンネルの画面を開く。検索欄は NIP-50 で kind:40（作成）・kind:41（更新）を検索リレーから探す（nevent / note / ID なら直接）。「一覧に追加／一覧から外す」は kind:10005 を最新版を取り直してから書き換える（content とほかのタグは残す。外すときは確認する） |
@@ -150,7 +152,8 @@ src/
 
 - 前回の内容（リレー・フォロー・絵文字・ピン留め・設定など）を端末に覚えておき、次に開いたときはすぐタイムラインを出して裏で最新にする
 - リレーリストとフォローは全部のリレーの返事を待たず、そろった時点でタイムラインを出す。タイムラインも届いた分から順に出す
-- eHagaki は投稿画面を初めて開いたとき（またはタイムラインが出てしばらくしてから）読み込む
+- eHagaki は投稿画面を初めて開いたとき（またはタイムラインが出てしばらくしてから）読み込む。okra の投稿画面にしているときは読み込まない
+- 画像の WebP 書き出しの wasm（@jsquash/webp）は、canvas で WebP を書き出せないブラウザで画像を添付したときにだけ読む。Service Worker の事前キャッシュにも入れない
 - アイコンの無い人の絵（DiceBear の Gaze）を作る部分は gzip で 27KB ほどあるので、アプリ本体とは分けて、初めて要ったときに読み込む（読み込むまでは空の丸）
 - タイムラインは1本あたり 200 件まで。古い方を読み込むと新しい方を外す（↑ で一番上に戻ると最新から読み直す）
 - 手元のキャッシュ（`src/lib/nostr/cache.svelte.ts`）には件数の上限を置き、超えたら古く入れたものから消す（2026-11-21。長く開いたままでも際限なく増えないように）。プロフィール 5000 人・ID 指定のイベント 5000 件・アドレス指定のイベント 2000 件・読み込みリレー（NIP-65）1000 人・見つからなかったものの記録 2000 件・問い合わせ済みの印 10000 件、受け取ったリレーの記録（`client.ts` の `seenOn`）20000 件。取ったものを消すときは「問い合わせ済み」の印も外し、表示している部品は手元から消えたのに気づいてもう一度取りに行く（`requestProfile` などの中で手元にあるかを読んでいるので、その `$effect` が動き直す）。ログアウトしても消さない（どれも公開されているデータで、ログインなしで読む画面でも使うため）
@@ -215,4 +218,6 @@ src/
 - `data:` のアイコン・Gaze の絵・YouTube のプレーヤーは、実機（Android の Chrome・iPad の Safari）では未確認。開発環境の Chromium（スマホの画面の大きさ）で、ログインしたことにして実際のリレーから読み、`npub1eqw8nx0hya3cwvtc0rje6lpjzzf6gvuh0mngz898dhp6juuwrp5s5uzduw`（アイコンが base64 の途中に空白の入った `data:image/png`）のアイコンがヘッダーに出ること、アイコンを読み込めない人が Gaze の絵になること、YouTube の動画の投稿（ふつうの動画とショート動画）でサムネイルが出て、押すとプレーヤーが読み込まれることまで確かめた。再生できるかは、この作業環境では動画によって違った（あるふつうの動画は、YouTube の埋め込みをそのまま置いても「Video unavailable」になった。別の動画は再生できた）
 - eHagaki Lite での投稿とアップロードは、実際のリレー・署名・アップロード先では未確認。開発環境の Chromium で、偽のログイン（`window.nostr` を差し替え）・偽のリレー・偽のアップロード先（share.yabu.me の応答を差し替え）を置いて、画像を選ぶと NIP-98 の認証つきで送ること、投稿に imeta・ハッシュタグ・`["client", "okra"]` が入って署名が正しいこと、kind:1 へのリプライが NIP-10 のタグで、相手の読み込みリレーにも送られることを確かめた。kind:1111・kind:42 の組み立てと Blossom のアップロードはテスト（`post.test.ts`・`upload.test.ts`）まで
 - eHagaki（Full）で Blossom などを選んでいた場合、その設定（eHagaki が IndexedDB に持っていた一覧）は引き継がない。設定の「投稿」で選び直す
+- okra の投稿画面（試験中）は、実際のリレー・署名・アップロード先と実機では未確認。開発環境の Chromium（スマホの画面の大きさ）で、偽のログイン・偽のアップロード先・`debug:dryrun` で、新規投稿（ハッシュタグ・CW・画像）・kind:1 へのリプライ（スレッドの途中）・本文なしの引用の中身と署名、画像が WebP に縮んで NIP-98 の認証つきで送られること、アップロードに失敗したときに投稿できなくなること、eHagaki を読み込まないことを確かめた。画像の縮み方（3000×2000 の画像が高はそのまま・中は 1536×1024・低は 1200×800）と、canvas で WebP を書き出せないふりをしたときに本番ビルドで wasm の Worker が読み込まれて WebP になることも確かめた。iPad の Safari で実際に wasm の道を通るかは未確認
+- okra の投稿画面には、まだカスタム絵文字の入力（候補・ピッカー）・メンションの候補・動画・画像の貼り付けとドロップ・blurhash が無い（段階を分けて足す。動画はそれまで eHagaki の画面で）
 - via の表示とヘッダーのアイコンは、実機（Android の Chrome・iPad の Safari・Windows の Chrome）では未確認。開発環境の Chromium で、ページの中に偽のリレーを置いて client タグ付きの投稿を返し、スレッド画面で via が出ること・タグの無い投稿には出ないこと・長い名前の省略・ライトとダークの見た目を確かめた

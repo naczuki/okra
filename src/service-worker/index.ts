@@ -6,7 +6,9 @@ import { version } from '$app/env';
 
 const CACHE = `okra-${version}`;
 const FILES = [
-	...immutable.map((f) => f.path),
+	// 画像の WebP 書き出しの wasm（@jsquash/webp、1つ300KB前後）は先に取っておかない。
+	// canvas で WebP を書き出せないブラウザで画像を添付したときにだけ読む
+	...immutable.map((f) => f.path).filter((p) => !p.endsWith('.wasm')),
 	// 取り込んだ eHagaki（static/vendor、約5.6MB）は先に取っておかない。投稿画面を開いたときにだけ読む
 	...assets.map((f) => f.path).filter((p) => !/^\/?vendor\//.test(p)),
 	...prerendered.map((f) => f.path)

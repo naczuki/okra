@@ -7,6 +7,7 @@
 		EHAGAKI_BASE,
 		EHAGAKI_MODULE,
 		emojiCatalog,
+		resetDraft,
 		setComposerElement,
 		submitComposerPost,
 		uploadComposerMedia,
@@ -14,6 +15,7 @@
 	} from '../stores/composer.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
+	import ComposerForm from './ComposerForm.svelte';
 
 	let host = $state<HTMLElement>();
 	let element: EHagakiComposerElement | null = null;
@@ -27,6 +29,8 @@
 			teardown();
 			return;
 		}
+		// okra の投稿画面にしているときは eHagaki を読み込まない
+		if (settings.newComposer) return;
 		if (!composer.wanted || mountedFor === pk) return;
 		// 別のアカウントのものが残っていれば外してから置き直す。開いている状態（open）は変えない
 		// （前は open も閉じていたので、読み込む前に投稿ボタンを押すとシートがすぐ閉じていた）
@@ -144,12 +148,14 @@
 	/** ログアウトしたとき：eHagaki を外して閉じる */
 	function teardown() {
 		removeElement();
+		resetDraft();
 		composer.open = false;
 		composer.wanted = false;
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && composer.open) closeComposer();
+		// 変換中の Esc は変換の取り消しなので閉じない
+		if (e.key === 'Escape' && composer.open && !e.isComposing) closeComposer();
 	}
 </script>
 
@@ -174,12 +180,14 @@
 		<span class="label">{composer.label || '投稿'}</span>
 		<button type="button" onclick={closeComposer}>閉じる</button>
 	</div>
-	{#if composer.error}
+	{#if settings.newComposer}
+		<div class="form-host"><ComposerForm /></div>
+	{:else if composer.error}
 		<p class="error">{composer.error}</p>
 	{:else if !composer.ready}
 		<p class="loading">投稿画面を準備しています…</p>
 	{/if}
-	<div class="host" bind:this={host}></div>
+	<div class="host" bind:this={host} hidden={settings.newComposer}></div>
 </div>
 
 <style>
@@ -258,9 +266,13 @@
 		color: var(--text);
 		cursor: pointer;
 	}
-	.host {
+	.host,
+	.form-host {
 		flex: 1;
 		min-height: 0;
+	}
+	.host[hidden] {
+		display: none;
 	}
 	.host :global(ehagaki-composer) {
 		display: block;
