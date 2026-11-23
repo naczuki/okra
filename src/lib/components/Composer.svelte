@@ -197,8 +197,9 @@
 		bottom: var(--keyboard-inset, 0px);
 		margin: 0 auto;
 		max-width: 640px;
-		/* キーボードが出ている間は、見えている高さに収める */
-		height: min(620px, 88dvh, var(--visible-height, 100dvh));
+		/* 高さは画面の約1/3に固定する（キーボードの表示で高さを変えない。
+		   見えている高さがそれより小さいときだけ、はみ出さないよう縮める） */
+		height: min(33dvh, var(--visible-height, 100dvh));
 		display: flex;
 		flex-direction: column;
 		background: var(--surface);
