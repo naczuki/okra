@@ -15,7 +15,8 @@ export async function repost(target: NostrEvent): Promise<NostrEvent> {
 	if (kind === 16) tags.push(['k', String(target.kind)]);
 	// 記事など置き換えられるイベントは a タグも付ける（NIP-18）
 	if (isAddressable(target)) tags.push(['a', addressOf(target), hint]);
-	const event = await publish({ kind, content: JSON.stringify(target), tags: withClientTag(tags) });
+	// リポストは元イベントの JSON を content に入れない（魚拓にしない。表示側は e タグ／a タグから元イベントを引く）
+	const event = await publish({ kind, content: '', tags: withClientTag(tags) });
 	addMyRepost(event);
 	return event;
 }
