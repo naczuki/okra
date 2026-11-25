@@ -106,8 +106,8 @@
 		margin-left: auto;
 		flex: none;
 	}
+	/* 引用先は高さで切らず全部出す（横にはみ出すものだけ隠す） */
 	.body {
-		max-height: 16em;
 		overflow: hidden;
 	}
 	.muted {
