@@ -39,6 +39,7 @@
 	import { errorText, toast } from '../stores/ui.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 	import { auth } from '../stores/auth.svelte';
+	import { composer, openNewPost } from '../stores/composer.svelte';
 	import { mutedPubkeys, muteState } from '../nostr/mutes.svelte';
 	import { muteUser, unmuteUser } from '../stores/mute';
 	import UserStatus from '../components/UserStatus.svelte';
@@ -494,6 +495,14 @@
 	<StatusEditor bind:open={statusEditorOpen} />
 {/if}
 
+<!-- 「TL」タブ（その人のTL）を見ている間も投稿ボタンを出す。押したときはホームと同じふつうの新規投稿
+     （この人へのリプライ・メンションなどは入れない） -->
+{#if auth.pubkey && tab === 'tl'}
+	<button type="button" class="fab" class:hidden={composer.open} aria-label="投稿" onclick={() => openNewPost()}
+		><Icon name="pencil" size={24} /></button
+	>
+{/if}
+
 <Sheet bind:open={relaysOpen} title="{displayName(pubkey)} のリレー">
 	{#if !relayListChecked}
 		<p class="sheet-note">読み込み中…</p>
@@ -530,6 +539,30 @@
 </Sheet>
 
 <style>
+	/* 投稿ボタン：ホーム（Main.svelte）と同じく下の真ん中（左下は↑） */
+	.fab {
+		position: fixed;
+		left: 50%;
+		translate: -50% 0;
+		/* 下に固定したタブの見出し（下端の余白を含む）の上に出す */
+		bottom: calc(1.25rem + max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)));
+		width: 56px;
+		height: 56px;
+		border-radius: 50%;
+		border: none;
+		display: grid;
+		place-items: center;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-size: 1.5rem;
+		box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+		cursor: pointer;
+		/* 重ねて開いた画面（z-index: 20）の上、投稿画面（40）の下 */
+		z-index: 21;
+	}
+	.fab.hidden {
+		visibility: hidden;
+	}
 	.banner {
 		display: block;
 		width: 100%;
