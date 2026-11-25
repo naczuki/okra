@@ -1,6 +1,6 @@
 // 検索欄に入れた ID（npub・nprofile・note・nevent・naddr・16 進 64 桁）を開く
 import { putEvent, putProfileEvent } from '../nostr/cache.svelte';
-import { fetchEvents } from '../nostr/client';
+import { fetchEvents, seenRelays } from '../nostr/client';
 import type { InputTarget, Pointer } from '../nostr/links';
 import { openEmojiSet } from './emojiInfo.svelte';
 import { openView, viewOfPointer } from './nav.svelte';
@@ -50,7 +50,7 @@ export async function openInput(target: InputTarget): Promise<boolean> {
 	const profile = profiles.filter((e) => e.pubkey === target.hex).sort((a, b) => b.created_at - a.created_at)[0];
 	if (profile) {
 		putProfileEvent(profile);
-		return openPointer({ type: 'profile', pubkey: profile.pubkey, relays: [] });
+		return openPointer({ type: 'profile', pubkey: profile.pubkey, relays: seenRelays(profile.id) });
 	}
 	toast('その ID の投稿もプロフィールも見つかりませんでした', true);
 	return false;

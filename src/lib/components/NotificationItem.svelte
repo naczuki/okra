@@ -68,8 +68,8 @@
 						>
 					{/if}
 					<span class="who">
-						<Avatar pubkey={info.actor} size={22} link />
-						<UserName pubkey={info.actor} />
+						<Avatar pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} size={22} link />
+						<UserName pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} />
 						<span class="what">
 							{#if info.type === 'reaction'}
 								がリアクション

@@ -244,8 +244,8 @@
 	<article class="note repost">
 		<div class="repost-head">
 			<Icon name="repost" size={16} />
-			<Avatar pubkey={event.pubkey} size={18} link />
-			<UserName pubkey={event.pubkey} />
+			<Avatar pubkey={event.pubkey} seenIn={event.id} size={18} link />
+			<UserName pubkey={event.pubkey} seenIn={event.id} />
 			<span>がリポスト</span>
 			{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
@@ -285,8 +285,8 @@
 					tappable
 				/></span
 			>
-			<Avatar pubkey={event.pubkey} size={18} link />
-			<UserName pubkey={event.pubkey} />
+			<Avatar pubkey={event.pubkey} seenIn={event.id} size={18} link />
+			<UserName pubkey={event.pubkey} seenIn={event.id} />
 			<span>がリアクション</span>
 			{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
@@ -314,10 +314,10 @@
 	</article>
 {:else}
 	<article class="note" class:highlight>
-		<Avatar pubkey={event.pubkey} size={40} link />
+		<Avatar pubkey={event.pubkey} seenIn={event.id} size={40} link />
 		<div class="main">
 			<header>
-				<UserName pubkey={event.pubkey} full />
+				<UserName pubkey={event.pubkey} seenIn={event.id} full />
 				<button type="button" class="time" title={fullTime(event.created_at)} onclick={openThread}>
 					{absoluteTime(event.created_at, clock.now)}
 				</button>

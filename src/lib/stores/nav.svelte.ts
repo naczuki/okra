@@ -8,7 +8,8 @@ import type { TimelineSource } from './timelineSource';
 
 /** タブの上に重ねて開く画面。ブラウザの「戻る」で閉じられるよう履歴に積む */
 export type View =
-	| { type: 'profile'; pubkey: string }
+	/** relays はその人の投稿がありそうなリレー（nprofile のヒント・その人のイベントを受け取ったリレー） */
+	| { type: 'profile'; pubkey: string; relays?: string[] }
 	/** author は投稿の作者（分かれば。見つからないときに作者の書き込みリレーも探す） */
 	| { type: 'thread'; id: string; relays?: string[]; author?: string }
 	| { type: 'search'; query?: string }
@@ -39,7 +40,7 @@ export function viewStack(): View[] {
 export function viewOfPointer(p: Pointer): View | undefined {
 	switch (p.type) {
 		case 'profile':
-			return { type: 'profile', pubkey: p.pubkey };
+			return { type: 'profile', pubkey: p.pubkey, relays: p.relays.length ? p.relays : undefined };
 		case 'event':
 			if (p.kind === 40) return { type: 'channel', id: p.id, relays: p.relays };
 			return { type: 'thread', id: p.id, relays: p.relays, author: p.author };
@@ -57,7 +58,7 @@ function pointerOfView(view: View): Pointer | undefined {
 		relays?.length ? relays : [relayHint(id)].filter(Boolean);
 	switch (view.type) {
 		case 'profile':
-			return { type: 'profile', pubkey: view.pubkey, relays: [] };
+			return { type: 'profile', pubkey: view.pubkey, relays: view.relays ?? [] };
 		case 'thread': {
 			const e = eventCache.get(view.id);
 			return {

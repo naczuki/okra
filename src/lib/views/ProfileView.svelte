@@ -18,7 +18,7 @@
 	import { PIN_LIST_KIND, pinnedIdsOf, pinTagOf } from '../nostr/pinlist';
 	import { myPins } from '../nostr/pins.svelte';
 	import BookmarkList from '../components/BookmarkList.svelte';
-	import { fetchLatest } from '../nostr/client';
+	import { fetchLatest, readRelays, seenRelays } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
 	import {
 		profileFilters,
@@ -58,7 +58,14 @@
 	import type { RelayConfig } from '../nostr/types';
 	import { parseInput } from '../nostr/links';
 
-	let { pubkey }: { pubkey: string } = $props();
+	let {
+		pubkey,
+		relays: hints = []
+	}: {
+		pubkey: string;
+		/** その人の投稿がありそうなリレー（nprofile のヒント・その人のイベントを受け取ったリレー） */
+		relays?: string[];
+	} = $props();
 
 	$effect(() => requestProfile(pubkey));
 	const profile = $derived(profiles.get(pubkey));
@@ -90,8 +97,46 @@
 	let relayListEvent = $state.raw<NostrEvent | undefined>();
 	let relayListChecked = $state(false);
 	const theirRelays = $derived<RelayConfig[]>(parseRelayList(relayListEvent));
+	/**
+	 * リレーリスト（kind:10002）が見つからないときに、自分の読み込みリレーに加えて探すリレー：
+	 * 開いたときのヒント（nprofile・その人のイベントを受け取ったリレー）と、プロフィール（kind:0）を受け取ったリレー
+	 */
+	/** リレーの URL を見比べ・表示用に（wss:// と末尾の / を外す） */
+	const host = (url: string) => url.replace(/^wss:\/\//, '').replace(/\/$/, '');
+	function fallbackRelays(): string[] {
+		const kind0 = profileEvent(pubkey);
+		// インデックスリレー（プロフィール・リレーリストなどだけを置くもの）は、投稿を探しても無いので外す
+		const index = new Set(settings.indexRelays.map(host));
+		return [...new Set([...hints, ...(kind0 ? seenRelays(kind0.id) : [])])].filter(
+			(r) => r.startsWith('wss://') && !index.has(host(r))
+		);
+	}
+	let extraRelays: string[] = [];
+	/** 投稿などを探したリレー（何も出なかったときに出す） */
+	let searched = $state<{ fromList: boolean; relays: string[] } | undefined>();
+	/** 何も出なかったときに出す、探した先の説明 */
+	const searchedText = $derived.by(() => {
+		if (!searched) return '';
+		// 自分の読み込みリレーと重なるものは「自分の読み込みリレー」に含めて、名前を出さない
+		const mine = new Set(readRelays().map(host));
+		const list = searched.relays
+			.map(host)
+			.filter((r) => !mine.has(r))
+			.join('、');
+		if (searched.fromList) {
+			return `この人の書き込みリレー（${list || 'どれも自分の読み込みリレーと同じ'}）と、自分の読み込みリレーで探しました`;
+		}
+		return `この人のリレーリスト（kind:10002）に書き込みリレーが見つからないので、自分の読み込みリレー${
+			list ? `と、この人のイベントを受け取ったリレー・リンクのヒント（${list}）` : 'だけ'
+		}で探しました`;
+	});
+	/** その人の投稿などを探すリレー（自分の読み込みリレーにも聞く） */
+	function postRelays(): string[] | undefined {
+		if (writeRelays.length) return writeRelays;
+		return extraRelays.length ? extraRelays : undefined;
+	}
 	const feedOpts = {
-		relays: () => (writeRelays.length ? writeRelays : undefined),
+		relays: postRelays,
 		withDefault: true
 	};
 	const feed = new Feed(() => profileFilters(pubkey), feedOpts);
@@ -145,13 +190,18 @@
 	 * その人の書き込みリレー（NIP-65、最大4つ）と読み込みリレー（全部）を調べる。見つからなければ前の値のまま
 	 */
 	async function loadWriteRelays() {
+		extraRelays = fallbackRelays();
 		const ev = await fetchLatest(
 			{ kinds: [10002], authors: [pubkey] },
-			{ relays: settings.indexRelays, withDefault: true, timeout: 5000 }
+			{ relays: [...new Set([...settings.indexRelays, ...extraRelays])], withDefault: true, timeout: 5000 }
 		);
 		if (closed) return;
 		relayListChecked = true;
-		if (!ev) return;
+		// 見つからないときは前の値のまま。探す先は、そのときのものを出す
+		if (!ev) {
+			searched = { fromList: writeRelays.length > 0, relays: postRelays() ?? [] };
+			return;
+		}
 		if (!relayListEvent || relayListEvent.created_at <= ev.created_at) relayListEvent = ev;
 		const list = parseRelayList(ev).filter((r) => r.url.startsWith('wss://'));
 		writeRelays = list
@@ -159,6 +209,7 @@
 			.map((r) => r.url)
 			.slice(0, 4);
 		theirReadRelays = list.filter((r) => r.read).map((r) => r.url);
+		searched = { fromList: writeRelays.length > 0, relays: postRelays() ?? [] };
 	}
 
 	// ---- ピン留め（NIP-51 kind:10001）：「投稿」タブの一番上に出す ----
@@ -431,6 +482,10 @@
 					<Note {event} />
 				{/snippet}
 			</FeedList>
+			{#if tab !== 'tl' && shown.started && !shown.loading && shown.items.length === 0 && searchedText}
+				<!-- 何も出なかったとき、どこを探したか（リレーリストが見つからない人などで、理由を確かめられるように） -->
+				<p class="searched">{searchedText}</p>
+			{/if}
 		{/if}
 	</div>
 </ViewFrame>
@@ -549,6 +604,14 @@
 	}
 	.pinned > :global(.note:last-child) {
 		border-bottom: none;
+	}
+	.searched {
+		margin: 0;
+		padding: 0 1rem 1rem;
+		color: var(--muted);
+		font-size: 0.8rem;
+		text-align: center;
+		overflow-wrap: anywhere;
 	}
 	.tl-note {
 		margin: 0;

@@ -104,9 +104,9 @@
 		{:else if event && meta}
 			<h1>{meta.title}</h1>
 			<div class="byline">
-				<Avatar pubkey={event.pubkey} size={32} link />
+				<Avatar pubkey={event.pubkey} seenIn={event.id} size={32} link />
 				<div class="who">
-					<UserName pubkey={event.pubkey} full />
+					<UserName pubkey={event.pubkey} seenIn={event.id} full />
 					<span class="date">
 						{fullTime(meta.publishedAt)}{#if updated}（更新 {fullTime(event.created_at)}）{/if}
 					</span>

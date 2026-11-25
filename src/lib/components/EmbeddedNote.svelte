@@ -35,8 +35,8 @@
 	<!-- リアクション（kind:7）の引用：誰が何でリアクションしたかと、その対象 -->
 	<div class="embed reaction">
 		<div class="head">
-			<Avatar pubkey={event.pubkey} size={20} link />
-			<UserName pubkey={event.pubkey} />
+			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
+			<UserName pubkey={event.pubkey} seenIn={event.id} />
 			<span class="muted what">が <ReactionContent
 					content={event.content}
 					emojiUrl={reactionEmoji?.url}
@@ -68,8 +68,8 @@
 		<span class="muted">ミュートしているユーザーの投稿です</span>
 	{:else if event}
 		<div class="head">
-			<Avatar pubkey={event.pubkey} size={20} link />
-			<UserName pubkey={event.pubkey} full />
+			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
+			<UserName pubkey={event.pubkey} seenIn={event.id} full />
 			<time>{absoluteTime(event.created_at, clock.now)}</time>
 		</div>
 		<div class="body"><NoteContent {event} {depth} /></div>

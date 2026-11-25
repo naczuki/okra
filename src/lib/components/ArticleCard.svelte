@@ -90,8 +90,8 @@
 
 <article class="card" class:compact>
 	<header>
-		<Avatar pubkey={event.pubkey} size={compact ? 20 : 32} link />
-		<UserName pubkey={event.pubkey} full={!compact} />
+		<Avatar pubkey={event.pubkey} seenIn={event.id} size={compact ? 20 : 32} link />
+		<UserName pubkey={event.pubkey} seenIn={event.id} full={!compact} />
 		<time title={fullTime(meta.publishedAt)}>{absoluteTime(meta.publishedAt, clock.now)}</time>
 	</header>
 	<div

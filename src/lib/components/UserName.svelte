@@ -1,17 +1,24 @@
 <script lang="ts">
 	import { displayName, profiles, requestProfile } from '../nostr/cache.svelte';
 	import { openView } from '../stores/nav.svelte';
+	import { seenRelays } from '../nostr/client';
 	import EmojiText from './EmojiText.svelte';
 
 	let {
 		pubkey,
 		at = false,
-		full = false
+		full = false,
+		seenIn
 	}: {
 		pubkey: string;
 		at?: boolean;
 		/** display_name と name を両方出す（同じなら1つだけ） */
 		full?: boolean;
+		/**
+		 * この人のイベントの ID（投稿・リアクションなど）。プロフィールを開くとき、それを受け取ったリレーも探す先にする
+		 * （リレーリストが見つからない人でも投稿を探せるように）
+		 */
+		seenIn?: string;
 	} = $props();
 	$effect(() => requestProfile(pubkey));
 	const profile = $derived(profiles.get(pubkey));
@@ -30,7 +37,7 @@
 	type="button"
 	onclick={(e) => {
 		e.stopPropagation();
-		openView({ type: 'profile', pubkey });
+		openView({ type: 'profile', pubkey, relays: seenIn ? seenRelays(seenIn) : undefined });
 	}}
 >
 	{#if at}@{/if}<EmojiText text={displayName(pubkey)} {emojis} />{#if handle}<span class="handle"

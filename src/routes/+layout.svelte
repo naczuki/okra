@@ -73,7 +73,7 @@
 {#each stack as view, i (`${i}:${viewKey(view)}`)}
 	<div class="view-layer" class:below={i < stack.length - 1} inert={i < stack.length - 1}>
 		{#if view.type === 'profile'}
-			<ProfileView pubkey={view.pubkey} />
+			<ProfileView pubkey={view.pubkey} relays={view.relays} />
 		{:else if view.type === 'thread'}
 			<ThreadView id={view.id} relays={view.relays} author={view.author} />
 		{:else if view.type === 'search'}
