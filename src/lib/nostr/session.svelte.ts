@@ -20,6 +20,7 @@ import { clearBookmarks, setMyBookmarkList } from './bookmarks.svelte';
 import { BOOKMARK_LIST_KIND } from './bookmarklist';
 import { MUTE_LIST_KIND } from './mutelist';
 import { FOLLOW_LIST_KIND, followsOf } from './followlist';
+import { clearFollowSetSecrets, decryptFollowSets, hasPrivateItems } from './followSets.svelte';
 
 /** NIP-78 アプリ専用データの d タグ（チャンネルのピン留め） */
 export const PINNED_CHANNELS_D = 'okra/pinned-channels';
@@ -248,6 +249,8 @@ export async function startSession(pubkey: string) {
 	const cached = loadCache(pubkey);
 	if (cached) {
 		applyCache(cached);
+		// 前回のリストの非公開の人も、復号でき次第使う
+		decryptFollowSets(pubkey, session.followSets);
 		session.ready = true;
 	}
 
@@ -315,8 +318,13 @@ export async function startSession(pubkey: string) {
 	if (pinned) session.pinnedChannels = parsePinned(pinned);
 	const appSettings = latestWithD(events, 30078, APP_SETTINGS_D);
 	if (appSettings) session.appSettings = parseAppSettings(appSettings);
-	const followSets = latestPerD(events, 30000).filter((e) => e.tags.some((t) => t[0] === 'p'));
+	// 非公開の人だけのリスト（公開の p タグが無く、content に暗号文があるもの）も入れる
+	const followSets = latestPerD(events, 30000).filter(
+		(e) => e.tags.some((t) => t[0] === 'p') || hasPrivateItems(e)
+	);
 	if (followSets.length > 0 || !cached) session.followSets = followSets;
+	// 非公開の項目の復号は待たない（ミュートと同じ）
+	decryptFollowSets(pubkey, session.followSets);
 	const myEmojiSets = latestPerD(events, 30030);
 	if (myEmojiSets.length > 0 || !cached) session.myEmojiSets = myEmojiSets;
 	session.loading = false;
@@ -425,6 +433,7 @@ export function endSession() {
 	session.publicChats = [];
 	session.pinnedChannels = [];
 	session.followSets = [];
+	clearFollowSetSecrets();
 	session.appSettings = { defaultReaction: DEFAULT_REACTION };
 	// ログインしていなくても、URL で開いた投稿・プロフィールなどを読めるように、読み込み用の既定リレーを置く
 	setRelays(settings.fallbackRelays.map((url) => ({ url, read: true, write: false })));

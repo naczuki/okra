@@ -1,12 +1,15 @@
 <script lang="ts">
-	// 本文の画像を押したときに、アプリの中で画面いっぱいに大きく出す。
-	// 前後の画像へは左右のボタン・矢印キー・左右のスワイプで。閉じるのはボタン・画像の外を押す・Esc・戻る操作
+	// 本文の画像・投稿画面に添付した画像や動画を押したときに、アプリの中で画面いっぱいに大きく出す。
+	// 前後の画像へは左右のボタン・矢印キー・左右のスワイプで（動画の上のスワイプは再生の操作に任せる）。
+	// 閉じるのはボタン・画像の外を押す・Esc・戻る操作
 	import Icon from './Icon.svelte';
 	import { imageViewer } from '../stores/imageViewer.svelte';
 
 	let dialog = $state<HTMLDialogElement>();
 	const count = $derived(imageViewer.urls.length);
 	const url = $derived(imageViewer.urls[imageViewer.index]);
+	const video = $derived(!!imageViewer.videos[imageViewer.index]);
+	const hasVideo = $derived(imageViewer.videos.some(Boolean));
 
 	$effect(() => {
 		if (!dialog) return;
@@ -39,7 +42,9 @@
 
 	function onpointerdown(e: PointerEvent) {
 		swiped = false;
-		start = e.pointerType === 'mouse' ? undefined : { x: e.clientX, y: e.clientY };
+		// 動画の上の指の操作（再生位置の移動など）は前後に送らない
+		const onVideo = e.target instanceof HTMLVideoElement;
+		start = e.pointerType === 'mouse' || onVideo ? undefined : { x: e.clientX, y: e.clientY };
 	}
 
 	function onpointerup(e: PointerEvent) {
@@ -63,19 +68,24 @@
 	}
 </script>
 
-<dialog bind:this={dialog} class="viewer" aria-label="画像" onclose={close} {onkeydown}>
+<dialog bind:this={dialog} class="viewer" aria-label={hasVideo ? '画像・動画' : '画像'} onclose={close} {onkeydown}>
 	{#if imageViewer.open && url}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (キーボードでは Esc・閉じるボタンで閉じる) -->
 		<div class="stage" onclick={onStageClick} {onpointerdown} {onpointerup}>
 			{#key url}
-				<img src={url} alt="" decoding="async" referrerpolicy="no-referrer" />
+				{#if video}
+					<!-- svelte-ignore a11y_media_has_caption -->
+					<video src={url} controls autoplay playsinline></video>
+				{:else}
+					<img src={url} alt="" decoding="async" referrerpolicy="no-referrer" />
+				{/if}
 			{/key}
 		</div>
 		{#if count > 1}
-			<button type="button" class="round nav prev" aria-label="前の画像" onclick={() => go(-1)}>
+			<button type="button" class="round nav prev" aria-label={hasVideo ? '前へ' : '前の画像'} onclick={() => go(-1)}>
 				<Icon name="chevron-left" size={26} />
 			</button>
-			<button type="button" class="round nav next" aria-label="次の画像" onclick={() => go(1)}>
+			<button type="button" class="round nav next" aria-label={hasVideo ? '次へ' : '次の画像'} onclick={() => go(1)}>
 				<Icon name="chevron-right" size={26} />
 			</button>
 		{/if}
@@ -86,8 +96,8 @@
 				href={url}
 				target="_blank"
 				rel="noopener noreferrer"
-				aria-label="元の画像を新しいタブで開く"
-				title="元の画像を新しいタブで開く"><Icon name="external" size={20} /></a
+				aria-label="元の{video ? '動画' : '画像'}を新しいタブで開く"
+				title="元の{video ? '動画' : '画像'}を新しいタブで開く"><Icon name="external" size={20} /></a
 			>
 			<!-- svelte-ignore a11y_autofocus (開いたときは閉じるボタンに) -->
 			<button type="button" class="round" aria-label="閉じる" title="閉じる" autofocus onclick={close}>
@@ -125,7 +135,8 @@
 		/* 横のスワイプは自分で受け取る（ピンチでの拡大はブラウザに任せる） */
 		touch-action: pinch-zoom;
 	}
-	.stage img {
+	.stage img,
+	.stage video {
 		display: block;
 		max-width: calc(100vw - 24px);
 		max-height: calc(100dvh - 120px);

@@ -41,6 +41,7 @@
 	import { longBytes, sizeChange } from '../media/size';
 	import { pastedMedia } from '../media/paste';
 	import { openPostEmojiPicker, picker } from '../stores/ui.svelte';
+	import { openImageViewer } from '../stores/imageViewer.svelte';
 	import Avatar from './Avatar.svelte';
 	import EmojiImage from './EmojiImage.svelte';
 	import EmojiText from './EmojiText.svelte';
@@ -115,6 +116,16 @@
 	/** 本文の絵文字（選んだもの・自分の絵文字のショートコード）と、入力欄の下のプレビュー */
 	const resolved = $derived(resolveEmojis(draft.text, draft.emojis, catalog));
 	/** プレビュー：本文に絵文字（画像で出すとき）かメンションがあるときだけ出す */
+	/** 添付した画像・動画を大きく出す（添付したもの全部を前後に送れる） */
+	function viewAttachment(id: number) {
+		const list = draft.media;
+		openImageViewer(
+			list.map((a) => a.preview),
+			list.findIndex((a) => a.id === id),
+			list.map((a) => a.kind === 'video')
+		);
+	}
+
 	const preview = $derived.by(() => {
 		const emojis = emojiImages ? resolved : new Map<string, ComposerEmoji>();
 		if (emojis.size === 0 && !hasMentions(draft.text, draft.mentions)) return null;
@@ -467,13 +478,21 @@
 								? `${a.name}：${longBytes(a.originalSize)}（縮めています）`
 								: `${a.name}：${size.long}${a.status === 'uploading' ? '。アップロード中' : ''}`)}
 					>
-						{#if a.kind === 'video'}
-							<!-- 動画は最初のコマを出す（音は出さない） -->
-							<video src={a.preview} muted playsinline preload="metadata" aria-label={a.name}></video>
-							<span class="kind" aria-hidden="true"><Icon name="video" size={12} /></span>
-						{:else}
-							<img src={a.preview} alt={a.name} />
-						{/if}
+						<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
+						<button
+							type="button"
+							class="open"
+							aria-label="{a.name} を大きく表示"
+							onclick={() => viewAttachment(a.id)}
+						>
+							{#if a.kind === 'video'}
+								<!-- 動画は最初のコマを出す（音は出さない） -->
+								<video src={a.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
+								<span class="kind" aria-hidden="true"><Icon name="video" size={12} /></span>
+							{:else}
+								<img src={a.preview} alt="" />
+							{/if}
+						</button>
 						{#if a.status !== 'done'}
 							<span class="status" role="status"
 								>{a.status === 'processing' && a.progress !== undefined
@@ -664,6 +683,19 @@
 	.media li.error {
 		border-color: var(--danger);
 	}
+	.media .open {
+		display: block;
+		width: 100%;
+		height: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: zoom-in;
+	}
+	.media .open:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
 	.media img,
 	.media video {
 		width: 100%;
@@ -684,6 +716,8 @@
 	}
 	.media .status {
 		position: absolute;
+		/* 上に重なっていても、押したら大きく出す（下のボタンに届かせる） */
+		pointer-events: none;
 		inset: auto 0 0 0;
 		padding: 0.1rem 0.2rem;
 		font-size: 0.65rem;

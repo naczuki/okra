@@ -21,7 +21,7 @@
 	import { fetchLatest, readRelays, seenRelays } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
 	import {
-		profileFilters,
+		profilePostFilters,
 		profileMediaFilters,
 		profileReactionFilters,
 		userHomeFilters
@@ -140,7 +140,8 @@
 		relays: postRelays,
 		withDefault: true
 	};
-	const feed = new Feed(() => profileFilters(pubkey), feedOpts);
+	// 「投稿」タブ：その人の投稿・リポスト・記事と、チャンネルへの書き込み（チャンネル名を添える）
+	const feed = new Feed(() => profilePostFilters(pubkey), feedOpts);
 	// 「前後のタイムライン」は、この人の投稿の前後（同じリレーで探す）。「TL」タブの投稿は、この人のTLの前後
 	provideTimelineSource(() =>
 		tab === 'tl' && !results
