@@ -9,7 +9,9 @@
 	import { session } from '#lib/nostr/session.svelte.js';
 	import { auth, login } from '#lib/stores/auth.svelte.js';
 	import { composer, openNewPost, openShared } from '#lib/stores/composer.svelte.js';
-	import { sharedText } from '#lib/stores/share.js';
+	import { SHARE_LOST, sharedText, takeSharedFiles } from '#lib/stores/share.js';
+	import { toast } from '#lib/stores/ui.svelte.js';
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { loadActiveTab, saveActiveTab, visibleTabs, type TabDef } from '#lib/stores/tabs.svelte.js';
@@ -50,21 +52,43 @@
 
 	const current = $derived(tabs.find((t) => t.key === active) ?? tabs[0]);
 
-	// ほかのアプリの「共有」から開いた（/?title=…&text=…&url=…）：ログインして読み込みが済んだら、その文を入れた投稿画面を開く。
-	// アドレス欄からは消す（再読み込みでもう一度開かないように）
-	let shared = $state<string | undefined>();
+	// ほかのアプリの「共有」から開いた（/?title=…&text=…&url=…&share=…）：ログインして読み込みが済んだら、
+	// その文と画像・動画を入れた投稿画面を開く。画像・動画は Service Worker が端末に置いたもの（share=<id>。src/lib/stores/share.ts）を、
+	// 開いてすぐに取り出しておく。アドレス欄からは消す（再読み込みでもう一度開かないように）
+	let shared = $state.raw<{ text: string; files: Promise<File[]> } | undefined>();
 	$effect(() => {
 		const params = page.url.searchParams;
 		if (page.url.pathname !== '/') return;
-		if (!params.has('text') && !params.has('url') && !params.has('title')) return;
-		const text = sharedText(params);
-		if (text) shared = text;
-		void goto('/', { replace: true, shallow: true, state: { stack: [], depth: 0 } });
+		if (!['text', 'url', 'title', 'share'].some((k) => params.has(k))) return;
+		// 中で知らせ（toast）の配列を触るので、URL のほかは追わない（追うと、アドレス欄から消す前にもう一度動く）
+		untrack(() => {
+			const text = sharedText(params);
+			const id = params.get('share');
+			if (id === SHARE_LOST) toast('共有された画像・動画を受け取れませんでした。もう一度共有してください', true);
+			const files =
+				id && id !== SHARE_LOST
+					? takeSharedFiles(id).then(
+							(list) => {
+								if (list.length === 0) toast('共有された画像・動画が見つかりませんでした', true);
+								return list;
+							},
+							() => {
+								toast('共有された画像・動画を読み込めませんでした', true);
+								return [];
+							}
+						)
+					: Promise.resolve([]);
+			if (text || (id && id !== SHARE_LOST)) shared = { text, files };
+			void goto('/', { replace: true, shallow: true, state: { stack: [], depth: 0 } });
+		});
 	});
 	$effect(() => {
 		if (shared === undefined || !auth.pubkey || !session.ready) return;
-		openShared(shared);
+		const { text, files } = shared;
 		shared = undefined;
+		void files.then((list) => {
+			if (text || list.length > 0) openShared(text, list);
+		});
 	});
 
 	let swipe = $state<SwipeTabs>();
