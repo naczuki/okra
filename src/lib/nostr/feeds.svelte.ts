@@ -14,8 +14,11 @@ export const FEED_KINDS = [1, 6, 16, 1111, 30023];
 /** ホームに出す種類：タイムラインの種類に加えて、チャンネル（NIP-28）への書き込み kind:42 */
 export const HOME_KINDS = [...FEED_KINDS, 42];
 
-/** プロフィール画面に出す種類：投稿・リポスト・長文記事 */
+/** プロフィール画面の「前後のタイムライン」に出す種類：投稿・リポスト・長文記事 */
 export const PROFILE_KINDS = [1, 6, 16, 30023];
+
+/** プロフィール画面の「投稿」タブに出す種類：前後のタイムラインの種類に加えて、チャンネル（NIP-28）への書き込み kind:42 */
+export const PROFILE_POST_KINDS = [...PROFILE_KINDS, 42];
 
 // ---- 各タイムラインの条件（タブと「前後のタイムライン」で同じものを使う） ----
 
@@ -50,9 +53,14 @@ export function listFilters(d: string): LazyFilter[] | null {
 	return chunkAuthors(authors, { kinds: FEED_KINDS });
 }
 
-/** プロフィール：その人の投稿 */
+/** プロフィール：その人の投稿（「前後のタイムライン」。チャンネルの書き込みは出さない） */
 export function profileFilters(pubkey: string): LazyFilter[] {
 	return [{ kinds: PROFILE_KINDS, authors: [pubkey] }];
+}
+
+/** プロフィールの「投稿」タブ：その人の投稿と、チャンネルへの書き込み */
+export function profilePostFilters(pubkey: string): LazyFilter[] {
+	return [{ kinds: PROFILE_POST_KINDS, authors: [pubkey] }];
 }
 
 /**
