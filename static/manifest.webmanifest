@@ -9,9 +9,15 @@
 	"background_color": "#f6f3ee",
 	"theme_color": "#2f7466",
 	"share_target": {
-		"action": "/",
-		"method": "GET",
-		"params": { "title": "title", "text": "text", "url": "url" }
+		"action": "/share-target",
+		"method": "POST",
+		"enctype": "multipart/form-data",
+		"params": {
+			"title": "title",
+			"text": "text",
+			"url": "url",
+			"files": [{ "name": "media", "accept": ["image/*", "video/*"] }]
+		}
 	},
 	"icons": [
 		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

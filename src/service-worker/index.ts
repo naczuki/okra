@@ -3,6 +3,15 @@
 import { self } from '$app/service-worker';
 import { assets, immutable, prerendered } from '$app/manifest';
 import { version } from '$app/env';
+import {
+	newShareId,
+	SHARE_ACTION,
+	SHARE_CACHE,
+	SHARE_LOST,
+	sharedFiles,
+	sharedParams,
+	storeSharedFiles
+} from '../lib/stores/share';
 
 const CACHE = `okra-${version}`;
 const FILES = [
@@ -26,14 +35,46 @@ self.addEventListener('activate', (event) => {
 	event.waitUntil(
 		caches
 			.keys()
-			.then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+			// 共有で受け取ったファイル（SHARE_CACHE）は、画面が取り出すまで残す
+			.then((keys) =>
+				Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE_CACHE).map((k) => caches.delete(k)))
+			)
 	);
 });
 
+/**
+ * ほかのアプリの「共有」（manifest の share_target。POST で title・text・url と画像・動画が届く）。
+ * ファイルは Cache Storage に置き、文とファイルの置き場所（share=<id>）を付けた / に開き直す（src/lib/stores/share.ts）
+ */
+async function receiveShare(request: Request): Promise<Response> {
+	let params: URLSearchParams;
+	try {
+		const form = await request.formData();
+		params = sharedParams(form);
+		const files = sharedFiles(form);
+		if (files.length > 0) {
+			const id = newShareId();
+			try {
+				await storeSharedFiles(id, files);
+				params.set('share', id);
+			} catch {
+				params.set('share', SHARE_LOST);
+			}
+		}
+	} catch {
+		params = new URLSearchParams({ share: SHARE_LOST });
+	}
+	return Response.redirect(new URL(`/?${params}`, self.location.origin).href, 303);
+}
+
 self.addEventListener('fetch', (event) => {
 	const request = event.request;
-	if (request.method !== 'GET') return;
 	const url = new URL(request.url);
+	if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === SHARE_ACTION) {
+		event.respondWith(receiveShare(request));
+		return;
+	}
+	if (request.method !== 'GET') return;
 	if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
 	const cachedPaths = new Set(FILES.map((p) => new URL(p, self.location.origin).pathname));

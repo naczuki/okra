@@ -39,6 +39,7 @@
 	} from '../stores/composer.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import { longBytes, sizeChange } from '../media/size';
+	import { pastedMedia } from '../media/paste';
 	import { openPostEmojiPicker, picker } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import EmojiImage from './EmojiImage.svelte';
@@ -357,6 +358,14 @@
 		if (!e.isComposing && e.keyCode !== 229) next?.();
 	}
 
+	/** クリップボードの画像・動画を貼り付けたら添付する（文字も入っているときは、ふつうに文字を貼る） */
+	function onPaste(e: ClipboardEvent) {
+		const files = pastedMedia(e.clipboardData);
+		if (files.length === 0) return;
+		e.preventDefault();
+		addFiles(files);
+	}
+
 	function onFiles(e: Event & { currentTarget: HTMLInputElement }) {
 		const files = e.currentTarget.files;
 		if (files) addFiles([...files]);
@@ -411,6 +420,7 @@
 			bind:this={textarea}
 			bind:value={draft.text}
 			onkeydown={onKeydown}
+			onpaste={onPaste}
 			oninput={() => updateSuggest()}
 			oncompositionstart={() => (composing = true)}
 			oncompositionend={() => {

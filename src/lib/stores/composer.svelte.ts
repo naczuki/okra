@@ -95,9 +95,10 @@ export function openNewPost(channel?: ChannelInfo) {
 	apply(channel ? `#${channel.name} に投稿` : '', { reply: null, quotes: [], channel: channel ?? null });
 }
 
-/** 共有で受け取った文を、書きかけの後ろに足して新規投稿を開く */
-export function openShared(text: string) {
-	draft.text = draft.text.trim() ? `${draft.text.trimEnd()}\n${text}` : text;
+/** 共有で受け取った文を書きかけの後ろに足し、画像・動画を添付して、新規投稿を開く */
+export function openShared(text: string, files: File[] = []) {
+	if (text) draft.text = draft.text.trim() ? `${draft.text.trimEnd()}\n${text}` : text;
+	if (files.length > 0) addFiles(files);
 	openNewPost();
 }
 
