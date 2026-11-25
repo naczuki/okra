@@ -178,7 +178,7 @@
 			{/if}
 		{/each}
 		{#if event}
-			<Note {event} highlight />
+			<Note {event} highlight full />
 		{:else if missingEvents.has(id)}
 			<p class="msg">投稿が見つかりませんでした</p>
 		{:else}

@@ -17,6 +17,7 @@
 	import NaddrEmbed from './NaddrEmbed.svelte';
 	import { parseAddress } from '../nostr/article';
 	import NoteContent from './NoteContent.svelte';
+	import Collapsible from './Collapsible.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
 	import Note from './Note.svelte';
@@ -42,8 +43,15 @@
 	let {
 		event,
 		channel,
-		highlight = false
-	}: { event: NostrEvent; channel?: ChannelInfo; highlight?: boolean } = $props();
+		highlight = false,
+		full = false
+	}: {
+		event: NostrEvent;
+		channel?: ChannelInfo;
+		highlight?: boolean;
+		/** 長くても畳まずに全部出す（スレッド画面で開いた投稿そのもの） */
+		full?: boolean;
+	} = $props();
 
 	const isRepost = $derived(event.kind === 6 || event.kind === 16);
 	const inner = $derived(isRepost ? repostedEvent(event) : undefined);
@@ -335,7 +343,7 @@
 					<Icon name="reply-to" size="1.1em" /> {#if replyTo.length > 0}{#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} への返信{:else}投稿への返信{/if}
 				</button>
 			{/if}
-			<NoteContent {event} />
+			<Collapsible {full}><NoteContent {event} /></Collapsible>
 			{#if auth.pubkey}
 				<footer>
 					{#if canReply}
