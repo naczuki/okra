@@ -8,7 +8,10 @@
 	import { channels, loadChannels } from '#lib/nostr/channels.svelte.js';
 	import { session } from '#lib/nostr/session.svelte.js';
 	import { auth, login } from '#lib/stores/auth.svelte.js';
-	import { composer, openNewPost } from '#lib/stores/composer.svelte.js';
+	import { composer, openNewPost, openShared } from '#lib/stores/composer.svelte.js';
+	import { sharedText } from '#lib/stores/share.js';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { loadActiveTab, saveActiveTab, visibleTabs, type TabDef } from '#lib/stores/tabs.svelte.js';
 	import ChannelTab from '#lib/tabs/ChannelTab.svelte';
 	import ChannelsTab from '#lib/tabs/ChannelsTab.svelte';
@@ -46,6 +49,23 @@
 	});
 
 	const current = $derived(tabs.find((t) => t.key === active) ?? tabs[0]);
+
+	// ほかのアプリの「共有」から開いた（/?title=…&text=…&url=…）：ログインして読み込みが済んだら、その文を入れた投稿画面を開く。
+	// アドレス欄からは消す（再読み込みでもう一度開かないように）
+	let shared = $state<string | undefined>();
+	$effect(() => {
+		const params = page.url.searchParams;
+		if (page.url.pathname !== '/') return;
+		if (!params.has('text') && !params.has('url') && !params.has('title')) return;
+		const text = sharedText(params);
+		if (text) shared = text;
+		void goto('/', { replace: true, shallow: true, state: { stack: [], depth: 0 } });
+	});
+	$effect(() => {
+		if (shared === undefined || !auth.pubkey || !session.ready) return;
+		openShared(shared);
+		shared = undefined;
+	});
 
 	let swipe = $state<SwipeTabs>();
 	/** ヘッダーのアプリ名：ホームのタブ（隠していれば先頭のタブ）へ */
