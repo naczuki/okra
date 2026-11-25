@@ -37,6 +37,7 @@
 	import { addMyRepost, reactionKey, repostedByMe } from '../nostr/reactions.svelte';
 	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { isPinnedByMe, myPins, setPinned } from '../nostr/pins.svelte';
+	import BookmarkMenuItems from './BookmarkMenuItems.svelte';
 
 	let {
 		event,
@@ -369,6 +370,10 @@
 						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
 						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
 						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
+						{#if event.kind === 1}
+							<!-- ブックマーク（NIP-51 kind:10003 の e タグは kind:1 の投稿） -->
+							<BookmarkMenuItems {event} />
+						{/if}
 						{#if canPin}
 							<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
 								>{pinned ? 'プロフィールのピン留めを外す' : 'プロフィールにピン留め'}</MenuItem

@@ -17,6 +17,7 @@
 	import { isDeleted } from '../nostr/deletions.svelte';
 	import { PIN_LIST_KIND, pinnedIdsOf, pinTagOf } from '../nostr/pinlist';
 	import { myPins } from '../nostr/pins.svelte';
+	import BookmarkList from '../components/BookmarkList.svelte';
 	import { fetchLatest } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
 	import {
@@ -118,7 +119,8 @@
 		relays: () => (theirReadRelays.length ? theirReadRelays : undefined)
 	});
 
-	type Tab = 'notes' | 'media' | 'articles' | 'reactions' | 'tl';
+	/** bookmarks は自分のページだけ（Feed ではなく、自分のブックマークのリストを出す） */
+	type Tab = 'notes' | 'media' | 'articles' | 'reactions' | 'tl' | 'bookmarks';
 	const TABS: { id: Tab; label: string; feed: Feed; empty: string }[] = [
 		{ id: 'notes', label: '投稿', feed, empty: 'まだ何もありません' },
 		{ id: 'media', label: 'メディア', feed: media, empty: '画像・動画のある投稿はまだありません' },
@@ -378,9 +380,16 @@
 			{#each TABS as t (t.id)}
 				<button type="button" role="tab" aria-selected={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
 			{/each}
+			{#if isMe}
+				<button type="button" role="tab" aria-selected={tab === 'bookmarks'} onclick={() => (tab = 'bookmarks')}
+					>ブックマーク</button
+				>
+			{/if}
 		</div>
 
-		{#if results}
+		{#if tab === 'bookmarks' && isMe}
+			<BookmarkList />
+		{:else if results}
 			{#if results.length === 0}
 				<p class="msg">見つかりませんでした</p>
 			{/if}

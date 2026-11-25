@@ -22,6 +22,9 @@
 	import { confirmAction } from '../stores/confirm.svelte';
 	import { mutedPubkeys } from '../nostr/mutes.svelte';
 	import { reactionKey, repostedByMe } from '../nostr/reactions.svelte';
+	import { isBookmarked } from '../nostr/bookmarks.svelte';
+	import BookmarkMenuItems from '../components/BookmarkMenuItems.svelte';
+	import PopupMenu from '../components/PopupMenu.svelte';
 
 	let { address, relays = [] }: { address: string; relays?: string[] } = $props();
 
@@ -35,6 +38,11 @@
 	const mine = $derived(!!event && event.pubkey === auth.pubkey);
 	// 自分がリポストした記事は、リポストのボタンに色を付ける
 	const reposted = $derived(!!event && !!auth.pubkey && repostedByMe(reactionKey(event)));
+	// ブックマーク（NIP-51 kind:10003 の a タグ）。公開・非公開を選ぶので、ボタンのそばにメニューを出す
+	const uid = $props.id();
+	let bookmarkOpen = $state(false);
+	let bookmarkButton = $state<HTMLElement>();
+	const bookmarked = $derived(!!event && isBookmarked(event));
 
 	// コメント（NIP-22 kind:1111）：スレッドの元（A タグ）がこの記事のもの。古い順に出す
 	const comments = new Feed(() => [{ kinds: [1111], '#A': [address] }], {
@@ -123,6 +131,18 @@
 						><Icon name="repost" size="1.15em" /> {reposted ? 'リポスト済み' : 'リポスト'}</button
 					>
 					<button type="button" onclick={() => openQuote(event)}>引用</button>
+					<button
+						bind:this={bookmarkButton}
+						type="button"
+						class="with-icon"
+						class:reposted={bookmarked}
+						aria-expanded={bookmarkOpen}
+						popovertarget="{uid}-bookmark"
+						><Icon name="bookmark" size="1.1em" /> {bookmarked ? 'ブックマーク済み' : 'ブックマーク'}</button
+					>
+					<PopupMenu id="{uid}-bookmark" anchor={bookmarkButton} bind:open={bookmarkOpen} label="ブックマーク">
+						<BookmarkMenuItems {event} />
+					</PopupMenu>
 					<ZapButton {event} variant="pill" />
 				{/if}
 				<button type="button" onclick={copyLink}>naddr をコピー</button>
