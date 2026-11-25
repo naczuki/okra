@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Note from '../components/Note.svelte';
-	import { eventCache, missingEvents, requestEvent } from '../nostr/cache.svelte';
+	import { SvelteMap } from 'svelte/reactivity';
+	import { eventCache, missingEvents, putEvent, requestEvent } from '../nostr/cache.svelte';
+	import { streamEvents } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
 	import { addressOf, commentInfo, replyInfo } from '../nostr/tags';
 	import { replaceView } from '../stores/nav.svelte';
@@ -33,13 +35,18 @@
 		return undefined;
 	}
 
-	// 返信元をさかのぼる（最大10件）
+	/** 返信元をさかのぼる上限（返信元が輪になっているものでも止まるように） */
+	const MAX_ANCESTORS = 200;
+
+	// 返信元を最初の投稿までさかのぼる
 	const ancestors = $derived.by(() => {
 		const out: { id: string; event?: NostrEvent }[] = [];
+		const seen = new Set([id]);
 		let cur = event;
-		while (cur && out.length < 10) {
+		while (cur && out.length < MAX_ANCESTORS) {
 			const p = parentOf(cur);
-			if (!p) break;
+			if (!p || seen.has(p)) break;
+			seen.add(p);
 			const pe = eventCache.get(p);
 			out.unshift({ id: p, event: pe });
 			cur = pe;
@@ -61,10 +68,89 @@
 		void replies.start();
 		return () => replies.stop();
 	});
-	// 直接の返信だけ、古い順。ミュートしているユーザーの返信は出さない
-	const directReplies = $derived(
-		replies.items.filter((e) => parentOf(e) === id && !mutedPubkeys.has(e.pubkey)).toReversed()
-	);
+	// ---- 下の方（返信の返信…）も全部拾う ----
+	// 直接の返信は上の Feed（新着も購読）。それより下は、届いた返信の ID で続けて問い合わせる。
+	// スレッドの最初の投稿（NIP-10 の root）が分かれば、それを指すものもまとめて取る（深い返信を一度に拾える）
+	const deeper = new SvelteMap<string, NostrEvent>();
+	const queried = new Set<string>();
+	let deeperLoading = $state(0);
+	let closed = false;
+	$effect(() => () => (closed = true));
+	const queryOpts = () => ({ relays: relays.length ? relays : undefined, withDefault: true });
+
+	function addDeeper(events: NostrEvent[]) {
+		for (const e of events) {
+			if (deeper.has(e.id) || e.id === id) continue;
+			putEvent(e);
+			deeper.set(e.id, e);
+		}
+	}
+
+	async function query(ids: string[]) {
+		// 開いた投稿の ID は Feed（直接の返信）が聞く
+		const fresh = ids.filter((x) => x !== id && !queried.has(x));
+		if (fresh.length === 0 || closed) return;
+		for (const x of fresh) queried.add(x);
+		deeperLoading++;
+		try {
+			// 多いときは分けて聞く（リレーのフィルタの大きさの上限に掛からないように）
+			for (let i = 0; i < fresh.length && !closed; i += 100) {
+				await streamEvents({ kinds: [1, 42, 1111], '#e': fresh.slice(i, i + 100) }, addDeeper, queryOpts());
+			}
+		} finally {
+			deeperLoading--;
+		}
+	}
+
+	// スレッドの最初の投稿を指すもの（NIP-10 の root マーカー付きの返信は、深くても全部これで取れる）
+	$effect(() => {
+		const root = event ? threadRootOf(event) : undefined;
+		if (root && root !== id) void query([root]);
+	});
+
+	// 全部（直接の返信＋下の方＋スレッドの最初の投稿を指すもの）を、返信先ごとに分ける
+	const children = $derived.by(() => {
+		const all = new Map<string, NostrEvent>();
+		for (const e of replies.items) all.set(e.id, e);
+		for (const e of deeper.values()) all.set(e.id, e);
+		const map = new Map<string, NostrEvent[]>();
+		for (const e of all.values()) {
+			if (mutedPubkeys.has(e.pubkey)) continue;
+			const p = parentOf(e);
+			if (!p) continue;
+			const list = map.get(p);
+			if (list) list.push(e);
+			else map.set(p, [e]);
+		}
+		for (const list of map.values()) list.sort((a, b) => a.created_at - b.created_at || a.id.localeCompare(b.id));
+		return map;
+	});
+
+	// 開いた投稿の下を、返信の並び（深さ優先・古い順）にして深さを付ける
+	const descendants = $derived.by(() => {
+		const out: { event: NostrEvent; depth: number }[] = [];
+		const seen = new Set([id]);
+		const walk = (parent: string, depth: number) => {
+			for (const e of children.get(parent) ?? []) {
+				if (seen.has(e.id)) continue;
+				seen.add(e.id);
+				out.push({ event: e, depth });
+				walk(e.id, depth + 1);
+			}
+		};
+		walk(id, 0);
+		return out;
+	});
+
+	// 拾った返信に、さらに返信が無いか聞く（まだ聞いていないものだけ）
+	$effect(() => {
+		const ids = descendants.map((d) => d.event.id).filter((x) => !queried.has(x));
+		if (ids.length > 0) void query(ids);
+	});
+
+	/** 字下げは、この深さまで（狭い画面で本文が細くなりすぎないように） */
+	const MAX_INDENT = 4;
+
 	// 自分で開いたスレッドはミュートしていても表示する（上に解除のボタンを出す）
 	const mutedRoot = $derived.by(() => {
 		if (!event) return undefined;
@@ -98,13 +184,15 @@
 		{:else}
 			<p class="msg">投稿を読み込み中…</p>
 		{/if}
-		{#if directReplies.length > 0}
-			<h3>返信 {directReplies.length}件</h3>
-		{:else if replies.loading}
+		{#if descendants.length > 0}
+			<h3>返信 {descendants.length}件{replies.loading || deeperLoading > 0 ? '（読み込み中…）' : ''}</h3>
+		{:else if replies.loading || deeperLoading > 0}
 			<p class="msg">返信を読み込み中…</p>
 		{/if}
-		{#each directReplies as r (r.id)}
-			<Note event={r} />
+		{#each descendants as d (d.event.id)}
+			<div class="reply" class:nested={d.depth > 0} style:--indent={Math.min(d.depth, MAX_INDENT)}>
+				<Note event={d.event} />
+			</div>
 		{/each}
 		<div class="pad"></div>
 	</div>
@@ -122,6 +210,11 @@
 		font-size: 0.85rem;
 		color: var(--muted);
 		border-bottom: 1px solid var(--border);
+	}
+	/* 返信の返信は字下げして、左に線を引く */
+	.reply.nested {
+		margin-left: calc(var(--indent) * 0.9rem);
+		border-left: 2px solid var(--border);
 	}
 	.pad {
 		height: 6rem;
