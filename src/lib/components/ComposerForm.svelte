@@ -55,7 +55,7 @@
 
 	let textarea = $state<HTMLTextAreaElement>();
 
-	// 本文の URL のカード（投稿したときにタイムラインで出るものと同じ：最初の2つ。YouTube・X・ほかはリンクプレビュー）。
+	// 本文の URL のカード（投稿したときにタイムラインで出るものと同じ：リンク全部。YouTube・X・ほかはリンクプレビュー）。
 	// 打っている途中の URL を何度も取りに行かないよう、手を止めてから少し待って決める
 	let linkText = $state('');
 	$effect(() => {
@@ -70,9 +70,7 @@
 					.filter((t) => t.type === 'link')
 					.map((t) => t.url)
 			)
-		]
-			.slice(0, 2)
-			.map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url) }))
+		].map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url) }))
 	);
 	let fileInput = $state<HTMLInputElement>();
 
