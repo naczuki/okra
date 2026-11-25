@@ -36,6 +36,7 @@
 	import { timelineSourceGetter } from '../stores/timelineSource';
 	import { addMyRepost, reactionKey, repostedByMe } from '../nostr/reactions.svelte';
 	import { showEventInfo } from '../stores/eventInfo.svelte';
+	import { isPinnedByMe, myPins, setPinned } from '../nostr/pins.svelte';
 
 	let {
 		event,
@@ -180,6 +181,21 @@
 		try {
 			await deleteEvents([event]);
 			toast(`${label}を削除しました`);
+		} catch (e) {
+			toast(errorText(e), true);
+		}
+	}
+
+	// プロフィールのピン留め（NIP-51 kind:10001。kind:1 の自分の投稿）
+	const canPin = $derived(mine && event.kind === 1);
+	const pinned = $derived(canPin && isPinnedByMe(event.id));
+
+	async function togglePin() {
+		moreOpen = false;
+		const unpin = pinned;
+		try {
+			await setPinned(event, !unpin);
+			toast(unpin ? 'ピン留めを外しました' : 'プロフィールにピン留めしました');
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -353,6 +369,11 @@
 						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
 						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
 						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
+						{#if canPin}
+							<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
+								>{pinned ? 'プロフィールのピン留めを外す' : 'プロフィールにピン留め'}</MenuItem
+							>
+						{/if}
 						{#if mine}
 							<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
 						{/if}

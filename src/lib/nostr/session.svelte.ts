@@ -14,6 +14,8 @@ import type { CustomEmoji, NostrEvent, ReactionChoice, RelayConfig } from './typ
 import { settings } from '../stores/settings.svelte';
 import { clearDeletions, registerDeletion, watchOwnDeletions } from './deletions.svelte';
 import { clearMutes, loadMuteList, restoreMutes } from './mutes.svelte';
+import { clearMyPins, setMyPinList } from './pins.svelte';
+import { PIN_LIST_KIND } from './pinlist';
 import { MUTE_LIST_KIND } from './mutelist';
 import { FOLLOW_LIST_KIND, followsOf } from './followlist';
 
@@ -287,7 +289,7 @@ export async function startSession(pubkey: string) {
 	// 2. 絵文字・チャンネル・ミュート・ピン留め・設定・リスト・自分の削除要求（タイムラインとは並行）
 	const events = await fetchEvents(
 		[
-			{ kinds: [FOLLOW_LIST_KIND, MUTE_LIST_KIND, 10030, 10005], authors: [pubkey] },
+			{ kinds: [FOLLOW_LIST_KIND, MUTE_LIST_KIND, PIN_LIST_KIND, 10030, 10005], authors: [pubkey] },
 			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D, APP_SETTINGS_D] },
 			{ kinds: [30000, 30030], authors: [pubkey] },
 			{ kinds: [5], authors: [pubkey], limit: 300 }
@@ -300,6 +302,7 @@ export async function startSession(pubkey: string) {
 	for (const e of events) if (e.kind === 5) registerDeletion(e);
 	// 非公開の項目の復号は待たずに先へ進む（復号できたら反映される）
 	void loadMuteList(pubkey, latestBy(events, MUTE_LIST_KIND));
+	setMyPinList(pubkey, latestBy(events, PIN_LIST_KIND));
 	const emojiList = latestBy(events, 10030);
 	if (emojiList) session.emojiList = emojiList;
 	const chats = latestBy(events, 10005);
@@ -403,6 +406,7 @@ export async function loadReferencedEmojiSets() {
 export function endSession() {
 	clearDeletions();
 	clearMutes();
+	clearMyPins();
 	ownContacts = undefined;
 	session.pubkey = null;
 	session.relays = [];

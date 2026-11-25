@@ -4,7 +4,19 @@
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
 	import { onDestroy } from 'svelte';
-	import { displayName, profileEvent, profiles, refreshProfile, requestProfile } from '../nostr/cache.svelte';
+	import {
+		displayName,
+		eventCache,
+		missingEvents,
+		profileEvent,
+		profiles,
+		refreshProfile,
+		requestEvent,
+		requestProfile
+	} from '../nostr/cache.svelte';
+	import { isDeleted } from '../nostr/deletions.svelte';
+	import { PIN_LIST_KIND, pinnedIdsOf, pinTagOf } from '../nostr/pinlist';
+	import { myPins } from '../nostr/pins.svelte';
 	import { fetchLatest } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
 	import {
@@ -147,6 +159,40 @@
 		theirReadRelays = list.filter((r) => r.read).map((r) => r.url);
 	}
 
+	// ---- ピン留め（NIP-51 kind:10001）：「投稿」タブの一番上に出す ----
+	let theirPins = $state.raw<NostrEvent | undefined>();
+	/** その人のピン留めのリストを読む（書き込みリレーが分かってから。見つからなければ前の値のまま） */
+	async function loadPins() {
+		const ev = await fetchLatest(
+			{ kinds: [PIN_LIST_KIND], authors: [pubkey] },
+			{ relays: [...new Set([...writeRelays, ...settings.indexRelays])], withDefault: true, timeout: 5000 }
+		);
+		if (closed || !ev) return;
+		if (!theirPins || theirPins.created_at < ev.created_at) theirPins = ev;
+	}
+	// 自分のページは、投稿の「その他」で足し外ししたものもすぐ出す（新しい方を使う）
+	const pinList = $derived.by(() => {
+		const mineList = isMe && myPins.pubkey === pubkey ? myPins.event : undefined;
+		if (!mineList) return theirPins;
+		return !theirPins || mineList.created_at >= theirPins.created_at ? mineList : theirPins;
+	});
+	// 新しくピン留めしたものから（リストは足した順に並んでいる。NIP-51）
+	const pinnedIds = $derived(pinnedIdsOf(pinList).toReversed());
+	$effect(() => {
+		for (const id of pinnedIds) {
+			const hint = pinTagOf(pinList, id)?.[2];
+			requestEvent(id, hint?.startsWith('wss://') ? [hint] : writeRelays, pubkey);
+		}
+	});
+	/** 出すもの（削除されたもの・見つからなかったものは出さない。取れるまでは「読み込み中」） */
+	const pinnedShown = $derived(
+		pinnedIds.flatMap((id): { id: string; event: NostrEvent | undefined }[] => {
+			const e = eventCache.get(id);
+			if (e) return isDeleted(e) ? [] : [{ id, event: e }];
+			return missingEvents.has(id) ? [] : [{ id, event: undefined }];
+		})
+	);
+
 	/** その人のフォロー一覧（kind:3）を読む（書き込みリレーが分かってから。見つからなければ前の値のまま） */
 	async function loadContacts() {
 		const ev = await loadFollowList(pubkey, writeRelays);
@@ -162,6 +208,7 @@
 			relaysReady = true;
 			void feed.start();
 			void loadContacts();
+			void loadPins();
 		});
 		return () => {
 			alive = false;
@@ -181,6 +228,7 @@
 		relaysReady = true;
 		for (const t of TABS) t.feed.stop();
 		const contactsLoaded = loadContacts();
+		void loadPins();
 		// 「TL」はフォロー一覧を読み直してから（フォローが変わっていれば新しい一覧で読む）
 		if (current.id === 'tl') await contactsLoaded;
 		if (closed) return;
@@ -340,6 +388,18 @@
 			{/each}
 		{:else}
 			{@const shown = current.feed}
+			{#if tab === 'notes' && pinnedShown.length > 0}
+				<section class="pinned" aria-label="ピン留め">
+					<h3><Icon name="pin" size="1em" /> ピン留め</h3>
+					{#each pinnedShown as p (p.id)}
+						{#if p.event}
+							<Note event={p.event} />
+						{:else}
+							<p class="msg">ピン留めした投稿を読み込み中…</p>
+						{/if}
+					{/each}
+				</section>
+			{/if}
 			{#if tab === 'tl' && contactsReady}
 				<p class="tl-note">
 					{#if contacts}{theirFollows.length}人のフォローと本人の投稿{:else}フォロー一覧（kind:3）が見つからないので、本人の投稿だけ{/if}を、{theirReadRelays.length
@@ -462,6 +522,23 @@
 		border-radius: 999px;
 		background: var(--surface-2);
 		color: var(--muted);
+	}
+	/* ピン留め：「投稿」タブの一番上。下の投稿との間に区切りを入れる */
+	.pinned {
+		border-bottom: 6px solid var(--surface-2);
+	}
+	.pinned h3 {
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+		margin: 0;
+		padding: 0.5rem 1rem 0;
+		font-size: 0.8rem;
+		color: var(--muted);
+		font-weight: 600;
+	}
+	.pinned > :global(.note:last-child) {
+		border-bottom: none;
 	}
 	.tl-note {
 		margin: 0;
