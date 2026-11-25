@@ -11,6 +11,7 @@
 	import { clock, errorText, fullTime, absoluteTime, openPicker, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
+	import BridgeBadge from './BridgeBadge.svelte';
 	import ArticleCard from './ArticleCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import EventMenu from './EventMenu.svelte';
@@ -330,6 +331,8 @@
 					{absoluteTime(event.created_at, clock.now)}
 				</button>
 			</header>
+			<!-- ブリッジ経由（Mastodon・Misskey・Bluesky など）なら、名前の行の下に元の SNS とサーバーの印 -->
+			<BridgeBadge {event} />
 			<UserStatus pubkey={event.pubkey} />
 			{#if channelPointer}
 				<button type="button" class="channel-chip" onclick={openChannel}>

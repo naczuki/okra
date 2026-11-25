@@ -9,6 +9,7 @@
 	import { isDeleted } from '../nostr/deletions.svelte';
 	import { mutedPubkeys } from '../nostr/mutes.svelte';
 	import UserName from './UserName.svelte';
+	import BridgeBadge from './BridgeBadge.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
 	import { reactionEmoji as reactionEmojiOf } from '../nostr/tags';
@@ -72,6 +73,7 @@
 			<UserName pubkey={event.pubkey} seenIn={event.id} full />
 			<time>{absoluteTime(event.created_at, clock.now)}</time>
 		</div>
+		<BridgeBadge {event} />
 		<div class="body"><NoteContent {event} {depth} /></div>
 	{:else if missingEvents.has(id)}
 		<span class="muted">投稿が見つかりませんでした</span>
