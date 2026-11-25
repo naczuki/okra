@@ -495,9 +495,9 @@
 	<StatusEditor bind:open={statusEditorOpen} />
 {/if}
 
-<!-- 「TL」タブ（その人のTL）を見ている間も投稿ボタンを出す。押したときはホームと同じふつうの新規投稿
+<!-- プロフィール画面でも（どのタブでも）投稿ボタンを出す。押したときはホームと同じふつうの新規投稿
      （この人へのリプライ・メンションなどは入れない） -->
-{#if auth.pubkey && tab === 'tl'}
+{#if auth.pubkey}
 	<button type="button" class="fab" class:hidden={composer.open} aria-label="投稿" onclick={() => openNewPost()}
 		><Icon name="pencil" size={24} /></button
 	>
