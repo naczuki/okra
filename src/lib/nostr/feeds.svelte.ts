@@ -1,9 +1,10 @@
 import { untrack } from 'svelte';
 import type { LazyFilter } from './client';
 import { chunkAuthors, Feed } from './feed.svelte';
+import { followSetMembers } from './followSets.svelte';
 import { classify, NOTIFICATION_KINDS } from './notifications';
 import { session } from './session.svelte';
-import { dTag, tagValues } from './tags';
+import { dTag } from './tags';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
 
@@ -43,7 +44,8 @@ export function globalFilters(): LazyFilter[] {
 export function listFilters(d: string): LazyFilter[] | null {
 	const set = session.followSets.find((e) => dTag(e) === d);
 	if (!set) return null;
-	const authors = [...new Set(tagValues(set, 'p'))];
+	// 公開の人と、復号できた非公開の人
+	const authors = followSetMembers(set);
 	if (authors.length === 0) return null;
 	return chunkAuthors(authors, { kinds: FEED_KINDS });
 }
@@ -105,10 +107,13 @@ export const globalFeed = new Feed(globalFilters, {
 let listD = '';
 export const listFeed = new Feed(() => listFilters(listD));
 
-export function selectList(d: string) {
+let listVersion = '';
+/** version はリストの中身の版（イベントの id と、非公開の人を復号できたか）。変わったら読み直す */
+export function selectList(d: string, version = '') {
 	untrack(() => {
-		if (d === listD && listFeed.started) return;
+		if (d === listD && version === listVersion && listFeed.started) return;
 		listD = d;
+		listVersion = version;
 		void listFeed.restart();
 	});
 }
