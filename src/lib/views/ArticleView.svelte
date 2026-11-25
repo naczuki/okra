@@ -13,6 +13,7 @@
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote } from '../stores/composer.svelte';
 	import { openView } from '../stores/nav.svelte';
+	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { errorText, fullTime, toast } from '../stores/ui.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 	import Note from '../components/Note.svelte';
@@ -125,6 +126,7 @@
 					<ZapButton {event} variant="pill" />
 				{/if}
 				<button type="button" onclick={copyLink}>naddr をコピー</button>
+				<button type="button" onclick={() => showEventInfo(event)}>JSON</button>
 				{#if mine}
 					<button type="button" class="danger" onclick={remove}>削除</button>
 				{/if}

@@ -16,6 +16,7 @@
 	import ZapButton from './ZapButton.svelte';
 	import PopupMenu from './PopupMenu.svelte';
 	import MenuItem from './MenuItem.svelte';
+	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { timelineSourceGetter } from '../stores/timelineSource';
 	import { deleteEvents } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
@@ -132,6 +133,7 @@
 				<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
 				<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
 				<MenuItem icon="copy" onclick={copyLink}>naddr をコピー</MenuItem>
+				<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
 				{#if event.pubkey === auth.pubkey}
 					<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
 				{/if}
