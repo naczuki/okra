@@ -18,7 +18,7 @@
 	import { PIN_LIST_KIND, pinnedIdsOf, pinTagOf } from '../nostr/pinlist';
 	import { myPins } from '../nostr/pins.svelte';
 	import BookmarkList from '../components/BookmarkList.svelte';
-	import { fetchLatest, readRelays, seenRelays } from '../nostr/client';
+	import { fetchLatest, fetchLatestEarly, readRelays, seenRelays } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
 	import {
 		profilePostFilters,
@@ -188,15 +188,43 @@
 	let closed = false;
 	onDestroy(() => (closed = true));
 
+	/** 同じリレーの集まりか（並び順は見ない） */
+	function sameSet(a: readonly string[], b: readonly string[]): boolean {
+		const set = new Set(a);
+		return set.size === new Set(b).size && b.every((x) => set.has(x));
+	}
+
 	/**
-	 * その人の書き込みリレー（NIP-65、最大4つ）と読み込みリレー（全部）を調べる。見つからなければ前の値のまま
+	 * 条件・問い合わせ先が変わったタイムラインを読み直す。開いているタブは一番上を見ているときだけ
+	 * （見ていなければ一番上に戻ったときに）読み直し、ほかのタブは止めておいて次に開いたときに読む。
+	 * まだ読み込んでいないものはそのまま（読み始めるときに新しい条件で読む）
+	 */
+	function reloadFeeds(list: Feed[]) {
+		for (const f of list) {
+			if (!f.started) continue;
+			if (f === current.feed) f.restartAtTop();
+			else f.stop();
+		}
+	}
+
+	/**
+	 * その人の書き込みリレー（NIP-65、最大4つ）と読み込みリレー（全部）を調べる。見つからなければ前の値のまま。
+	 * 最初に届いた版で先に進み（ほかのリレーの返事を待たない）、もっと新しい版があとから届いたら差し替える
 	 */
 	async function loadWriteRelays() {
 		extraRelays = fallbackRelays();
-		const ev = await fetchLatest(
+		const { first } = fetchLatestEarly(
 			{ kinds: [10002], authors: [pubkey] },
-			{ relays: [...new Set([...settings.indexRelays, ...extraRelays])], withDefault: true, timeout: 5000 }
+			{
+				relays: [...new Set([...settings.indexRelays, ...extraRelays])],
+				withDefault: true,
+				timeout: 5000,
+				onNewer: (ev) => {
+					if (!closed) applyRelayList(ev, true);
+				}
+			}
 		);
+		const ev = await first;
 		if (closed) return;
 		relayListChecked = true;
 		// 見つからないときは前の値のまま。探す先は、そのときのものを出す
@@ -204,7 +232,19 @@
 			searched = { fromList: writeRelays.length > 0, relays: postRelays() ?? [] };
 			return;
 		}
-		if (!relayListEvent || relayListEvent.created_at <= ev.created_at) relayListEvent = ev;
+		applyRelayList(ev, false);
+	}
+
+	/**
+	 * 届いたリレーリストを使う（手元の版より古ければ使わない）。later はあとから届いた新しい版：
+	 * リレーが変わっていれば、読み込んだタイムラインを読み直し、フォロー一覧とピン留めも新しいリレーで探し直す
+	 */
+	function applyRelayList(ev: NostrEvent, later: boolean) {
+		if (relayListEvent && relayListEvent.created_at > ev.created_at) return;
+		relayListEvent = ev;
+		const beforePost = postRelays() ?? [];
+		const beforeWrite = writeRelays;
+		const beforeRead = theirReadRelays;
 		const list = parseRelayList(ev).filter((r) => r.url.startsWith('wss://'));
 		writeRelays = list
 			.filter((r) => r.write)
@@ -212,6 +252,13 @@
 			.slice(0, 4);
 		theirReadRelays = list.filter((r) => r.read).map((r) => r.url);
 		searched = { fromList: writeRelays.length > 0, relays: postRelays() ?? [] };
+		if (!later) return;
+		if (!sameSet(beforePost, postRelays() ?? [])) reloadFeeds([feed, media, articles, reactions]);
+		if (!sameSet(beforeRead, theirReadRelays)) reloadFeeds([userTl]);
+		if (!sameSet(beforeWrite, writeRelays)) {
+			void loadContacts();
+			void loadPins();
+		}
 	}
 
 	// ---- ピン留め（NIP-51 kind:10001）：「投稿」タブの一番上に出す ----
@@ -249,12 +296,25 @@
 		})
 	);
 
-	/** その人のフォロー一覧（kind:3）を読む（書き込みリレーが分かってから。見つからなければ前の値のまま） */
+	/**
+	 * その人のフォロー一覧（kind:3）を読む（書き込みリレーが分かってから。見つからなければ前の値のまま）。
+	 * 最初に届いた版で「TL」を読み始め、もっと新しい版があとから届いたら差し替える
+	 */
 	async function loadContacts() {
-		const ev = await loadFollowList(pubkey, writeRelays);
+		const ev = await loadFollowList(pubkey, writeRelays, (newer) => {
+			if (!closed) applyContacts(newer);
+		});
 		if (closed) return;
-		if (ev) contacts = ev;
+		if (ev) applyContacts(ev);
 		contactsReady = true;
+	}
+
+	/** 届いたフォロー一覧を使う（手元の版より古ければ使わない）。フォローしている人が変わったら「TL」を読み直す */
+	function applyContacts(ev: NostrEvent) {
+		if (contacts && contacts.created_at >= ev.created_at) return;
+		const before = theirFollows;
+		contacts = ev;
+		if (!sameSet(before, theirFollows)) reloadFeeds([userTl]);
 	}
 
 	$effect(() => {

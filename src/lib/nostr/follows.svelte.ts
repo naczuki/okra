@@ -3,7 +3,7 @@
 // フォロー一覧は丸ごと置き換わる形式なので、保存の直前に最新版を取り、p タグだけを足す・外す
 // （content とほかのタグはそのまま残す）。最新版が取れないのに手元にはフォローがあるとき、
 // 取れた版が手元で知っているものより古いときは、フォローが消えてしまわないよう保存しない。
-import { fetchLatest, publish, replaceableCreatedAt } from './client';
+import { fetchLatest, fetchLatestEarly, publish, replaceableCreatedAt } from './client';
 import { editFollowList, FOLLOW_LIST_KIND } from './followlist';
 import { applyOwnContacts, ownContactsInfo, ownDataRelays, session } from './session.svelte';
 import type { NostrEvent } from './types';
@@ -69,17 +69,13 @@ export function followListOf(pubkey: string): NostrEvent | undefined {
 }
 
 /**
- * その人のフォロー一覧（kind:3）の最新版を読む。インデックスリレーと relays（その人の書き込みリレー）、
- * 既定の読み込みリレーで探す。見つからなければ前に読んだもの（無ければ undefined）
+ * 読んだフォロー一覧を覚える。手元の版より新しければ覚えてそれを返し、
+ * その人のものでない・手元の版と同じか古いときは undefined
  */
-export async function loadFollowList(pubkey: string, relays: string[]): Promise<NostrEvent | undefined> {
-	const ev = await fetchLatest(
-		{ kinds: [FOLLOW_LIST_KIND], authors: [pubkey] },
-		{ relays: [...new Set([...settings.indexRelays, ...relays])], withDefault: true, timeout: 5000 }
-	);
+function rememberList(pubkey: string, ev: NostrEvent | undefined): NostrEvent | undefined {
+	if (!ev || ev.pubkey !== pubkey || ev.kind !== FOLLOW_LIST_KIND) return undefined;
 	const cur = lists.get(pubkey);
-	if (!ev || ev.pubkey !== pubkey || ev.kind !== FOLLOW_LIST_KIND) return cur;
-	if (cur && cur.created_at >= ev.created_at) return cur;
+	if (cur && cur.created_at >= ev.created_at) return undefined;
 	lists.delete(pubkey);
 	lists.set(pubkey, ev);
 	while (lists.size > MAX_LISTS) {
@@ -88,4 +84,29 @@ export async function loadFollowList(pubkey: string, relays: string[]): Promise<
 		lists.delete(oldest);
 	}
 	return ev;
+}
+
+/**
+ * その人のフォロー一覧（kind:3）の最新版を読む。インデックスリレーと relays（その人の書き込みリレー）、
+ * 既定の読み込みリレーで探す。最初に届いた版で返し（ほかのリレーの返事を待たない）、見つからなければ
+ * 前に読んだもの（無ければ undefined）。そのあと、もっと新しい版がほかのリレーから届いたら onNewer に渡す
+ */
+export async function loadFollowList(
+	pubkey: string,
+	relays: string[],
+	onNewer?: (event: NostrEvent) => void
+): Promise<NostrEvent | undefined> {
+	const { first } = fetchLatestEarly(
+		{ kinds: [FOLLOW_LIST_KIND], authors: [pubkey] },
+		{
+			relays: [...new Set([...settings.indexRelays, ...relays])],
+			withDefault: true,
+			timeout: 5000,
+			onNewer: (ev) => {
+				const newer = rememberList(pubkey, ev);
+				if (newer) onNewer?.(newer);
+			}
+		}
+	);
+	return rememberList(pubkey, await first) ?? lists.get(pubkey);
 }

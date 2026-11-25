@@ -71,6 +71,8 @@ export class Feed {
 	#holders = new Set<object>();
 	/** 一番上を見ていない間に届いた新着（feedKey -> イベント）。全部の画面が一番上に戻ったら入れる */
 	#waiting = new Map<string, NostrEvent>();
+	/** 一番上に戻ったら読み直す（restartAtTop を呼んだとき、一番上を見ていなかった） */
+	#restartPending = false;
 	#sub?: Subscription;
 	/** 引用・通知などで ID 指定で出すとき、このタイムラインが持っているものを使えるようにしている間の、外す関数 */
 	#unregister?: () => void;
@@ -275,6 +277,7 @@ export class Feed {
 
 	#stop() {
 		this.#generation++;
+		this.#restartPending = false;
 		this.#sub?.close();
 		this.#sub = undefined;
 		this.#unregister?.();
@@ -298,6 +301,19 @@ export class Feed {
 	}
 
 	/**
+	 * 条件・問い合わせ先が変わったときに読み直す。一番上を見ているなら今すぐ、見ていなければ
+	 * 一番上に戻ったときに読み直す（読み直すと中身が入れ替わって、見ている投稿が動くため）。
+	 * 読み込んでいなければ何もしない（次に start したときに新しい条件で読む）
+	 */
+	restartAtTop() {
+		untrack(() => {
+			if (!this.started) return;
+			if (this.#holders.size === 0) void this.restart();
+			else this.#restartPending = true;
+		});
+	}
+
+	/**
 	 * holder（タイムラインを出している画面）が一番上を見ていない間は on にする。
 	 * どれか1つでも一番上を見ていない間は、新着を上に差し込まずに取っておく（見ている投稿が動かないように）。
 	 * 全部が一番上に戻ったら、取っておいた新着を入れる
@@ -309,6 +325,11 @@ export class Feed {
 				return;
 			}
 			if (!this.#holders.delete(holder) || this.#holders.size > 0) return;
+			if (this.#restartPending) {
+				// 取っておいた新着は、読み直しで取り直す
+				void this.restart();
+				return;
+			}
 			const waiting = [...this.#waiting.values()];
 			this.#waiting.clear();
 			for (const e of waiting) this.add(e);
