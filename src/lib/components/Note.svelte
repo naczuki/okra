@@ -186,8 +186,8 @@
 		}
 	}
 
-	// プロフィールのピン留め（NIP-51 kind:10001。kind:1 の自分の投稿）
-	const canPin = $derived(mine && event.kind === 1);
+	// プロフィールのピン留め（NIP-51 kind:10001。kind:1 の投稿。ほかの人の投稿もピン留めできる）
+	const canPin = $derived(!!auth.pubkey && event.kind === 1);
 	const pinned = $derived(canPin && isPinnedByMe(event.id));
 
 	async function togglePin() {

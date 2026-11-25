@@ -181,7 +181,8 @@
 	$effect(() => {
 		for (const id of pinnedIds) {
 			const hint = pinTagOf(pinList, id)?.[2];
-			requestEvent(id, hint?.startsWith('wss://') ? [hint] : writeRelays, pubkey);
+			// ほかの人の投稿もピン留めできるので、作者は決めつけない（ヒントのリレー・この人の書き込みリレー・既定のリレーで探す）
+			requestEvent(id, hint?.startsWith('wss://') ? [hint, ...writeRelays] : writeRelays);
 		}
 	});
 	/** 出すもの（削除されたもの・見つからなかったものは出さない。取れるまでは「読み込み中」） */
