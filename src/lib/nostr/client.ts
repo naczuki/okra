@@ -11,6 +11,7 @@ import type { EventParams, NostrEvent, RelayConfig } from './types';
 import { relayKey } from './relays';
 import { trimOldest } from './bounded';
 import { cachedVerifier } from './verifyCache';
+import { firstThenNewer, type EarlyLatest } from './latest';
 import { settings } from '../stores/settings.svelte';
 
 export type { LazyFilter };
@@ -374,6 +375,19 @@ export async function fetchLatest(
 ): Promise<NostrEvent | undefined> {
 	const events = await fetchEvents(filter, opts);
 	return events.sort((a, b) => b.created_at - a.created_at)[0];
+}
+
+/**
+ * fetchLatest と同じものを探すが、最初の1件が届いたら first を返す（ほかのリレーの返事を待たない）。
+ * 問い合わせはそのまま続け、それより新しい版が届くたびに onNewer に渡す（古いリレーの版が先に届いたときのため）。
+ * 1件も届かなければ、今までどおり全部のリレーの返事か timeout まで待つ
+ */
+export function fetchLatestEarly(
+	filter: LazyFilter,
+	opts: QueryOptions & { onNewer?: (event: NostrEvent) => void } = {}
+): EarlyLatest {
+	const { onNewer, ...query } = opts;
+	return firstThenNewer((onEvent) => fetchEventsWithStats(filter, { ...query, onEvent }), onNewer);
 }
 
 export interface Subscription {

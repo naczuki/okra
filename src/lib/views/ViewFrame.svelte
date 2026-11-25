@@ -173,17 +173,21 @@
 </div>
 
 <style>
-	/* アプリのヘッダー（上）とタブの見出し（下）は出したままにして、その間に重ねる */
+	/* アプリのヘッダー（上）とタブの見出し（下）は出したままにして、その間に重ねる。
+	   幅・背景・左右の線はアプリの本体（Main.svelte の .app）と同じにする（広い画面でも同じ列に見えるように） */
 	.frame {
 		position: fixed;
 		top: var(--top-bar, 0px);
 		bottom: var(--bottom-bar, 0px);
 		left: 0;
 		right: 0;
+		max-width: 680px;
+		margin-inline: auto;
 		z-index: 20;
 		display: flex;
 		flex-direction: column;
-		background: var(--bg);
+		background: var(--surface);
+		border-inline: 1px solid var(--border);
 	}
 	header {
 		display: flex;
