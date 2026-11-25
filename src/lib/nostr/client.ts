@@ -10,12 +10,14 @@ import { verifier } from '@rx-nostr/crypto';
 import type { EventParams, NostrEvent, RelayConfig } from './types';
 import { relayKey } from './relays';
 import { trimOldest } from './bounded';
+import { cachedVerifier } from './verifyCache';
 import { settings } from '../stores/settings.svelte';
 
 export type { LazyFilter };
 
 export const rxNostr = createRxNostr({
-	verifier,
+	// 同じイベントを何度も確かめない（読み込みリレーの数だけ届くため。verifyCache.ts）
+	verifier: cachedVerifier(verifier as (event: NostrEvent) => Promise<boolean>) as typeof verifier,
 	connectionStrategy: 'lazy-keep',
 	// 応答の遅いリレーを待ちすぎない（まとめたーと同じ 4 秒）
 	eoseTimeout: 4_000,
