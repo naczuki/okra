@@ -54,7 +54,8 @@
 	<div class="picker">
 		<label>
 			{#if selected && hasPrivateMembers(selected)}
-				<span class="lock" title="非公開の人を含むリスト"><Icon name="lock" size="1.1em" /><span class="visually-hidden">非公開の人を含むリスト</span></span>
+				<!-- 見た目だけの印（読み上げでは、選んでいる項目の「非公開あり」で分かる。選ぶ欄の名前に混ぜない） -->
+				<span class="lock"><Icon name="lock" size="1.1em" /></span>
 			{/if}
 			<span class="visually-hidden">表示するリスト</span>
 			<select
