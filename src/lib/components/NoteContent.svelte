@@ -29,11 +29,9 @@
 	/** 押したときに大きく出す画面で前後に送る画像（この投稿の画像全部） */
 	const images = $derived(tokens.flatMap((t) => (t.type === 'image' ? [t.url] : [])));
 	const emojiImages = $derived(showCustomEmoji());
-	// 本文の後ろに出すカード（最初の2つのリンク）。YouTube の動画はプレーヤー、X のポストは埋め込み、ほかはリンクプレビュー
+	// 本文の後ろに出すカード（リンク全部。同じ URL は1つ）。YouTube の動画はプレーヤー、X のポストは埋め込み、ほかはリンクプレビュー
 	const links = $derived(
-		[...new Set(tokens.filter((t) => t.type === 'link').map((t) => t.url))]
-			.slice(0, 2)
-			.map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url) }))
+		[...new Set(tokens.filter((t) => t.type === 'link').map((t) => t.url))].map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url) }))
 	);
 
 	function shortUrl(url: string) {
