@@ -47,6 +47,13 @@
 
 	const current = $derived(tabs.find((t) => t.key === active) ?? tabs[0]);
 
+	let swipe = $state<SwipeTabs>();
+	/** ヘッダーのアプリ名：ホームのタブ（隠していれば先頭のタブ）へ */
+	function goHome() {
+		const home = tabs.find((t) => t.key === 'home') ?? tabs[0];
+		if (home) swipe?.show(home.key);
+	}
+
 	function newPost() {
 		const key = current?.key ?? '';
 		if (key.startsWith('channel:')) {
@@ -74,9 +81,9 @@
 			<p>読み込み中…（リレーリスト・フォロー・絵文字・ピン留めを取得しています）</p>
 		</main>
 	{:else}
-		<SwipeTabs {tabs} bind:active>
+		<SwipeTabs bind:this={swipe} {tabs} bind:active>
 			{#snippet header()}
-				<Header />
+				<Header onhome={goHome} />
 			{/snippet}
 			{#snippet panel(tab: TabDef, visited: boolean)}
 				{#if visited}

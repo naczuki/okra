@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
+	import { closeAllViews, viewStack } from '../stores/nav.svelte';
 	import type { TabDef } from '../stores/tabs.svelte';
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import ToTopButton from './ToTopButton.svelte';
@@ -78,6 +79,22 @@
 			showTop = window.scrollY > TOP_THRESHOLD;
 		});
 	});
+
+	/**
+	 * タブを出す（タブの見出し・ヘッダーのアプリ名から）。画面を重ねて開いていれば、全部閉じてからそのタブにする
+	 * （そのときは同じタブでも一番上には戻さない）
+	 */
+	export function show(key: string) {
+		if (viewStack().length > 0) {
+			closeAllViews();
+			if (current && key !== current.key) {
+				positions.set(current.key, window.scrollY);
+				active = key;
+			}
+			return;
+		}
+		select(key);
+	}
 
 	function select(key: string) {
 		if (!current) return;
@@ -178,7 +195,7 @@
 				type="button"
 				class:active={i === index}
 				aria-current={i === index ? 'page' : undefined}
-				onclick={() => select(tab.key)}>{tab.label}</button
+				onclick={() => show(tab.key)}>{tab.label}</button
 			>
 		{/each}
 	</nav>
