@@ -44,8 +44,34 @@
 	import EmojiImage from './EmojiImage.svelte';
 	import EmojiText from './EmojiText.svelte';
 	import Icon from './Icon.svelte';
+	import LinkPreview from './LinkPreview.svelte';
+	import Tweet from './Tweet.svelte';
+	import YouTube from './YouTube.svelte';
+	import { tokenize } from '../nostr/content';
+	import { tweetPost } from '../nostr/twitter';
+	import { youtubeVideo } from '../nostr/youtube';
 
 	let textarea = $state<HTMLTextAreaElement>();
+
+	// 本文の URL のカード（投稿したときにタイムラインで出るものと同じ：最初の2つ。YouTube・X・ほかはリンクプレビュー）。
+	// 打っている途中の URL を何度も取りに行かないよう、手を止めてから少し待って決める
+	let linkText = $state('');
+	$effect(() => {
+		const text = draft.text;
+		const timer = setTimeout(() => (linkText = text), 700);
+		return () => clearTimeout(timer);
+	});
+	const links = $derived(
+		[
+			...new Set(
+				tokenize({ id: '', pubkey: '', created_at: 0, kind: 1, tags: [], content: linkText, sig: '' })
+					.filter((t) => t.type === 'link')
+					.map((t) => t.url)
+			)
+		]
+			.slice(0, 2)
+			.map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url) }))
+	);
 	let fileInput = $state<HTMLInputElement>();
 
 	// 開くたびに入力欄へ（開いた直後はまだ見えていないことがあるので、描き終わってから）
@@ -412,6 +438,14 @@
 			</p>
 		{/if}
 
+		{#if links.length > 0}
+			<div class="links" aria-label="URL のプレビュー">
+				{#each links as { url, video, tweet } (url)}
+					{#if video}<YouTube {video} />{:else if tweet}<Tweet post={tweet} />{:else}<LinkPreview {url} />{/if}
+				{/each}
+			</div>
+		{/if}
+
 		{#if draft.media.length > 0}
 			<ul class="media" aria-label="添付した画像・動画">
 				{#each draft.media as a (a.id)}
@@ -705,6 +739,9 @@
 		color: var(--warn-text);
 		background: var(--warn-soft);
 		border-color: var(--warn);
+	}
+	.links {
+		margin: 0.25rem 0 0.4rem;
 	}
 	.preview {
 		flex: none;

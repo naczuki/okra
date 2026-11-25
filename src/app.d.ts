@@ -10,6 +10,8 @@ declare global {
 		interface PageState {
 			/** 重ねて開いている画面（プロフィール・スレッドなど） */
 			stack?: View[];
+			/** このアプリが積んだ履歴の数（開いた画面の数。URL を直接開いた画面は含まない） */
+			depth?: number;
 		}
 		// interface Platform {}
 	}

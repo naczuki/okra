@@ -1,15 +1,40 @@
 <script lang="ts">
 	import { asset } from '$app/paths';
 	import { auth, login } from '../stores/auth.svelte';
-	import { openView } from '../stores/nav.svelte';
+	import { closeAllViews, openView } from '../stores/nav.svelte';
 	import { settings, showCustomEmoji, toggleDataSaver } from '../stores/settings.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
+
+	let {
+		onhome
+	}: {
+		/** アプリ名を押したとき（重ねた画面は閉じてから呼ぶ）。タブがあればホームのタブにする */
+		onhome?: () => void;
+	} = $props();
+
+	function home() {
+		closeAllViews();
+		onhome?.();
+	}
+
+	// ヘッダーの高さを、重ねて開く画面（その下に出す）に知らせる
+	let height = $state(0);
+	$effect(() => {
+		const root = document.documentElement;
+		root.style.setProperty('--top-bar', `${height}px`);
+		return () => root.style.removeProperty('--top-bar');
+	});
 </script>
 
-<header class="header">
-	<!-- アプリ名の前にアプリのアイコン（オクラの輪切り・背景透過版）。名前を書いてあるので画像の説明は空にする -->
-	<h1><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="24" height="24" />okra</h1>
+<header class="header" bind:offsetHeight={height}>
+	<!-- アプリ名の前にアプリのアイコン（オクラの輪切り・背景透過版）。名前を書いてあるので画像の説明は空にする。
+	     押すとホームに戻る（重ねた画面を閉じてホームのタブへ。ホームを出していれば一番上へ） -->
+	<h1>
+		<button type="button" class="home" title="ホームへ" onclick={home}
+			><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="24" height="24" />okra</button
+		>
+	</h1>
 
 	<!-- 通信量モード：1タップで切り替え -->
 	<button
@@ -77,14 +102,20 @@
 		flex: none;
 	}
 	h1 {
-		display: flex;
-		align-items: center;
-		gap: 0.35rem;
 		margin: 0;
 		font-size: 1.1rem;
 		letter-spacing: 0.04em;
 		margin-right: auto;
 		white-space: nowrap;
+	}
+	.home {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-weight: inherit;
+		letter-spacing: inherit;
+		padding: 0.25rem 0.4rem 0.25rem 0;
+		min-height: 40px;
 	}
 	.app-icon {
 		flex: none;

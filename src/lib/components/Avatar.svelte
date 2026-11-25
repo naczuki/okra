@@ -2,18 +2,25 @@
 	import { profiles, requestProfile, displayName } from '../nostr/cache.svelte';
 	import { isImageDataUrl } from '../nostr/tags';
 	import { openView } from '../stores/nav.svelte';
+	import { seenRelays } from '../nostr/client';
 	import { settings } from '../stores/settings.svelte';
 	import { gazeAvatar } from './gazeAvatar.svelte';
 
 	let {
 		pubkey,
 		size = 40,
-		link = false
+		link = false,
+		seenIn
 	}: {
 		pubkey: string;
 		size?: number;
 		/** タップでその人のプロフィール画面を開く */
 		link?: boolean;
+		/**
+		 * この人のイベントの ID（投稿・リアクションなど）。プロフィールを開くとき、それを受け取ったリレーも探す先にする
+		 * （リレーリストが見つからない人でも投稿を探せるように）
+		 */
+		seenIn?: string;
 	} = $props();
 
 	$effect(() => requestProfile(pubkey));
@@ -30,7 +37,7 @@
 	function open(e: MouseEvent) {
 		// 引用カードなど、外側のタップ（スレッドを開くなど）は動かさない
 		e.stopPropagation();
-		openView({ type: 'profile', pubkey });
+		openView({ type: 'profile', pubkey, relays: seenIn ? seenRelays(seenIn) : undefined });
 	}
 </script>
 

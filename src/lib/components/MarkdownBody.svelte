@@ -52,7 +52,7 @@
 		if (!pointer) return;
 		if (pointer.type === 'profile') {
 			e.preventDefault();
-			openView({ type: 'profile', pubkey: pointer.pubkey });
+			openView({ type: 'profile', pubkey: pointer.pubkey, relays: pointer.relays });
 		} else if (pointer.type === 'event') {
 			e.preventDefault();
 			openView({ type: 'thread', id: pointer.id, relays: pointer.relays });

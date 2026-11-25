@@ -173,9 +173,13 @@
 </div>
 
 <style>
+	/* アプリのヘッダー（上）とタブの見出し（下）は出したままにして、その間に重ねる */
 	.frame {
 		position: fixed;
-		inset: 0;
+		top: var(--top-bar, 0px);
+		bottom: var(--bottom-bar, 0px);
+		left: 0;
+		right: 0;
 		z-index: 20;
 		display: flex;
 		flex-direction: column;
@@ -186,8 +190,8 @@
 		align-items: center;
 		gap: 0.5rem;
 		padding: 0.4rem 1rem 0.4rem 0.4rem;
-		padding-top: max(0.4rem, env(safe-area-inset-top));
 		background: var(--surface);
+		border-top: 1px solid var(--border);
 		border-bottom: 1px solid var(--border);
 		flex: none;
 	}

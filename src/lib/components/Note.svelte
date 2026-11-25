@@ -1,18 +1,19 @@
 <script lang="ts">
 	import { repost, repostedEvent } from '../nostr/actions';
 	import { channels, loadChannel, type ChannelInfo } from '../nostr/channels.svelte';
-	import { eventCache, putEvent } from '../nostr/cache.svelte';
+	import { eventCache, putEvent, requestEvent } from '../nostr/cache.svelte';
 	import { neventOf } from '../nostr/nip19';
 	import { channelRef, clientName, replyAuthorHint, replyInfo } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote, openReply } from '../stores/composer.svelte';
 	import { openView } from '../stores/nav.svelte';
-	import { clock, errorText, fullTime, absoluteTime, toast } from '../stores/ui.svelte';
+	import { clock, errorText, fullTime, absoluteTime, openPicker, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import ArticleCard from './ArticleCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
+	import EventMenu from './EventMenu.svelte';
 	import NaddrEmbed from './NaddrEmbed.svelte';
 	import { parseAddress } from '../nostr/article';
 	import NoteContent from './NoteContent.svelte';
@@ -35,6 +36,8 @@
 	import { timelineSourceGetter } from '../stores/timelineSource';
 	import { addMyRepost, reactionKey, repostedByMe } from '../nostr/reactions.svelte';
 	import { showEventInfo } from '../stores/eventInfo.svelte';
+	import { isPinnedByMe, myPins, setPinned } from '../nostr/pins.svelte';
+	import BookmarkMenuItems from './BookmarkMenuItems.svelte';
 
 	let {
 		event,
@@ -126,6 +129,24 @@
 	}
 
 	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiOf(event) : undefined);
+	// リアクションの対象（最後の e タグ。NIP-25）。取れたら、ふつうの投稿と同じ形（ボタン付き）で出す。
+	// 記事など（a タグ）・リアクションやリポストへのリアクション・取れないもの・削除やミュートしたものは引用の枠で出す
+	const reactedTag = $derived(
+		event.kind === 7 && !event.tags.some((t) => t[0] === 'a' && t[1])
+			? event.tags.filter((t) => t[0] === 'e' && t[1]).at(-1)
+			: undefined
+	);
+	$effect(() => {
+		const t = reactedTag;
+		if (!t) return;
+		const author = t[4] || event.tags.filter((p) => p[0] === 'p' && p[1]).at(-1)?.[1];
+		requestEvent(t[1], t[2]?.startsWith('wss://') ? [t[2]] : [], author);
+	});
+	const reactedNote = $derived.by(() => {
+		const e = reactedTag ? eventCache.get(reactedTag[1]) : undefined;
+		if (!e || isDeleted(e) || mutedPubkeys.has(e.pubkey)) return undefined;
+		return [7, 6, 16, 30023].includes(e.kind) ? undefined : e;
+	});
 
 	// 前後のタイムライン：この投稿が出ているタイムライン（タブ・画面が知らせる。分からなければホーム）で出す
 	const timelineSource = timelineSourceGetter();
@@ -142,7 +163,7 @@
 		menuOpen = false;
 		try {
 			await repost(event);
-			toast('リポストしました');
+			toast(event.kind === 7 ? 'リアクションをリポストしました' : 'リポストしました');
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -161,6 +182,21 @@
 		try {
 			await deleteEvents([event]);
 			toast(`${label}を削除しました`);
+		} catch (e) {
+			toast(errorText(e), true);
+		}
+	}
+
+	// プロフィールのピン留め（NIP-51 kind:10001。kind:1 の投稿。ほかの人の投稿もピン留めできる）
+	const canPin = $derived(!!auth.pubkey && event.kind === 1);
+	const pinned = $derived(canPin && isPinnedByMe(event.id));
+
+	async function togglePin() {
+		moreOpen = false;
+		const unpin = pinned;
+		try {
+			await setPinned(event, !unpin);
+			toast(unpin ? 'ピン留めを外しました' : 'プロフィールにピン留めしました');
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -208,14 +244,16 @@
 	<article class="note repost">
 		<div class="repost-head">
 			<Icon name="repost" size={16} />
-			<Avatar pubkey={event.pubkey} size={18} link />
-			<UserName pubkey={event.pubkey} />
+			<Avatar pubkey={event.pubkey} seenIn={event.id} size={18} link />
+			<UserName pubkey={event.pubkey} seenIn={event.id} />
 			<span>がリポスト</span>
 			{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			{#if mine}
 				<button type="button" class="undo" onclick={remove}>取り消す</button>
 			{/if}
+			<!-- リポスト（kind:6／16）そのものの ID と JSON -->
+			<EventMenu {event} size={16} />
 		</div>
 		{#if inner}
 			<Note event={inner} />
@@ -234,72 +272,52 @@
 		{/if}
 	</article>
 {:else if event.kind === 7}
-	<!-- リアクション（kind:7）。リアクションのリポスト（kind:16）の中身やスレッド画面で出る -->
-	<article class="note" class:highlight>
-		<Avatar pubkey={event.pubkey} size={40} link />
-		<div class="main">
-			<header>
-				<UserName pubkey={event.pubkey} full />
-				<time class="time" title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
-			</header>
-			<p class="reacted">
-				が <ReactionContent
+	<!-- リアクション（kind:7）。リアクションのリポスト（kind:16）の中身・プロフィールの「リアクション」タブ・スレッド画面で出る。
+	     リポストと同じく「誰が何でリアクションしたか」の行の下に対象の投稿を出し、対象の投稿のボタンはその投稿に効くようにする。
+	     リアクションそのもののリポスト・リアクション・取り消しは、上の行の「その他」から（対象の投稿のボタンと取り違えないように） -->
+	<article class="note repost reaction-card" class:highlight>
+		<div class="repost-head">
+			<span class="reaction-mark"
+				><ReactionContent
 					content={event.content}
 					emojiUrl={reactionEmoji?.url}
 					emojiSet={reactionEmoji?.address}
 					tappable
-				/> でリアクション
-			</p>
-			<ReactionTarget {event} />
-			{#if auth.pubkey}
-				<footer>
-					<button
-						bind:this={repostButton}
-						type="button"
-						class:reposted
-						aria-label={reposted ? 'このリアクションをリポスト（リポスト済み）' : 'このリアクションをリポスト'}
-						title={reposted ? 'このリアクションをリポスト（リポスト済み）' : 'このリアクションをリポスト'}
-						aria-expanded={menuOpen}
-						popovertarget="{uid}-repost"><Icon name="repost" /></button
+				/></span
+			>
+			<Avatar pubkey={event.pubkey} seenIn={event.id} size={18} link />
+			<UserName pubkey={event.pubkey} seenIn={event.id} />
+			<span>がリアクション</span>
+			{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
+			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
+			<EventMenu {event} size={16}>
+				{#if auth.pubkey}
+					<MenuItem icon="repost" onclick={doRepost}
+						>{reposted ? 'このリアクションをリポスト（リポスト済み）' : 'このリアクションをリポスト'}</MenuItem
 					>
-					<PopupMenu id="{uid}-repost" anchor={repostButton} bind:open={menuOpen} label="リポスト">
-						<MenuItem icon="repost" onclick={doRepost}>リアクションをリポスト</MenuItem>
-					</PopupMenu>
-					<ReactionSummary {event} />
-					<button
-						bind:this={moreButton}
-						type="button"
-						class="more"
-						aria-label="その他"
-						aria-expanded={moreOpen}
-						popovertarget="{uid}-more"><Icon name="more" /></button
-					>
-					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
-						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
-						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
-						{#if mine}
-							<MenuItem icon="trash" danger onclick={remove}>取り消す</MenuItem>
-						{:else}
-							<MenuSection title="ミュート">
-								<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleUserMute}
-									>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
-								>
-							</MenuSection>
-						{/if}
-					</PopupMenu>
-				</footer>
-			{:else}
-				{@render guestFooter()}
-			{/if}
-			{@render viaLine()}
+					<MenuItem icon="smile-plus" onclick={() => openPicker(event)}>このリアクションにリアクション</MenuItem>
+					{#if mine}
+						<MenuItem icon="trash" danger onclick={remove}>取り消す</MenuItem>
+					{:else}
+						<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleUserMute}
+							>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
+						>
+					{/if}
+				{/if}
+			</EventMenu>
 		</div>
+		{#if reactedNote}
+			<Note event={reactedNote} />
+		{:else}
+			<div class="repost-embed"><ReactionTarget {event} /></div>
+		{/if}
 	</article>
 {:else}
 	<article class="note" class:highlight>
-		<Avatar pubkey={event.pubkey} size={40} link />
+		<Avatar pubkey={event.pubkey} seenIn={event.id} size={40} link />
 		<div class="main">
 			<header>
-				<UserName pubkey={event.pubkey} full />
+				<UserName pubkey={event.pubkey} seenIn={event.id} full />
 				<button type="button" class="time" title={fullTime(event.created_at)} onclick={openThread}>
 					{absoluteTime(event.created_at, clock.now)}
 				</button>
@@ -352,6 +370,15 @@
 						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
 						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
 						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
+						{#if event.kind === 1}
+							<!-- ブックマーク（NIP-51 kind:10003 の e タグは kind:1 の投稿） -->
+							<BookmarkMenuItems {event} />
+						{/if}
+						{#if canPin}
+							<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
+								>{pinned ? 'プロフィールのピン留めを外す' : 'プロフィールにピン留め'}</MenuItem
+							>
+						{/if}
 						{#if mine}
 							<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
 						{/if}
@@ -399,6 +426,25 @@
 	}
 	.repost-embed {
 		padding: 0 1rem 0.5rem;
+	}
+	.reaction-card.highlight {
+		background: var(--accent-soft);
+	}
+	.reaction-card > .repost-embed {
+		padding-top: 0.35rem;
+	}
+	/* 付けたリアクション（絵文字・カスタム絵文字）。リポストのアイコンの位置に出す */
+	.reaction-mark {
+		display: inline-flex;
+		align-items: center;
+		flex: none;
+		max-width: 40%;
+		color: var(--text);
+		font-size: 1rem;
+	}
+	.reaction-mark :global(.custom-emoji) {
+		height: 1.3rem;
+		max-width: 100%;
 	}
 	.repost-head {
 		display: flex;
@@ -468,18 +514,6 @@
 	}
 	.reply-to :global(.name) {
 		font-weight: 500;
-	}
-	time.time {
-		cursor: default;
-	}
-	.reacted {
-		margin: 0.1rem 0 0.2rem;
-		color: var(--muted);
-		font-size: 0.92rem;
-	}
-	.reacted :global(.custom-emoji) {
-		height: 1.4em;
-		vertical-align: middle;
 	}
 	.channel-chip {
 		all: unset;

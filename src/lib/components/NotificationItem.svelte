@@ -6,6 +6,7 @@
 	import { clock, fullTime, absoluteTime } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
+	import EventMenu from './EventMenu.svelte';
 	import Icon, { type IconName } from './Icon.svelte';
 	import Note from './Note.svelte';
 	import ReactionContent from './ReactionContent.svelte';
@@ -67,8 +68,8 @@
 						>
 					{/if}
 					<span class="who">
-						<Avatar pubkey={info.actor} size={22} link />
-						<UserName pubkey={info.actor} />
+						<Avatar pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} size={22} link />
+						<UserName pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} />
 						<span class="what">
 							{#if info.type === 'reaction'}
 								がリアクション
@@ -80,6 +81,8 @@
 						</span>
 					</span>
 					<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
+					<!-- リアクション・リポスト・zap（受領書）そのものの ID と JSON -->
+					<EventMenu {event} size={16} />
 				</div>
 				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
 				{#if info.targetId}

@@ -237,8 +237,8 @@
 						<ul>
 							{#each g.events as r (r.id)}
 								<li>
-									<Avatar pubkey={r.pubkey} size={20} link />
-									<UserName pubkey={r.pubkey} />
+									<Avatar pubkey={r.pubkey} seenIn={r.id} size={20} link />
+									<UserName pubkey={r.pubkey} seenIn={r.id} />
 									{#if r.pubkey === me}
 										<button type="button" class="small danger" disabled={sending} onclick={() => undo([r])}>
 											取り消す
@@ -293,10 +293,10 @@
 					{#if after}
 						<!-- 1行目にリポストした人と時刻、2行目にリポストの直後の投稿（押すとその投稿を開く） -->
 						<li class="quote">
-							<Avatar pubkey={r.pubkey} size={20} link />
+							<Avatar pubkey={r.pubkey} seenIn={r.id} size={20} link />
 							<div class="quote-body">
 								<div class="quote-head">
-									<UserName pubkey={r.pubkey} />
+									<UserName pubkey={r.pubkey} seenIn={r.id} />
 									<time class="muted">{absoluteTime(r.created_at, clock.now)}</time>
 								</div>
 								{#if after.state === 'found'}
@@ -327,8 +327,8 @@
 						</li>
 					{:else}
 						<li>
-							<Avatar pubkey={r.pubkey} size={20} link />
-							<UserName pubkey={r.pubkey} />
+							<Avatar pubkey={r.pubkey} seenIn={r.id} size={20} link />
+							<UserName pubkey={r.pubkey} seenIn={r.id} />
 							<time class="muted">{absoluteTime(r.created_at, clock.now)}</time>
 						</li>
 					{/if}

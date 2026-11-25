@@ -69,27 +69,28 @@
 <Main />
 {@render children()}
 
-{#if top}
-	{#key `${stack.length}:${viewKey(top)}`}
-		{#if top.type === 'profile'}
-			<ProfileView pubkey={top.pubkey} />
-		{:else if top.type === 'thread'}
-			<ThreadView id={top.id} relays={top.relays} author={top.author} />
-		{:else if top.type === 'search'}
-			<SearchView query={top.query} />
-		{:else if top.type === 'settings'}
+<!-- 重ねた画面は下のものも残しておき（見えなくするだけ）、上を閉じたときに開いていたタブ・スクロール位置・読み込んだ中身のまま戻る -->
+{#each stack as view, i (`${i}:${viewKey(view)}`)}
+	<div class="view-layer" class:below={i < stack.length - 1} inert={i < stack.length - 1}>
+		{#if view.type === 'profile'}
+			<ProfileView pubkey={view.pubkey} relays={view.relays} />
+		{:else if view.type === 'thread'}
+			<ThreadView id={view.id} relays={view.relays} author={view.author} />
+		{:else if view.type === 'search'}
+			<SearchView query={view.query} />
+		{:else if view.type === 'settings'}
 			<SettingsView />
-		{:else if top.type === 'article'}
-			<ArticleView address={top.address} relays={top.relays} />
-		{:else if top.type === 'channel'}
-			<ChannelView id={top.id} relays={top.relays} />
-		{:else if top.type === 'around'}
-			<AroundView id={top.id} at={top.at} source={top.source} />
-		{:else if top.type === 'relay'}
-			<RelayView url={top.url} />
+		{:else if view.type === 'article'}
+			<ArticleView address={view.address} relays={view.relays} />
+		{:else if view.type === 'channel'}
+			<ChannelView id={view.id} relays={view.relays} />
+		{:else if view.type === 'around'}
+			<AroundView id={view.id} at={view.at} source={view.source} />
+		{:else if view.type === 'relay'}
+			<RelayView url={view.url} />
 		{/if}
-	{/key}
-{/if}
+	</div>
+{/each}
 
 <Composer />
 <ReactionPicker />
@@ -99,3 +100,13 @@
 <ImageViewer />
 <ConfirmDialog />
 <Toasts />
+
+<style>
+	.view-layer {
+		display: contents;
+	}
+	/* 下に残した画面は描かない（visibility なので、スクロール位置はそのまま残る） */
+	.view-layer.below {
+		visibility: hidden;
+	}
+</style>

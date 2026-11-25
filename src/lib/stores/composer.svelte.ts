@@ -95,6 +95,12 @@ export function openNewPost(channel?: ChannelInfo) {
 	apply(channel ? `#${channel.name} に投稿` : '', { reply: null, quotes: [], channel: channel ?? null });
 }
 
+/** 共有で受け取った文を、書きかけの後ろに足して新規投稿を開く */
+export function openShared(text: string) {
+	draft.text = draft.text.trim() ? `${draft.text.trimEnd()}\n${text}` : text;
+	openNewPost();
+}
+
 export function openReply(event: NostrEvent, channel?: ChannelInfo) {
 	apply(`${displayName(event.pubkey)} へのリプライ`, { reply: event, quotes: [], channel: channel ?? null });
 }

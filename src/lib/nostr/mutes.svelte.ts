@@ -7,14 +7,13 @@ import { fetchLatest, publish, replaceableCreatedAt, subscribe, writeRelays, typ
 import {
 	addMuteItem,
 	isMutedBy,
-	isNip04Ciphertext,
 	MUTE_LIST_KIND,
 	muteItemsOf,
-	parsePrivateTags,
 	removeMuteItem,
 	type MuteType
 } from './mutelist';
 import type { NostrEvent } from './types';
+import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
 import { settings } from '../stores/settings.svelte';
 
 export const mutedPubkeys = new SvelteSet<string>();
@@ -114,34 +113,8 @@ export function isPrivateMute(type: MuteType, value: string): boolean {
 
 // ---- 暗号化（window.nostr。nostr-login が NIP-04 / NIP-44 を用意する） ----
 
-function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
-	return new Promise((resolve, reject) => {
-		const timer = setTimeout(() => reject(new Error(message)), ms);
-		p.then(
-			(v) => {
-				clearTimeout(timer);
-				resolve(v);
-			},
-			(e) => {
-				clearTimeout(timer);
-				reject(e instanceof Error ? e : new Error(String(e)));
-			}
-		);
-	});
-}
-
-async function decryptPrivate(event: NostrEvent, me: string): Promise<string[][]> {
-	if (!event.content.trim()) return [];
-	const n = window.nostr;
-	let plain: string;
-	if (isNip04Ciphertext(event.content)) {
-		if (!n?.nip04) throw new Error('この署名方法は NIP-04 の復号に対応していません');
-		plain = await withTimeout(n.nip04.decrypt(me, event.content), 60_000, '非公開の項目の復号がタイムアウトしました');
-	} else {
-		if (!n?.nip44) throw new Error('この署名方法は NIP-44 の復号に対応していません');
-		plain = await withTimeout(n.nip44.decrypt(me, event.content), 60_000, '非公開の項目の復号がタイムアウトしました');
-	}
-	return parsePrivateTags(plain);
+function decryptPrivate(event: NostrEvent, me: string): Promise<string[][]> {
+	return decryptPrivateTags(event.content, me);
 }
 
 /** decryptPrivate と同じ。ただし同じ版を復号している最中なら、その結果を待つ */
@@ -157,11 +130,8 @@ function decryptOnce(event: NostrEvent, me: string): Promise<string[][]> {
 	return promise;
 }
 
-async function encryptPrivate(tags: string[][], me: string): Promise<string> {
-	if (tags.length === 0) return '';
-	const n = window.nostr;
-	if (!n?.nip44) throw new Error('この署名方法は NIP-44 の暗号化に対応していないため、非公開でミュートできません');
-	return withTimeout(n.nip44.encrypt(me, JSON.stringify(tags)), 60_000, '暗号化がタイムアウトしました');
+function encryptPrivate(tags: string[][], me: string): Promise<string> {
+	return encryptPrivateTags(tags, me, '非公開でミュート');
 }
 
 // ---- 読み込み ----

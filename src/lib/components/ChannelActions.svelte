@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
+	import EventMenu from './EventMenu.svelte';
 	import { channels } from '../nostr/channels.svelte';
 	import { session, updatePinnedChannels, updatePublicChats } from '../nostr/session.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
@@ -8,6 +9,8 @@
 	// チャンネルの「一覧に追加／外す」（NIP-51 kind:10005）と「ピン留め」（NIP-78 kind:30078）
 	let { id, relays = [] }: { id: string; relays?: string[] } = $props();
 
+	// チャンネルを作ったイベント（kind:40）。ID（nevent）と JSON を「その他」から
+	const createEvent = $derived(channels.get(id)?.createEvent);
 	const pinned = $derived(session.pinnedChannels.some((p) => p.id === id));
 	const joined = $derived(session.publicChats.includes(id));
 	let busy = $state(false);
@@ -72,15 +75,22 @@
 		title={pinned ? 'ピン留めを外す' : 'ピン留めしてタブに出す'}
 		onclick={togglePin}><Icon name="pin" size="1.05em" />{pinned ? 'ピン留め中' : 'ピン留め'}</button
 	>
+	{#if createEvent}
+		<span class="more"><EventMenu event={createEvent} title="チャンネル（kind:40）" /></span>
+	{/if}
 </div>
 
 <style>
 	.actions {
 		display: flex;
+		align-items: center;
 		flex-wrap: wrap;
 		gap: 0.35rem;
 	}
-	button {
+	.more {
+		display: contents;
+	}
+	.actions > button {
 		font: inherit;
 		font-size: 0.8rem;
 		padding: 0.2rem 0.65rem;
@@ -92,11 +102,11 @@
 		cursor: pointer;
 		white-space: nowrap;
 	}
-	button[aria-pressed='true'] {
+	.actions > button[aria-pressed='true'] {
 		background: var(--accent-soft);
 		border-color: var(--accent);
 	}
-	button:disabled {
+	.actions > button:disabled {
 		opacity: 0.5;
 		cursor: default;
 	}

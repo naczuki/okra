@@ -16,6 +16,8 @@
 	import ZapButton from './ZapButton.svelte';
 	import PopupMenu from './PopupMenu.svelte';
 	import MenuItem from './MenuItem.svelte';
+	import { showEventInfo } from '../stores/eventInfo.svelte';
+	import BookmarkMenuItems from './BookmarkMenuItems.svelte';
 	import { timelineSourceGetter } from '../stores/timelineSource';
 	import { deleteEvents } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
@@ -88,8 +90,8 @@
 
 <article class="card" class:compact>
 	<header>
-		<Avatar pubkey={event.pubkey} size={compact ? 20 : 32} link />
-		<UserName pubkey={event.pubkey} full={!compact} />
+		<Avatar pubkey={event.pubkey} seenIn={event.id} size={compact ? 20 : 32} link />
+		<UserName pubkey={event.pubkey} seenIn={event.id} full={!compact} />
 		<time title={fullTime(meta.publishedAt)}>{absoluteTime(meta.publishedAt, clock.now)}</time>
 	</header>
 	<div
@@ -132,6 +134,8 @@
 				<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
 				<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
 				<MenuItem icon="copy" onclick={copyLink}>naddr をコピー</MenuItem>
+				<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
+				<BookmarkMenuItems {event} />
 				{#if event.pubkey === auth.pubkey}
 					<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
 				{/if}

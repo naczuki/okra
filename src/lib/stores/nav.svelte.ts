@@ -8,7 +8,8 @@ import type { TimelineSource } from './timelineSource';
 
 /** タブの上に重ねて開く画面。ブラウザの「戻る」で閉じられるよう履歴に積む */
 export type View =
-	| { type: 'profile'; pubkey: string }
+	/** relays はその人の投稿がありそうなリレー（nprofile のヒント・その人のイベントを受け取ったリレー） */
+	| { type: 'profile'; pubkey: string; relays?: string[] }
 	/** author は投稿の作者（分かれば。見つからないときに作者の書き込みリレーも探す） */
 	| { type: 'thread'; id: string; relays?: string[]; author?: string }
 	| { type: 'search'; query?: string }
@@ -39,7 +40,7 @@ export function viewStack(): View[] {
 export function viewOfPointer(p: Pointer): View | undefined {
 	switch (p.type) {
 		case 'profile':
-			return { type: 'profile', pubkey: p.pubkey };
+			return { type: 'profile', pubkey: p.pubkey, relays: p.relays.length ? p.relays : undefined };
 		case 'event':
 			if (p.kind === 40) return { type: 'channel', id: p.id, relays: p.relays };
 			return { type: 'thread', id: p.id, relays: p.relays, author: p.author };
@@ -57,7 +58,7 @@ function pointerOfView(view: View): Pointer | undefined {
 		relays?.length ? relays : [relayHint(id)].filter(Boolean);
 	switch (view.type) {
 		case 'profile':
-			return { type: 'profile', pubkey: view.pubkey, relays: [] };
+			return { type: 'profile', pubkey: view.pubkey, relays: view.relays ?? [] };
 		case 'thread': {
 			const e = eventCache.get(view.id);
 			return {
@@ -110,22 +111,47 @@ export function viewKey(view: View): string {
 	}
 }
 
+/** このアプリが積んだ履歴の数（戻ってもアプリから出ない数） */
+function depth(): number {
+	return page.state.depth ?? 0;
+}
+
 export function openView(view: View) {
 	const stack = [...viewStack(), view];
-	void goto(pathOfStack(stack), { shallow: true, state: { stack } });
+	void goto(pathOfStack(stack), { shallow: true, state: { stack, depth: depth() + 1 } });
 }
 
 /** 一番上の画面を入れ替える（履歴は増やさない） */
 export function replaceView(view: View) {
 	const stack = [...viewStack().slice(0, -1), view];
-	void goto(pathOfStack(stack), { shallow: true, replace: true, state: { stack } });
+	void goto(pathOfStack(stack), { shallow: true, replace: true, state: { stack, depth: depth() } });
+}
+
+/** URL を直接開いた画面：戻るとこのアプリから出てしまうので、履歴を増やさずにホームにする */
+function replaceWithHome() {
+	void goto('/', { shallow: true, replace: true, state: { stack: [], depth: 0 } });
 }
 
 export function closeView() {
-	if (page.state.stack?.length) {
+	if (depth() > 0) {
 		history.back();
 	} else if (viewStack().length > 0) {
-		// URL を直接開いた画面：戻るとこのアプリから出てしまうので、履歴を増やさずにホームにする
-		void goto('/', { shallow: true, replace: true, state: { stack: [] } });
+		replaceWithHome();
 	}
+}
+
+/** 重ねた画面を全部閉じる（ヘッダーのアプリ名・下のタブの見出しを押したとき） */
+export function closeAllViews() {
+	const stack = viewStack();
+	if (stack.length === 0) return;
+	const d = depth();
+	if (d === 0) {
+		replaceWithHome();
+		return;
+	}
+	// 一番下に URL を直接開いた画面があれば、そこまで戻ってからホームにする
+	if (stack.length > d) {
+		window.addEventListener('popstate', () => setTimeout(replaceWithHome, 0), { once: true });
+	}
+	history.go(-d);
 }
