@@ -84,6 +84,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - ハッシュタグがカラーコード（`#`＋16進6桁）なら、すぐ後ろにその色の丸を出す（nostterと同じ）
 - UIには原則として絵文字・記号の文字を使わず、SVGのアイコンを使う（端末ごとに見た目が変わらないように）。例外は、リアクションとして送る・表示する絵文字そのものと、`@名前`・`#タグ`のような書き方
 - 各投稿に、送ったクライアントの名前（[NIP-89](https://github.com/nostr-protocol/nips/blob/master/89.md) の client タグの2つ目の値）を、カードの右下に「via 〇〇」と小さく出す（2026-11-21 にユーザーから頼まれた。最初は時刻の左に出していたが、同じ日にユーザーから右下に移すよう頼まれた）。「その他」はボタンの行の右端と決めてあるので、ボタンの行の下に右寄せで出し、長いときは行の幅で「…」にする。client タグの無いものには出さない。リアクション（kind:7）の投稿も同じ。リポストは、リポストした人の行（上の行）の時刻の左に出す（カードの右下は中の投稿の via になるため。名前の方から縮め、via は9文字分ほどで「…」にする）。省略は見た目だけで、文字列は切らない（読み上げ・コピー・ページ内検索には全部の名前が使われる。modern-web-guidance の single-line-overflow に合わせた）。PC ではポインターを乗せると全部の名前が出る。スマホでは投稿の「JSON・受け取ったリレー」で client タグを見られる
+- ブリッジ経由の投稿（Mastodon・Misskey・Bluesky などから Mostr・momostr・Bridgy Fed で来たもの）は、名前の行の下に、元の SNS とサーバーの印（例：「● Misskey · misskey.io」）を出し、押すと元の投稿を新しいタブで開く（2026-11-25 にユーザーから頼まれた。印の位置・見分け方・元の投稿を開くことは同じ日にユーザーと決めた）。引用のカードにも出す。[NIP-48](https://github.com/nostr-protocol/nips/blob/master/48.md) の `proxy` タグ（`["proxy", 元のID, プロトコル]`）で見分ける。activitypub には Mastodon か Misskey かが書かれていないので、元の投稿の URL の形で推し量る（サーバーに NodeInfo を問い合わせると確かだが、通信が増え中継のルートも要るので、ユーザーと決めてやめた。まれに外れることがある）：`/notes/…` は Misskey、`/users/…/statuses/数字`・`/@…/数字`・`/ap/users/数字/statuses/数字` は Mastodon、`/objects/UUID` は Pleroma（どれも派生のソフトウェアを含む）、URL に `at://did:…` か `bsky.app/profile/…` が入るものと atproto は Bluesky、ほかの activitypub は Fediverse、rss は RSS、web だけのものは Web。SNS ごとに色の点を付ける（Mastodon は紫、Misskey は黄緑、Bluesky は青、Pleroma はオレンジ、ほかは灰色）。2026-11-25 に relay.ditto.pub と relay.momostr.pink から直近の kind:1 を取って確かめた形：Mostr は proxy（activitypub）と client タグ「Mostr」、momostr は proxy（activitypub。web も付くことがある）と `L` タグ `pink.momostr`、Bluesky は Bridgy Fed を通って momostr から来ていて、proxy の URL に `bsky.brid.gy` や `bsky.app/profile/did:plc:…` が入る。atproto の proxy はその範囲には無かった
 - 自分が送るもの（投稿・リプライ・引用・リポスト・リアクション）に client タグ `["client", "okra"]` を付けるかを、設定の「投稿」の項目で切り替える（2026-11-21 にユーザーから頼まれた。端末ごと、初期値はオン。NIP-89 は、利用者が付けないことを選べるようにするべき（SHOULD）としている。ハンドラーのイベント（kind:31990）を出していないので名前だけ）。最初は投稿をeHagaki（Full）が送っていて、eHagakiが付ける `["client", "eHagaki", "31990:…"]` の名前は変えられないので、投稿の via は「eHagaki」にしていた（ユーザーも、eHagaki経由で投稿するならeHagakiと付くのが筋、と言っていた）。同じ日に、eHagakiを入力欄と圧縮だけに使うLiteに替えて投稿をokraが組み立てることにしたので、投稿にも「okra」と付ける。削除・ステータス・フォロー・ミュート・リスト・リレーリスト・アプリ専用データ・ザップリクエストには付けない
 - ヘッダーのアプリ名「okra」の後ろに、アプリのアイコン（`static/icon.svg`、オクラの輪切り）を 24px・角丸で出す（2026-11-21 にユーザーから頼まれた）。アプリ本体と一緒にキャッシュする画像なので、モバイル用のときも出す
 - タイムラインの投稿の名前の下に、その人のステータス（[NIP-38](https://github.com/nostr-protocol/nips/blob/master/38.md)、kind:30315）を出す。設定でオン・オフでき（初期値オン）、モバイル用のときに出すかは別の設定（初期値オフ）。出さないときは取得もしない。プロフィール画面にはいつも出す
@@ -109,7 +110,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 
 ## 機能一覧
 
-最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ、投稿のメニューと前後のタイムラインで2つ、プロフィールのタブで2つ、フォローまわりとタイムラインの表示で4つ、表示・ID・絵文字まわりで6つ、引用の一覧で1つ、リポストの直後の投稿と最近使った絵文字で2つ、via の表示と client タグの設定で2つ足して50個。
+最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ、投稿のメニューと前後のタイムラインで2つ、プロフィールのタブで2つ、フォローまわりとタイムラインの表示で4つ、表示・ID・絵文字まわりで6つ、引用の一覧で1つ、リポストの直後の投稿と最近使った絵文字で2つ、via の表示と client タグの設定で2つ、ブリッジ経由の投稿の印で1つ足して51個。
 
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
@@ -165,6 +166,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | 最近使った絵文字 | リアクションのピッカーの上に、最近ピッカーから送ったものを並べる（端末ごと） | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md)、[NIP-30](https://github.com/nostr-protocol/nips/blob/master/30.md) |
 | via（クライアント名）の表示 | 各投稿の時刻の左に、送ったクライアントの名前を「via 〇〇」で出す | — | [NIP-89](https://github.com/nostr-protocol/nips/blob/master/89.md)（client タグ） |
 | client タグを付けるかの設定 | 自分が送るもの（投稿・リポスト・リアクション）にクライアント名「okra」を付けるかを設定で切り替える | — | [NIP-89](https://github.com/nostr-protocol/nips/blob/master/89.md)（client タグ） |
+| ブリッジ経由の投稿の印 | Mastodon・Misskey・Bluesky などから来た投稿に、元の SNS とサーバーの印を出し、押すと元の投稿を開く | — | [NIP-48](https://github.com/nostr-protocol/nips/blob/master/48.md)（proxy タグ） |
 
 作るときの注意：
 
@@ -301,6 +303,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - 実機（AndroidのChrome・iPadのSafari・WindowsのChrome）での Lite の投稿画面（キーボードを出したときの見た目、画像の選び方）
 - okraの投稿画面（試験中）での、実際のリレー・署名・アップロード先への投稿と、実機（特にiPadのSafariでwasmのWebP書き出しを通ること、日本語入力）。開発環境のChromiumでは、偽のログイン・偽のアップロード先・`debug:dryrun`で、送るイベントの中身と署名、画像の縮み方、canvasでWebPを書き出せないふりをしたときに本番ビルドでwasmのWorkerが動くことまでを確かめた
 - 実機（AndroidのChrome・iPadのSafari・WindowsのChrome）での via の表示とヘッダーのアイコン（開発環境の Chromium で、ページの中に偽のリレーを置き、client タグ付きの投稿を返して、スレッド画面で via が出ること・タグの無い投稿には出ないこと・長い名前の切り方・ライトとダークの見た目を確かめた）
+- 実機（AndroidのChrome・iPadのSafari・WindowsのChrome）でのブリッジ経由の投稿の印（開発環境の Chromium で、ページの中に偽のリレーを置き、実際のリレーで見た形の proxy タグ付きの投稿を返して、印・開く URL・長いサーバー名の省略・引用のカード・ライトとダークの見た目を確かめた）。URL の形での見分けが、ほかのサーバーでどのくらい当たるか
 
 ## 出典
 
@@ -322,6 +325,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [NIP-38 User Statuses](https://github.com/nostr-protocol/nips/blob/master/38.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認
 - [NIP-40 Expiration Timestamp](https://github.com/nostr-protocol/nips/blob/master/40.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認
 - [NIP-89 Recommended Application Handlers](https://github.com/nostr-protocol/nips/blob/master/89.md) — nostr-protocol/nips（GitHub）。「Client tag」の節（2026-11-21に確認）
+- [NIP-48 Bridged events](https://github.com/nostr-protocol/nips/blob/master/48.md) — nostr-protocol/nips（GitHub）。proxy タグの形とプロトコル（activitypub・atproto・rss・web）、ID の例（2026-11-25に確認）
 - [NIP-42 Authentication of clients to relays](https://github.com/nostr-protocol/nips/blob/master/42.md) — nostr-protocol/nips（GitHub）
 - [NIP-24 Extra metadata fields and tags](https://github.com/nostr-protocol/nips/blob/master/24.md) — nostr-protocol/nips（GitHub）。kind:0 の display_name
 - [NIP-44 Encrypted Payloads (Versioned)](https://github.com/nostr-protocol/nips/blob/master/44.md) — nostr-protocol/nips（GitHub）
