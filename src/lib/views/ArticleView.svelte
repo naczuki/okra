@@ -160,7 +160,7 @@
 					<p class="note">{comments.loading ? '読み込み中…' : 'まだコメントはありません'}</p>
 				{/each}
 				<p class="note">
-					記事へのコメントは未実装です
+					記事へのコメント投稿にはまだ対応していません
 				</p>
 			</section>
 		{:else if missingAddresses.has(address) || !parsed}
