@@ -496,7 +496,7 @@ export async function publish(
 			},
 			complete: () => {
 				clearTimeout(timer);
-				if (!ok) reject(new Error('受付リレー0件'));
+				if (!ok) reject(new Error('どのリレーも送信を受け付けませんでした'));
 			},
 			error: (e) => {
 				clearTimeout(timer);

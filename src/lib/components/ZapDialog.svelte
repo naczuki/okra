@@ -85,7 +85,7 @@
 		if (zapDialog.split) {
 			step = 'error';
 			errorMessage =
-				'この投稿は、zap の受け取り手が複数（分割）に指定されています（zap タグ）。分割 zap にはまだ対応していません。';
+				'この投稿は、zap の受け取り手が複数指定されています（分割 zap／zap タグ）。分割 zap にはまだ対応していません。';
 			return;
 		}
 		step = 'preparing';
@@ -279,7 +279,7 @@
 				<code class="invoice" title={invoice}>{invoice}</code>
 				{#if plan?.pay.allowsNostr}
 					<p class="muted">
-						{paidByWebLN ? '支払いました。受領書（kind:9735）が届くのを待っています…' : '払うと、受領書（kind:9735）が届いたところで閉じます。'}
+						{paidByWebLN ? '支払いました。受領書（kind:9735）が届くのを待っています…' : '払うと、受領書（kind:9735）が届き次第、自動で閉じます。'}
 					</p>
 				{:else}
 					<p class="muted">この相手からは受領書が届かないので、払い終わったら閉じてください。</p>

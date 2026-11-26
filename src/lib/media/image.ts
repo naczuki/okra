@@ -144,8 +144,8 @@ async function encodeWebpWasm(image: ImageData, quality: number, signal?: AbortS
 		return await abortable(
 			new Promise<ArrayBuffer>((resolve, reject) => {
 				w.onmessage = (e: MessageEvent<{ ok: boolean; buffer?: ArrayBuffer; error?: string }>) =>
-					e.data.ok && e.data.buffer ? resolve(e.data.buffer) : reject(new Error(e.data.error ?? 'WebP にできませんでした'));
-				w.onerror = (e) => reject(new Error(e.message || 'WebP にできませんでした'));
+					e.data.ok && e.data.buffer ? resolve(e.data.buffer) : reject(new Error(e.data.error ?? 'WebPに変換できませんでした'));
+				w.onerror = (e) => reject(new Error(e.message || 'WebPに変換できませんでした'));
 				w.postMessage({ data: image.data, width: image.width, height: image.height, quality });
 			}),
 			signal
