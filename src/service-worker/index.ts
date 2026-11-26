@@ -1,4 +1,6 @@
-// アプリ本体（ビルド成果物と static）だけをキャッシュして、ホーム画面から素早く開けるようにする。
+// アプリ本体（ビルド成果物と static）をキャッシュして、ホーム画面から素早く開けるようにする。
+// 書体のファイル（fonts.gstatic.com）も取っておく。ブラウザのキャッシュはページから消せないので、
+// 自分の置き場（FONT_CACHE）に入れて、設定の「書体のキャッシュを消す」で消せるようにする。
 // リレー（WebSocket）や画像・/api/ogp には触れない。
 import { self } from '$app/service-worker';
 import { assets, immutable, prerendered } from '$app/manifest';
@@ -12,6 +14,7 @@ import {
 	sharedParams,
 	storeSharedFiles
 } from '../lib/stores/share';
+import { FONT_CACHE, FONT_FILE_ORIGIN } from '../lib/fonts/webFonts';
 
 const CACHE = `okra-${version}`;
 const FILES = [
@@ -35,9 +38,11 @@ self.addEventListener('activate', (event) => {
 	event.waitUntil(
 		caches
 			.keys()
-			// 共有で受け取ったファイル（SHARE_CACHE）は、画面が取り出すまで残す
+			// 共有で受け取ったファイル（SHARE_CACHE）は、画面が取り出すまで残す。書体（FONT_CACHE）は版が変わっても使える
 			.then((keys) =>
-				Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE_CACHE).map((k) => caches.delete(k)))
+				Promise.all(
+					keys.filter((k) => k !== CACHE && k !== SHARE_CACHE && k !== FONT_CACHE).map((k) => caches.delete(k))
+				)
 			)
 	);
 });
@@ -67,6 +72,19 @@ async function receiveShare(request: Request): Promise<Response> {
 	return Response.redirect(new URL(`/?${params}`, self.location.origin).href, 303);
 }
 
+/**
+ * 書体のファイル。置き場にあればそれを使い、無ければ取って入れる。
+ * ブラウザのキャッシュにも同じものが入って二重にならないよう、取るときはブラウザのキャッシュを使わない
+ */
+async function fontFile(request: Request): Promise<Response> {
+	const cache = await caches.open(FONT_CACHE);
+	const hit = await cache.match(request);
+	if (hit) return hit;
+	const res = await fetch(request, { cache: 'no-store' });
+	if (res.ok && res.type === 'cors') await cache.put(request, res.clone()).catch(() => {});
+	return res;
+}
+
 self.addEventListener('fetch', (event) => {
 	const request = event.request;
 	const url = new URL(request.url);
@@ -75,6 +93,10 @@ self.addEventListener('fetch', (event) => {
 		return;
 	}
 	if (request.method !== 'GET') return;
+	if (url.origin === FONT_FILE_ORIGIN) {
+		event.respondWith(fontFile(request));
+		return;
+	}
 	if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
 	const cachedPaths = new Set(FILES.map((p) => new URL(p, self.location.origin).pathname));

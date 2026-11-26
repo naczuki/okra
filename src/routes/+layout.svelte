@@ -25,6 +25,9 @@
 	import SearchView from '#lib/views/SearchView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
 	import ThreadView from '#lib/views/ThreadView.svelte';
+	import { settings } from '#lib/stores/settings.svelte.js';
+	import { setFontLink } from '#lib/fonts/appFont.js';
+	import { fontCssUrl, fontFamilyCss } from '#lib/fonts/webFonts.js';
 
 	let { children }: LayoutProps = $props();
 
@@ -51,6 +54,16 @@
 		untrack(() => {
 			if (homeFeed.started) void homeFeed.restart();
 		});
+	});
+
+	// 文字の設定。書体はモバイル用（節約）の間は端末の標準に戻す（書体のファイルを読み込まない）
+	$effect(() => {
+		const root = document.documentElement;
+		root.style.setProperty('--app-font-size', `${settings.fontSize}px`);
+		const font = settings.dataSaver ? null : settings.appFont;
+		setFontLink('okra-app-font', font ? fontCssUrl(font) : null);
+		if (font) root.style.setProperty('--app-font', `${fontFamilyCss(font.family)}, var(--font-system)`);
+		else root.style.removeProperty('--app-font');
 	});
 
 	const stack = $derived(viewStack());

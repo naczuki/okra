@@ -2,6 +2,7 @@
 // ブラウザからは CORS で他サイトの HTML を読めないため、ここで代わりに取得して必要な項目だけ返す。
 import type { RequestHandler } from './$types';
 import { isAllowedTarget } from './safeUrl';
+import { isSameOrigin } from '../sameOrigin';
 
 // ルートの +layout.ts で prerender=true にしているので、ここだけ実行時に動かす
 export const prerender = false;
@@ -75,22 +76,6 @@ function decode(buf: Uint8Array, charset: string): string {
 		// 実行環境が対応していない文字コードは UTF-8 として読む
 		return new TextDecoder().decode(buf);
 	}
-}
-
-/** 同じオリジンのページから呼ばれたか。sec-fetch-site を送らない古いブラウザは Origin / Referer で見る */
-function isSameOrigin(request: Request, origin: string): boolean {
-	const site = request.headers.get('sec-fetch-site');
-	if (site) return site === 'same-origin';
-	for (const name of ['origin', 'referer']) {
-		const v = request.headers.get(name);
-		if (!v) continue;
-		try {
-			return new URL(v).origin === origin;
-		} catch {
-			return false;
-		}
-	}
-	return false;
 }
 
 export const GET: RequestHandler = async ({ request, url }) => {

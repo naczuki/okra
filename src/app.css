@@ -16,6 +16,10 @@
 	--warn: #c08a1e;
 	--warn-soft: #fbf0d6;
 	--warn-text: #6b4b07;
+	/* 文字の設定（src/lib/fonts/appFont.ts と +layout.svelte で変える）。標準は端末の書体・15px */
+	--font-system: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+	--app-font: var(--font-system);
+	--app-font-size: 15px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -68,13 +72,8 @@ body {
 	min-height: 100%;
 	background: var(--bg);
 	color: var(--text);
-	font-family:
-		system-ui,
-		-apple-system,
-		'Hiragino Sans',
-		'Noto Sans JP',
-		sans-serif;
-	font-size: 15px;
+	font-family: var(--app-font);
+	font-size: var(--app-font-size);
 	-webkit-text-size-adjust: 100%;
 }
 
@@ -84,6 +83,14 @@ body {
  */
 html {
 	overscroll-behavior-x: none;
+}
+
+/* ボタンや入力欄も、文字の設定で選んだ書体にする（ブラウザの既定ではアプリの書体を受け継がない） */
+button,
+input,
+textarea,
+select {
+	font-family: inherit;
 }
 
 /* 上に重ねた画面を開いている間（+layout.svelte で付け外し） */
