@@ -12,6 +12,13 @@
 		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
 		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
 		<title>okra</title>
+		<script>
+			// 文字の大きさの設定（okra.settings.v1 の fontSize）を、画面を描く前に効かせる（あとから変わってちらつかないように）
+			try {
+				const n = Math.round(JSON.parse(localStorage.getItem('okra.settings.v1') || '{}').fontSize);
+				if (n >= 12 && n <= 22) document.documentElement.style.setProperty('--app-font-size', n + 'px');
+			} catch {}
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="off">

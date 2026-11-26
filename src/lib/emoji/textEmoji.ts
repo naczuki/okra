@@ -2,6 +2,8 @@
 // 並べ方とプリセットは streets（https://github.com/eyemono-moe/streets、MIT）の絵文字メーカーに合わせた。
 // 描画（canvas）は render.ts。
 
+import { toRomaji } from './romaji';
+
 /** 絵文字の高さ。表示は大きくても 32px なので、高解像度の画面（3倍）でも足りる大きさにする */
 export const EMOJI_HEIGHT = 128;
 /** 横長の幅（高さの2〜3倍） */
@@ -323,15 +325,10 @@ async function specHash(spec: EmojiSpec): Promise<string> {
 	return hex.slice(0, 6);
 }
 
-/** 名前を付けないときのショートコード（okra_ ＋ 見た目のハッシュ6桁）。見た目が同じなら同じ名前になる */
-export async function defaultShortcode(spec: EmojiSpec): Promise<string> {
-	return `okra_${await specHash(spec)}`;
-}
-
 /**
- * アプリ名が「のすまど。」だったころのショートコード（nosmado_ ＋ 同じハッシュ）。
- * そのころに作った同じ見た目の絵文字が自分の絵文字にあれば、作り直さずにそれを使うために探す
+ * 名前を付けないときのショートコード。かな・カナはローマ字に、英数字はそのままにした文字（えらい → erai）。
+ * 漢字など読みを決められない字が入っていたら、見た目のハッシュ6桁（見た目が同じなら同じ名前）
  */
-export async function legacyShortcode(spec: EmojiSpec): Promise<string> {
-	return `nosmado_${await specHash(spec)}`;
+export async function defaultShortcode(spec: EmojiSpec): Promise<string> {
+	return toRomaji(spec.lines.join('')) ?? (await specHash(spec));
 }

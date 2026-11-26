@@ -2,7 +2,7 @@
 	import Icon from './Icon.svelte';
 	import { react } from '../nostr/reactions.svelte';
 	import { addEmojiTo, session, type EmojiDestination } from '../nostr/session.svelte';
-	import { addressOf, dTag, emojiTags, eventTitle, SHORTCODE_RE } from '../nostr/tags';
+	import { dTag, eventTitle, SHORTCODE_RE } from '../nostr/tags';
 	import type { CustomEmoji, NostrEvent } from '../nostr/types';
 	import { uploadFile } from '../nostr/upload';
 	import { settings } from '../stores/settings.svelte';
@@ -15,7 +15,6 @@
 		PRESETS,
 		defaultShortcode,
 		layoutOf,
-		legacyShortcode,
 		sameStyle,
 		styleOfPreset,
 		textProblem,
@@ -175,19 +174,6 @@
 		return !!destinationEvent(dest)?.tags.some((t) => t[0] === 'emoji' && t[1] === code);
 	}
 
-	/** 自分の絵文字リスト・絵文字セットにある絵文字 */
-	function findOwnEmoji(code: string): CustomEmoji | undefined {
-		if (session.emojiList) {
-			const hit = emojiTags(session.emojiList).find((e) => e.shortcode === code);
-			if (hit) return hit;
-		}
-		for (const set of session.myEmojiSets) {
-			const hit = emojiTags(set).find((e) => e.shortcode === code);
-			if (hit) return { ...hit, address: addressOf(set) };
-		}
-		return undefined;
-	}
-
 	// 設定の「投稿」のアップロード先に送る（前は eHagaki の uploadFile() だった。Lite には無い）
 	async function upload(f: File): Promise<string> {
 		message = 'アップロード中…';
@@ -198,10 +184,10 @@
 	 * リアクションを送り（投稿画面からなら本文に入れ）、選んだときは絵文字リスト／絵文字セットにも追加する。
 	 * 投稿画面からのときは、追加してから本文に入れる（追加に失敗しても、作った絵文字は本文に入れる）
 	 */
-	async function sendAndSave(emoji: CustomEmoji, dest: EmojiDestination | null, alreadySaved: boolean) {
+	async function sendAndSave(emoji: CustomEmoji, dest: EmojiDestination | null) {
 		if (onpost) {
 			let saveError: unknown;
-			if (dest && !alreadySaved) {
+			if (dest) {
 				message = '絵文字を追加中…';
 				try {
 					await addEmojiTo(dest, emoji);
@@ -218,7 +204,7 @@
 		const choice = { content: `:${emoji.shortcode}:`, emoji };
 		await react(target, choice);
 		rememberReaction(choice);
-		if (!dest || alreadySaved) return;
+		if (!dest) return;
 		message = '絵文字を追加中…';
 		try {
 			await addEmojiTo(dest, emoji);
@@ -232,26 +218,14 @@
 			message = problem ?? '文字を入れてください';
 			return;
 		}
-		const custom = shortcode.trim();
-		let code = custom || autoCode || (await defaultShortcode(spec));
+		// 打ちかけの文字で決めた名前が残らないよう、送るときに決め直す
+		const code = shortcode.trim() || (await defaultShortcode(spec));
 		if (!SHORTCODE_RE.test(code)) {
 			message = 'ショートコードは半角英数字・ハイフン・アンダースコアだけ使えます';
 			return;
 		}
 		const dest = parseDestination();
-		// 名前を付けずに作ったものは見た目で名前が決まるので、同じものが自分の絵文字にあればそれを使う。
-		// アプリ名が「のすまど。」だったころに作ったもの（nosmado_＋同じハッシュ）も探す
-		let own = custom ? undefined : findOwnEmoji(code);
-		if (!custom && !own) {
-			const legacy = await legacyShortcode(spec);
-			const hit = findOwnEmoji(legacy);
-			if (hit) {
-				code = legacy;
-				own = hit;
-			}
-		}
-		const already = !!dest && inDestination(dest, code);
-		if (already && !own) {
+		if (dest && inDestination(dest, code)) {
 			message = `:${code}: はもう追加先にあります。ショートコードを変えてください`;
 			return;
 		}
@@ -259,25 +233,12 @@
 		message = '';
 		try {
 			const s = $state.snapshot(spec) as EmojiSpec;
-			let imageUrl: string;
-			let address: string | undefined;
-			if (own) {
-				imageUrl = own.url;
-				address = own.address;
-			} else {
-				message = '画像を作っています…';
-				imageUrl = await upload(await textEmojiFile(s, code));
-			}
-			if (dest?.kind === 30030) address = `30030:${session.pubkey}:${dest.d}`;
-			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest, already);
+			message = '画像を作っています…';
+			const imageUrl = await upload(await textEmojiFile(s, code));
+			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
+			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest);
 			saveJson(STYLE_KEY, { style: $state.snapshot(style) });
-			toast(
-				own
-					? `:${code}: を${useVerb}ました（前に作ったものを使いました）`
-					: dest
-						? `:${code}: を作って${useVerb}、追加しました`
-						: `:${code}: を作って${useVerb}ました`
-			);
+			toast(dest ? `:${code}: を作って${useVerb}、追加しました` : `:${code}: を作って${useVerb}ました`);
 			closePicker();
 		} catch (err) {
 			message = errorText(err);
@@ -310,7 +271,7 @@
 				imageUrl = await upload(await shrinkEmojiImage(file));
 			}
 			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
-			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest, false);
+			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest);
 			toast(dest ? `:${code}: を作って${useVerb}、追加しました` : `:${code}: を作って${useVerb}ました`);
 			closePicker();
 		} catch (err) {
@@ -467,11 +428,11 @@
 		</details>
 
 		<label>
-			<span>ショートコード（空なら見た目から自動で決めます）</span>
+			<span>ショートコード（空なら文字から自動で決めます。かなはローマ字、漢字が入ると見た目のハッシュ）</span>
 			<input
 				type="text"
 				bind:value={shortcode}
-				placeholder={autoCode || 'okra_…'}
+				placeholder={autoCode || 'erai'}
 				autocomplete="off"
 				autocapitalize="off"
 				spellcheck="false"

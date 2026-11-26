@@ -1,5 +1,6 @@
 import { loadJson, saveJson } from './storage';
 import { DEFAULT_UPLOAD_SERVER, isHttpUrl, type UploadServer } from '../nostr/uploadServers';
+import { clampFontSize, FONT_SIZE_DEFAULT, validWebFont, type WebFont } from '../fonts/webFonts';
 
 /** 検索リレーの初期値（仕様：search.nos.today と nostr.wine） */
 export const DEFAULT_SEARCH_RELAYS = ['wss://search.nos.today', 'wss://nostr.wine'];
@@ -46,6 +47,10 @@ export interface Settings {
 	/** 投稿画面での画像・動画の圧縮の強さ。none は圧縮しない（オリジナル） */
 	imageQuality: QualityLevel;
 	videoQuality: QualityLevel;
+	/** アプリの文字の大きさ（px） */
+	fontSize: number;
+	/** アプリの書体。null は端末の標準。モバイル用（節約）の間は標準で出す */
+	appFont: WebFont | null;
 }
 
 export type QualityLevel = 'none' | 'high' | 'medium' | 'low';
@@ -97,18 +102,27 @@ const defaults: Settings = {
 	clientTag: true,
 	uploadServer: DEFAULT_UPLOAD_SERVER,
 	imageQuality: 'medium',
-	videoQuality: 'medium'
+	videoQuality: 'medium',
+	fontSize: FONT_SIZE_DEFAULT,
+	appFont: null
 };
+
+/** 端末に保存していた設定のうち、画面にそのまま入れる値を確かめる */
+function checked(s: Settings): Settings {
+	return { ...s, fontSize: clampFontSize(s.fontSize), appFont: validWebFont(s.appFont) };
+}
 
 export const settings = $state<Settings>(
 	typeof localStorage === 'undefined'
 		? defaults
-		: loadJson(KEY, {
-				...defaults,
-				uploadServer: initialUploadServer(),
-				imageQuality: initialQuality('imageQualityLevel'),
-				videoQuality: initialQuality('videoQualityLevel')
-			})
+		: checked(
+				loadJson(KEY, {
+					...defaults,
+					uploadServer: initialUploadServer(),
+					imageQuality: initialQuality('imageQualityLevel'),
+					videoQuality: initialQuality('videoQualityLevel')
+				})
+			)
 );
 
 $effect.root(() => {

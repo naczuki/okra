@@ -32,6 +32,7 @@
 	import { openView } from '../stores/nav.svelte';
 	import { unmuteThread, unmuteUser } from '../stores/mute';
 	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
+	import FontSettings from '../components/FontSettings.svelte';
 
 	// ---- 画像・動画の圧縮（前に使っていた eHagaki の画面と同じ4段階・同じ名前） ----
 	const qualityOptions: { value: QualityLevel; label: string }[] = [
@@ -318,6 +319,15 @@
 					<small>リアクション・リプライ・メンション・リポスト・引用・zap をホームの中にも出します。</small>
 				</span>
 			</label>
+		</details>
+
+		<details
+			class="disclosure section"
+			open={openSections.has('text')}
+			ontoggle={(e) => setSectionOpen('text', e.currentTarget.open)}
+		>
+			<summary>文字</summary>
+			{#if openSections.has('text')}<FontSettings />{/if}
 		</details>
 
 		<details
