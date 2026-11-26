@@ -28,10 +28,6 @@ export function openPointer(p: Pointer): boolean {
  * 見つからなければ知らせて false
  */
 export async function openInput(target: InputTarget): Promise<boolean> {
-	if (target.type === 'secret') {
-		toast('秘密鍵（nsec）は検索しません。人に見せたり、どこかに貼ったりしないでください', true);
-		return false;
-	}
 	if (target.type !== 'hex') return openPointer(target);
 
 	const relays = settings.indexRelays;

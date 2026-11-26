@@ -97,7 +97,7 @@
 					: { content, url: url.trim() || undefined, expiration: content.trim() ? expirationValue() : undefined }
 			);
 			if (clear || !content.trim()) toast('ステータスをクリアしました');
-			else if (sentTo) toast(`ステータスを変更しました（期限つきステータス（NIP-40） に対応している ${sentTo.length} 個のリレーに送りました）`);
+			else if (sentTo) toast(`ステータスを変更しました（期限つきステータス（NIP-40）に対応している ${sentTo.length} 個のリレーに送りました）`);
 			else toast('ステータスを変更しました');
 			open = false;
 		} catch (e) {

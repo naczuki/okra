@@ -160,7 +160,7 @@
 		>標準（{FONT_SIZE_DEFAULT}px）に戻す</button
 	>
 {/if}
-<p class="muted small">{FONT_SIZE_MIN}〜{FONT_SIZE_MAX}px 。すぐに反映されます。</p>
+<p class="muted small">{FONT_SIZE_MIN}〜{FONT_SIZE_MAX}px。すぐに反映されます。</p>
 
 <h4>フォント</h4>
 <p class="muted small">

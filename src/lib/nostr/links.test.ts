@@ -48,11 +48,11 @@ describe('parseInput', () => {
 		expect(parseInput(`nostr:${PK}`)).toEqual({ type: 'hex', hex: PK });
 	});
 
-	it('秘密鍵（nsec）は読まずに secret（検索リレーに送らないため）', () => {
+	it('秘密鍵（nsec）は ID として読まず、ふつうの検索の言葉として扱う', () => {
 		const nsec = nip19.nsecEncode(new Uint8Array(32).fill(7));
-		expect(parseInput(nsec)).toEqual({ type: 'secret' });
-		expect(parseInput(`nostr:${nsec}`)).toEqual({ type: 'secret' });
-		expect(parseInput(`https://example.com/${nsec}`)).toEqual({ type: 'secret' });
+		expect(parseInput(nsec)).toBeUndefined();
+		expect(parseInput(`nostr:${nsec}`)).toBeUndefined();
+		expect(parseInput(`https://example.com/${nsec}`)).toBeUndefined();
 	});
 
 	it('ふつうの言葉・空白を含む文・読めない ID は検索の言葉のまま', () => {

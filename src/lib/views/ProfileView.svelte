@@ -57,7 +57,6 @@
 	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import type { RelayConfig } from '../nostr/types';
-	import { parseInput } from '../nostr/links';
 
 	let {
 		pubkey,
@@ -361,11 +360,6 @@
 		e.preventDefault();
 		if (!query.trim()) {
 			results = null;
-			return;
-		}
-		// 秘密鍵（nsec）は検索リレーに送らない
-		if (parseInput(query)?.type === 'secret') {
-			query = '';
 			return;
 		}
 		searching = true;

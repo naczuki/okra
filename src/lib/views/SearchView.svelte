@@ -62,12 +62,10 @@
 		e?.preventDefault();
 		if (!query.trim()) return;
 		// ID（npub・nevent・note・naddr・16 進 64 桁、nostr: 付きや URL の中のものも）なら、検索せずにそれを開く。
-		// 秘密鍵（nsec）は検索リレーに送らない
 		const target = parseInput(query);
 		if (target) {
 			const id = ++runId;
 			error = '';
-			if (target.type === 'secret') query = '';
 			searching = true;
 			try {
 				await openInput(target);

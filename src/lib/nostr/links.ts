@@ -8,13 +8,12 @@ export type Pointer =
 	| { type: 'event'; id: string; relays: string[]; author?: string; kind?: number }
 	| { type: 'address'; kind: number; pubkey: string; identifier: string; relays: string[] };
 
-/** 検索欄などに入れたもの。hex は 16 進 64 桁（イベントIDか公開鍵か分からない）、secret は秘密鍵（nsec） */
-export type InputTarget = Pointer | { type: 'hex'; hex: string } | { type: 'secret' };
+/** 検索欄などに入れたもの。hex は 16 進 64 桁（イベントIDか公開鍵か分からない） */
+export type InputTarget = Pointer | { type: 'hex'; hex: string };
 
 const BECH32_CHARS = '[02-9ac-hj-np-z]';
 /** 文字列の中の ID（URL の一部や nostr: 付きでも拾う） */
 const ENTITY_IN_TEXT = new RegExp(`(?:npub|nprofile|note|nevent|naddr)1${BECH32_CHARS}{6,}`);
-const NSEC_IN_TEXT = new RegExp(`nsec1${BECH32_CHARS}{6,}`);
 /** パス全体が ID のとき（/nevent1… の nevent1… の部分） */
 export const ENTITY_SEGMENT = new RegExp(`^(?:npub|nprofile|note|nevent|naddr)1${BECH32_CHARS}{6,}$`);
 
@@ -57,13 +56,12 @@ export function decodePointer(input: string): Pointer | undefined {
  * 検索欄に入れたものが ID なら、それを読む。ふつうの検索の言葉なら undefined。
  * - nostr: 付き・njump.me などの URL・大文字の bech32（QR コードから読んだもの）も読む
  * - 空白を含むもの（文章）は、ID を含んでいても検索の言葉として扱う
- * - 秘密鍵（nsec）は読まずに secret を返す（検索リレーに送らないため）
+ * - 秘密鍵（nsec）は ID として読まない。ふつうの検索の言葉として扱う（テスト用アカウントの nsec を文字列で探せるように）
  */
 export function parseInput(input: string): InputTarget | undefined {
 	const s = input.trim();
 	if (!s || /\s/.test(s)) return undefined;
 	const lower = s.toLowerCase();
-	if (NSEC_IN_TEXT.test(lower)) return { type: 'secret' };
 	const hex = /^(?:nostr:)?([0-9a-f]{64})$/.exec(lower);
 	if (hex) return { type: 'hex', hex: hex[1] };
 	const m = ENTITY_IN_TEXT.exec(lower);
