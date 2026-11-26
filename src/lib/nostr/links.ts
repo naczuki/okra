@@ -14,6 +14,7 @@ export type InputTarget = Pointer | { type: 'hex'; hex: string };
 const BECH32_CHARS = '[02-9ac-hj-np-z]';
 /** 文字列の中の ID（URL の一部や nostr: 付きでも拾う） */
 const ENTITY_IN_TEXT = new RegExp(`(?:npub|nprofile|note|nevent|naddr)1${BECH32_CHARS}{6,}`);
+const NSEC_IN_TEXT = new RegExp(`nsec1${BECH32_CHARS}{6,}`);
 /** パス全体が ID のとき（/nevent1… の nevent1… の部分） */
 export const ENTITY_SEGMENT = new RegExp(`^(?:npub|nprofile|note|nevent|naddr)1${BECH32_CHARS}{6,}$`);
 
@@ -66,6 +67,11 @@ export function parseInput(input: string): InputTarget | undefined {
 	if (hex) return { type: 'hex', hex: hex[1] };
 	const m = ENTITY_IN_TEXT.exec(lower);
 	return m ? decodePointer(m[0]) : undefined;
+}
+
+/** 文字列に秘密鍵（nsec1…）が含まれているか（大文字・URL や文の中のものも） */
+export function hasNsec(input: string): boolean {
+	return NSEC_IN_TEXT.test(input.toLowerCase());
 }
 
 /** URL のパス（/npub1… など）から開くものを読む。ID でなければ undefined */

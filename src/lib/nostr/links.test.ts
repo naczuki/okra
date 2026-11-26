@@ -1,7 +1,7 @@
 // 検索欄に入れた ID・URL のパス（/nevent1… など）の読み取りと、URL のパスの書き方
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { decodePointer, parseInput, pathOfPointer, pointerFromPath, shortNpub } from './links';
+import { decodePointer, hasNsec, parseInput, pathOfPointer, pointerFromPath, shortNpub } from './links';
 
 // 例に挙がった人（npub1nlnjcak）
 const NPUB = 'npub1nlnjcakw6xfkpuhx9kym3d20sr774pm6rue5kk93uj7lrca9lypqgqj7fd';
@@ -53,6 +53,15 @@ describe('parseInput', () => {
 		expect(parseInput(nsec)).toBeUndefined();
 		expect(parseInput(`nostr:${nsec}`)).toBeUndefined();
 		expect(parseInput(`https://example.com/${nsec}`)).toBeUndefined();
+	});
+
+	it('hasNsec は文の中や大文字の nsec も見つける（検索の前に確かめるため）', () => {
+		const nsec = nip19.nsecEncode(new Uint8Array(32).fill(7));
+		expect(hasNsec(nsec)).toBe(true);
+		expect(hasNsec(`テスト用 ${nsec.toUpperCase()}`)).toBe(true);
+		expect(hasNsec(`https://example.com/${nsec}`)).toBe(true);
+		expect(hasNsec(NPUB)).toBe(false);
+		expect(hasNsec('nsec の話')).toBe(false);
 	});
 
 	it('ふつうの言葉・空白を含む文・読めない ID は検索の言葉のまま', () => {
