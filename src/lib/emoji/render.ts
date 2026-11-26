@@ -7,6 +7,7 @@ import {
 	MAX_WIDE,
 	fontString,
 	placeRows,
+	renameFontFamilies,
 	resolveOutline,
 	widthOf,
 	type EmojiSpec,
@@ -22,29 +23,35 @@ const FONTS_CSS =
 
 let stylesheet: Promise<void> | null = null;
 
+/**
+ * 書体の CSS を取ってきて、書体名を絵文字用の名前に変えてからページに入れる。
+ * <link> でそのまま入れると、アプリ本体の 'Noto Sans JP' まで極太になってしまうため。
+ */
 function loadStylesheet(): Promise<void> {
 	if (stylesheet) return stylesheet;
-	const p = new Promise<void>((resolve, reject) => {
-		const link = document.createElement('link');
-		link.rel = 'stylesheet';
-		link.href = FONTS_CSS;
-		const fail = () => {
-			clearTimeout(timer);
-			link.remove();
-			// 次に開いたときにもう一度試す
-			if (stylesheet === p) stylesheet = null;
-			reject(new Error('書体を読み込めませんでした'));
-		};
-		const timer = setTimeout(fail, 10_000);
-		link.onload = () => {
-			clearTimeout(timer);
-			resolve();
-		};
-		link.onerror = fail;
-		document.head.append(link);
-	});
+	const p = fetchStylesheet();
 	stylesheet = p;
+	// 失敗したら、次に開いたときにもう一度試す
+	p.catch(() => {
+		if (stylesheet === p) stylesheet = null;
+	});
 	return p;
+}
+
+async function fetchStylesheet(): Promise<void> {
+	const ctrl = new AbortController();
+	const timer = setTimeout(() => ctrl.abort(), 10_000);
+	try {
+		const res = await fetch(FONTS_CSS, { signal: ctrl.signal });
+		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		const style = document.createElement('style');
+		style.textContent = renameFontFamilies(await res.text());
+		document.head.append(style);
+	} catch {
+		throw new Error('書体を読み込めませんでした');
+	} finally {
+		clearTimeout(timer);
+	}
 }
 
 /** 書体のうち、この文字に要る部分を読み込む。読めなければ false（そのときは端末の書体で描く） */

@@ -7,8 +7,10 @@ import {
 	EMOJI_HEIGHT,
 	graphemes,
 	layoutOf,
+	fontString,
 	placeRows,
 	PRESETS,
+	renameFontFamilies,
 	specKey,
 	styleOfPreset,
 	textProblem,
@@ -194,5 +196,40 @@ describe('ショートコード', () => {
 	it('のすまど。だったころの名前は、同じハッシュに nosmado_ を付けたもの', async () => {
 		const a = await defaultShortcode(spec);
 		expect(await legacyShortcode(spec)).toBe(`nosmado_${a.slice('okra_'.length)}`);
+	});
+});
+
+describe('renameFontFamilies', () => {
+	it('Google Fonts の書体名を絵文字用の名前に変え、アプリ本体の書体名と重ならないようにする', () => {
+		const css = `/* japanese */
+@font-face {
+  font-family: 'Noto Sans JP';
+  font-weight: 900;
+  src: url(https://fonts.gstatic.com/a.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  font-weight: 800;
+}
+@font-face {
+  font-family: "Noto Serif JP";
+}
+@font-face {
+  font-family: 'Other Font';
+}`;
+		const out = renameFontFamilies(css);
+		expect(out).not.toContain('Noto Sans JP');
+		expect(out).not.toContain('M PLUS Rounded 1c');
+		expect(out).not.toContain('Noto Serif JP');
+		expect(out).toContain("font-family: 'okra-emoji-gothic';");
+		expect(out).toContain("font-family: 'okra-emoji-rounded';");
+		expect(out).toContain("font-family: 'okra-emoji-serif';");
+		expect(out).toContain("font-family: 'Other Font';");
+		expect(out).toContain('src: url(https://fonts.gstatic.com/a.woff2)');
+	});
+
+	it('canvas に渡す書体名も絵文字用の名前になる', () => {
+		expect(fontString('gothic', 100)).toBe('900 100px "okra-emoji-gothic", sans-serif');
+		expect(fontString('rounded', 50)).toBe('800 50px "okra-emoji-rounded", "okra-emoji-gothic", sans-serif');
 	});
 });
