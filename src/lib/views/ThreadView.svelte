@@ -174,7 +174,7 @@
 			{#if a.event}
 				<Note event={a.event} />
 			{:else}
-				<p class="msg">返信元を読み込み中…</p>
+				<p class="msg">リプライ元を読み込み中…</p>
 			{/if}
 		{/each}
 		{#if event}
@@ -185,9 +185,9 @@
 			<p class="msg">投稿を読み込み中…</p>
 		{/if}
 		{#if descendants.length > 0}
-			<h3>返信 {descendants.length}件{replies.loading || deeperLoading > 0 ? '（読み込み中…）' : ''}</h3>
+			<h3>リプライ {descendants.length}件{replies.loading || deeperLoading > 0 ? '（読み込み中…）' : ''}</h3>
 		{:else if replies.loading || deeperLoading > 0}
-			<p class="msg">返信を読み込み中…</p>
+			<p class="msg">リプライを読み込み中…</p>
 		{/if}
 		{#each descendants as d (d.event.id)}
 			<div class="reply" class:nested={d.depth > 0} style:--indent={Math.min(d.depth, MAX_INDENT)}>
