@@ -34,7 +34,7 @@ export async function unmuteUser(pubkey: string) {
 export async function muteThread(rootId: string) {
 	const ok = await confirmAction({
 		title: 'このスレッドをミュートしますか？',
-		message: `このスレッドの投稿・返信と、そこへのリアクションなどの通知を表示しなくなります。${NOTE}`,
+		message: `このスレッドの投稿・リプライと、そこへのリアクションなどの通知を表示しなくなります。${NOTE}`,
 		okLabel: 'ミュートする'
 	});
 	if (ok) await save('e', rootId, true, 'スレッドをミュートしました');

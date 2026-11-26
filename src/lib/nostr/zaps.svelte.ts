@@ -40,7 +40,7 @@ async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
 		throw new Error(
 			ctrl.signal.aborted
 				? 'ウォレットのサーバーから返事がありませんでした'
-				: 'ウォレットのサーバーに接続できませんでした（ネットワークか、サーバーがブラウザからの問い合わせを受け付けていない可能性があります）'
+				: 'ウォレットのサーバーに接続できませんでした（ネットワークの問題か、サーバーがブラウザからのアクセスを受け付けていない可能性があります）'
 		);
 	} finally {
 		clearTimeout(timer);
@@ -182,7 +182,7 @@ export interface ZapPlan {
 export async function prepareZap(recipient: string, target?: NostrEvent, relay?: string): Promise<ZapPlan> {
 	const profile = await ensureProfile(recipient, relay);
 	const url = payUrlOf(profile);
-	if (!url) throw new Error('この人はライトニングアドレス（lud16・lud06）を設定していないため、zap できません');
+	if (!url) throw new Error('この人はライトニングアドレス（lud16・lud06）を設定していないため、zap を送れません');
 	const [pay, theirs] = await Promise.all([fetchPayInfo(url, { retry: true }), readRelaysOf(recipient).catch(() => [])]);
 	const wss = (rs: string[]) => rs.filter((r) => /^wss:\/\//i.test(r));
 	const relays = [...new Set([...wss(readRelays()).slice(0, 5), ...wss(theirs).slice(0, 4)])];
@@ -202,7 +202,7 @@ export async function requestInvoice(
 ): Promise<{ invoice: string; request?: NostrEvent }> {
 	const { pay } = plan;
 	if (!Number.isInteger(msats) || msats < pay.minSendable || msats > pay.maxSendable) {
-		throw new Error('相手のウォレットが受け付ける金額の範囲を外れています');
+		throw new Error('指定した金額が、相手のウォレットが受け付ける範囲を超えています');
 	}
 	let url: string;
 	let request: NostrEvent | undefined;
@@ -262,7 +262,7 @@ export function hasWebLN(): boolean {
 /** WebLN（Alby などの拡張機能）で払う */
 export async function payWithWebLN(invoice: string): Promise<void> {
 	const webln = window.webln;
-	if (!webln) throw new Error('WebLN（Alby などの拡張機能）が見つかりません');
+	if (!webln) throw new Error('WebLN（Alby などの拡張機能）が見つかりませんでした');
 	await webln.enable();
 	await webln.sendPayment(invoice);
 }
