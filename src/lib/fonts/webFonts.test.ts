@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampFontSize, fontCssUrl, searchFonts, validWebFont } from './webFonts';
+import { clampFontSize, fontCssUrl, renameToSample, sampleCssUrl, searchFonts, validWebFont } from './webFonts';
 
 describe('文字の設定', () => {
 	it('大きさは 12〜22px の整数にする', () => {
@@ -36,5 +36,16 @@ describe('文字の設定', () => {
 		expect(searchFonts(list, 'zenmaru').map((f) => f.family)).toEqual(['Zen Maru Gothic']);
 		expect(searchFonts(list, 'rounded').map((f) => f.family)).toEqual(['M PLUS Rounded 1c']);
 		expect(searchFonts(list, '')).toHaveLength(2);
+	});
+
+	it('見本は見本の文字の分だけ頼み、本当の書体名と重ならない名前で入れる', () => {
+		expect(sampleCssUrl('Zen Maru Gothic')).toBe(
+			'https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic&text=%E3%81%82%E3%82%A2%E4%BA%9CAa'
+		);
+		const css = `@font-face {\n  font-family: 'Zen Maru Gothic';\n  font-style: normal;\n  src: url(https://fonts.gstatic.com/l/font?kit=x) format('woff2');\n}`;
+		const out = renameToSample(css, 'Zen Maru Gothic');
+		expect(out).toContain("font-family: 'okra-sample-Zen-Maru-Gothic';");
+		expect(out).not.toContain("'Zen Maru Gothic'");
+		expect(out).toContain('src: url(https://fonts.gstatic.com/l/font?kit=x)');
 	});
 });

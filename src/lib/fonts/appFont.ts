@@ -1,5 +1,5 @@
 // アプリの文字の設定のうち、画面（DOM）とやりとりする部分。設定の値は settings（fontSize・appFont）。
-import { FONT_CACHE, fontCssUrl, type WebFont } from './webFonts';
+import { FONT_CACHE, fontCssUrl, renameToSample, SAMPLE_TEXT, sampleCssUrl, sampleFamily, type WebFont } from './webFonts';
 
 let listPromise: Promise<WebFont[]> | null = null;
 
@@ -26,6 +26,39 @@ export async function fontExists(font: WebFont): Promise<boolean> {
 	} catch {
 		return false;
 	}
+}
+
+const samples = new Map<string, Promise<boolean>>();
+
+/**
+ * 候補の一覧の見本（SAMPLE_TEXT の分だけの書体）を読み込む。見本用の名前（sampleFamily）で入れる。
+ * 読み込めたら true。失敗したものは、次に呼ばれたときにもう一度試す
+ */
+export function loadFontSample(family: string): Promise<boolean> {
+	const known = samples.get(family);
+	if (known) return known;
+	const p = (async () => {
+		try {
+			const res = await fetch(sampleCssUrl(family), { signal: AbortSignal.timeout(10_000) });
+			if (!res.ok) return false;
+			const style = document.createElement('style');
+			style.dataset.okraSample = family;
+			style.textContent = renameToSample(await res.text(), family);
+			document.head.append(style);
+			const faces = await document.fonts.load(`16px "${sampleFamily(family)}"`, SAMPLE_TEXT);
+			return faces.length > 0;
+		} catch {
+			return false;
+		}
+	})();
+	samples.set(family, p);
+	p.then((ok) => {
+		if (!ok && samples.get(family) === p) {
+			samples.delete(family);
+			document.querySelector(`style[data-okra-sample="${CSS.escape(family)}"]`)?.remove();
+		}
+	});
+	return p;
 }
 
 /** 書体の CSS を <link> で入れる（url が null なら外す）。id ごとに1つ */

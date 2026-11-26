@@ -9,6 +9,7 @@
 		fontCacheBytes,
 		fontExists,
 		formatBytes,
+		loadFontSample,
 		setFontLink
 	} from '../fonts/appFont';
 	import {
@@ -17,6 +18,8 @@
 		FONT_SIZE_MIN,
 		fontCssUrl,
 		fontFamilyCss,
+		SAMPLE_TEXT,
+		sampleFamily,
 		searchFonts,
 		validFamily,
 		type WebFont
@@ -52,6 +55,31 @@
 	});
 
 	const results = $derived(list ? searchFonts(list, query) : []);
+
+	// ---- 候補の見本（一覧で見えている候補の分だけ読み込む。モバイル用の間も出す） ----
+	let listEl = $state<HTMLUListElement>();
+	let sampleReady = $state<Record<string, boolean>>({});
+
+	function lazySample(node: HTMLElement, family: string) {
+		if (typeof IntersectionObserver === 'undefined') {
+			void showSample(family);
+			return;
+		}
+		const io = new IntersectionObserver(
+			(entries) => {
+				if (!entries.some((e) => e.isIntersecting)) return;
+				io.disconnect();
+				void showSample(family);
+			},
+			{ root: listEl, rootMargin: '80px 0px' }
+		);
+		io.observe(node);
+		return { destroy: () => io.disconnect() };
+	}
+
+	async function showSample(family: string) {
+		if (await loadFontSample(family)) sampleReady[family] = true;
+	}
 	/** 見本に使う書体（null は端末の標準） */
 	const previewFont = $derived(mode === 'google' ? candidate : null);
 	const current = $derived(settings.appFont);
@@ -166,15 +194,24 @@
 		{#if checkMessage}<p class="error small" role="status">{checkMessage}</p>{/if}
 	{:else}
 		<p class="muted small">日本語に対応した書体（{list.length}書体、よく使われている順）。{results.length}件</p>
-		<ul class="fonts" aria-label="書体の候補">
+		<ul class="fonts" aria-label="書体の候補" bind:this={listEl}>
 			{#each results as f (f.family)}
 				<li>
 					<button
 						type="button"
 						class="font"
 						aria-pressed={candidate?.family === f.family}
-						onclick={() => (candidate = f)}>{f.family}</button
+						onclick={() => (candidate = f)}
+						use:lazySample={f.family}
 					>
+						<span class="family">{f.family}</span>
+						<span
+							class="sample"
+							class:ready={sampleReady[f.family]}
+							aria-hidden="true"
+							style:font-family="'{sampleFamily(f.family)}', var(--font-system)">{SAMPLE_TEXT}</span
+						>
+					</button>
 				</li>
 			{:else}
 				<li class="muted small">見つかりませんでした</li>
@@ -337,9 +374,27 @@
 	}
 	.font {
 		width: 100%;
-		justify-content: flex-start;
+		justify-content: space-between;
+		gap: 0.6rem;
 		text-align: left;
 		border-color: transparent;
+	}
+	.family {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.sample {
+		flex: none;
+		font-size: 1.15em;
+		font-weight: 400;
+		/* 読み込むまでは薄くして、端末の書体の見本と見分ける */
+		opacity: 0.25;
+		transition: opacity 0.2s;
+	}
+	.sample.ready {
+		opacity: 1;
 	}
 	.font[aria-pressed='true'] {
 		background: var(--accent-soft);

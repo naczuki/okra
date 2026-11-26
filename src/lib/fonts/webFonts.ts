@@ -50,6 +50,27 @@ export function fontCssUrl(font: WebFont): string {
 	return `https://fonts.googleapis.com/css2?family=${family}${axis}&display=swap`;
 }
 
+/** 候補の一覧で、書体名の横に出す見本の文字 */
+export const SAMPLE_TEXT = 'あア亜Aa';
+
+/** 見本の文字の分だけの書体の CSS の URL（Google Fonts の text=。1書体 2KB ほど） */
+export function sampleCssUrl(family: string): string {
+	return `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}&text=${encodeURIComponent(SAMPLE_TEXT)}`;
+}
+
+/**
+ * 見本用の書体名。見本の書体は見本の文字しか入っていないので、本当の書体名のまま入れると、
+ * 同じ書体をアプリ全体や見本に使ったときに、ほかの字が出なくなることがある。別の名前にして分ける
+ */
+export function sampleFamily(family: string): string {
+	return `okra-sample-${family.replace(/ /g, '-')}`;
+}
+
+/** Google Fonts の CSS の font-family を、見本用の名前に書き換える */
+export function renameToSample(css: string, family: string): string {
+	return css.replace(/font-family:\s*(['"]?)[^;'"]+\1\s*;/g, `font-family: '${sampleFamily(family)}';`);
+}
+
 /** CSS の font-family に入れる書体名 */
 export function fontFamilyCss(family: string): string {
 	return `"${family}"`;
