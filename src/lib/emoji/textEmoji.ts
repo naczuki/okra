@@ -44,27 +44,53 @@ export interface FontInfo {
 	label: string;
 	/** Google Fonts の書体名 */
 	family: string;
+	/**
+	 * ページの中で使う書体名。Google Fonts の名前のまま読み込むと、アプリ本体の書体の指定
+	 * （'Noto Sans JP' など）まで極太の書体に置き換わってしまうので、絵文字用の別の名前を付ける
+	 */
+	alias: string;
 	weight: number;
 	/** 書体が読み込めなかったときや、書体に無い字のときに使う書体 */
 	fallback: string;
 }
 
 export const FONTS: Record<FontId, FontInfo> = {
-	gothic: { label: 'ゴシック', family: 'Noto Sans JP', weight: 900, fallback: 'sans-serif' },
+	gothic: {
+		label: 'ゴシック',
+		family: 'Noto Sans JP',
+		alias: 'okra-emoji-gothic',
+		weight: 900,
+		fallback: 'sans-serif'
+	},
 	rounded: {
 		label: '丸ゴシック',
 		family: 'M PLUS Rounded 1c',
+		alias: 'okra-emoji-rounded',
 		weight: 800,
 		// 丸ゴシックに無い漢字はゴシックで描く
-		fallback: '"Noto Sans JP", sans-serif'
+		fallback: '"okra-emoji-gothic", sans-serif'
 	},
-	serif: { label: '明朝', family: 'Noto Serif JP', weight: 900, fallback: 'serif' }
+	serif: {
+		label: '明朝',
+		family: 'Noto Serif JP',
+		alias: 'okra-emoji-serif',
+		weight: 900,
+		fallback: 'serif'
+	}
 };
 
 /** canvas の font に入れる文字列 */
 export function fontString(font: FontId, px: number): string {
 	const f = FONTS[font];
-	return `${f.weight} ${px}px "${f.family}", ${f.fallback}`;
+	return `${f.weight} ${px}px "${f.alias}", ${f.fallback}`;
+}
+
+/** Google Fonts の CSS に書かれた書体名を、絵文字用の名前（alias）に書き換える */
+export function renameFontFamilies(css: string): string {
+	return css.replace(/font-family:\s*(['"]?)([^;'"]+)\1\s*;/g, (whole, _q, name: string) => {
+		const f = Object.values(FONTS).find((x) => x.family === name.trim());
+		return f ? `font-family: '${f.alias}';` : whole;
+	});
 }
 
 // ---- プリセット ----
