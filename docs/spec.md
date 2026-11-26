@@ -111,7 +111,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 
 ## 機能一覧
 
-最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ、投稿のメニューと前後のタイムラインで2つ、プロフィールのタブで2つ、フォローまわりとタイムラインの表示で4つ、表示・ID・絵文字まわりで6つ、引用の一覧で1つ、リポストの直後の投稿と最近使った絵文字で2つ、via の表示と client タグの設定で2つ、ブリッジ経由の投稿の印で1つ、文字の大きさ・書体の設定で1つ足して52個。
+最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ、投稿のメニューと前後のタイムラインで2つ、プロフィールのタブで2つ、フォローまわりとタイムラインの表示で4つ、表示・ID・絵文字まわりで6つ、引用の一覧で1つ、リポストの直後の投稿と最近使った絵文字で2つ、via の表示と client タグの設定で2つ、ブリッジ経由の投稿の印で1つ、文字の大きさ・書体の設定で1つ、見えない文字に埋め込まれた文の表示で1つ足して53個。
 
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
@@ -169,6 +169,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | client タグを付けるかの設定 | 自分が送るもの（投稿・リポスト・リアクション）にクライアント名「okra」を付けるかを設定で切り替える | — | [NIP-89](https://github.com/nostr-protocol/nips/blob/master/89.md)（client タグ） |
 | ブリッジ経由の投稿の印 | Mastodon・Misskey・Bluesky などから来た投稿に、元の SNS とサーバーの印を出し、押すと元の投稿を開く | — | [NIP-48](https://github.com/nostr-protocol/nips/blob/master/48.md)（proxy タグ） |
 | 文字の大きさ・書体 | アプリ全体の文字の大きさ（1px ずつ）と書体（端末の標準か Google Fonts の日本語の書体）を選ぶ。候補にはその書体の見本を出す。見本つき。書体のキャッシュを消せる | — | — |
+| 見えない文字に埋め込まれた文の表示 | 投稿とリアクションの、見えない文字に埋め込まれた文（nokakoi の「セクシー餃子」）を、付けてある文字を押すとその後ろに出す（もう一度押すと閉じる）。入れ子も開ける。表示だけで、埋め込んで送る機能は無い | nokakoi | — |
 
 作るときの注意：
 
@@ -228,6 +229,11 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - NIP-19：bech32（npub・note など）は表示・入力用で、クライアントは今のところ16進と npub の両方を受け付けるべき（should）。NIP-21：`nostr:` の後ろは NIP-19 と同じ（nsec を除く）。2026-11-21に原文を確認
 - SvelteKit 3 の浅いナビゲーション（`goto(url, { shallow: true, state })`）では、`page.url` は元のページの URL のままで、アドレス欄だけ変わる。再読み込みしたときは `page.state` が空になる（`persistState` を付けたときを除く）。そのため、重ねた画面の一覧（`page.state.stack`）が無いときは、URL のパスの ID から画面を1つ開いていることにする。パラメータの判定は `src/params.ts` の `defineParams` で書く（SvelteKit 2 の `src/params/*.ts` の `match` ではない）。どれもインストールした @sveltejs/kit 3.4.0 のソースと型定義で確認した（ドキュメントのページでは確認していない）
 - `/npub1…` などのページは事前生成できないので `prerender = false` にし、Cloudflare の Worker が `/` と同じ空の画面を返す（SSR はしない）。アプリ本体は `/` と `/npub1…` のどちらでも同じものを出すので、ページではなくレイアウトに置いた（URL が変わってもタブなどを作り直さない）。2026-11-21 にこの作業環境の `wrangler dev` で、`/` と `/npub1…` が 200、`/foo` が 404 になることを確かめた
+- 見えない文字に埋め込まれた文（nokakoi の「セクシー餃子」）の表示（2026-11-26 にユーザーから頼まれた。「押すと開く」・投稿とリアクションの両方・表示だけ、はユーザーと決めた）。nokakoi は、隠したい文を UTF-8 のバイト列にして、1バイトずつ U+E00F0＋バイト値 の文字（U+E00F0〜U+E01EF）に置き換え、見える1文字（既定は 🥟）の後ろに付けて送る（nokakoi のソースで確認。下の出典）。okra はその逆で取り出す（`src/lib/nostr/hiddenText.ts`）。
+  - 埋め込みの直前の1文字（絵文字の組み合わせも1文字）を押せる文字にし、点線で囲む。押すとその後ろに文を出す。直前が空白・改行・幅ゼロのスペース（U+200B）など見えない文字のときや、直前に文字が無いときは「［］」を出す（nokakoi はその文字のまま出すので、幅ゼロのスペースだと押す所が見えない。最初は 🥟 を出していたが、2026-11-26 にユーザーから頼まれて「［］」に変えた。2026-11-26 に yabu.me から取った nokakoi の投稿は、幅ゼロのスペース＋埋め込みだけだった）
+  - 開いた文にさらに埋め込みがあれば、同じように押して開ける（10段まで。nokakoi のリアクションの処理と同じ上限）。UTF-8 として読めない埋め込みは出さない
+  - URL とハッシュタグは埋め込みの文字の前で終わりにする
+  - リアクションは、押せる所（リアクションの一覧・通知・リアクションのカード・リアクションの引用）では投稿と同じく押して開く。ボタンの中（押すとリアクションを送るボタン・リアクションの選択）では開けないので、見える文字だけを点線の下線付きで出し、文は title に出す。見える文字が同じでも埋め込みの文が違うリアクションは、一覧で別のものとして数える
 - 受け取ったリレーは、届いたイベントごとに全部のリレーを覚えるようにした（もとはリレーヒント用に最初の1つだけ）。リレーヒントは、そのうち最初の検索リレーでないもの
 
 ## 技術構成
@@ -307,6 +313,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - 実機（AndroidのChrome・iPadのSafari・WindowsのChrome）での via の表示とヘッダーのアイコン（開発環境の Chromium で、ページの中に偽のリレーを置き、client タグ付きの投稿を返して、スレッド画面で via が出ること・タグの無い投稿には出ないこと・長い名前の切り方・ライトとダークの見た目を確かめた）
 - 実機（AndroidのChrome・iPadのSafari・WindowsのChrome）での文字の大きさ・書体の設定（開発環境の Chromium で、幅 390px で大きさを変えるとすぐ全体が変わること、Zen Maru Gothic を探して見本に出し「この書体にする」で全体に効くこと、読み込み直すと書体のファイルが `okra-fonts` に入ること（15ファイル・184KB）、「書体のキャッシュを消す」で 0 になること、モバイル用にすると端末の標準に戻り書体の CSS も外れること、候補の見本が見えている分だけ（最初に6書体、スクロールすると増える）読み込まれ、モバイル用でも出て `okra-fonts` に入ること、見本を読み込んだ書体を選んでもすべての字が出ることを確かめた）
 - 実機（AndroidのChrome・iPadのSafari・WindowsのChrome）でのブリッジ経由の投稿の印（開発環境の Chromium で、ページの中に偽のリレーを置き、実際のリレーで見た形の proxy タグ付きの投稿を返して、印・開く URL・長いサーバー名の省略・引用のカード・ライトとダークの見た目を確かめた）。URL の形での見分けが、ほかのサーバーでどのくらい当たるか
+- 実機（AndroidのChrome・iPadのSafari・WindowsのChrome）での見えない文字に埋め込まれた文の表示（開発環境の Chromium で、yabu.me にある nokakoi の投稿とリアクション（kind:7）を開き、押すと文が出ることを確かめた。ログインしていないと出ないリアクションの一覧と、ボタンの中の表示は画面で確かめていない）
 
 ## 出典
 
@@ -369,6 +376,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [BUD-02 Blob upload](https://github.com/hzrd149/blossom/blob/master/buds/02.md)・[BUD-11 Nostr Authorization](https://github.com/hzrd149/blossom/blob/master/buds/11.md) — hzrd149/blossom（GitHub）。2026-11-21に確認
 - [@konemono/nostr-login](https://www.npmjs.com/package/@konemono/nostr-login) — npm。READMEはnpmレジストリから取得して確認（リポジトリ：[TsukemonoGit/nostr-login](https://github.com/TsukemonoGit/nostr-login)）
 - [まとめたー（matometr）](https://github.com/naczuki/matometr) — naczuki/matometr（GitHub）。nostr-loginのパッチ・日本語化、既定リレー、リアクションの取り切り方、設定の同期などを参考にした
+- [nokakoi（betonetojp/nokakoi）](https://github.com/betonetojp/nokakoi) — betonetojp/nokakoi（GitHub）。「セクシー餃子」の埋め込み方は js/utils/helpers/string-helpers.js の `encodeHiddenTagChars`、投稿での取り出しと表示は js/utils/helpers/dom-helpers.js の `processHiddenTagChars`、リアクションの入れ子の取り出しは js/ui/modals/modals.js の `parseSteganographyReaction`。2026-11-26 に main ブランチ（9969c8b）で確認
 - [nostter web/src/lib/components/content/Hashtag.svelte（カラーコードの色見本）](https://github.com/SnowCait/nostter/blob/main/web/src/lib/components/content/Hashtag.svelte) — SnowCait/nostter（GitHub）。2026-11-20時点のmainブランチで確認。ハッシュタグの判定は同じリポジトリの web/src/lib/Content.ts
 - [るみるみ src/lib/func/constants.ts（検索リレー一覧と開発者コメント）](https://github.com/TsukemonoGit/lumilumi/blob/main/src/lib/func/constants.ts) — TsukemonoGit/lumilumi（GitHub）。2026-11-19時点のmainブランチで確認
 - [Cloudflare（SvelteKit Docs › Adapters）](https://svelte.dev/docs/kit/adapter-cloudflare) — Svelte（svelte.dev）。2026-11-20に確認

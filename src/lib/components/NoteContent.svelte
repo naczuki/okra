@@ -13,6 +13,7 @@
 	import { youtubeVideo } from '../nostr/youtube';
 	import UserName from './UserName.svelte';
 	import EmojiImage from './EmojiImage.svelte';
+	import HiddenText from './HiddenText.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import { contentWarning } from '../nostr/tags';
 
@@ -62,7 +63,10 @@
 {/if}
 {#if warning === undefined || revealed}
 <div class="content">
-	{#each parts as t, i (i)}{#if t.type === 'text'}{t.text}{:else if t.type === 'emoji'}{#if emojiImages}<EmojiImage
+	{#each parts as t, i (i)}{#if t.type === 'text'}{t.text}{:else if t.type === 'hidden'}<HiddenText
+					visible={t.visible}
+					text={t.text}
+				/>{:else if t.type === 'emoji'}{#if emojiImages}<EmojiImage
 					shortcode={t.shortcode}
 					url={t.url}
 					address={t.address}
