@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hasNsec } from '../nostr/links';
 	import Icon from '../components/Icon.svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
@@ -70,7 +71,8 @@
 		if (!text) return;
 		// https のページからは ws:// につなげないので wss:// だけ。wss:// を省いたときは補う
 		const url = normalizeRelayUrl(/^[a-z]+:\/\//i.test(text) ? text : `wss://${text}`);
-		if (!url || !url.startsWith('wss://')) {
+		// 秘密鍵（nsec）を貼ったときに wss:// を補ってリレーとしてつながないよう、nsec が入っていたら弾く
+		if (!url || !url.startsWith('wss://') || hasNsec(text)) {
 			toast('リレーの URL（wss://…）を入れてください', true);
 			return;
 		}
