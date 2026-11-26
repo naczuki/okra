@@ -132,9 +132,9 @@
 			<PopupMenu id="{uid}-menu" anchor={menuButton} bind:open={menuOpen} label="リポスト・引用">
 				<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
 				<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
-				<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
+				<MenuItem icon="around" onclick={openAround}>前後のTLを見る</MenuItem>
 				<MenuItem icon="copy" onclick={copyLink}>naddr をコピー</MenuItem>
-				<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
+				<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
 				<BookmarkMenuItems {event} />
 				{#if event.pubkey === auth.pubkey}
 					<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>

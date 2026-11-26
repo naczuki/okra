@@ -115,7 +115,7 @@ export async function setMyStatus(opts: {
 		only = await relaysSupporting(write, 40);
 		if (only.length === 0) {
 			throw new Error(
-				'書き込みリレーに、期限（NIP-40）に対応していると書いているところが見つからないため、期限つきでは送れません。期限を「なし」にしてください'
+				'書き込みリレーに、期限（NIP-40）に対応しているリレーがないため送信できません。期限を「なし」にしてください'
 			);
 		}
 	}

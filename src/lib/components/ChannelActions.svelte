@@ -41,7 +41,7 @@
 							? cur
 							: [...cur, { id, relays: wssRelays() }]
 				),
-			unpin ? 'ピン留めを外しました' : 'ピン留めしました（タブに出ます）'
+			unpin ? 'ピン留めを外しました' : 'ピン留めしました'
 		);
 	}
 
@@ -49,7 +49,7 @@
 		if (joined) {
 			const ok = await confirmAction({
 				title: 'チャンネル一覧から外しますか？',
-				message: '公開チャットリスト（kind:10005）から外します。ピン留めはそのままです。',
+				message: '公開チャットリスト（kind:10005）から削除します。ピン留めはそのままです。',
 				okLabel: '外す'
 			});
 			if (!ok) return;
@@ -72,7 +72,7 @@
 		type="button"
 		aria-pressed={pinned}
 		disabled={busy || !session.pubkey}
-		title={pinned ? 'ピン留めを外す' : 'ピン留めしてタブに出す'}
+		title={pinned ? 'ピン留めを外す' : 'ピン留めしてタブに表示'}
 		onclick={togglePin}><Icon name="pin" size="1.05em" />{pinned ? 'ピン留め中' : 'ピン留め'}</button
 	>
 	{#if createEvent}

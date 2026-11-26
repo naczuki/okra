@@ -48,7 +48,7 @@ async function fetchStylesheet(): Promise<void> {
 		style.textContent = renameFontFamilies(await res.text());
 		document.head.append(style);
 	} catch {
-		throw new Error('書体を読み込めませんでした');
+		throw new Error('フォントを読み込めませんでした');
 	} finally {
 		clearTimeout(timer);
 	}

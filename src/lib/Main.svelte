@@ -64,16 +64,16 @@
 		untrack(() => {
 			const text = sharedText(params);
 			const id = params.get('share');
-			if (id === SHARE_LOST) toast('共有された画像・動画を受け取れませんでした。もう一度共有してください', true);
+			if (id === SHARE_LOST) toast('共有されたファイルを受け取れません', true);
 			const files =
 				id && id !== SHARE_LOST
 					? takeSharedFiles(id).then(
 							(list) => {
-								if (list.length === 0) toast('共有された画像・動画が見つかりませんでした', true);
+								if (list.length === 0) toast('共有されたファイルが見つかりません', true);
 								return list;
 							},
 							() => {
-								toast('共有された画像・動画を読み込めませんでした', true);
+								toast('共有されたファイルを読み込めません', true);
 								return [];
 							}
 						)
@@ -114,7 +114,6 @@
 		<Header />
 		<main class="welcome">
 			<h2>okra</h2>
-			<p>自分専用のNostrクライアントです。拡張機能（NIP-07）・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインしてください。</p>
 			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
 			<button type="button" onclick={login}>ログイン</button>
@@ -122,7 +121,7 @@
 	{:else if !session.ready}
 		<Header />
 		<main class="welcome">
-			<p>読み込み中…（リレーリスト・フォロー・絵文字・ピン留めを取得しています）</p>
+			<p>読み込み中…</p>
 		</main>
 	{:else}
 		<SwipeTabs bind:this={swipe} {tabs} bind:active>

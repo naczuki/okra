@@ -240,7 +240,7 @@
 		>
 		<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
 			<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
-			<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
+			<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
 		</PopupMenu>
 	</footer>
 {/snippet}
@@ -380,7 +380,7 @@
 					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
 						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
 						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
-						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・受け取ったリレー</MenuItem>
+						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
 						{#if event.kind === 1}
 							<!-- ブックマーク（NIP-51 kind:10003 の e タグは kind:1 の投稿） -->
 							<BookmarkMenuItems {event} />

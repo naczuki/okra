@@ -33,7 +33,7 @@
 </script>
 
 {#if session.follows.length === 0 && session.ready}
-	<p class="hint">フォローが見つかりませんでした（kind:3）。自分の投稿だけを表示します。</p>
+	<p class="hint">フォローが見つかりませんでした（kind:3）</p>
 {/if}
 
 <FeedList

@@ -150,16 +150,16 @@
 							enterkeyhint="search"
 						/>
 					</label>
-					<p class="hint">数字で入れます（空白かカンマで区切って複数）。表示は投稿と同じ形です（0 はプロフィールの形）。</p>
+					<p class="hint">空白かカンマで区切って複数入力できます</p>
 				</fieldset>
 				<fieldset>
 					<legend>期間</legend>
 					<div class="dates">
 						<label><input type="date" bind:value={sinceDate} max={untilDate || today} aria-label="この日から" /> から</label>
 						<label><input type="date" bind:value={untilDate} min={sinceDate || undefined} max={today} aria-label="この日まで" /> まで</label>
-						<button type="button" class="ghost" disabled={!sinceDate && !untilDate} onclick={clearDates}>期間を消す</button>
+						<button type="button" class="ghost" disabled={!sinceDate && !untilDate} onclick={clearDates}>期間をクリア</button>
 					</div>
-					<p class="hint">この端末の時刻で、始まりの日の0時から終わりの日の終わりまで。片方だけでも指定できます。</p>
+					<p class="hint">この端末の時刻で、開始日の0時から終了日の終わりまで。片方だけでもOK</p>
 				</fieldset>
 			</details>
 		</form>

@@ -109,7 +109,7 @@
 
 	function apply() {
 		settings.appFont = previewFont ? { ...previewFont, weights: [...previewFont.weights] } : null;
-		toast(previewFont ? `書体を ${previewFont.family} にしました` : '書体を端末の標準にしました');
+		toast(previewFont ? `フォントを ${previewFont.family} に変更しました` : 'フォントを端末のデフォルトに戻しました');
 		void refreshCache();
 	}
 
@@ -126,7 +126,7 @@
 		clearing = true;
 		try {
 			await clearFontCache();
-			toast('書体のキャッシュを消しました');
+			toast('フォントのキャッシュを削除しました');
 		} finally {
 			clearing = false;
 			await refreshCache();
@@ -160,15 +160,15 @@
 		>標準（{FONT_SIZE_DEFAULT}px）に戻す</button
 	>
 {/if}
-<p class="muted small">{FONT_SIZE_MIN}〜{FONT_SIZE_MAX}px で、動かすとすぐアプリ全体に効きます。</p>
+<p class="muted small">{FONT_SIZE_MIN}〜{FONT_SIZE_MAX}px 。すぐに反映されます。</p>
 
-<h4>書体</h4>
+<h4>フォント</h4>
 <p class="muted small">
-	今の書体：{current ? current.family : '端末の標準'}{#if current && settings.dataSaver}（モバイル用の間は端末の標準で表示しています）{/if}
+	今のフォント：{current ? current.family : '端末のデフォルト'}{#if current && settings.dataSaver}（モバイル用設定では端末デフォルトで表示）{/if}
 </p>
 <fieldset class="mode">
-	<legend class="visually-hidden">書体の選び方</legend>
-	<label class="radio"><input type="radio" name="font-mode" value="system" bind:group={mode} /> 端末の標準</label>
+	<legend class="visually-hidden">フォントの選び方</legend>
+	<label class="radio"><input type="radio" name="font-mode" value="system" bind:group={mode} /> 端末のデフォルト</label>
 	<label class="radio"><input type="radio" name="font-mode" value="google" bind:group={mode} /> Google Fonts から探す</label>
 </fieldset>
 
@@ -176,25 +176,25 @@
 	<input
 		type="search"
 		class="search"
-		placeholder="書体名で探す（例：Zen Maru Gothic）"
+		placeholder="フォント名で探す（例：Zen Maru Gothic）"
 		autocomplete="off"
 		autocapitalize="off"
 		spellcheck="false"
-		aria-label="書体名"
+		aria-label="フォント名"
 		bind:value={query}
 		oninput={() => (checkMessage = '')}
 	/>
 	{#if !list}
 		<p class="muted small">候補を読み込んでいます…</p>
 	{:else if listFailed}
-		<p class="muted small">候補の一覧を読み込めませんでした。書体名をそのまま入れて「確かめる」を押してください。</p>
+		<p class="muted small">フォント一覧を読み込めませんでした。フォント名を入力して「確認」を押してください。</p>
 		<button type="button" disabled={checking || !query.trim()} onclick={checkTyped}
-			>{checking ? '確かめています…' : '確かめる'}</button
+			>{checking ? '確認しています…' : '確認'}</button
 		>
 		{#if checkMessage}<p class="error small" role="status">{checkMessage}</p>{/if}
 	{:else}
-		<p class="muted small">日本語に対応した書体（{list.length}書体、よく使われている順）。{results.length}件</p>
-		<ul class="fonts" aria-label="書体の候補" bind:this={listEl}>
+		<p class="muted small">日本語対応フォント（{list.length}件、よく使われている順）。{results.length}件</p>
+		<ul class="fonts" aria-label="フォントの一覧" bind:this={listEl}>
 			{#each results as f (f.family)}
 				<li>
 					<button
@@ -221,7 +221,7 @@
 {/if}
 
 <div class="preview-label muted small">
-	見本（{previewFont ? previewFont.family : '端末の標準'}・{settings.fontSize}px）
+	見本（{previewFont ? previewFont.family : '端末のデフォルト'}・{settings.fontSize}px）
 </div>
 <div
 	class="preview"
@@ -233,21 +233,21 @@
 	<p><b>太字はこう見えます。</b><span class="muted">薄い色の文字はこう見えます。</span></p>
 </div>
 {#if mode === 'google' && !candidate}
-	<p class="muted small">候補から書体を選ぶと、見本がその書体になります。</p>
+	<p class="muted small">フォントを選ぶと見本が更新されます。</p>
 {/if}
 {#if settings.dataSaver && previewFont}
-	<p class="muted small">モバイル用の間も、見本の書体は読み込みます。アプリ全体はモバイル用をやめたときにこの書体になります。</p>
+	<p class="muted small">モバイル用設定でも、見本のフォントは読み込みます。フルモードに切り替えたときに全体に反映されます。</p>
 {/if}
 <div class="actions">
 	<button type="button" class="primary" disabled={unchanged || (mode === 'google' && !candidate)} onclick={apply}
-		>{mode === 'google' ? 'この書体にする' : '端末の標準にする'}</button
+		>{mode === 'google' ? 'このフォントにする' : '端末のデフォルトに戻す'}</button
 	>
 </div>
 
-<h4>書体のキャッシュ</h4>
+<h4>フォントのキャッシュ</h4>
 <p class="muted small">
-	読み込んだ書体のファイルは、okra の置き場に取っておき、次からは通信しないで使います。
-	消すと、また必要な分だけ読み込みます。絵文字メーカーの書体も含みます。
+	読み込んだフォントファイルは、okra のストレージに保存し、その後は通信なしで表示します。
+	絵文字メーカーの書体も含みます。
 </p>
 <p class="small">
 	{#if cacheInfo}
@@ -256,7 +256,7 @@
 		今の量：数えられませんでした
 	{/if}
 </p>
-<button type="button" disabled={clearing || cacheInfo?.files === 0} onclick={clearCache}>書体のキャッシュを消す</button>
+<button type="button" disabled={clearing || cacheInfo?.files === 0} onclick={clearCache}>フォントのキャッシュを消す</button>
 
 <style>
 	h4 {

@@ -196,7 +196,7 @@
 				}
 			}
 			onpost(emoji);
-			if (saveError) toast(`本文には入れましたが、絵文字の追加に失敗しました：${errorText(saveError)}`, true);
+			if (saveError) toast(`絵文字の追加に失敗しました：${errorText(saveError)}`, true);
 			return;
 		}
 		if (!target) throw new Error('リアクションする投稿がありません');
@@ -209,7 +209,7 @@
 		try {
 			await addEmojiTo(dest, emoji);
 		} catch (err) {
-			throw new Error(`リアクションは送りましたが、絵文字の追加に失敗しました：${errorText(err)}`);
+			throw new Error(`リアクションは成功しましたが、絵文字の追加に失敗しました：${errorText(err)}`);
 		}
 	}
 
@@ -221,24 +221,24 @@
 		// 打ちかけの文字で決めた名前が残らないよう、送るときに決め直す
 		const code = shortcode.trim() || (await defaultShortcode(spec));
 		if (!SHORTCODE_RE.test(code)) {
-			message = 'ショートコードは半角英数字・ハイフン・アンダースコアだけ使えます';
+			message = '半角英数字・ハイフン・アンダースコアのみ';
 			return;
 		}
 		const dest = parseDestination();
 		if (dest && inDestination(dest, code)) {
-			message = `:${code}: はもう追加先にあります。ショートコードを変えてください`;
+			message = `:${code}: は追加先に存在します。ショートコードを変えてください`;
 			return;
 		}
 		busy = true;
 		message = '';
 		try {
 			const s = $state.snapshot(spec) as EmojiSpec;
-			message = '画像を作っています…';
+			message = '画像作成中';
 			const imageUrl = await upload(await textEmojiFile(s, code));
 			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
 			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest);
 			saveJson(STYLE_KEY, { style: $state.snapshot(style) });
-			toast(dest ? `:${code}: を作って${useVerb}、追加しました` : `:${code}: を作って${useVerb}ました`);
+			toast(dest ? `:${code}: を追加しました` : `:${code}: を作って${useVerb}ました`);
 			closePicker();
 		} catch (err) {
 			message = errorText(err);
@@ -250,16 +250,16 @@
 	async function submitImage() {
 		const code = shortcode.trim();
 		if (!SHORTCODE_RE.test(code)) {
-			message = 'ショートコードは半角英数字・ハイフン・アンダースコアだけ使えます';
+			message = '半角英数字・ハイフン・アンダースコアのみ';
 			return;
 		}
 		if (!file && !/^https:\/\//.test(url.trim())) {
-			message = '画像ファイルを選ぶか、https の画像URLを入れてください';
+			message = '画像ファイルを選択するか、URLを入力してください';
 			return;
 		}
 		const dest = parseDestination();
 		if (dest && inDestination(dest, code)) {
-			message = `:${code}: はもう追加先にあります。ショートコードを変えてください`;
+			message = `:${code}: は追加先に存在します。ショートコードを変えてください`;
 			return;
 		}
 		busy = true;
@@ -272,7 +272,7 @@
 			}
 			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
 			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest);
-			toast(dest ? `:${code}: を作って${useVerb}、追加しました` : `:${code}: を作って${useVerb}ました`);
+			toast(dest ? `:${code}: を追加しました` : `:${code}: を作って${useVerb}ました`);
 			closePicker();
 		} catch (err) {
 			message = errorText(err);
@@ -292,7 +292,7 @@
 <form class="creator" onsubmit={submit}>
 	<div class="row head">
 		<button type="button" class="ghost back" onclick={onback}><Icon name="arrow-left" size="1.1em" />戻る</button>
-		<strong>絵文字をその場で作る</strong>
+		<strong>絵文字を作る</strong>
 	</div>
 
 	<div class="tabs" role="group" aria-label="作り方">
@@ -318,7 +318,7 @@
 		</label>
 		<label class="check">
 			<input type="checkbox" bind:checked={autoBreak} />
-			<span>字数で自動で改行する</span>
+			<span>自動で改行する</span>
 		</label>
 		{#if problem}<p class="warn">{problem}</p>{/if}
 
@@ -333,7 +333,7 @@
 				</div>
 			{/if}
 		</div>
-		{#if fontFailed}<p class="note">書体を読み込めなかったので、端末の書体で描いています</p>{/if}
+		{#if fontFailed}<p class="note">フォントを読み込めなかったため、端末の標準フォントを使用しています</p>{/if}
 
 		<fieldset>
 			<legend>プリセット</legend>
@@ -428,7 +428,7 @@
 		</details>
 
 		<label>
-			<span>ショートコード（空なら文字から自動で決めます。かなはローマ字、漢字が入ると見た目のハッシュ）</span>
+			<span>ショートコード</span>
 			<input
 				type="text"
 				bind:value={shortcode}
@@ -457,7 +457,7 @@
 		<fieldset>
 			<legend>画像</legend>
 			<label class="file">
-				<span>ファイルからアップロード（高さ128pxまでに縮めて、設定のアップロード先に送ります。動く画像はそのまま）</span>
+				<span>ファイルをアップロード（高さ128px以内に縮小。動画GIF等はそのまま）</span>
 				<input
 					type="file"
 					accept="image/*"
@@ -493,7 +493,7 @@
 	<label>
 		<span>追加先</span>
 		<select bind:value={destination}>
-			<option value="none">{forPost ? '追加しない（本文に入れるだけ）' : '追加しない（リアクションを送るだけ）'}</option>
+			<option value="none">{forPost ? '追加しない（入力のみ）' : '追加しない（リアクションのみ）'}</option>
 			<option value="10030">自分の絵文字リスト（kind:10030）</option>
 			{#each sets as s (dTag(s))}
 				<option value="30030:{dTag(s)}">絵文字セット「{eventTitle(s)}」（kind:30030）</option>
@@ -505,9 +505,9 @@
 
 	<button type="submit" class="primary" disabled={busy || (tab === 'text' && (isEmpty || !!problem))}>
 		{#if forPost}
-			{destination === 'none' ? '作って本文に入れる' : '作って本文に入れ、追加する'}
+			{destination === 'none' ? '作成して入力' : '作成して入力、追加する'}
 		{:else}
-			{destination === 'none' ? '作ってリアクションする' : '作ってリアクションし、追加する'}
+			{destination === 'none' ? '作成してリアクション' : '作成してリアクション、追加'}
 		{/if}
 	</button>
 </form>

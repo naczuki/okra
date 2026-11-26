@@ -223,11 +223,11 @@
 		e.preventDefault();
 		const url = normalizeRelayUrl(relayInput);
 		if (!url) {
-			toast('wss:// で始まるリレーの URL を入れてください', true);
+			toast('wss:// で始まる URL を入れてください', true);
 			return;
 		}
 		if (relayDraft.some((r) => relayKey(r.url) === relayKey(url))) {
-			toast('そのリレーはもう入っています', true);
+			toast('既にリストにあるリレーです', true);
 			return;
 		}
 		relayDraft.push({ url, read: true, write: true });
@@ -249,9 +249,9 @@
 		const next = relayDraft.filter((r) => r.read || r.write);
 		const ok = await confirmAction({
 			title: 'リレーリストを保存しますか？',
-			message: `リレーリスト（kind:10002）を送ります（読み込み ${next.filter((r) => r.read).length} 件・書き込み ${next.filter((r) => r.write).length} 件）。${
-				session.relaysFromList ? '' : 'いまは kind:10002 が見つかっていないので、新しく作ります。'
-			}ほかのクライアントでも、このリレーリストが使われます。`,
+			message: `リレーリスト（kind:10002）を送信します（読み込み ${next.filter((r) => r.read).length} 件・書き込み ${next.filter((r) => r.write).length} 件）。${
+				session.relaysFromList ? '' : 'kind:10002 が見つからないため、新規作成します。'
+			}`,
 			okLabel: '保存する'
 		});
 		if (!ok) return;
@@ -288,21 +288,21 @@
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
 					モバイル用（通信量を抑える）
-					<small>画像・動画はタップしたときだけ読み込み、アイコンとリンクプレビューは止めます。カスタム絵文字とステータスは下の設定に従います。ヘッダーのボタンでも切り替えられます。</small>
+					<small>画像・動画はタップしたときだけ読み込み、アイコンとリンクプレビューは読み込みません。カスタム絵文字とステータスは下の設定に従います。ヘッダーのボタンでも切り替えられます。</small>
 				</span>
 			</label>
 			<label class="check sub">
 				<input type="checkbox" bind:checked={settings.customEmojiInDataSaver} />
 				<span>
 					モバイル用でもカスタム絵文字を表示する
-					<small>オフにすると、モバイル用のときはカスタム絵文字を画像で出さず、ショートコード（:name:）を文字で表示します。リアクションのピッカーもショートコードで並べます。</small>
+					<small>オフにすると、モバイル用設定ではカスタム絵文字をショートコード（:name:）で表示します。絵文字ピッカーもショートコードで表示します。</small>
 				</span>
 			</label>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.showStatus} />
 				<span>
 					タイムラインにステータスを表示する
-					<small>名前の下に、その人のステータス（NIP-38。<Icon name="status" size="1em" /> はひとこと、<Icon name="music" size="1em" /> は聴いている曲）を出します。オフにすると取得もしません。プロフィール画面にはいつも出します。</small>
+					<small>名前の下に、その人のステータス（NIP-38。<Icon name="status" size="1em" /> はひとこと、<Icon name="music" size="1em" /> は聴いている曲）を表示します。オフにすると取得しません。プロフィール画面には常に表示します</small>
 				</span>
 			</label>
 			<label class="check sub">
@@ -315,8 +315,8 @@
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.mixNotificationsInHome} />
 				<span>
-					ホームのタイムラインに通知を混ぜる
-					<small>リアクション・リプライ・メンション・リポスト・引用・zap をホームの中にも出します。</small>
+					ホームTLに通知を流す
+					<small>リアクション・リプライ・メンション・リポスト・引用・zap をホームTLに表示します</small>
 				</span>
 			</label>
 		</details>
@@ -336,7 +336,7 @@
 			ontoggle={(e) => setSectionOpen('tabs', e.currentTarget.open)}
 		>
 			<summary>タブ</summary>
-			<p class="muted small">表示するタブを選びます（この端末だけの設定）。少なくとも1つは表示します。</p>
+			<p class="muted small">表示するタブを選びます（この端末だけの設定）。最低1つ必須です。</p>
 			<ul class="list tabs">
 				{#each tabList as t (t.key)}
 					{@const shown = !hiddenTabs.has(t.key)}
@@ -375,7 +375,7 @@
 					<button type="button" onclick={openDefaultReactionPicker}>変更</button>
 				</div>
 				<p class="muted small">
-					リアクションのボタンを押すと、1タップでこれを送ります（もう一度押すと取り消し）。横の <Icon name="plus" size="1em" /> でほかの絵文字、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・引用・zap の一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
+					リアクションボタンのタップでこの絵文字を送ります（もう一度押すと取り消し）。横の <Icon name="plus" size="1em" /> でほかの絵文字、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・引用・zap の一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
 				</p>
 			{/if}
 		</details>
@@ -397,7 +397,7 @@
 			</label>
 
 			<h4>画像・動画の圧縮</h4>
-			<p class="muted small">投稿画面で画像・動画を選んだとき、アップロードする前に縮める強さです。この端末だけの設定で、選ぶとすぐ変わります。</p>
+			<p class="muted small">アップロードする前の圧縮の設定です。この端末だけの設定です。</p>
 			{#each [{ key: 'imageQuality', legend: '画像', hint: '高は短い辺 2048px、中は 1024px、低は 800px の WebP にします（20KB 以下と GIF は縮めません）。' }, { key: 'videoQuality', legend: '動画', hint: '高は長い辺 1280px、中は 640px、低は 320px の MP4（H.264・AAC）にします（200KB 以下は縮めません）。' }] as group (group.key)}
 				<fieldset class="protocol" aria-describedby={group.hint ? `${group.key}-hint` : undefined}>
 					<legend>{group.legend}</legend>
@@ -419,7 +419,7 @@
 
 			<form class="upload" aria-labelledby="upload-heading" onsubmit={saveUploadServer} novalidate>
 				<h4 id="upload-heading">画像・動画のアップロード先</h4>
-				<p class="muted small">投稿画面で選んだ画像・動画（縮めたもの）と、絵文字メーカーで作った絵文字をここに送ります。この端末だけの設定です。</p>
+				<p class="muted small">投稿画面で選んだ画像・動画（圧縮後）と絵文字メーカーで作った絵文字のアップロード先。この端末だけの設定です。</p>
 				<fieldset class="protocol">
 					<legend>方式</legend>
 					<label class="radio"
@@ -454,12 +454,12 @@
 					{#each NIP96_PRESETS as p (p.url)}<option value={p.url}>{p.label}</option>{/each}
 				</datalist>
 				<p id="upload-url-help" class="small" class:error={uploadInvalid} class:muted={!uploadInvalid} aria-live="polite">
-					{#if uploadInvalid}https:// で始まる URL を入れてください。{:else if uploadProtocol === 'nip96'}例：{NIP96_PRESETS.map((p) => p.label).join('・')}（候補から選べます）。eHagaki で選んでいた NIP-96 の送り先が端末に残っていれば、それを引き継いでいます。{:else}Blossom（BUD-02）のサーバーの URL（例：https://blossom.primal.net）。{/if}
+					{#if uploadInvalid}https:// で始まる URL を入れてください。{:else if uploadProtocol === 'nip96'}例：{NIP96_PRESETS.map((p) => p.label).join('・')}{:else}Blossom（BUD-02）のサーバーの URL（例：https://blossom.primal.net）。{/if}
 				</p>
 				<div class="row">
 					<button type="submit">保存</button>
 				</div>
-				<p class="muted small">今の送り先：{settings.uploadServer.protocol === 'nip96' ? 'NIP-96' : 'Blossom'}　{settings.uploadServer.url}</p>
+				<p class="muted small">現在の設定：{settings.uploadServer.protocol === 'nip96' ? 'NIP-96' : 'Blossom'}　{settings.uploadServer.url}</p>
 			</form>
 		</details>
 
@@ -473,7 +473,7 @@
 				<p class="muted">ログインすると使えます。</p>
 			{:else}
 				<p class="muted small">
-					ミュートリスト（NIP-51 kind:10000）を使い、ほかの端末やクライアントと共有します。公開・非公開の両方を読み、このアプリから追加するものは非公開（NIP-44 で暗号化）にします。ミュートは投稿の <Icon name="more" size="1em" />（その他）やプロフィール画面からできます。
+					ミュートリスト（NIP-51 kind:10000）。このアプリから追加するものは非公開（NIP-44 で暗号化）になります
 				</p>
 				{#if muteState.privateError}
 					<p class="error small">
@@ -578,8 +578,8 @@
 				<h4>リレーリスト（NIP-65 kind:10002）</h4>
 				<p class="muted small">
 					{session.relaysFromList
-						? '保存済みのリレーリストを使っています。'
-						: 'リレーリスト（kind:10002）が見つからないため、代わりのリレーを使っています。保存すると新しく作ります。'}
+						? '保存済みのリレーリストを使用しています。'
+						: 'リレーリスト（kind:10002）が見つからないため、代わりのリレーを使っています。保存すると新しく作成されます。'}
 				</p>
 				<ul class="list relay-list">
 					{#each relayDraft as r, i (r.url)}
@@ -610,9 +610,9 @@
 				</div>
 				<p class="muted small">
 					読み込み {draftRead} 件・書き込み {draftWrite} 件。
-					{#if draftRead === 0 || draftWrite === 0}読み込みと書き込みのリレーを1つ以上ずつ入れてください。{/if}
+					{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です{/if}
 					{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}
-					保存するときは最新版を取り直してから r タグだけを置き換え、今と新しい書き込みリレー、プロフィール・フォロー・リレーリストを探すリレーに送ります。
+					保存するときは最新版を取り直してから r タグだけを置き換え、新しい書き込みリレー、プロフィール・フォロー・リレーリストを送信します。
 				</p>
 				<h4>そのほかのリレー（この端末だけ）</h4>
 			{/if}

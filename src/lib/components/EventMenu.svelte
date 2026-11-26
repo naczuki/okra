@@ -53,7 +53,7 @@
 >
 <PopupMenu id="{uid}-more" anchor={button} bind:open label="その他">
 	<MenuItem icon="copy" onclick={copyId}>{idType} をコピー</MenuItem>
-	<MenuItem icon="code" onclick={() => showEventInfo(event, title)}>JSON・受け取ったリレー</MenuItem>
+	<MenuItem icon="code" onclick={() => showEventInfo(event, title)}>JSON・リレー</MenuItem>
 	{@render children?.()}
 </PopupMenu>
 

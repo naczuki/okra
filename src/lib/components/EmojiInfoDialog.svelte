@@ -110,7 +110,7 @@
 				<label>
 					<span>この絵文字を追加</span>
 					<select bind:value={destination} disabled={busy}>
-						<option value="10030">自分の絵文字リスト（kind:10030）</option>
+						<option value="10030">絵文字リスト</option>
 						{#each session.myEmojiSets as s (dTag(s))}
 							<option value="30030:{dTag(s)}">絵文字セット「{eventTitle(s)}」（kind:30030）</option>
 						{/each}
@@ -145,7 +145,7 @@
 			</div>
 			{#if auth.pubkey && !mySet}
 				<p class="note">
-					セットごと追加すると、自分の絵文字リスト（kind:10030）にこのセットを入れます（中身は写さないので、作った人が更新すると自分の側も変わります）。
+					セットごと追加すると、自分の絵文字リスト（kind:10030）にこのセットを追加します（作った人が更新するとリストの絵文字も変わります）。
 				</p>
 			{/if}
 			<div class="grid" role="group" aria-label="絵文字セットの絵文字（押すと選びます）">

@@ -215,13 +215,13 @@
 		</p>
 
 		{#if unavailable}
-			<p class="msg">このタイムラインは読み込めません（リストが見つからないなど）。</p>
+			<p class="msg">このタイムラインは読み込めません（リストが見つからないなど）</p>
 		{:else}
 			<div class="edge" bind:this={topSentinel}>
 				{#if !timeline || timeline.newerLoading}
 					<span>読み込み中…</span>
 				{:else if timeline.newerFailed}
-					<span>新しい方を読み込めませんでした</span>
+					<span>読み込めませんでした</span>
 					<button type="button" onclick={() => timeline?.loadNewer()}>もう一度</button>
 				{:else if timeline.newerDone}
 					<span>ここが最新です</span>
