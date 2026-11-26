@@ -1,5 +1,7 @@
 <script lang="ts">
-	// 見えない文字に埋め込まれた文（nokakoi の「セクシー餃子」）。見える文字を押すと、その後ろに文を出す（もう一度押すと閉じる）。
+	// 見えない文字に埋め込まれた文（nokakoi の「セクシー餃子」）。見える文字を押すと、その後ろに文を出す。
+	// 開いたら、囲みのどこを押しても閉じる（見える文字を押しても閉じる。文字を選んでいるときは閉じない）。
+	// 付けてある文字が見えないとき（［］を出す）は、開いたら［］を消して文だけにする。
 	// 文の中にさらに埋め込みがあれば、同じように押して開ける（MAX_HIDDEN_DEPTH 段まで）
 	import { EMPTY_MARK, MAX_HIDDEN_DEPTH, splitHidden } from '../nostr/hiddenText';
 	import HiddenText from './HiddenText.svelte';
@@ -9,7 +11,17 @@
 	const inner = $derived(open ? splitHidden(text) : []);
 </script>
 
-<span class="hidden-text" class:open
+<!-- 囲みを押したときに閉じる。キーボードでは、見える文字のボタン（無ければ文）で閉じる -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<span
+	class="hidden-text"
+	class:open
+	title={open ? '隠された文を閉じる' : undefined}
+	onclick={(e) => {
+		if (!open) return;
+		e.stopPropagation();
+		if (!window.getSelection()?.toString()) open = false;
+	}}
 	>{#if !open || visible}<button
 			type="button"
 			class="base"
@@ -21,19 +33,12 @@
 			}}
 			onkeydown={(e) => e.stopPropagation()}
 			>{#if visible}{visible}{:else}<span class="mark">{EMPTY_MARK}</span>{/if}</button
-		>{/if}{#if open && visible}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span
-			class="revealed"
-			onclick={(e) => e.stopPropagation()}>{@render body()}</span
-		>{:else if open}<!-- 付けてある文字が見えないときは、開いたら印（［］）を消し、文（の囲み）を押すと閉じる。文字を選んでいるときは閉じない --><span
-			class="revealed closable"
+		>{/if}{#if open && visible}<span class="revealed">{@render body()}</span
+		>{:else if open}<span
+			class="revealed no-base"
 			role="button"
 			tabindex="0"
 			aria-expanded="true"
-			title="隠された文を閉じる"
-			onclick={(e) => {
-				e.stopPropagation();
-				if (!window.getSelection()?.toString()) open = false;
-			}}
 			onkeydown={(e) => {
 				e.stopPropagation();
 				if (e.target !== e.currentTarget) return;
@@ -91,14 +96,16 @@
 	}
 	.revealed {
 		margin-left: 0.2em;
-		cursor: auto;
 		user-select: text;
 	}
-	.closable {
-		margin-left: 0;
+	/* 開いている間は囲みのどこを押しても閉じる */
+	.hidden-text.open {
 		cursor: pointer;
 	}
-	.closable:focus-visible {
+	.no-base {
+		margin-left: 0;
+	}
+	.no-base:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 1px;
 		border-radius: 3px;
