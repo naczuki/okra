@@ -102,7 +102,7 @@ async function failure(res: Response): Promise<Error> {
 			// JSON でなければ状態コードだけ出す
 		}
 	}
-	return new Error(`アップロード先が受け付けませんでした（${res.status}${reason ? `：${reason}` : ''}）`);
+	return new Error(`アップロード先が受け付けられませんでした（${res.status}${reason ? `：${reason}` : ''}）`);
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -194,12 +194,12 @@ async function uploadNip96(file: File, configuredUrl: string, signal?: AbortSign
 			if (!poll.ok) throw await failure(poll);
 			const body = (await poll.json().catch(() => null)) as { status?: unknown; message?: unknown };
 			if (body?.status === 'error') {
-				throw new Error(`アップロードした画像の処理に失敗しました${typeof body.message === 'string' ? `：${body.message}` : ''}`);
+				throw new Error(`アップロードしたファイルの処理に失敗しました${typeof body.message === 'string' ? `：${body.message}` : ''}`);
 			}
 			const result = parseNip96Response(body);
 			if (result) return result;
 		}
-		throw new Error('アップロードした画像の処理が終わりませんでした');
+		throw new Error('アップロードしたファイルの処理が終わりませんでした');
 	}
 	throw new Error('アップロード先の応答に URL がありませんでした');
 }
