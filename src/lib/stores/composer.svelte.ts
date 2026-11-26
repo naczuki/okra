@@ -23,6 +23,7 @@ import { compressVideo } from '../media/video';
 import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
 import { errorText, toast } from './ui.svelte';
+import { confirmNsec } from './nsecGuard';
 
 export const composer = $state({
 	open: false,
@@ -280,6 +281,8 @@ export async function submitDraft(): Promise<void> {
 		toast('アップロードが終わっていない画像があります', true);
 		return;
 	}
+	// 秘密鍵（nsec）が入っていたら、送る前に確かめる（投稿は誰でも読めて、取り消せないため）
+	if (!(await confirmNsec('publish', draft.text, draft.contentWarningReason))) return;
 	draft.sending = true;
 	try {
 		const output = composeOutput({

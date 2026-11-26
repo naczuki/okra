@@ -160,8 +160,7 @@
 					<p class="note">{comments.loading ? '読み込み中…' : 'まだコメントはありません'}</p>
 				{/each}
 				<p class="note">
-					記事への新しいコメントはまだ書けません（コメントへの返信は、各コメントのリプライ
-					<Icon name="reply" size="1.1em" /> からできます）。
+					記事へのコメントは未実装です
 				</p>
 			</section>
 		{:else if missingAddresses.has(address) || !parsed}

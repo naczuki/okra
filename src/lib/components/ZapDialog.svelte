@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { confirmNsec } from '../stores/nsecGuard';
 	// ザップ（NIP-57）の画面：金額とコメントを選ぶ → 請求書をもらう → WebLN かウォレットアプリで払う → 受領書を待つ
 	import { untrack } from 'svelte';
 	import { profiles } from '../nostr/cache.svelte';
@@ -114,6 +115,7 @@
 	async function getInvoice(e: SubmitEvent) {
 		e.preventDefault();
 		if (!plan || amountError || sats === undefined) return;
+		if (!(await confirmNsec('publish', comment))) return;
 		const my = session;
 		step = 'invoicing';
 		try {

@@ -50,9 +50,9 @@
 </script>
 
 {#if bookmarks.privateError}
-	<p class="msg warn">非公開のブックマークを読めませんでした（{bookmarks.privateError}）。公開のものだけ出しています</p>
+	<p class="msg warn">非公開ブックマークを読み込めませんでした（{bookmarks.privateError}）。公開ブックマークのみ表示しています。</p>
 {:else if !bookmarks.privateReady}
-	<p class="msg">非公開のブックマークを読み込み中…</p>
+	<p class="msg">非公開ブックマークを読み込み中…</p>
 {/if}
 {#each bookmarks.items as it (`${it.type}:${it.value}`)}
 	{@const e = found(it)}
@@ -72,7 +72,7 @@
 		{/if}
 	</div>
 {:else}
-	<p class="msg">ブックマークはまだありません（投稿・記事の「その他」から足せます）</p>
+	<p class="msg">見つかりません</p>
 {/each}
 
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hasNsec } from '../nostr/links';
 	import Icon from '../components/Icon.svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
@@ -39,7 +40,7 @@
 	const readingKeys = $derived(new Set(reading.map(relayKey)));
 	const label = $derived(
 		settings.globalRelays.length === 0
-			? `読み込みリレー全部（${reading.map(short).join('、')}）`
+			? 'すべてのリレー'
 			: settings.globalRelays.map(short).join('、')
 	);
 
@@ -70,7 +71,8 @@
 		if (!text) return;
 		// https のページからは ws:// につなげないので wss:// だけ。wss:// を省いたときは補う
 		const url = normalizeRelayUrl(/^[a-z]+:\/\//i.test(text) ? text : `wss://${text}`);
-		if (!url || !url.startsWith('wss://')) {
+		// 秘密鍵（nsec）を貼ったときに wss:// を補ってリレーとしてつながないよう、nsec が入っていたら弾く
+		if (!url || !url.startsWith('wss://') || hasNsec(text)) {
 			toast('リレーの URL（wss://…）を入れてください', true);
 			return;
 		}
@@ -103,7 +105,7 @@
 	{#if open}
 		<div class="chips" role="group" aria-label="グローバルで見るリレー">
 			<button type="button" class="chip" aria-pressed={settings.globalRelays.length === 0} onclick={selectAll}>
-				読み込みリレー全部
+				すべてのリレー
 			</button>
 			{#each candidates as url (relayKey(url))}
 				{@const extra = !readingKeys.has(relayKey(url))}
@@ -139,7 +141,6 @@
 			/>
 			<button type="submit">追加</button>
 		</form>
-		<p class="note">複数選べます。選んだリレーだけに問い合わせます（この端末に保存）。</p>
 	{/if}
 </div>
 
@@ -246,11 +247,5 @@
 		background: var(--surface);
 		color: var(--text);
 		cursor: pointer;
-	}
-	.note {
-		margin: 0;
-		padding: 0 1rem 0.5rem;
-		color: var(--muted);
-		font-size: 0.78rem;
 	}
 </style>

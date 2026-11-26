@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { confirmNsec } from '../stores/nsecGuard';
 	import { react, reactionGroupKey, type ReactionChoice } from '../nostr/reactions.svelte';
 	import { customEmojis, session, updateAppSettings } from '../nostr/session.svelte';
 	import ReactionContent from './ReactionContent.svelte';
@@ -140,9 +141,10 @@
 				{#if !isPost}
 				<form
 					class="row"
-					onsubmit={(e) => {
+					onsubmit={async (e) => {
 						e.preventDefault();
-						if (text.trim()) send({ content: text.trim() });
+						const content = text.trim();
+						if (content && (await confirmNsec('publish', content))) send({ content });
 					}}
 				>
 					<input

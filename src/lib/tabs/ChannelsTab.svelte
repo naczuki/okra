@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { confirmNsec } from '../stores/nsecGuard';
 	import { SvelteSet } from 'svelte/reactivity';
 	import ChannelActions from '../components/ChannelActions.svelte';
 	import { channels, loadChannel, loadChannels, searchChannels } from '../nostr/channels.svelte';
@@ -49,6 +50,7 @@
 		e.preventDefault();
 		const q = query.trim();
 		if (!q || searching) return;
+		if (!(await confirmNsec('search', q))) return;
 		searching = true;
 		error = '';
 		try {
@@ -141,12 +143,12 @@
 	</section>
 {/if}
 
-<section aria-label="チャンネル一覧">
+<section class="list" aria-label="チャンネル一覧">
 	<div class="head">
 		<h3>チャンネル一覧（{listIds.length}）</h3>
 	</div>
 	{#if listIds.length === 0}
-		<p class="msg">参加中のチャンネル（kind:10005）もピン留めもまだありません。上の検索から探して追加できます。</p>
+		<p class="msg">参加中のチャンネル（kind:10005）はありません。検索から追加できます。</p>
 	{:else}
 		<ul>
 			{#each listIds as id (id)}
@@ -154,9 +156,6 @@
 			{/each}
 		</ul>
 	{/if}
-	<p class="note">
-		一覧は公開チャットリスト（NIP-51 kind:10005）とピン留めを合わせたものです。検索は検索リレー（NIP-50）でチャンネルの作成（kind:40）と更新（kind:41）から探します。
-	</p>
 </section>
 
 <style>
@@ -276,10 +275,8 @@
 	.error {
 		color: var(--danger);
 	}
-	.note {
-		margin: 0;
-		padding: 0.75rem 1rem 6rem;
-		color: var(--muted);
-		font-size: 0.78rem;
+	/* 一覧の最後が投稿ボタンに隠れないように、下に余白を取る */
+	.list {
+		padding-bottom: 6rem;
 	}
 </style>

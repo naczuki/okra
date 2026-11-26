@@ -34,6 +34,7 @@
 	import { hasMedia } from '../nostr/content';
 	import { npubOf } from '../nostr/nip19';
 	import { searchNotes } from '../nostr/search';
+	import { confirmNsec } from '../stores/nsecGuard';
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
@@ -57,7 +58,6 @@
 	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import type { RelayConfig } from '../nostr/types';
-	import { parseInput } from '../nostr/links';
 
 	let {
 		pubkey,
@@ -125,11 +125,11 @@
 			.filter((r) => !mine.has(r))
 			.join('、');
 		if (searched.fromList) {
-			return `この人の書き込みリレー（${list || 'どれも自分の読み込みリレーと同じ'}）と、自分の読み込みリレーで探しました`;
+			return `このアカウントの書き込みリレー（${list || 'どれも自分の読み込みリレーと同じ'}）と自分の読み込みリレーから探しました`;
 		}
-		return `この人のリレーリスト（kind:10002）に書き込みリレーが見つからないので、自分の読み込みリレー${
-			list ? `と、この人のイベントを受け取ったリレー・リンクのヒント（${list}）` : 'だけ'
-		}で探しました`;
+		return `このアカウントのリレーリスト（kind:10002）に書き込みリレーがないため、自分の読み込みリレー${
+			list ? `と、イベントを受け取ったリレーヒント（${list}）` : 'だけ'
+		}から探しました`;
 	});
 	/** その人の投稿などを探すリレー（自分の読み込みリレーにも聞く） */
 	function postRelays(): string[] | undefined {
@@ -169,11 +169,11 @@
 	/** bookmarks は自分のページだけ（Feed ではなく、自分のブックマークのリストを出す） */
 	type Tab = 'notes' | 'media' | 'articles' | 'reactions' | 'tl' | 'bookmarks';
 	const TABS: { id: Tab; label: string; feed: Feed; empty: string }[] = [
-		{ id: 'notes', label: '投稿', feed, empty: 'まだ何もありません' },
-		{ id: 'media', label: 'メディア', feed: media, empty: '画像・動画のある投稿はまだありません' },
-		{ id: 'articles', label: '記事', feed: articles, empty: '長文記事はまだありません' },
-		{ id: 'reactions', label: 'リアクション', feed: reactions, empty: 'リアクションはまだありません' },
-		{ id: 'tl', label: 'TL', feed: userTl, empty: 'まだ何もありません' }
+		{ id: 'notes', label: '投稿', feed, empty: '見つかりませんでした' },
+		{ id: 'media', label: 'メディア', feed: media, empty: '見つかりませんでした' },
+		{ id: 'articles', label: '記事', feed: articles, empty: '見つかりませんでした' },
+		{ id: 'reactions', label: 'リアクション', feed: reactions, empty: '見つかりませんでした' },
+		{ id: 'tl', label: 'TL', feed: userTl, empty: '見つかりませんでした' }
 	];
 	let tab = $state<Tab>('notes');
 	const current = $derived(TABS.find((t) => t.id === tab) ?? TABS[0]);
@@ -363,12 +363,7 @@
 			results = null;
 			return;
 		}
-		// 秘密鍵（nsec）は検索リレーに送らない
-		if (parseInput(query)?.type === 'secret') {
-			query = '';
-			toast('秘密鍵（nsec）は検索しません。人に見せたり、どこかに貼ったりしないでください', true);
-			return;
-		}
+		if (!(await confirmNsec('search', query))) return;
 		searching = true;
 		try {
 			results = await searchNotes(query, [pubkey]);
@@ -388,7 +383,7 @@
 	function showProfileJson() {
 		const kind0 = profileEvent(pubkey);
 		if (kind0) showEventInfo(kind0, 'プロフィール（kind:0）');
-		else toast('プロフィール（kind:0）が見つかっていません', true);
+		else toast('プロフィール（kind:0）が見つかりません', true);
 	}
 
 	function openRelay(url: string) {
@@ -455,7 +450,7 @@
 				>
 				<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
 					<MenuItem icon="relay" onclick={() => (relaysOpen = true)}>リレー</MenuItem>
-					<MenuItem icon="code" onclick={showProfileJson}>JSON・受け取ったリレー（kind:0）</MenuItem>
+					<MenuItem icon="code" onclick={showProfileJson}>JSON・リレー（kind:0）</MenuItem>
 					<MenuItem icon="copy" onclick={copyNpub}>npub をコピー</MenuItem>
 				</PopupMenu>
 			</div>
@@ -469,7 +464,7 @@
 			{/if}
 		</div>
 		{#if muted}
-			<p class="muted-note">この人をミュートしています。タイムラインや通知には出しません（このページでは表示します）。</p>
+			<p class="muted-note">ミュート中</p>
 		{/if}
 		{#if profile?.about || profile?.website}
 			<ProfileAbout {profile} />
@@ -479,8 +474,8 @@
 			<input
 				type="search"
 				bind:value={query}
-				placeholder="この人の投稿から検索"
-				aria-label="この人の投稿から検索"
+				placeholder="このアカウントから検索"
+				aria-label="このアカウントから検索"
 				enterkeyhint="search"
 			/>
 			<button type="submit" disabled={searching}>検索</button>
@@ -571,7 +566,7 @@
 		<p class="sheet-note">リレーリスト（NIP-65 kind:10002）が見つかりませんでした。</p>
 	{:else}
 		{#if theirRelays.length === 0}
-			<p class="sheet-note">リレーリスト（kind:10002）にリレーが書かれていません。</p>
+			<p class="sheet-note">リレーリスト（kind:10002）が空です</p>
 		{:else}
 			<ul class="relay-list">
 				{#each theirRelays as r (r.url)}
@@ -594,7 +589,7 @@
 			onclick={() => {
 				relaysOpen = false;
 				if (relayListEvent) showEventInfo(relayListEvent, 'リレーリスト（kind:10002）');
-			}}><Icon name="code" size="1em" />JSON・受け取ったリレー（kind:10002）</button
+			}}><Icon name="code" size="1em" />JSON・リレー（kind:10002）</button
 		>
 	{/if}
 </Sheet>

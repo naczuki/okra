@@ -164,7 +164,7 @@
 	<div>
 		{#if mutedRoot}
 			<div class="muted-thread">
-				<span>このスレッドはミュートしています（タイムラインや通知には出しません）</span>
+				<span>このスレッドはミュート中です</span>
 				<button type="button" disabled={muteState.busy} onclick={() => mutedRoot && unmuteThread(mutedRoot)}>
 					ミュート解除
 				</button>

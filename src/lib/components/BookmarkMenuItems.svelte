@@ -14,7 +14,7 @@
 	async function run(add: boolean, priv = false) {
 		try {
 			await setBookmarked(event, add, priv);
-			toast(add ? (priv ? '非公開でブックマークしました' : 'ブックマークしました') : 'ブックマークを外しました');
+			toast(add ? (priv ? 'ブックマークしました（非公開）' : 'ブックマークしました') : 'ブックマークを外しました');
 		} catch (e) {
 			toast(errorText(e), true);
 		}

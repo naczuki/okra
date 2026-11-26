@@ -49,7 +49,7 @@
 </script>
 
 {#if session.ready && lists.length === 0}
-	<p class="hint">フォローセット（NIP-51 kind:30000）が見つかりませんでした。</p>
+	<p class="hint">フォローセット（NIP-51 kind:30000）が見つかりませんでした</p>
 {:else}
 	<div class="picker">
 		<label>
@@ -68,9 +68,9 @@
 			</select>
 		</label>
 		{#if decrypting}
-			<p class="note">非公開の人を読み込んでいます（読み込めるまでは公開の人だけを出します）</p>
+			<p class="note">非公開リストを読み込んでいます</p>
 		{:else if error}
-			<p class="note">非公開の人を読み込めなかったので、公開の人だけを出しています（{error}）</p>
+			<p class="note">非公開リストを読み込めませんでした。公開リストのみ表示しています（{error}）</p>
 		{/if}
 	</div>
 	<FeedList

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { confirmNsec } from '../stores/nsecGuard';
 	// 自分のステータス（NIP-38 kind:30315、d = general）を編集する
 	import { customEmojis, session } from '../nostr/session.svelte';
 	import {
@@ -89,6 +90,7 @@
 	async function save(clear = false) {
 		if (busy) return;
 		if (!clear && urlError) return;
+		if (!clear && !(await confirmNsec('publish', content, url))) return;
 		busy = true;
 		try {
 			const sentTo = await setMyStatus(
@@ -96,9 +98,9 @@
 					? { content: '' }
 					: { content, url: url.trim() || undefined, expiration: content.trim() ? expirationValue() : undefined }
 			);
-			if (clear || !content.trim()) toast('ステータスを消しました');
-			else if (sentTo) toast(`ステータスを変えました（期限つきなので、NIP-40 に対応している ${sentTo.length} 個のリレーに送りました）`);
-			else toast('ステータスを変えました');
+			if (clear || !content.trim()) toast('ステータスをクリアしました');
+			else if (sentTo) toast(`ステータスを変更しました（期限つきステータス（NIP-40）に対応している ${sentTo.length} 個のリレーに送りました）`);
+			else toast('ステータスを変更しました');
 			open = false;
 		} catch (e) {
 			toast(errorText(e), true);
@@ -131,7 +133,7 @@
 			<h2 id="status-editor-title">ステータスを編集</h2>
 
 			<div class="field">
-				<label for="status-editor-text">ひとこと</label>
+				<label for="status-editor-text">ステータス</label>
 				<div class="row">
 					<input
 						bind:this={input}
@@ -193,7 +195,7 @@
 						<option value={c}>{expiryLabel(c)}</option>
 					{/each}
 				</select>
-				<small>期限つきは、期限（NIP-40）に対応していると書いている書き込みリレーにだけ送ります。</small>
+				<small>期限（NIP-40）に対応している書き込みリレーにのみ送信します。</small>
 			</label>
 
 			<div class="actions">

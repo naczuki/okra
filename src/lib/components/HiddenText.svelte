@@ -16,7 +16,7 @@
 <span
 	class="hidden-text"
 	class:open
-	title={open ? '隠された文を閉じる' : undefined}
+	title={open ? 'セクシー餃子を閉じる' : undefined}
 	onclick={(e) => {
 		if (!open) return;
 		e.stopPropagation();
@@ -26,7 +26,7 @@
 			type="button"
 			class="base"
 			aria-expanded={open}
-			title={open ? '隠された文を閉じる' : '隠された文を表示'}
+			title={open ? 'セクシー餃子を閉じる' : 'セクシー餃子の中身を表示'}
 			onclick={(e) => {
 				e.stopPropagation();
 				open = !open;
