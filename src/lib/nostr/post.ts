@@ -145,13 +145,13 @@ export function buildPost(output: ComposerOutput, opts: { replyTarget?: NostrEve
 	let kind = 1;
 	if (channel) kind = 42;
 	else if (reply) {
-		if (!target || target.id !== reply.eventId) throw new PostBuildError('返信先の投稿が見つかりませんでした');
+		if (!target || target.id !== reply.eventId) throw new PostBuildError('リプライ先の投稿が見つかりませんでした');
 		if (reply.authorPubkey && target.pubkey !== reply.authorPubkey) {
-			throw new PostBuildError('返信先の投稿が見つかりませんでした');
+			throw new PostBuildError('リプライ先の投稿が見つかりませんでした');
 		}
 		if (target.kind === 1) kind = 1;
 		else if (target.kind === 7 || target.kind === 1111) kind = 1111;
-		else throw new PostBuildError(`この種類（kind:${target.kind}）の投稿には返信できません`);
+		else throw new PostBuildError(`この種類（kind:${target.kind}）の投稿にはリプライできません`);
 	}
 
 	const tags: string[][] = [];
@@ -179,7 +179,7 @@ export function buildPost(output: ComposerOutput, opts: { replyTarget?: NostrEve
 			addP(author);
 		} else if (kind === 1111) {
 			const nip22 = commentReplyTags(target!, hint);
-			if (!nip22) throw new PostBuildError('返信先のコメントの形が正しくないので返信できません');
+			if (!nip22) throw new PostBuildError('リプライ先のコメントの形式が正しくないため、リプライできません');
 			for (const t of nip22) {
 				if (t[0] === 'p') {
 					if (ps.has(t[1])) continue;

@@ -45,12 +45,12 @@ function ownDataRelays() {
 export async function setPinned(note: NostrEvent, pin: boolean): Promise<void> {
 	const me = myPins.pubkey;
 	if (!me) throw new Error('ログインしていません');
-	if (myPins.busy) throw new Error('ほかの変更を保存しています');
+	if (myPins.busy) throw new Error('ほかの変更を保存中です');
 	myPins.busy = true;
 	try {
 		const latest = await fetchLatest({ kinds: [PIN_LIST_KIND], authors: [me] }, { ...ownDataRelays(), timeout: 6000 });
 		if (!latest && myPins.event) {
-			throw new Error('保存済みのピン留めを取得できませんでした。時間をおいて試してください');
+			throw new Error('保存済みのピン留め（kind:10001）を取得できませんでした。しばらくしてからもう一度お試しください');
 		}
 		const base = latest && myPins.event && myPins.event.created_at > latest.created_at ? myPins.event : latest;
 		const tags = base ? base.tags.map((t) => [...t]) : [];

@@ -16,24 +16,24 @@ export async function setFollowing(pubkey: string, follow: boolean): Promise<boo
 	const me = session.pubkey;
 	if (!me) throw new Error('ログインしていません');
 	if (pubkey === me) throw new Error('自分はフォローできません');
-	if (followState.busy) throw new Error('ほかの変更を保存しています');
+	if (followState.busy) throw new Error('ほかの変更を保存中です');
 	followState.busy = true;
 	try {
 		const fetched = await fetchLatest(
 			{ kinds: [FOLLOW_LIST_KIND], authors: [me] },
 			{ ...ownDataRelays(), timeout: 6000 }
 		);
-		if (session.pubkey !== me) throw new Error('ログインしている人が変わりました');
+		if (session.pubkey !== me) throw new Error('ログイン中のアカウントが変わりました');
 		const latest = fetched && fetched.pubkey === me && fetched.kind === FOLLOW_LIST_KIND ? fetched : undefined;
 		const local = ownContactsInfo();
 		if (!latest && (local.event || local.at > 0 || session.follows.length > 0)) {
-			throw new Error('保存済みのフォロー一覧（kind:3）を取得できませんでした。時間をおいて試してください');
+			throw new Error('保存済みのフォロー一覧（kind:3）を取得できませんでした。しばらくしてからもう一度お試しください');
 		}
 		// 手元に取得済みの一覧の方が新しければ、そちらを元にする（取れた版が古いリレーのものだったとき）
 		const base = latest && local.event && local.event.created_at > latest.created_at ? local.event : latest;
 		if (base && base.created_at < local.at) {
 			// 前に開いたときにはもっと新しい一覧があった（中身は手元に無い）。古い一覧で上書きしない
-			throw new Error('最新のフォロー一覧（kind:3）を取得できませんでした。時間をおいて試してください');
+			throw new Error('最新のフォロー一覧（kind:3）を取得できませんでした。しばらくしてからもう一度お試しください');
 		}
 		const next = editFollowList(base?.tags ?? [], pubkey, follow);
 		if (!next.changed) {

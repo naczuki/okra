@@ -37,7 +37,7 @@ export function isNip04Ciphertext(content: string): boolean {
 /** 復号した非公開の項目（JSON）を読む。タグの形になっていないものは捨てる */
 export function parsePrivateTags(plain: string): string[][] {
 	const json = JSON.parse(plain) as unknown;
-	if (!Array.isArray(json)) throw new Error('非公開の項目の形式が読めませんでした');
+	if (!Array.isArray(json)) throw new Error('非公開の項目を読み取れませんでした');
 	return json.filter(
 		(t): t is string[] => Array.isArray(t) && t.length > 0 && t.every((x) => typeof x === 'string')
 	);
