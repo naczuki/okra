@@ -1,5 +1,6 @@
 import * as nip19 from 'nostr-tools/nip19';
 import { decodePointer, type Pointer } from './nip19';
+import { splitHidden } from './hiddenText';
 import { emojiTags } from './tags';
 import type { NostrEvent } from './types';
 
@@ -11,13 +12,16 @@ export type Token =
 	| { type: 'nostr'; raw: string; pointer: Pointer }
 	/** address は絵文字セット（kind:30030）のアドレス（NIP-30 の4つ目の値。あれば） */
 	| { type: 'emoji'; shortcode: string; url: string; address?: string }
-	| { type: 'hashtag'; tag: string };
+	| { type: 'hashtag'; tag: string }
+	/** 見えない文字に埋め込まれた文（nokakoi の「セクシー餃子」）。visible は付けてある見える1文字（無ければ空） */
+	| { type: 'hidden'; visible: string; text: string };
 
 const IMAGE_EXT = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)$/i;
 const VIDEO_EXT = /\.(?:mp4|webm|mov|m4v|ogv)$/i;
 
+// URL とハッシュタグは、埋め込みの文字（U+E00F0〜U+E01EF。hiddenText.ts）の前で終わりにする
 const PATTERN =
-	/(https?:\/\/[^\s<>"'`]+)|(nostr:(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)|(:[a-zA-Z0-9_-]+:)|((?<=^|\s)#[^\s#!"$%&'()*+,./:;<=>?@[\\\]^`{|}~]+)/g;
+	/(https?:\/\/[^\s<>"'`\u{E00F0}-\u{E01EF}]+)|(nostr:(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)|(:[a-zA-Z0-9_-]+:)|((?<=^|\s)#[^\s#!"$%&'()*+,./:;<=>?@[\\\]^`{|}~\u{E00F0}-\u{E01EF}]+)/gu;
 
 /** imeta タグの url -> MIME タイプ */
 function imetaTypes(event: NostrEvent): Map<string, string> {
@@ -103,11 +107,14 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 
 	const tokens: Token[] = [];
 	let last = 0;
+	// 文字の部分はつなげてためておき、ほかの部品の前と最後に、埋め込み（hiddenText.ts）を分けて入れる
+	let pending = '';
 	const pushText = (text: string) => {
-		if (!text) return;
-		const prev = tokens.at(-1);
-		if (prev?.type === 'text') prev.text += text;
-		else tokens.push({ type: 'text', text });
+		pending += text;
+	};
+	const flushText = () => {
+		if (pending) tokens.push(...splitHidden(pending));
+		pending = '';
 	};
 
 	for (const m of content.matchAll(PATTERN)) {
@@ -118,21 +125,28 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 			const url = trimUrl(m[1]);
 			consumed = url;
 			const media = mediaType(url, imeta);
+			flushText();
 			tokens.push(media ? { type: media, url } : { type: 'link', url });
 		} else if (m[2]) {
 			const pointer = decodePointer(m[2]);
-			if (pointer) tokens.push({ type: 'nostr', raw: m[2], pointer: withQuoteHints(pointer, event.tags) });
-			else pushText(m[2]);
+			if (pointer) {
+				flushText();
+				tokens.push({ type: 'nostr', raw: m[2], pointer: withQuoteHints(pointer, event.tags) });
+			} else pushText(m[2]);
 		} else if (m[3]) {
 			const code = m[3].slice(1, -1);
-			if (emojis[code]) tokens.push({ type: 'emoji', shortcode: code, url: emojis[code], address: sets[code] });
-			else pushText(m[3]);
+			if (emojis[code]) {
+				flushText();
+				tokens.push({ type: 'emoji', shortcode: code, url: emojis[code], address: sets[code] });
+			} else pushText(m[3]);
 		} else if (m[4]) {
+			flushText();
 			tokens.push({ type: 'hashtag', tag: m[4].slice(1) });
 		}
 		last = index + consumed.length;
 	}
 	pushText(content.slice(last));
+	flushText();
 	return tokens;
 }
 

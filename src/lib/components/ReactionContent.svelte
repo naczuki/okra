@@ -2,6 +2,8 @@
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import Icon from './Icon.svelte';
 	import EmojiImage from './EmojiImage.svelte';
+	import HiddenText from './HiddenText.svelte';
+	import { hasHiddenText, hiddenSummary, splitHidden, visibleOnly } from '../nostr/hiddenText';
 
 	let {
 		content,
@@ -21,6 +23,9 @@
 	// どちらも絵文字ではなく SVG のアイコンで出す
 	const like = $derived(content === '+' || content === '');
 	const dislike = $derived(content === '-');
+	// 見えない文字に埋め込まれた文（nokakoi の「セクシー餃子」）。押せる所では押すと開く。
+	// ボタンの中（押すとリアクションを送るなど）では開けないので、見える文字だけ出して、文は title に出す
+	const hidden = $derived(hasHiddenText(content) ? splitHidden(content) : undefined);
 </script>
 
 {#if emojiUrl && showCustomEmoji() && shortcode}<EmojiImage
@@ -39,6 +44,12 @@
 		><Icon name="star" fill size="1.15em" /></span
 	>{:else if dislike}<span class="reaction-icon" title="よくない（-）" role="img" aria-label="よくない"
 		><Icon name="thumbs-down" size="1.15em" /></span
+	>{:else if hidden && tappable}<span class="reaction-hidden"
+		>{#each hidden as p, i (i)}{#if p.type === 'text'}{p.text}{:else}<HiddenText
+					visible={p.visible}
+					text={p.text}
+				/>{/if}{/each}</span
+	>{:else if hidden}<span class="reaction-text has-hidden" title={hiddenSummary(hidden)}>{visibleOnly(hidden)}</span
 	>{:else}<span class="reaction-text" title={content}>{content}</span>{/if}
 
 <style>
@@ -57,5 +68,17 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		vertical-align: bottom;
+	}
+	/* 埋め込みのあるリアクション（押せる所）。開いた文は切らずに折り返す */
+	.reaction-hidden {
+		display: inline-block;
+		max-width: 100%;
+		white-space: normal;
+		vertical-align: bottom;
+	}
+	/* ボタンの中では開けないので、点線の下線だけ付けて埋め込みがあることを示す */
+	.has-hidden {
+		text-decoration: underline dashed var(--accent);
+		text-underline-offset: 0.2em;
 	}
 </style>
