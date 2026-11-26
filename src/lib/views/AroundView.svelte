@@ -225,7 +225,7 @@
 					<button type="button" onclick={() => timeline?.loadNewer()}>もう一度</button>
 				{:else if timeline.newerDone}
 					<span>ここが最新です</span>
-					<button type="button" onclick={() => timeline?.loadNewer()}>新しい投稿を確かめる</button>
+					<button type="button" onclick={() => timeline?.loadNewer()}>新しい投稿を確認</button>
 				{:else}
 					<button type="button" onclick={() => timeline?.loadNewer()}
 						><Icon name="arrow-up" size="1.1em" /> 新しい方を読む</button

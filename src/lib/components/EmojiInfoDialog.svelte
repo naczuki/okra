@@ -129,7 +129,7 @@
 	<section class="set">
 		{#if !address}
 			<p class="note">
-				この絵文字には、どの絵文字セットのものかが書かれていません（NIP-30 の emoji タグの4つ目の値）。絵文字だけを追加できます。
+				この絵文字には、どの絵文字セットに属するかが書かれていません（NIP-30 の emoji タグの4つ目の値）。絵文字だけを追加できます。
 			</p>
 		{:else if set}
 			<div class="set-head">
@@ -148,7 +148,7 @@
 					セットごと追加すると、自分の絵文字リスト（kind:10030）にこのセットを追加します（作った人が更新するとリストの絵文字も変わります）。
 				</p>
 			{/if}
-			<div class="grid" role="group" aria-label="絵文字セットの絵文字（押すと選びます）">
+			<div class="grid" role="group" aria-label="絵文字セットの絵文字（押すと選択します）">
 				{#each setEmojis as e (e.shortcode)}
 					<button
 						type="button"

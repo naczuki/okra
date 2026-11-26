@@ -23,7 +23,7 @@ export async function unfollowUser(pubkey: string) {
 		title: `${name} のフォローを解除しますか？`,
 		message:
 			'フォロー一覧（NIP-02 kind:3）から外します。ホームのタイムラインにこの人の投稿が出なくなります。ほかの端末やクライアントとも共有します。',
-		okLabel: 'フォロー解除'
+		okLabel: 'フォロー解除する'
 	});
 	if (ok) await save(pubkey, false, `${name} のフォローを解除しました`);
 }

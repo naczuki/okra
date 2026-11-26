@@ -126,13 +126,13 @@ export function parsePayInfo(url: string, json: unknown): PayInfo {
 	if (j.status === 'ERROR') {
 		throw new Error(`ウォレットのサーバーがエラーを返しました：${typeof j.reason === 'string' ? j.reason : '理由不明'}`);
 	}
-	if (j.tag !== 'payRequest') throw new Error('ウォレットのサーバーの応答が LNURL-pay ではありません');
+	if (j.tag !== 'payRequest') throw new Error('ウォレットのサーバーの応答が LNURL-pay の形式ではありません');
 	const callback = typeof j.callback === 'string' ? j.callback : '';
-	if (!isPayUrl(callback)) throw new Error('ウォレットのサーバーの応答に使える callback がありません');
+	if (!isPayUrl(callback)) throw new Error('ウォレットのサーバーの応答に callback の URL が含まれていません');
 	const min = Number(j.minSendable);
 	const max = Number(j.maxSendable);
 	if (!Number.isFinite(min) || !Number.isFinite(max) || min < 1 || max < min) {
-		throw new Error('ウォレットのサーバーが受け付ける金額が読めません');
+		throw new Error('ウォレットのサーバーが受け付ける金額の範囲を取得できませんでした');
 	}
 	const nostrPubkey = typeof j.nostrPubkey === 'string' && HEX64.test(j.nostrPubkey) ? j.nostrPubkey : undefined;
 	const comment = Number(j.commentAllowed);

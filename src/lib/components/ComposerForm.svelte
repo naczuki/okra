@@ -382,7 +382,7 @@
 	}
 
 	// サムネイルの幅に収まる短い言葉にする（長い説明は title に出す）
-	const statusLabel = { processing: '縮小中', uploading: '送信中', done: '', error: '失敗' } as const;
+	const statusLabel = { processing: '縮小中', uploading: 'アップロード中', done: '', error: '失敗' } as const;
 </script>
 
 <form
@@ -418,7 +418,7 @@
 				class="cw"
 				type="text"
 				bind:value={draft.contentWarningReason}
-				placeholder="理由（空白可）"
+				placeholder="理由（任意）"
 				aria-label="CWの理由"
 				enterkeyhint="next"
 				onkeydown={(e) => noImplicitSubmit(e, () => textarea?.focus())}
@@ -473,7 +473,7 @@
 						class:error={a.status === 'error'}
 						title={a.error ??
 							(a.status === 'processing'
-								? '圧縮中'
+								? '縮小中'
 								: `${a.name}：${size.long}${a.status === 'uploading' ? '。アップロード中' : ''}`)}
 					>
 						<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
@@ -573,7 +573,7 @@
 		>
 		<span class="spacer"></span>
 		{#if failed}
-			<span class="hint error">失敗したファイルを削除してください</span>
+			<span class="hint error">失敗したファイルを外してください</span>
 		{:else if pending}
 			<span class="hint">アップロード中…</span>
 		{/if}

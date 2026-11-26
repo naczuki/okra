@@ -99,7 +99,7 @@
 					: { content, url: url.trim() || undefined, expiration: content.trim() ? expirationValue() : undefined }
 			);
 			if (clear || !content.trim()) toast('ステータスをクリアしました');
-			else if (sentTo) toast(`ステータスを変更しました（期限つきステータス（NIP-40）に対応している ${sentTo.length} 個のリレーに送りました）`);
+			else if (sentTo) toast(`ステータスを変更しました。期限（NIP-40）に対応している${sentTo.length}個のリレーに送信しました`);
 			else toast('ステータスを変更しました');
 			open = false;
 		} catch (e) {
@@ -171,7 +171,7 @@
 							</li>
 						{:else}
 							<li class="muted">
-								{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が見つかりません' : '見つかりません'}
+								{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が見つかりませんでした' : '見つかりませんでした'}
 							</li>
 						{/each}
 					</ul>

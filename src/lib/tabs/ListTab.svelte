@@ -68,7 +68,7 @@
 			</select>
 		</label>
 		{#if decrypting}
-			<p class="note">非公開リストを読み込んでいます</p>
+			<p class="note">非公開リストを読み込み中…</p>
 		{:else if error}
 			<p class="note">非公開リストを読み込めませんでした。公開リストのみ表示しています（{error}）</p>
 		{/if}

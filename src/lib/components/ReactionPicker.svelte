@@ -188,7 +188,7 @@
 						</li>
 					{:else}
 						<li class="muted">
-							{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が見つかりません' : '見つかりません'}
+							{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が見つかりませんでした' : '見つかりませんでした'}
 						</li>
 					{/each}
 				</ul>

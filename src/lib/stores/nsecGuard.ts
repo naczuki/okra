@@ -5,9 +5,9 @@ import { confirmAction } from './confirm.svelte';
 
 const MESSAGE = {
 	/** 検索リレーに送る（検索の言葉） */
-	search: '入力した nsec1… は検索リレーに送られます。テスト目的でない場合中止してください',
+	search: '入力した nsec1… は検索リレーに送られます。テスト目的でない場合は中止してください。',
 	/** 投稿・ステータス・リアクション・zap のひとこと・絵文字・リレーリストなど、誰でも読めるところに出る */
-	publish: '入力した nsec1… は公開されます。テスト目的でない場合中止してください'
+	publish: '入力した nsec1… は公開されます。テスト目的でない場合は中止してください。'
 };
 
 let confirming = false;
@@ -22,7 +22,7 @@ export async function confirmNsec(kind: keyof typeof MESSAGE, ...texts: (string 
 	confirming = true;
 	try {
 		return await confirmAction({
-			title: '秘密鍵(nsec)が入力されました',
+			title: '秘密鍵（nsec）が入力されました',
 			message: MESSAGE[kind],
 			okLabel: kind === 'search' ? '検索する' : '送信する',
 			danger: true

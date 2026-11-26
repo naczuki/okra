@@ -112,7 +112,7 @@ async function save(
 ): Promise<void> {
 	const me = bookmarks.pubkey;
 	if (!me) throw new Error('ログインしていません');
-	if (bookmarks.busy) throw new Error('ほかの変更を保存しています');
+	if (bookmarks.busy) throw new Error('ほかの変更を保存中です');
 	bookmarks.busy = true;
 	try {
 		const latest = await fetchLatest(
@@ -120,7 +120,7 @@ async function save(
 			{ ...ownDataRelays(), timeout: 6000 }
 		);
 		if (!latest && bookmarks.event) {
-			throw new Error('保存済みのブックマークを取得できませんでした。時間をおいて試してください');
+			throw new Error('保存済みのブックマーク（kind:10003）を取得できませんでした。しばらくしてからもう一度お試しください');
 		}
 		const base = latest && bookmarks.event && bookmarks.event.created_at > latest.created_at ? bookmarks.event : latest;
 		const basePub = base ? base.tags.map((t) => [...t]) : [];

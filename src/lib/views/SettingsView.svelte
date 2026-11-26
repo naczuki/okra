@@ -174,7 +174,7 @@
 			}
 		}
 		if (!id) {
-			toast('nevent / note / 16進のIDを入れてください', true);
+			toast('nevent / note / 16進数64桁のIDを入れてください', true);
 			return;
 		}
 		const info = await loadChannel(id, relays);
@@ -304,7 +304,7 @@
 				<input type="checkbox" bind:checked={settings.showStatus} />
 				<span>
 					タイムラインにステータスを表示する
-					<small>名前の下に、その人のステータス（NIP-38。<Icon name="status" size="1em" /> はひとこと、<Icon name="music" size="1em" /> は聴いている曲）を表示します。オフにすると取得しません。プロフィール画面には常に表示します</small>
+					<small>名前の下に、その人のステータス（NIP-38。<Icon name="status" size="1em" /> はひとこと、<Icon name="music" size="1em" /> は聴いている曲）を表示します。オフにすると取得しません。プロフィール画面には常に表示します。</small>
 				</span>
 			</label>
 			<label class="check sub">
@@ -318,7 +318,7 @@
 				<input type="checkbox" bind:checked={settings.mixNotificationsInHome} />
 				<span>
 					ホームTLに通知を流す
-					<small>リアクション・リプライ・メンション・リポスト・引用・zap をホームTLに表示します</small>
+					<small>リアクション・リプライ・メンション・リポスト・引用・zap をホームTLに表示します。</small>
 				</span>
 			</label>
 		</details>
@@ -338,7 +338,7 @@
 			ontoggle={(e) => setSectionOpen('tabs', e.currentTarget.open)}
 		>
 			<summary>タブ</summary>
-			<p class="muted small">表示するタブを選びます（この端末だけの設定）。最低1つ必須です。</p>
+			<p class="muted small">表示するタブを選びます（この端末だけの設定）。最低でも1つは表示してください。</p>
 			<ul class="list tabs">
 				{#each tabList as t (t.key)}
 					{@const shown = !hiddenTabs.has(t.key)}
@@ -421,7 +421,7 @@
 
 			<form class="upload" aria-labelledby="upload-heading" onsubmit={saveUploadServer} novalidate>
 				<h4 id="upload-heading">画像・動画のアップロード先</h4>
-				<p class="muted small">投稿画面で選んだ画像・動画（圧縮後）と絵文字メーカーで作った絵文字のアップロード先。この端末だけの設定です。</p>
+				<p class="muted small">投稿画面で選んだ画像・動画（圧縮後）と絵文字メーカーで作った絵文字のアップロード先です。この端末だけの設定です。</p>
 				<fieldset class="protocol">
 					<legend>方式</legend>
 					<label class="radio"
@@ -475,11 +475,11 @@
 				<p class="muted">ログインすると使えます。</p>
 			{:else}
 				<p class="muted small">
-					ミュートリスト（NIP-51 kind:10000）。このアプリから追加するものは非公開（NIP-44 で暗号化）になります
+					ミュートリスト（NIP-51 kind:10000）。このアプリから追加するものは非公開（NIP-44 で暗号化）になります。
 				</p>
 				{#if muteState.privateError}
 					<p class="error small">
-						非公開の項目を読めませんでした：{muteState.privateError}（読めるまでは変更を保存しません）
+						非公開の項目を読めませんでした：{muteState.privateError}（読めるまでは変更を保存しません）。
 					</p>
 				{/if}
 				<h4>ユーザー（{mutedUserList.length}）</h4>
@@ -612,9 +612,9 @@
 				</div>
 				<p class="muted small">
 					読み込み {draftRead} 件・書き込み {draftWrite} 件。
-					{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です{/if}
+					{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です。{/if}
 					{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}
-					保存するときは最新版を取り直してから r タグだけを置き換え、新しい書き込みリレー、プロフィール・フォロー・リレーリストを送信します。
+					保存するときは最新版を取り直してから r タグだけを置き換え、プロフィール・フォロー・リレーリストを新しい書き込みリレーへ送信します。
 				</p>
 				<h4>そのほかのリレー（この端末だけ）</h4>
 			{/if}

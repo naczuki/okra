@@ -278,7 +278,7 @@ export function composerEmojis(): ComposerEmoji[] {
 export async function submitDraft(): Promise<void> {
 	if (draft.sending) return;
 	if (draft.media.some((m) => m.status !== 'done' || !m.media)) {
-		toast('アップロードが終わっていない画像があります', true);
+		toast('アップロードが終わっていないファイルがあります', true);
 		return;
 	}
 	// 秘密鍵（nsec）が入っていたら、送る前に確かめる（投稿は誰でも読めて、取り消せないため）

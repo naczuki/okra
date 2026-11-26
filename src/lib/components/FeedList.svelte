@@ -11,7 +11,7 @@
 		exhausted,
 		onmore,
 		item,
-		empty = '見つかりません',
+		empty = '見つかりませんでした',
 		feed,
 		muteExcept
 	}: {

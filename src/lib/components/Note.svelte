@@ -343,7 +343,7 @@
 				<CommentTarget {event} />
 			{:else if reply}
 				<button type="button" class="reply-to" onclick={() => openView({ type: 'thread', id: reply })}>
-					<Icon name="reply-to" size="1.1em" /> {#if replyTo.length > 0}{#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} への返信{:else}投稿への返信{/if}
+					<Icon name="reply-to" size="1.1em" /> {#if replyTo.length > 0}{#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} へのリプライ{:else}投稿へのリプライ{/if}
 				</button>
 			{/if}
 			<Collapsible {full}><NoteContent {event} /></Collapsible>
@@ -387,7 +387,7 @@
 						{/if}
 						{#if canPin}
 							<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
-								>{pinned ? 'プロフィールのピン留めを外す' : 'プロフィールにピン留め'}</MenuItem
+								>{pinned ? 'プロフィールのピン留めを外す' : 'プロフィールにピン留めする'}</MenuItem
 							>
 						{/if}
 						{#if mine}

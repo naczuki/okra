@@ -125,7 +125,9 @@
 			.filter((r) => !mine.has(r))
 			.join('、');
 		if (searched.fromList) {
-			return `このアカウントの書き込みリレー（${list || 'どれも自分の読み込みリレーと同じ'}）と自分の読み込みリレーから探しました`;
+			return list
+			? `このアカウントの書き込みリレー（${list}）と自分の読み込みリレーから探しました`
+			: 'このアカウントの書き込みリレーは自分の読み込みリレーと同じだったため、自分の読み込みリレーから探しました';
 		}
 		return `このアカウントのリレーリスト（kind:10002）に書き込みリレーがないため、自分の読み込みリレー${
 			list ? `と、イベントを受け取ったリレーヒント（${list}）` : 'だけ'
@@ -383,7 +385,7 @@
 	function showProfileJson() {
 		const kind0 = profileEvent(pubkey);
 		if (kind0) showEventInfo(kind0, 'プロフィール（kind:0）');
-		else toast('プロフィール（kind:0）が見つかりません', true);
+		else toast('プロフィール（kind:0）が見つかりませんでした', true);
 	}
 
 	function openRelay(url: string) {
@@ -480,7 +482,7 @@
 			/>
 			<button type="submit" disabled={searching}>検索</button>
 			{#if results}
-				<button type="button" class="ghost" onclick={() => ((results = null), (query = ''))}>戻す</button>
+				<button type="button" class="ghost" onclick={() => ((results = null), (query = ''))}>クリア</button>
 			{/if}
 		</form>
 
@@ -520,7 +522,7 @@
 			{/if}
 			{#if tab === 'tl' && contactsReady}
 				<p class="tl-note">
-					{#if contacts}{theirFollows.length}人のフォローと本人の投稿{:else}フォロー一覧（kind:3）が見つからないので、本人の投稿だけ{/if}を、{theirReadRelays.length
+					{#if contacts}フォローしている{theirFollows.length}人と本人の投稿{:else}フォロー一覧（kind:3）が見つからないので、本人の投稿だけ{/if}を、{theirReadRelays.length
 						? 'この人の読み込みリレー'
 						: 'この人のリレーリストが見つからないので、自分の読み込みリレー'}から読んでいます
 				</p>
@@ -566,7 +568,7 @@
 		<p class="sheet-note">リレーリスト（NIP-65 kind:10002）が見つかりませんでした。</p>
 	{:else}
 		{#if theirRelays.length === 0}
-			<p class="sheet-note">リレーリスト（kind:10002）が空です</p>
+			<p class="sheet-note">リレーリスト（kind:10002）が空です。</p>
 		{:else}
 			<ul class="relay-list">
 				{#each theirRelays as r (r.url)}

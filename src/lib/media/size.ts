@@ -33,6 +33,6 @@ export function sizeChange(original: number, processed: number | undefined): { s
 	const saved = Math.round((1 - processed / original) * 100);
 	return {
 		short: `${shortBytes(original)}→${shortBytes(processed)}`,
-		long: `${longBytes(original)} → ${longBytes(processed)}（${saved}% 小さく）`
+		long: `${longBytes(original)} → ${longBytes(processed)}（${saved}% 削減）`
 	};
 }
