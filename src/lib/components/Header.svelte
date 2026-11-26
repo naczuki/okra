@@ -47,7 +47,7 @@
 			: 'FULL：全部表示しています（タップでモバイル用へ）'}
 		onclick={toggleDataSaver}
 	>
-		<Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.15em" />{settings.dataSaver ? '節約中' : 'FULL'}
+		<Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.15em" />{settings.dataSaver ? 'モバイル用' : 'FULL'}
 	</button>
 
 	<button type="button" class="icon" aria-label="検索" onclick={() => openView({ type: 'search' })}>

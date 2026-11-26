@@ -96,7 +96,7 @@
 		const family = query.trim().replace(/\s+/g, ' ');
 		checkMessage = '';
 		if (!validFamily(family)) {
-			checkMessage = '書体名は英数字・空白・ハイフンで入れてください（例：Zen Maru Gothic）';
+			checkMessage = 'フォント名は英数字・空白・ハイフンで入れてください（例：Zen Maru Gothic）';
 			return;
 		}
 		checking = true;
@@ -104,7 +104,7 @@
 		const ok = await fontExists(font);
 		checking = false;
 		if (ok) candidate = font;
-		else checkMessage = `「${family}」は Google Fonts に見つかりませんでした（大文字・小文字も書体名のとおりに入れてください）`;
+		else checkMessage = `「${family}」は Google Fonts に見つかりませんでした（大文字・小文字もフォント名のとおりに入れてください）`;
 	}
 
 	function apply() {
@@ -138,7 +138,7 @@
 
 <h4 id="font-size-heading">大きさ</h4>
 <div class="size" role="group" aria-labelledby="font-size-heading">
-	<button type="button" aria-label="1px 小さく" disabled={settings.fontSize <= FONT_SIZE_MIN} onclick={() => stepSize(-1)}
+	<button type="button" aria-label="1px 小さくする" disabled={settings.fontSize <= FONT_SIZE_MIN} onclick={() => stepSize(-1)}
 		>−</button
 	>
 	<input
@@ -150,7 +150,7 @@
 		aria-valuetext="{settings.fontSize}px"
 		bind:value={settings.fontSize}
 	/>
-	<button type="button" aria-label="1px 大きく" disabled={settings.fontSize >= FONT_SIZE_MAX} onclick={() => stepSize(1)}
+	<button type="button" aria-label="1px 大きくする" disabled={settings.fontSize >= FONT_SIZE_MAX} onclick={() => stepSize(1)}
 		>＋</button
 	>
 	<output>{settings.fontSize}px</output>
@@ -193,7 +193,7 @@
 		>
 		{#if checkMessage}<p class="error small" role="status">{checkMessage}</p>{/if}
 	{:else}
-		<p class="muted small">日本語対応フォント（{list.length}件、よく使われている順）。{results.length}件</p>
+		<p class="muted small">日本語対応フォント（全{list.length}件、よく使われている順）。{results.length}件を表示しています</p>
 		<ul class="fonts" aria-label="フォントの一覧" bind:this={listEl}>
 			{#each results as f (f.family)}
 				<li>
@@ -229,7 +229,7 @@
 	style:font-family={previewFont ? `${fontFamilyCss(previewFont.family)}, var(--font-system)` : 'var(--font-system)'}
 >
 	<p><b>okra</b> <span class="muted">@okra · 3分</span></p>
-	<p>こんにちは。ひらがな・カタカナ・漢字、English と 0123 も、この大きさと書体で表示します。</p>
+	<p>こんにちは。ひらがな・カタカナ・漢字、English と 0123 も、この大きさとフォントで表示します。</p>
 	<p><b>太字はこう見えます。</b><span class="muted">薄い色の文字はこう見えます。</span></p>
 </div>
 {#if mode === 'google' && !candidate}
@@ -247,7 +247,7 @@
 <h4>フォントのキャッシュ</h4>
 <p class="muted small">
 	読み込んだフォントファイルは、okra のストレージに保存し、その後は通信なしで表示します。
-	絵文字メーカーの書体も含みます。
+	絵文字メーカーのフォントも含みます。
 </p>
 <p class="small">
 	{#if cacheInfo}

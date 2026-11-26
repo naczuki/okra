@@ -45,7 +45,7 @@
 	/** 投稿に入れるために作る（リアクションしない） */
 	const forPost = $derived(!!onpost);
 	/** 「送る」の代わりの言葉 */
-	const useVerb = $derived(forPost ? '入れ' : '送り');
+	const usePhrase = $derived(forPost ? '作って本文に入れました' : '作って送りました');
 
 	// ---- 前回使った見た目（端末ごと） ----
 	const STYLE_KEY = 'okra.emojiMaker.v1';
@@ -240,7 +240,7 @@
 			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
 			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest);
 			saveJson(STYLE_KEY, { style: $state.snapshot(style) });
-			toast(dest ? `:${code}: を追加しました` : `:${code}: を作って${useVerb}ました`);
+			toast(dest ? `:${code}: を追加しました` : `:${code}: を${usePhrase}`);
 			closePicker();
 		} catch (err) {
 			message = errorText(err);
@@ -275,7 +275,7 @@
 			}
 			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
 			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest);
-			toast(dest ? `:${code}: を追加しました` : `:${code}: を作って${useVerb}ました`);
+			toast(dest ? `:${code}: を追加しました` : `:${code}: を${usePhrase}`);
 			closePicker();
 		} catch (err) {
 			message = errorText(err);
@@ -460,7 +460,7 @@
 		<fieldset>
 			<legend>画像</legend>
 			<label class="file">
-				<span>ファイルをアップロード（高さ128px以内に縮小。動画GIF等はそのまま）</span>
+				<span>ファイルをアップロード（高さ128px以内に縮小。アニメーションGIF等はそのまま）</span>
 				<input
 					type="file"
 					accept="image/*"
@@ -510,7 +510,7 @@
 		{#if forPost}
 			{destination === 'none' ? '作成して入力' : '作成して入力、追加する'}
 		{:else}
-			{destination === 'none' ? '作成してリアクション' : '作成してリアクション、追加'}
+			{destination === 'none' ? '作成してリアクション' : '作成してリアクション、追加する'}
 		{/if}
 	</button>
 </form>

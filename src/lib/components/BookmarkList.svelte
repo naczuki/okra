@@ -63,7 +63,7 @@
 		{:else}
 			<p class="msg row">
 				<span
-					>{e ? '削除された' : missing(it) ? '見つからなかった' : '読み込み中の'}{it.type === 'a' ? '記事' : '投稿'}</span
+					>{e ? '削除された' : missing(it) ? '見つからない' : '読み込み中の'}{it.type === 'a' ? '記事' : '投稿'}</span
 				>
 				{#if e || missing(it)}
 					<button type="button" disabled={bookmarks.busy} onclick={() => remove(it)}>外す</button>
@@ -72,7 +72,7 @@
 		{/if}
 	</div>
 {:else}
-	<p class="msg">見つかりません</p>
+	<p class="msg">見つかりませんでした</p>
 {/each}
 
 <style>
