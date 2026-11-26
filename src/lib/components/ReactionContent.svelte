@@ -3,7 +3,7 @@
 	import Icon from './Icon.svelte';
 	import EmojiImage from './EmojiImage.svelte';
 	import HiddenText from './HiddenText.svelte';
-	import { hasHiddenText, hiddenSummary, splitHidden, visibleOnly } from '../nostr/hiddenText';
+	import { EMPTY_MARK, hasHiddenText, hiddenSummary, splitHidden } from '../nostr/hiddenText';
 
 	let {
 		content,
@@ -49,7 +49,10 @@
 					visible={p.visible}
 					text={p.text}
 				/>{/if}{/each}</span
-	>{:else if hidden}<span class="reaction-text has-hidden" title={hiddenSummary(hidden)}>{visibleOnly(hidden)}</span
+	>{:else if hidden}<span class="reaction-text has-hidden" title={hiddenSummary(hidden)}
+		>{#each hidden as p, i (i)}{#if p.type === 'text'}{p.text}{:else if p.visible}{p.visible}{:else}<span class="mark"
+					>{EMPTY_MARK}</span
+				>{/if}{/each}</span
 	>{:else}<span class="reaction-text" title={content}>{content}</span>{/if}
 
 <style>
@@ -75,6 +78,11 @@
 		max-width: 100%;
 		white-space: normal;
 		vertical-align: bottom;
+	}
+	/* 付けてある文字が見えないときの印（［］）は薄く出す（HiddenText と同じ） */
+	.mark {
+		color: var(--muted);
+		opacity: 0.6;
 	}
 	/* ボタンの中では開けないので、点線の下線だけ付けて埋め込みがあることを示す */
 	.has-hidden {
