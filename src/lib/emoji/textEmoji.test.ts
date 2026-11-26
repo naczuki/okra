@@ -3,7 +3,6 @@ import {
 	autoLayout,
 	autoOutline,
 	defaultShortcode,
-	legacyShortcode,
 	EMOJI_HEIGHT,
 	graphemes,
 	layoutOf,
@@ -175,27 +174,26 @@ describe('placeRows', () => {
 describe('ショートコード', () => {
 	const spec: EmojiSpec = { ...styleOfPreset(PRESETS[0]), ...autoLayout('えらい') };
 
-	it('見た目が同じなら同じ名前（色の大小文字・伸ばすときの揃え・縁なしの太さは無視）', async () => {
+	it('かなだけの文字はローマ字にする（見た目は関係ない）', async () => {
 		const a = await defaultShortcode(spec);
-		expect(a).toMatch(/^okra_[0-9a-f]{6}$/);
+		expect(a).toBe('erai');
 		expect(SHORTCODE_RE.test(a)).toBe(true);
-		expect(await defaultShortcode({ ...spec, color: spec.color.toUpperCase() })).toBe(a);
-		const stretch: EmojiSpec = { ...spec, fit: 'stretch', align: 'left' };
+		expect(await defaultShortcode({ ...spec, font: 'serif' })).toBe('erai');
+		expect(await defaultShortcode({ ...spec, lines: ['えら', 'い'] })).toBe('erai');
+	});
+
+	it('漢字が入っていたら見た目のハッシュ6桁（色の大小文字・伸ばすときの揃え・縁なしの太さは無視）', async () => {
+		const kanji: EmojiSpec = { ...styleOfPreset(PRESETS[0]), ...autoLayout('最高') };
+		const a = await defaultShortcode(kanji);
+		expect(a).toMatch(/^[0-9a-f]{6}$/);
+		expect(SHORTCODE_RE.test(a)).toBe(true);
+		expect(await defaultShortcode({ ...kanji, color: kanji.color.toUpperCase() })).toBe(a);
+		expect(await defaultShortcode({ ...kanji, font: 'serif' })).not.toBe(a);
+		expect(await defaultShortcode({ ...kanji, fit: kanji.fit === 'stretch' ? 'keep' : 'stretch' })).not.toBe(a);
+		const stretch: EmojiSpec = { ...kanji, fit: 'stretch', align: 'left' };
 		expect(specKey(stretch)).toBe(specKey({ ...stretch, align: 'right' }));
-		const none: EmojiSpec = { ...spec, outline: null };
+		const none: EmojiSpec = { ...kanji, outline: null };
 		expect(specKey(none)).toBe(specKey({ ...none, outlineWidth: 3 }));
-	});
-
-	it('文字や見た目が変われば別の名前', async () => {
-		const a = await defaultShortcode(spec);
-		expect(await defaultShortcode({ ...spec, lines: ['えら', 'く'] })).not.toBe(a);
-		expect(await defaultShortcode({ ...spec, font: 'serif' })).not.toBe(a);
-		expect(await defaultShortcode({ ...spec, fit: 'stretch' })).not.toBe(a);
-	});
-
-	it('のすまど。だったころの名前は、同じハッシュに nosmado_ を付けたもの', async () => {
-		const a = await defaultShortcode(spec);
-		expect(await legacyShortcode(spec)).toBe(`nosmado_${a.slice('okra_'.length)}`);
 	});
 });
 
