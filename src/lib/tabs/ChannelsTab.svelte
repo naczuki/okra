@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { confirmNsec } from '../stores/nsecGuard';
 	import { SvelteSet } from 'svelte/reactivity';
 	import ChannelActions from '../components/ChannelActions.svelte';
 	import { channels, loadChannel, loadChannels, searchChannels } from '../nostr/channels.svelte';
@@ -49,6 +50,7 @@
 		e.preventDefault();
 		const q = query.trim();
 		if (!q || searching) return;
+		if (!(await confirmNsec('search', q))) return;
 		searching = true;
 		error = '';
 		try {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { confirmNsec } from '../stores/nsecGuard';
 	import Icon from '../components/Icon.svelte';
 	import { untrack } from 'svelte';
 	import { channels, loadChannel } from '../nostr/channels.svelte';
@@ -219,7 +220,7 @@
 	const draftRead = $derived(relayDraft.filter((r) => r.read).length);
 	const draftWrite = $derived(relayDraft.filter((r) => r.write).length);
 
-	function addRelay(e: SubmitEvent) {
+	async function addRelay(e: SubmitEvent) {
 		e.preventDefault();
 		const url = normalizeRelayUrl(relayInput);
 		if (!url) {
@@ -230,6 +231,7 @@
 			toast('既にリストにあるリレーです', true);
 			return;
 		}
+		if (!(await confirmNsec('publish', url))) return;
 		relayDraft.push({ url, read: true, write: true });
 		relaysEdited = true;
 		relayInput = '';

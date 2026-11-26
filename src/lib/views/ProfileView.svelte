@@ -34,7 +34,7 @@
 	import { hasMedia } from '../nostr/content';
 	import { npubOf } from '../nostr/nip19';
 	import { searchNotes } from '../nostr/search';
-	import { confirmNsecSearch } from '../stores/nsecSearch';
+	import { confirmNsec } from '../stores/nsecGuard';
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
@@ -363,7 +363,7 @@
 			results = null;
 			return;
 		}
-		if (!(await confirmNsecSearch(query))) return;
+		if (!(await confirmNsec('search', query))) return;
 		searching = true;
 		try {
 			results = await searchNotes(query, [pubkey]);

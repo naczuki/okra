@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { confirmNsec } from '../stores/nsecGuard';
 	// 自分のステータス（NIP-38 kind:30315、d = general）を編集する
 	import { customEmojis, session } from '../nostr/session.svelte';
 	import {
@@ -89,6 +90,7 @@
 	async function save(clear = false) {
 		if (busy) return;
 		if (!clear && urlError) return;
+		if (!clear && !(await confirmNsec('publish', content, url))) return;
 		busy = true;
 		try {
 			const sentTo = await setMyStatus(

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { confirmNsec } from '../stores/nsecGuard';
 	import Icon from './Icon.svelte';
 	import { react } from '../nostr/reactions.svelte';
 	import { addEmojiTo, session, type EmojiDestination } from '../nostr/session.svelte';
@@ -229,6 +230,7 @@
 			message = `:${code}: は追加先に存在します。ショートコードを変えてください`;
 			return;
 		}
+		if (!(await confirmNsec('publish', text, code))) return;
 		busy = true;
 		message = '';
 		try {
@@ -262,6 +264,7 @@
 			message = `:${code}: は追加先に存在します。ショートコードを変えてください`;
 			return;
 		}
+		if (!(await confirmNsec('publish', code, file ? undefined : url))) return;
 		busy = true;
 		message = '';
 		try {

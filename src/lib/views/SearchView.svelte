@@ -10,7 +10,7 @@
 	import { isMuted } from '../nostr/mutes.svelte';
 	import { parseInput } from '../nostr/links';
 	import { openInput } from '../stores/openTarget';
-	import { confirmNsecSearch } from '../stores/nsecSearch';
+	import { confirmNsec } from '../stores/nsecGuard';
 	import ViewFrame from './ViewFrame.svelte';
 
 	let { query: initial = '' }: { query?: string } = $props();
@@ -85,7 +85,7 @@
 			error = '期間の始まりが終わりより後になっています';
 			return;
 		}
-		if (!(await confirmNsecSearch(query))) return;
+		if (!(await confirmNsec('search', query))) return;
 		const id = ++runId;
 		searching = true;
 		error = '';
