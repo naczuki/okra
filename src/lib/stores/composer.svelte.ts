@@ -23,6 +23,8 @@ import { compressVideo } from '../media/video';
 import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
 import { errorText, toast } from './ui.svelte';
+import { confirmAction } from './confirm.svelte';
+import { hasNsec } from '../nostr/links';
 
 export const composer = $state({
 	open: false,
@@ -273,12 +275,28 @@ export function composerEmojis(): ComposerEmoji[] {
 	return usableEmojis(customEmojis());
 }
 
+/** nsec の確認ダイアログを出している間は、投稿ボタンを押し直しても重ねて出さない */
+let confirmingNsec = false;
+
 /** 投稿ボタン。組み立て・署名・送信は eHagaki のときと同じ submitComposerPost */
 export async function submitDraft(): Promise<void> {
 	if (draft.sending) return;
 	if (draft.media.some((m) => m.status !== 'done' || !m.media)) {
 		toast('アップロードが終わっていない画像があります', true);
 		return;
+	}
+	// 秘密鍵（nsec）が入っていたら、送る前に確かめる（投稿は誰でも読めて、取り消せないため）
+	if (hasNsec(draft.text) || hasNsec(draft.contentWarningReason)) {
+		if (confirmingNsec) return;
+		confirmingNsec = true;
+		const ok = await confirmAction({
+			title: '秘密鍵（nsec）が入っています。投稿しますか？',
+			message: '投稿すると誰でも読めるようになり、取り消せません。テスト用ではない本物の秘密鍵なら、やめてください。',
+			okLabel: '投稿する',
+			danger: true
+		});
+		confirmingNsec = false;
+		if (!ok) return;
 	}
 	draft.sending = true;
 	try {
