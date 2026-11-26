@@ -1,7 +1,7 @@
 <script lang="ts">
 	// 見えない文字に埋め込まれた文（nokakoi の「セクシー餃子」）。見える文字を押すと、その後ろに文を出す（もう一度押すと閉じる）。
 	// 文の中にさらに埋め込みがあれば、同じように押して開ける（MAX_HIDDEN_DEPTH 段まで）
-	import { MAX_HIDDEN_DEPTH, splitHidden } from '../nostr/hiddenText';
+	import { EMPTY_MARK, MAX_HIDDEN_DEPTH, splitHidden } from '../nostr/hiddenText';
 	import HiddenText from './HiddenText.svelte';
 
 	let { visible, text, depth = 0 }: { visible: string; text: string; depth?: number } = $props();
@@ -19,7 +19,7 @@
 			e.stopPropagation();
 			open = !open;
 		}}
-		onkeydown={(e) => e.stopPropagation()}>{visible || '🥟'}</button
+		onkeydown={(e) => e.stopPropagation()}>{visible || EMPTY_MARK}</button
 	>{#if open}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span
 			class="revealed"
 			onclick={(e) => e.stopPropagation()}
@@ -27,7 +27,7 @@
 						visible={p.visible}
 						text={p.text}
 						depth={depth + 1}
-					/>{:else}{p.visible || '🥟'}{/if}{/each}</span
+					/>{:else}{p.visible || EMPTY_MARK}{/if}{/each}</span
 		>{/if}</span
 >
 

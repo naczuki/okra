@@ -58,7 +58,7 @@ describe('hiddenText', () => {
 
 	it('押して開けない所では見える文字だけと、文の一覧を出す', () => {
 		const parts = splitHidden(`🥟${encode('a')}​${encode('b')}`);
-		expect(visibleOnly(parts)).toBe('🥟🥟');
+		expect(visibleOnly(parts)).toBe('🥟［］');
 		expect(hiddenSummary(parts)).toBe('a / b');
 	});
 

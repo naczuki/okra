@@ -17,8 +17,11 @@ export const MAX_HIDDEN_DEPTH = 10;
 
 /**
  * visible は埋め込みを付けてある見える1文字。
- * 前に文字が無いとき・空白や幅ゼロのスペース（U+200B）など見えない文字のときは空（表示では 🥟 を出す）
+ * 前に文字が無いとき・空白や幅ゼロのスペース（U+200B）など見えない文字のときは空（表示では EMPTY_MARK を出す）
  */
+/** 埋め込みを付けてある文字が見えないときに、代わりに出す印（押す所がわかるように。2026-11-26 にユーザーから頼まれて 🥟 から変えた） */
+export const EMPTY_MARK = '［］';
+
 export type HiddenPart = { type: 'text'; text: string } | { type: 'hidden'; visible: string; text: string };
 
 export function hasHiddenText(text: string): boolean {
@@ -86,9 +89,9 @@ export function splitHidden(text: string): HiddenPart[] {
 	return parts;
 }
 
-/** 埋め込みを外して、見える文字だけにする（ボタンの中など、押して開けない所で出すとき。見えない文字の所は 🥟） */
+/** 埋め込みを外して、見える文字だけにする（ボタンの中など、押して開けない所で出すとき。見えない文字の所は EMPTY_MARK） */
 export function visibleOnly(parts: HiddenPart[]): string {
-	return parts.map((p) => (p.type === 'text' ? p.text : p.visible || '🥟')).join('');
+	return parts.map((p) => (p.type === 'text' ? p.text : p.visible || EMPTY_MARK)).join('');
 }
 
 /** 埋め込みの文をつなげたもの（入れ子の中の埋め込みは開けずに見える文字だけ）。押して開けない所で title に出す */
