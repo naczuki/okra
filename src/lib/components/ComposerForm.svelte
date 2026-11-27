@@ -587,11 +587,11 @@
 	.form {
 		display: flex;
 		flex-direction: column;
-		height: 100%;
+		flex: 0 1 auto;
 		min-height: 0;
 	}
 	.body {
-		flex: 1;
+		flex: 0 1 auto;
 		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
@@ -646,11 +646,12 @@
 		box-sizing: border-box;
 	}
 	textarea {
-		/* 本文の欄はいつも3行ぶん以上の高さを保つ（縮めない）。シートは画面の約1/3と低いので、
-		   URL のプレビューなどが入りきらないときは、そちらを本文の下で縮めてスクロールさせる（.links）。
-		   それでも入らないとき（CW の欄・引用・添付が重なったとき）は、本文の下の部分ごとスクロールする（.body）。
-		   前は本文の欄のほうを 2 行ぶんまで縮めていて、URL のプレビューが出ると書く場所が狭くなった（2026-11-27） */
-		flex: 1 0 calc(4.5em + 0.9rem + 2px);
+		/* 本文の欄は4行ぶんの高さで固定する（縮めない）。URL のプレビューや添付は本文の欄の下に足され、
+		   シートがその分だけ下に伸びる（Composer.svelte）。伸びきっても入らないときは、URL のプレビューを
+		   縮めて中をスクロールさせ（.links）、それでも入らないときは本文の下の部分ごとスクロールする（.body）。
+		   前はシートの高さが固定で、本文の欄のほうが 2 行ぶんまで縮み、書く場所が狭くなった（2026-11-27） */
+		flex: none;
+		height: calc(6em + 0.9rem + 2px);
 		resize: none;
 		line-height: 1.5;
 		/* 本文の欄の中のスクロールが端まで来ても、下の画面に伝えない */
