@@ -6,6 +6,8 @@ import type { NostrEvent } from './types';
 // リレーの代わり：リレーごとに持っている投稿を決めておき、NIP-01 どおり「条件に合う新しい順に limit 件」を返す
 const world = new Map<string, NostrEvent[]>();
 const down = new Set<string>();
+/** 遅いリレー：until つきの問い合わせには、この件数だけ返して返事を終えない（時間切れ） */
+const slow = new Map<string, number>();
 /** リレーごとに、同じ投稿を何回返したか（読んである分を取り直していないかを見る） */
 const served = new Map<string, Map<string, number>>();
 
@@ -38,11 +40,13 @@ vi.mock('./client', () => ({
 		const replies = new Map<string, RelayReply>();
 		for (const q of queries) {
 			if (down.has(q.relay)) continue;
-			const events = answer(q.relay, q.filters);
+			const cut = q.filters.some((f) => f.until !== undefined) ? slow.get(q.relay) : undefined;
+			const events = answer(q.relay, q.filters).slice(0, cut ?? Infinity);
 			const count = served.get(q.relay) ?? new Map<string, number>();
 			for (const e of events) count.set(e.id, (count.get(e.id) ?? 0) + 1);
 			served.set(q.relay, count);
-			replies.set(q.relay, { finished: true, events });
+			if (cut !== undefined && events.length === 0) continue;
+			replies.set(q.relay, { finished: cut === undefined, events });
 			opts.onBatch?.(events.map((event) => ({ relay: q.relay, event })));
 		}
 		return replies;
@@ -78,6 +82,7 @@ function makeWorld(relays: [string, number][], authors: { pubkey: string; perHou
 function setup(relays: [string, number][]) {
 	world.clear();
 	down.clear();
+	slow.clear();
 	served.clear();
 	seed = 1;
 	for (const [url] of relays) world.set(url, []);
@@ -181,6 +186,30 @@ describe('Feed：古い方へ読み進めても途中が抜けない', () => {
 		const before = feed.items.length;
 		await feed.loadMore();
 		expect(feed.items.length).toBeGreaterThan(before);
+	});
+
+	it('続きの返事が途中で切れるリレーがあっても、「もっと見る」1回で1件ずつにならない', async () => {
+		setup([
+			['wss://r1', 1],
+			['wss://r2', 1],
+			['wss://slow', 1]
+		]);
+		const all: NostrEvent[] = [];
+		for (let t = 1; t <= 200; t++) all.push(note(t, pk(1)));
+		for (const r of world.values()) r.push(...all);
+		// 最初は全部返すが、続きは前の境目の1件と次の1件だけ届いて時間切れになる
+		slow.set('wss://slow', 2);
+		const feed = new Feed(() => [{ kinds: [1] }], { maxItems: 10_000 });
+		await feed.start();
+		expect(feed.items).toHaveLength(40);
+		await feed.loadMore();
+		// 目安（20件）以上進む（前は 41 件で止まった）
+		expect(feed.items.length).toBeGreaterThanOrEqual(60);
+		expect(missing(all, feed.items)).toEqual([]);
+		// 何度押しても進み、最後まで読める
+		for (let i = 0; i < 10 && !feed.exhausted; i++) await feed.loadMore();
+		expect(feed.items).toHaveLength(200);
+		expect(feed.exhausted).toBe(true);
 	});
 
 	it('新着で上限を超えて古い方を外したら、外したところから読み直す', async () => {
