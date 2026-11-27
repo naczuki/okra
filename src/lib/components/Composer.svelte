@@ -166,11 +166,13 @@
 	aria-label="投稿"
 	inert={!composer.open ? true : undefined}
 >
-	<div class="head">
-		<span class="label">{composer.label || '投稿'}</span>
-		<button type="button" onclick={closeComposer}>閉じる</button>
+	<div class="card">
+		<div class="head">
+			<span class="label">{composer.label || '投稿'}</span>
+			<button type="button" onclick={closeComposer}>閉じる</button>
+		</div>
+		<div class="form-host"><ComposerForm /></div>
 	</div>
-	<div class="form-host"><ComposerForm /></div>
 </div>
 
 <style>
@@ -184,9 +186,11 @@
 	}
 	.sheet {
 		position: fixed;
-		/* 高さは画面の約1/3に固定する（キーボードの表示で高さを変えない。
-		   見えている高さがそれより小さいときだけ、はみ出さないよう縮める） */
-		--sheet-height: min(33svh, calc(var(--visible-height, 100svh) - 9svh));
+		/* .sheet は、シート（.card）が伸びてよい範囲を表す透明な枠。シートはこの枠の上端から、中身の高さだけ下に伸びる
+		  （URL のプレビューなどが入ると下に広がる。2026-11-27）。枠の高さは画面の 3/4 まで、
+		   キーボードが出ているときは見えている範囲（キーボードの上）に収まるまで。
+		   枠の高さはキーボードの表示でしか変えない（URL バーの出入りでは変わらない） */
+		--sheet-height: min(75svh, calc(var(--visible-height, 100svh) - 9svh));
 		/* 画面の上寄り（上から約8%）に浮かせて出す。キーボードは下から出るので、この位置ならキーボードとぶつからない。
 		   位置は下端からの距離で決め、単位は svh（URL バーが出ているときの高さ。URL バーの出入りで変わらない）にする。
 		   Android の Chrome は、スクロールで URL バーが出入りするたびに fixed の基準の大きさを変える
@@ -200,14 +204,9 @@
 		height: var(--sheet-height);
 		display: flex;
 		flex-direction: column;
-		background: var(--surface);
-		border-radius: 16px;
-		box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
 		z-index: 41;
-		/* シートの上のスワイプは下の画面に伝えない。中身が溢れていなくても効くように、シート自体をスクロールの入れ物にする
-		  （overflow: hidden＋overscroll-behavior。溢れていない入れ物で効くのは Chrome 144 から。Safari では効かず、下の画面が動くことがある） */
-		overflow: hidden;
-		overscroll-behavior: contain;
+		/* 枠のうちシートのない部分（シートの下）は、タッチを素通しにする（外のタップと同じ扱いで閉じる） */
+		pointer-events: none;
 		transform: translateY(-8px);
 		opacity: 0;
 		visibility: hidden;
@@ -236,6 +235,20 @@
 			transition: none;
 		}
 	}
+	.card {
+		display: flex;
+		flex-direction: column;
+		max-height: 100%;
+		min-height: 0;
+		pointer-events: auto;
+		background: var(--surface);
+		border-radius: 16px;
+		box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
+		/* シートの上のスワイプは下の画面に伝えない。中身が溢れていなくても効くように、シート自体をスクロールの入れ物にする
+		  （overflow: hidden＋overscroll-behavior。溢れていない入れ物で効くのは Chrome 144 から。Safari では効かず、下の画面が動くことがある） */
+		overflow: hidden;
+		overscroll-behavior: contain;
+	}
 	.head {
 		display: flex;
 		align-items: center;
@@ -261,7 +274,9 @@
 		cursor: pointer;
 	}
 	.form-host {
-		flex: 1;
+		flex: 0 1 auto;
 		min-height: 0;
+		display: flex;
+		flex-direction: column;
 	}
 </style>

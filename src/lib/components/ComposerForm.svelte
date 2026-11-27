@@ -587,11 +587,11 @@
 	.form {
 		display: flex;
 		flex-direction: column;
-		height: 100%;
+		flex: 0 1 auto;
 		min-height: 0;
 	}
 	.body {
-		flex: 1;
+		flex: 0 1 auto;
 		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
@@ -646,9 +646,12 @@
 		box-sizing: border-box;
 	}
 	textarea {
-		/* シートは画面の約1/3と低いので、CW の欄や添付があるときは本文の欄を縮めて、添付が隠れないようにする */
-		flex: 1 1 4.5em;
-		min-height: 2.8em;
+		/* 本文の欄は4行ぶんの高さで固定する（縮めない）。URL のプレビューや添付は本文の欄の下に足され、
+		   シートがその分だけ下に伸びる（Composer.svelte）。伸びきっても入らないときは、URL のプレビューを
+		   縮めて中をスクロールさせ（.links）、それでも入らないときは本文の下の部分ごとスクロールする（.body）。
+		   前はシートの高さが固定で、本文の欄のほうが 2 行ぶんまで縮み、書く場所が狭くなった（2026-11-27） */
+		flex: none;
+		height: calc(6em + 0.9rem + 2px);
 		resize: none;
 		line-height: 1.5;
 		/* 本文の欄の中のスクロールが端まで来ても、下の画面に伝えない */
@@ -783,6 +786,11 @@
 		border-color: var(--warn);
 	}
 	.links {
+		/* 本文の欄が3行ぶんを保てるよう、残りの高さに収まるまで縮めて中をスクロールする（最低でもカードの上のほうは見える高さ） */
+		flex: 0 1 auto;
+		min-height: 3.5rem;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		margin: 0.25rem 0 0.4rem;
 	}
 	.preview {
