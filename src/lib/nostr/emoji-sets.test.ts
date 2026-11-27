@@ -106,7 +106,7 @@ describe('addEmojiSetRef', () => {
 	it('もう入っていれば送らない', async () => {
 		state.latest = emojiList([['a', SET]]);
 		session.emojiList = state.latest;
-		await expect(addEmojiSetRef(SET)).rejects.toThrow('もう入っています');
+		await expect(addEmojiSetRef(SET)).rejects.toThrow('この絵文字セットはすでに追加されています');
 		expect(state.published).toHaveLength(0);
 	});
 

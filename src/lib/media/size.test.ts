@@ -25,7 +25,7 @@ describe('longBytes', () => {
 
 describe('sizeChange', () => {
 	it('縮めたときは元→縮めたあと（何% 小さくなったか）', () => {
-		expect(sizeChange(1.74 * 1024 * 1024, 190 * 1024)).toEqual({ short: '1.7M→190K', long: '1.7 MB → 190 KB（89% 小さく）' });
+		expect(sizeChange(1.74 * 1024 * 1024, 190 * 1024)).toEqual({ short: '1.7M→190K', long: '1.7 MB → 190 KB（89% 削減）' });
 	});
 
 	it('縮めなかったときは元の大きさだけ', () => {

@@ -82,7 +82,7 @@ describe('buildPost', () => {
 
 	it('返信先が手元に無いとき・違う投稿のときは送らない', () => {
 		const reply = { eventId: ID1, relayHints: [], authorPubkey: A };
-		expect(() => buildPost(out('a', { reply }))).toThrow('返信先の投稿が見つかりませんでした');
+		expect(() => buildPost(out('a', { reply }))).toThrow('リプライ先の投稿が見つかりませんでした');
 		expect(() => buildPost(out('a', { reply }), { replyTarget: ev(ID2, A, 1) })).toThrow(PostBuildError);
 		expect(() => buildPost(out('a', { reply }), { replyTarget: ev(ID1, B, 1) })).toThrow(PostBuildError);
 	});
