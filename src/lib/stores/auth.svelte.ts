@@ -6,10 +6,32 @@ interface AuthDetail {
 	method?: string;
 }
 
+/** nostr-login が今ログインしているアカウントを覚えておく場所（@konemono/nostr-login の src/utils） */
+const NOSTR_LOGIN_CURRENT = '__nostrlogin_nip46';
+/** 前回のログインの復元をこれ以上待たずに、ログインの案内を出すまでの時間 */
+const RESTORE_TIMEOUT_MS = 10_000;
+
+/** 前回ログインしたままか（nostr-login が覚えているアカウントがあるか）。読めなければ false */
+function hasStoredLogin(): boolean {
+	try {
+		const info = JSON.parse(localStorage.getItem(NOSTR_LOGIN_CURRENT) ?? 'null') as {
+			pubkey?: unknown;
+		} | null;
+		return typeof info?.pubkey === 'string' && info.pubkey.length > 0;
+	} catch {
+		return false;
+	}
+}
+
 export const auth = $state({
 	pubkey: null as string | null,
 	method: '' as string,
-	initialized: false
+	initialized: false,
+	/**
+	 * 前回のログインを nostr-login が復元している途中か。この間はログインの案内を出さず「読み込み中」にする
+	 * （再読み込みのたびに一瞬ログイン画面が出ないように）。最初の描画に間に合うよう、読み込んだ時点で決める
+	 */
+	restoring: hasStoredLogin()
 });
 
 let started = false;
@@ -18,8 +40,12 @@ export async function initAuth() {
 	if (started) return;
 	started = true;
 
+	// 復元が終わらない（拡張機能が返事をしない・NIP-46 のリレーにつながらない）ときは、ログインできるように案内を出す
+	if (auth.restoring) setTimeout(() => (auth.restoring = false), RESTORE_TIMEOUT_MS);
+
 	document.addEventListener('nlAuth', (e) => {
 		const detail = (e as CustomEvent<AuthDetail>).detail;
+		// アカウントを切り替えるときは logout → login の順に届くので、logout では復元を終わりにしない
 		if (detail.type === 'logout') {
 			auth.pubkey = null;
 			auth.method = '';
@@ -28,38 +54,45 @@ export async function initAuth() {
 		if (detail.pubkey) {
 			auth.pubkey = detail.pubkey;
 			auth.method = detail.method ?? '';
+			auth.restoring = false;
 		} else {
 			window.nostr
 				?.getPublicKey()
 				.then((pk) => (auth.pubkey = pk))
-				.catch(() => {});
+				.catch(() => {})
+				.finally(() => (auth.restoring = false));
 		}
 	});
 
 	setupNostrLoginUi();
 	const dark = window.matchMedia('(prefers-color-scheme: dark)');
 	const { init, setDarkMode } = await import('@konemono/nostr-login');
-	await init({
-		noBanner: true,
-		darkMode: dark.matches,
-		// まとめたーと同じ。1.16.1 は methods に関係なく nsec のボタンを出す
-		methods: ['connect', 'extension', 'nsec'],
-		title: 'okra',
-		description: '拡張機能・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインします',
-		// 投稿・フォロー（NIP-02 kind:3）・リポスト・リアクション・チャンネル投稿・コメント（NIP-22 kind:1111）・削除・ミュート・
-		// リレーリスト・チャンネル一覧・絵文字・ピン留めと、画像のアップロードの認証（Blossom kind:24242 / NIP-98 kind:27235）。
-		// 投稿とアップロードも okra が署名する。
-		// ミュートの非公開の項目（NIP-51）の暗号化・復号（NIP-44、古い NIP-04 の復号）。
-		// ザップリクエスト（NIP-57 kind:9734）とステータス（NIP-38 kind:30315）
-		perms: [
-			...[1, 3, 5, 6, 7, 16, 42, 1111, 9734, 10000, 10002, 10005, 10030, 24242, 27235, 30030, 30078, 30315].map(
-				(k) => `sign_event:${k}`
-			),
-			'nip44_encrypt',
-			'nip44_decrypt',
-			'nip04_decrypt'
-		].join(',')
-	});
+	try {
+		await init({
+			noBanner: true,
+			darkMode: dark.matches,
+			// まとめたーと同じ。1.16.1 は methods に関係なく nsec のボタンを出す
+			methods: ['connect', 'extension', 'nsec'],
+			title: 'okra',
+			description: '拡張機能・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインします',
+			// 投稿・フォロー（NIP-02 kind:3）・リポスト・リアクション・チャンネル投稿・コメント（NIP-22 kind:1111）・削除・ミュート・
+			// リレーリスト・チャンネル一覧・絵文字・ピン留めと、画像のアップロードの認証（Blossom kind:24242 / NIP-98 kind:27235）。
+			// 投稿とアップロードも okra が署名する。
+			// ミュートの非公開の項目（NIP-51）の暗号化・復号（NIP-44、古い NIP-04 の復号）。
+			// ザップリクエスト（NIP-57 kind:9734）とステータス（NIP-38 kind:30315）
+			perms: [
+				...[1, 3, 5, 6, 7, 16, 42, 1111, 9734, 10000, 10002, 10005, 10030, 24242, 27235, 30030, 30078, 30315].map(
+					(k) => `sign_event:${k}`
+				),
+				'nip44_encrypt',
+				'nip44_decrypt',
+				'nip04_decrypt'
+			].join(',')
+		});
+	} finally {
+		// 覚えていたアカウントが使えなかったとき（init の中で logout される）も、ここでログインの案内を出す
+		auth.restoring = false;
+	}
 	dark.addEventListener('change', (e) => setDarkMode(e.matches));
 	auth.initialized = true;
 }
