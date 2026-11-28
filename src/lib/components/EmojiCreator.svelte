@@ -481,7 +481,7 @@
 				/>
 			</label>
 			{#if file}
-				<button type="button" class="ghost small" onclick={() => (file = null)}>ファイルの選択をやめる</button>
+				<button type="button" class="ghost small" onclick={() => (file = null)}>ファイルの選択を解除</button>
 			{/if}
 		</fieldset>
 

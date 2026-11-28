@@ -72,7 +72,7 @@
 		{/if}
 	</div>
 {:else}
-	<p class="msg">見つかりませんでした</p>
+	<p class="msg">ブックマークがありません</p>
 {/each}
 
 <style>

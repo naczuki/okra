@@ -228,7 +228,7 @@
 					<button type="button" onclick={() => timeline?.loadNewer()}>新しい投稿を確認</button>
 				{:else}
 					<button type="button" onclick={() => timeline?.loadNewer()}
-						><Icon name="arrow-up" size="1.1em" /> 新しい方を読む</button
+						><Icon name="arrow-up" size="1.1em" /> 新しい投稿を読む</button
 					>
 				{/if}
 			</div>
@@ -249,7 +249,7 @@
 					<span>ここまで</span>
 				{:else}
 					<button type="button" onclick={() => timeline?.older.loadMore()}
-						><Icon name="arrow-down" size="1.1em" /> 古い方を読む</button
+						><Icon name="arrow-down" size="1.1em" /> 古い投稿を読む</button
 					>
 				{/if}
 			</div>

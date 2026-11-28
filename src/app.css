@@ -1,21 +1,38 @@
+/*
+ * 色と形の決まり。アクセント（緑）は変えず、まわりの色をオクラの莢の色（白っぽい緑・墨の緑）に揃える。
+ * 面は 紙（--surface）→ 床（--bg）の2段だけ。--surface-2 は押したときや入れ物の薄い面。
+ */
 :root {
 	color-scheme: light dark;
 	accent-color: var(--accent);
-	--bg: #f6f3ee;
-	--surface: #fffdf9;
-	--surface-2: #f0ebe3;
-	--text: #23201c;
-	--muted: #6f675d;
-	--border: #e4ddd2;
-	--border-strong: #cfc6b8;
+	--bg: #e9eee3;
+	--surface: #fafcf6;
+	--surface-2: #eef3e6;
+	--text: #18231d;
+	--muted: #5b6a60;
+	--border: #dde5d4;
+	--border-strong: #869580;
 	--accent: #2f7466;
-	--accent-soft: #e5f1ed;
+	--accent-soft: #dcefe5;
 	--on-accent: #ffffff;
 	--link: #2a6c8f;
 	--danger: #b3402f;
 	--warn: #c08a1e;
 	--warn-soft: #fbf0d6;
 	--warn-text: #6b4b07;
+	/* 浮かせるもの（投稿ボタンなど）の影。灰色ではなく緑がかった色にする */
+	--float-shadow: 24 70 52;
+	/* 文字の大きさの段階（rem。設定の文字サイズに連動する） */
+	--fs-xs: 0.72rem;
+	--fs-s: 0.82rem;
+	--fs-m: 1rem;
+	--fs-l: 1.2rem;
+	/* 角の丸め：小さな部品・入れ物・大きな入れ物。ボタンやチップは 999px（丸薬） */
+	--r-s: 8px;
+	--r-m: 12px;
+	--r-l: 18px;
+	/* アバター：丸ではなく角丸の四角（オクラの断面の丸みに合わせる） */
+	--avatar-radius: 28%;
 	/* 文字の設定（src/lib/fonts/appFont.ts と +layout.svelte で変える）。標準は端末の書体・15px */
 	--font-system: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
 	--app-font: var(--font-system);
@@ -24,40 +41,42 @@
 
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
-		--bg: #1c1b1a;
-		--surface: #242220;
-		--surface-2: #2e2b28;
-		--text: #ece7df;
-		--muted: #a59d92;
-		--border: #3a3633;
-		--border-strong: #514b45;
+		--bg: #0f1512;
+		--surface: #151c18;
+		--surface-2: #1d2723;
+		--text: #e4ece5;
+		--muted: #9aaa9f;
+		--border: #26332b;
+		--border-strong: #58705f;
 		--accent: #6cc2ae;
-		--accent-soft: #1f3330;
-		--on-accent: #0f1f1b;
+		--accent-soft: #1a2f28;
+		--on-accent: #0c1a15;
 		--link: #7fb9da;
 		--danger: #e0705d;
 		--warn: #d8a640;
 		--warn-soft: #3b2f15;
 		--warn-text: #f3d796;
+		--float-shadow: 0 0 0;
 	}
 }
 
 :root[data-theme='dark'] {
-	--bg: #1c1b1a;
-	--surface: #242220;
-	--surface-2: #2e2b28;
-	--text: #ece7df;
-	--muted: #a59d92;
-	--border: #3a3633;
-	--border-strong: #514b45;
+	--bg: #0f1512;
+	--surface: #151c18;
+	--surface-2: #1d2723;
+	--text: #e4ece5;
+	--muted: #9aaa9f;
+	--border: #26332b;
+	--border-strong: #58705f;
 	--accent: #6cc2ae;
-	--accent-soft: #1f3330;
-	--on-accent: #0f1f1b;
+	--accent-soft: #1a2f28;
+	--on-accent: #0c1a15;
 	--link: #7fb9da;
 	--danger: #e0705d;
 	--warn: #d8a640;
 	--warn-soft: #3b2f15;
 	--warn-text: #f3d796;
+	--float-shadow: 0 0 0;
 }
 
 *,
@@ -75,6 +94,8 @@ body {
 	font-family: var(--app-font);
 	font-size: var(--app-font-size);
 	-webkit-text-size-adjust: 100%;
+	/* 日本語と英数字の間に、ブラウザが自動で少し空きを入れる（対応していないブラウザでは何も起きない） */
+	text-autospace: normal;
 }
 
 /*

@@ -203,7 +203,7 @@
 					<button type="button" class="danger" disabled={busy} onclick={() => save(true)}>消す</button>
 				{/if}
 				<span class="spacer"></span>
-				<button type="button" disabled={busy} onclick={() => (open = false)}>やめる</button>
+				<button type="button" disabled={busy} onclick={() => (open = false)}>キャンセル</button>
 				<button type="submit" class="ok" disabled={busy || urlError}>{busy ? '送信中…' : '保存'}</button>
 			</div>
 		</form>

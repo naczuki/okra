@@ -407,7 +407,7 @@
 				<Avatar pubkey={q.pubkey} size={18} />
 				<span class="who">{displayName(q.pubkey)}</span>
 				<span class="text"><EmojiText text={summary(q)} emojis={emojiMap(q)} /></span>
-				<button type="button" class="remove" aria-label="引用をやめる" title="引用をやめる" onclick={() => removeQuote(q.id)}
+				<button type="button" class="remove" aria-label="引用を外す" title="引用を外す" onclick={() => removeQuote(q.id)}
 					><Icon name="close" size={16} /></button
 				>
 			</div>

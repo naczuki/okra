@@ -47,6 +47,7 @@
 	import StatusEditor from '../components/StatusEditor.svelte';
 	import ZapButton from '../components/ZapButton.svelte';
 	import Icon from '../components/Icon.svelte';
+	import PostButton from '../components/PostButton.svelte';
 	import { refreshStatus, statuses } from '../nostr/statuses.svelte';
 	import { isActiveStatus } from '../nostr/status';
 	import { clock } from '../stores/ui.svelte';
@@ -171,11 +172,11 @@
 	/** bookmarks は自分のページだけ（Feed ではなく、自分のブックマークのリストを出す） */
 	type Tab = 'notes' | 'media' | 'articles' | 'reactions' | 'tl' | 'bookmarks';
 	const TABS: { id: Tab; label: string; feed: Feed; empty: string }[] = [
-		{ id: 'notes', label: '投稿', feed, empty: '見つかりませんでした' },
-		{ id: 'media', label: 'メディア', feed: media, empty: '見つかりませんでした' },
-		{ id: 'articles', label: '記事', feed: articles, empty: '見つかりませんでした' },
-		{ id: 'reactions', label: 'リアクション', feed: reactions, empty: '見つかりませんでした' },
-		{ id: 'tl', label: 'TL', feed: userTl, empty: '見つかりませんでした' }
+		{ id: 'notes', label: '投稿', feed, empty: '投稿がありません' },
+		{ id: 'media', label: 'メディア', feed: media, empty: 'メディアがありません' },
+		{ id: 'articles', label: '記事', feed: articles, empty: '記事がありません' },
+		{ id: 'reactions', label: 'リアクション', feed: reactions, empty: 'リアクションがありません' },
+		{ id: 'tl', label: 'TL', feed: userTl, empty: '投稿がありません' }
 	];
 	let tab = $state<Tab>('notes');
 	const current = $derived(TABS.find((t) => t.id === tab) ?? TABS[0]);
@@ -556,9 +557,7 @@
 <!-- プロフィール画面でも（どのタブでも）投稿ボタンを出す。押したときはホームと同じふつうの新規投稿
      （この人へのリプライ・メンションなどは入れない） -->
 {#if auth.pubkey}
-	<button type="button" class="fab" class:hidden={composer.open} aria-label="投稿" onclick={() => openNewPost()}
-		><Icon name="pencil" size={24} /></button
-	>
+	<PostButton hidden={composer.open} label="投稿" layer={21} onclick={() => openNewPost()} />
 {/if}
 
 <Sheet bind:open={relaysOpen} title="{displayName(pubkey)} のリレー">
@@ -597,30 +596,6 @@
 </Sheet>
 
 <style>
-	/* 投稿ボタン：ホーム（Main.svelte）と同じく下の真ん中（左下は↑） */
-	.fab {
-		position: fixed;
-		left: 50%;
-		translate: -50% 0;
-		/* 下に固定したタブの見出し（下端の余白を含む）の上に出す */
-		bottom: calc(1.25rem + max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)));
-		width: 56px;
-		height: 56px;
-		border-radius: 50%;
-		border: none;
-		display: grid;
-		place-items: center;
-		background: var(--accent);
-		color: var(--on-accent);
-		font-size: 1.5rem;
-		box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
-		cursor: pointer;
-		/* 重ねて開いた画面（z-index: 20）の上、投稿画面（40）の下 */
-		z-index: 21;
-	}
-	.fab.hidden {
-		visibility: hidden;
-	}
 	.banner {
 		display: block;
 		width: 100%;

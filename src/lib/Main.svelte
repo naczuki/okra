@@ -4,6 +4,8 @@
 	// （URL が変わってもタブなどを作り直さない）
 	import Icon from '#lib/components/Icon.svelte';
 	import Header from '#lib/components/Header.svelte';
+	import OkraStar from '#lib/components/OkraStar.svelte';
+	import PostButton from '#lib/components/PostButton.svelte';
 	import SwipeTabs from '#lib/components/SwipeTabs.svelte';
 	import { channels, loadChannels } from '#lib/nostr/channels.svelte.js';
 	import { session } from '#lib/nostr/session.svelte.js';
@@ -113,7 +115,10 @@
 	{#if !auth.pubkey && !auth.restoring}
 		<Header />
 		<main class="welcome">
+			<!-- 右にはみ出す大きな星の線画（飾り）。文字より後ろに置く -->
+			<span class="mark" aria-hidden="true"><OkraStar size="100%" ring ridges /></span>
 			<h2>okra</h2>
+			<p class="lead">オレオレNostrクライアント</p>
 			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
 			<button type="button" onclick={login}>ログイン</button>
@@ -121,7 +126,8 @@
 	{:else if !auth.pubkey || !session.ready}
 		<!-- 前回のログインを復元している間（auth.restoring）も、ログインの案内ではなくこちらを出す -->
 		<Header />
-		<main class="welcome">
+		<main class="welcome loading" role="status">
+			<OkraStar size={40} ring ridges spin />
 			<p>読み込み中…</p>
 		</main>
 	{:else}
@@ -149,13 +155,11 @@
 			{/snippet}
 		</SwipeTabs>
 
-		<button
-			type="button"
-			class="fab"
-			class:hidden={composer.open}
-			aria-label={current?.key.startsWith('channel:') ? `${current.label} に投稿` : '投稿'}
-			onclick={newPost}><Icon name="pencil" size={24} /></button
-		>
+		<PostButton
+			hidden={composer.open}
+			label={current?.key.startsWith('channel:') ? `${current.label} に投稿` : '投稿'}
+			onclick={newPost}
+		/>
 	{/if}
 </div>
 
@@ -169,43 +173,60 @@
 		border-inline: 1px solid var(--border);
 		overflow-x: clip;
 	}
+	/* 横にはみ出す分は .app が切る。縦は切らず、星は下へそのまま続ける */
 	.welcome {
-		padding: 2rem 1.25rem;
+		position: relative;
+		padding: 3.5rem 1.5rem 2.5rem;
 		line-height: 1.7;
 	}
+	.welcome:not(.loading) {
+		min-height: 22rem;
+	}
+	/* 右下に半分はみ出す星の輪。細い線で、文字やボタンより目立たせない（文字は左上、星は右下に分ける） */
+	.mark {
+		position: absolute;
+		bottom: -5rem;
+		right: -6rem;
+		width: 20rem;
+		aspect-ratio: 1;
+		color: color-mix(in oklab, var(--accent) 24%, var(--surface));
+		pointer-events: none;
+	}
 	.welcome h2 {
-		margin: 0 0 0.5rem;
+		position: relative;
+		margin: 0;
+		font-size: 2.8rem;
+		line-height: 1.1;
+		font-weight: 700;
+		letter-spacing: -0.02em;
+	}
+	.lead {
+		position: relative;
+		margin: 0.4rem 0 1.75rem;
+		color: var(--muted);
 	}
 	.welcome button {
+		position: relative;
 		font: inherit;
 		font-weight: 600;
-		padding: 0.6rem 1.4rem;
+		padding: 0.65rem 1.6rem;
 		border-radius: 999px;
 		border: none;
 		background: var(--accent);
 		color: var(--on-accent);
 		cursor: pointer;
 	}
-	.fab {
-		position: fixed;
-		left: 50%;
-		translate: -50% 0;
-		/* 下に固定したタブの見出し（下端の余白を含む）の上に出す */
-		bottom: calc(1.25rem + max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)));
-		width: 56px;
-		height: 56px;
-		border-radius: 50%;
-		border: none;
-		display: grid;
-		place-items: center;
-		background: var(--accent);
-		color: var(--on-accent);
-		font-size: 1.5rem;
-		box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
-		cursor: pointer;
-		z-index: 10;
+	/* 復元・読み込み中：星がゆっくり回る */
+	.welcome.loading {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		color: var(--muted);
 	}
-	.fab.hidden {
-		visibility: hidden;
+	.welcome.loading p {
+		margin: 0;
+	}
+	.welcome.loading :global(.star) {
+		color: var(--accent);
 	}
 </style>

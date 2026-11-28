@@ -290,7 +290,7 @@
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
 					モバイル用（通信量を抑える）
-					<small>画像・動画はタップしたときだけ読み込み、アイコンとリンクプレビューは読み込みません。カスタム絵文字とステータスは下の設定に従います。ヘッダーのボタンでも切り替えられます。</small>
+					<small>画像・動画は押したときだけ読み込み、アイコンとリンクプレビューは読み込みません。カスタム絵文字とステータスは下の設定に従います。ヘッダーのボタンでも切り替えられます。</small>
 				</span>
 			</label>
 			<label class="check sub">
@@ -377,7 +377,7 @@
 					<button type="button" onclick={openDefaultReactionPicker}>変更</button>
 				</div>
 				<p class="muted small">
-					リアクションボタンのタップでこの絵文字を送ります（もう一度押すと取り消し）。横の <Icon name="plus" size="1em" /> でほかの絵文字、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・引用・zap の一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
+					リアクションボタンを押すとこの絵文字を送ります（もう一度押すと取り消します）。横の <Icon name="plus" size="1em" /> でほかの絵文字、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・引用・zap の一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
 				</p>
 			{/if}
 		</details>

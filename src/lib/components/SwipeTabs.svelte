@@ -233,13 +233,14 @@
 		display: none;
 	}
 	.tabbar button {
+		position: relative;
 		flex: none;
 		font: inherit;
 		font-size: 0.9rem;
-		padding: 0.6rem 0.9rem;
+		font-feature-settings: 'palt';
+		padding: 0.7rem 1rem;
 		background: none;
 		border: none;
-		border-top: 2px solid transparent;
 		color: var(--muted);
 		cursor: pointer;
 		max-width: 12em;
@@ -247,10 +248,29 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.tabbar button:hover {
+		color: var(--text);
+	}
 	.tabbar button.active {
 		color: var(--text);
-		font-weight: 600;
-		border-top-color: var(--accent);
+		font-weight: 700;
+	}
+	/* 今のタブの印：上に短い太線（端は下だけ丸める）。色だけでなく太さと形でも分かる */
+	.tabbar button.active::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		left: 50%;
+		translate: -50% 0;
+		width: 1.75rem;
+		height: 3px;
+		border-radius: 0 0 3px 3px;
+		background: var(--accent);
+	}
+	@media (forced-colors: active) {
+		.tabbar button.active::before {
+			background: Highlight;
+		}
 	}
 	/* 中身が短いタブでも、画面の下までスワイプを受け付ける。下のタブの見出しに隠れない分を空ける */
 	.panels {

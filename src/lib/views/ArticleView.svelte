@@ -157,7 +157,7 @@
 				{#each commentList as c (c.id)}
 					<Note event={c} />
 				{:else}
-					<p class="note">{comments.loading ? '読み込み中…' : 'まだコメントはありません'}</p>
+					<p class="note">{comments.loading ? '読み込み中…' : 'まだコメントがありません'}</p>
 				{/each}
 				<p class="note">
 					記事へのコメント投稿にはまだ対応していません
