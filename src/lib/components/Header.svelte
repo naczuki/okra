@@ -86,7 +86,7 @@
 		>
 			<Avatar pubkey={auth.pubkey} size={30} />
 		</button>
-	{:else}
+	{:else if !auth.restoring}
 		<button type="button" class="login" onclick={login}>ログイン</button>
 	{/if}
 </header>

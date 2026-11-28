@@ -110,7 +110,7 @@
 </script>
 
 <div class="app">
-	{#if !auth.pubkey}
+	{#if !auth.pubkey && !auth.restoring}
 		<Header />
 		<main class="welcome">
 			<h2>okra</h2>
@@ -118,7 +118,8 @@
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
 			<button type="button" onclick={login}>ログイン</button>
 		</main>
-	{:else if !session.ready}
+	{:else if !auth.pubkey || !session.ready}
+		<!-- 前回のログインを復元している間（auth.restoring）も、ログインの案内ではなくこちらを出す -->
 		<Header />
 		<main class="welcome">
 			<p>読み込み中…</p>
