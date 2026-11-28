@@ -60,6 +60,10 @@ const NOSTR_LOGIN_CSS = `
   .nl-footer {
     display: none !important;
   }
+  /* NIP-46 のリレー設定の「追加」ボタンが細く、日本語が縦に折り返すので */
+  .nip46-relay-settings button {
+    white-space: nowrap !important;
+  }
   /* 応答が無いときの案内の「Go to （ドメイン）」。Amber などドメインの無いキーストアでは https:// だけの壊れたリンクになるので隠す */
   a[href="https://"] {
     display: none !important;
@@ -146,6 +150,16 @@ const DICT: Record<string, string> = {
 	'Invalid name': '名前が正しくありません',
 	'Service unavailable': 'サービスが利用できません',
 	'Copied!': 'コピーしました！',
+	// ログイン画面の NIP-46 のリレー設定（開閉の ▶・▼ と同じテキストに入っている。translate で分けて訳す）
+	'Advanced: Relay Settings': 'NIP-46 のリレー設定',
+	'Nip46 Relays:': 'NIP-46 のリレー：',
+	'Reset to defaults': '既定に戻す',
+	Add: '追加',
+	'Remove relay': 'リレーを削除',
+	'Relay URL': 'リレーの URL',
+	'Connect to key store': 'キーストアに接続',
+	Advanced: '詳細',
+	'checking...': '確認中…',
 	'Copy to clipboard': 'クリップボードにコピー'
 };
 
@@ -159,14 +173,24 @@ function translate(sr: ShadowRoot): void {
 			node.textContent = ja;
 			continue;
 		}
+		// 開閉の印（▶・▼）が前に付いているものは、印のあとを訳す
+		const toggle = /^([▶▼]\s*)(.+)$/.exec(text);
+		if (toggle && DICT[toggle[2]]) {
+			node.textContent = `${toggle[1]}${DICT[toggle[2]]}`;
+			continue;
+		}
 		// エラーは Error オブジェクトを文字列にした「Error: 〜」の形で出る
 		const err = /^Error: (.+)$/.exec(text);
 		if (err && DICT[err[1]]) node.textContent = `エラー：${DICT[err[1]]}`;
 	}
+	// 読み上げ用の名前とツールチップ（nsec 欄の「Secret key (nsec)」、リレーの削除ボタンなど）も訳す
+	sr.querySelectorAll('[aria-label], [title]').forEach((el) => {
+		for (const attr of ['aria-label', 'title']) {
+			const value = el.getAttribute(attr)?.trim() ?? '';
+			if (DICT[value]) el.setAttribute(attr, DICT[value]);
+		}
+	});
 	sr.querySelectorAll('input').forEach((input) => {
-		// 読み上げ用の名前（nsec 欄の「Secret key (nsec)」）も訳す
-		const label = input.getAttribute('aria-label')?.trim() ?? '';
-		if (DICT[label]) input.setAttribute('aria-label', DICT[label]);
 		// nsec 欄は type="password" なので、ブラウザのパスワードマネージャに保存され、
 		// ほかの入力欄で候補に出てしまう。保存しないと宣言する
 		// （observer は属性の変化を見ていないので再発火しない）

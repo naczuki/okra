@@ -263,7 +263,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | --- | --- | --- |
 | フレームワーク | SvelteKit 3＋Svelte 5（SSRなしのSPA、トップは事前生成） | `/npub1…` などの ID のページは事前生成せず、Worker が空の画面を返す |
 | Nostr通信 | rx-nostr＋@rx-nostr/crypto（署名検証） | まとめたーで使用。eHagakiも使っている |
-| ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login） | window.nostrを用意し、拡張機能（NIP-07）・NIP-46・nsecの直接入力をまとめて扱う。まとめたーと同じパッチ（QR接続を取り消したあとAmberなどで接続できなくなる問題）を当て、画面を日本語化する。ほかに、Amber がバックグラウンドで応答しないときのためのパッチ（保存したログインの復元で connect を送らない（応答を受け取る購読は作る）・signer が switch_relays で返したリレーは足すだけにし、接続したときのリレーも使い続ける・ログアウトで signer の応答を3秒までしか待たない・署名で signer が応答しないまま時間切れ（30秒）になったら再試行しない）と、NIP-46 の既定のリレーを替えるパッチ（止まっている relay.nsec.app を外し、日本向けの yabu.me を足す。既定は ephemeral.snowflare.cc と yabu.me。2026-11-28 にユーザーから聞いた）も当てている。NIP-55は後回し |
+| ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login） | window.nostrを用意し、拡張機能（NIP-07）・NIP-46・nsecの直接入力をまとめて扱う。まとめたーと同じパッチ（QR接続を取り消したあとAmberなどで接続できなくなる問題）を当て、画面を日本語化する。ほかに、Amber がバックグラウンドで応答しないときのためのパッチ（保存したログインの復元で connect を送らない（応答を受け取る購読は作る）・signer が switch_relays で返したリレーは足すだけにし、接続したときのリレーも使い続ける・ログアウトで signer の応答を3秒までしか待たない・署名で signer が応答しないまま時間切れ（30秒）になったら再試行しない）と、NIP-46 の既定のリレーを替えるパッチ（止まっている relay.nsec.app を外し、日本向けの yabu.me を足す。既定は ephemeral.snowflare.cc と yabu.me。2026-11-28 にユーザーから聞いた）も当てている。2026-11-28 に、ユーザーから nokakoi の NIP-46 連携ガイドのチェックリストに全部合わせるよう頼まれ、次も足した：待ち時間を RPC 60秒・接続待ち 120秒にする、kind:24133 の購読に `since: 今−60秒` を付ける、画面に戻ったとき（visibilitychange・focus・pageshow）にリレーの接続と購読を確かめて張り直す、復元のとき `connect` を待たずに送り直す、接続のときは secret が返ってきた応答だけを受け付ける（`ack` は受け付けない。`connect` リクエストで返す古い署名アプリも受け付ける）、承認待ちの一時的な「no permission」では待つのをやめない、署名アプリが NIP-04 で答えたらそれ以降は NIP-04 で送る、接続用コードに `metadata` の JSON も入れる、switch_relays で返った wss:// のリレーを保存する。ログイン画面のリレー設定も日本語にしたNIP-55は後回し |
 | 投稿 | okra の投稿画面（自前） | 2026-11-23 まではeHagaki Host-owned Composer Lite（入力欄・カスタム絵文字の入力・画像と動画の圧縮はeHagaki。2026-11-21 に Full から替えた） |
 | 長文記事の表示 | marked＋DOMPurify | まとめたーと同じ |
 | アイコンの無い人の絵 | DiceBear（@dicebear/core＋@dicebear/styles の Gaze） | core は MIT、Gaze の絵は CC0 1.0（DiceBear 作）。v10 の使い方（`new Style(definition)`・`new Avatar(style, { seed })`）で、公開鍵を種にして手元で SVG を作る |
@@ -336,6 +336,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 
 ## 出典
 
+- [NIP-46 連携ガイド（nokakoi × nokandro）](https://nokakoi.com/docs/nip46-guide) — nokakoi.com。他クライアント開発者向けの節（#other-clients-dev）と AI 向けプロンプトのチェックリスト（#ai-prompts）に合わせた。2026-11-28 に確認
+- [Amber](https://github.com/greenart7c3/Amber) — greenart7c3/Amber（GitHub）。switch_relays には「デフォルト relay」を返し、そのアプリのリレーもそれで上書きする。待ち受けるリレーは全アプリのリレーをまとめたもの。nostrconnect の接続では secret を返す。2026-11-28 にソースで確認
 - [NIP-01 Basic protocol flow description](https://github.com/nostr-protocol/nips/blob/master/01.md) — nostr-protocol/nips（GitHub）。kind:0 の name。1文字のタグだけが索引の対象（2026-11-21に確認）
 - [NIP-07（window.nostr）](https://github.com/nostr-protocol/nips/blob/master/07.md) — nostr-protocol/nips（GitHub）
 - [NIP-02 Follow List](https://github.com/nostr-protocol/nips/blob/master/02.md) — nostr-protocol/nips（GitHub）。kind:3 の形、content は使わないこと、全部の項目を入れること、新しいフォローは末尾に足すこと（SHOULD）。2026-11-21に確認

@@ -14,6 +14,17 @@ describe('errorText', () => {
 		expect(errorText(nip46Error('Request timeout', 'TIMEOUT'))).toBe('キーストアから応答がありませんでした');
 	});
 
+	it('キーストアに接続の許可が無いときは、ログインし直すよう案内する', () => {
+		expect(
+			errorText(
+				nip46Error(
+					'No permission created for this client. Please logout from the client and create a new bunker connection',
+					'SIGNER_REJECTED'
+				)
+			)
+		).toBe('キーストアにこの接続の許可がありません。ログアウトして、ログインし直してください');
+	});
+
 	it('応答待ちのキャンセルは日本語にする', () => {
 		expect(errorText(new Error('Cancelled by user'))).toBe('キャンセルしました');
 	});
