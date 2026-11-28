@@ -28,7 +28,7 @@
 	const reposted = $derived(event.kind === 7 && repostedByMe(reactionKey(event)));
 	// 通知の種類ごとのアイコン（Icon.svelte）
 	const icon: Record<NotificationType, IconName> = {
-		reaction: 'heart',
+		reaction: 'okra',
 		reply: 'reply',
 		mention: 'at',
 		repost: 'repost',
