@@ -233,7 +233,7 @@
 			     届いた分から出す。取っている間の件数は途中のもので、同じ行に「読み込み中…」を出す（0件なら取り終えてから「0」） -->
 			<div class="section-head">
 				<h4>
-					<Icon name="smile" size="1.1em" /><span class="visually-hidden">リアクション</span>
+					<Icon name="heart" size="1.1em" /><span class="visually-hidden">リアクション</span>
 					{loaded || shownList.length > 0 ? shownList.length : ''}
 				</h4>
 				{#if !loaded}

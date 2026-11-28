@@ -22,7 +22,7 @@
 	// 「すべて」以外は種類のアイコンだけを出す（読み上げ用の名前は aria-label・title）。
 	// リプライとメンションは1つの絞り込みにまとめる（アイコンはリプライのもの）
 	const icon: Record<Exclude<NotificationFilter, 'all'>, IconName> = {
-		reaction: 'smile',
+		reaction: 'heart',
 		reply: 'reply',
 		repost: 'repost',
 		quote: 'quote',
