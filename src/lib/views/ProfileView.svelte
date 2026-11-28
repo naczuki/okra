@@ -603,7 +603,7 @@
 		object-fit: cover;
 	}
 	/* 名前の列が狭くなりすぎるときは、ボタン（フォロー・zap・ミュート）を次の行の右端に回す。
-	   アイコンは名前の列の上端にそろえる（名前が長くて何行にもなっても、アイコンは名前の横） */
+	   アイコンは上端に置く（名前が長くて何行にもなっても、アイコンは名前の横） */
 	.profile {
 		display: flex;
 		flex-wrap: wrap;
@@ -611,11 +611,14 @@
 		align-items: flex-start;
 		padding: 0.8rem 1rem 0.4rem;
 	}
+	/* 名前の列がアイコン（72px）より低いときは、アイコンの高さの中で上下の真ん中に置く */
 	.names {
 		display: flex;
 		flex-direction: column;
+		justify-content: center;
 		flex: 1 1 7rem;
 		min-width: 0;
+		min-height: 72px;
 		gap: 0.1rem;
 	}
 	.actions {
