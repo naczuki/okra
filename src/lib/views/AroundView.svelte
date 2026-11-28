@@ -1,5 +1,4 @@
 <script lang="ts">
-	import Loading from '../components/Loading.svelte';
 	// 前後のタイムライン：投稿の時刻の前後を、その投稿が出ていたタイムラインの条件で出す。
 	// 上へ読み進めると新しい方、下へ読み進めると古い方を読み込む。新しい方を上に足しても、見ている位置は動かさない
 	import { tick, untrack } from 'svelte';
@@ -220,7 +219,7 @@
 		{:else}
 			<div class="edge" bind:this={topSentinel}>
 				{#if !timeline || timeline.newerLoading}
-					<Loading />
+					<span>読み込み中…</span>
 				{:else if timeline.newerFailed}
 					<span>読み込めませんでした</span>
 					<button type="button" onclick={() => timeline?.loadNewer()}>再試行</button>
@@ -245,7 +244,7 @@
 
 			<div class="edge bottom" bind:this={bottomSentinel}>
 				{#if !timeline || timeline.older.loading}
-					<Loading />
+					<span>読み込み中…</span>
 				{:else if timeline.older.exhausted}
 					<span>これ以上はありません</span>
 				{:else}

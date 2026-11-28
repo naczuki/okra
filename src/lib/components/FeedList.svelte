@@ -130,7 +130,7 @@
 
 <div class="foot" bind:this={sentinel}>
 	{#if loading}
-		<Loading />
+		<div class="busy"><Loading /></div>
 	{:else if shownItems.length === 0 && feed?.sparse && !exhausted}
 		<!-- 手元で絞るタイムライン（メディアなど）は、読んだ範囲に無くても前にあるかもしれない -->
 		<p class="none">この範囲には投稿がありません</p>
@@ -150,6 +150,11 @@
 		text-align: center;
 		color: var(--muted);
 		font-size: 0.9rem;
+	}
+	/* 読み込み中は左に寄せる（起動直後の「読み込み中」と同じ位置） */
+	.busy {
+		margin-inline: 0.5rem;
+		font-size: 1rem;
 	}
 	.none {
 		margin: 0 0 0.75rem;

@@ -214,10 +214,8 @@
 		color: var(--on-accent);
 		cursor: pointer;
 	}
-	/* 復元・読み込み中：タイムラインの下の「読み込み中」（FeedList の .foot）と同じ位置・見た目にする */
+	/* 復元・読み込み中：タイムラインの下の「読み込み中」（FeedList の .foot .busy）と同じ位置・見た目にする */
 	.feed-loading {
-		padding: 1.25rem 1rem 6rem;
-		text-align: center;
-		font-size: 0.9rem;
+		padding: 1.25rem 1.5rem;
 	}
 </style>
