@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { blossomAuthorization, isHttpUrl, nip96Discovery, parseBlobDescriptor, parseNip96Response, resolveNip96ApiUrl } from './upload';
+import {
+	blossomAuthorization,
+	isHttpUrl,
+	nip96Discovery,
+	parseBlobDescriptor,
+	parseNip96Response,
+	resolveNip96ApiUrl,
+	uploadFile
+} from './upload';
 import type { NostrEvent } from './types';
+
+vi.mock('./client', () => ({
+	signEvent: async (t: Omit<NostrEvent, 'id' | 'pubkey' | 'sig'>) => ({ ...t, id: '0'.repeat(64), pubkey: '1'.repeat(64), sig: '2'.repeat(128) })
+}));
 
 describe('parseNip96Response', () => {
 	it('nip94_event のタグから URL と imeta（決まった項目だけ）を取り出す', () => {
@@ -109,5 +121,29 @@ describe('NIP-96 の送り先（/.well-known/nostr/nip96.json の api_url）', (
 		);
 		expect(await resolveNip96ApiUrl('https://relay.test/api')).toBe('https://files.test/upload');
 		expect(await resolveNip96ApiUrl('https://down.test/api/v2/media')).toBe('https://down.test/api/v2/media');
+	});
+});
+
+describe('NIP-96 でアップロードするときの送り方', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('no_transform を付けて、サーバーに作り直さずそのまま置いてもらう（動画の縦横比が変わらないように）', async () => {
+		let sent: FormData | undefined;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string, init?: RequestInit) => {
+				if (url.endsWith('/.well-known/nostr/nip96.json')) return new Response('', { status: 404 });
+				sent = init?.body as FormData;
+				return new Response(
+					JSON.stringify({ status: 'success', nip94_event: { tags: [['url', 'https://up.test/a.mp4'], ['m', 'video/mp4']] } })
+				);
+			})
+		);
+		const file = new File([new Uint8Array(10)], 'a.mp4', { type: 'video/mp4' });
+		const result = await uploadFile(file, { protocol: 'nip96', url: 'https://up.test/api/v2/media' });
+		expect(result.url).toBe('https://up.test/a.mp4');
+		expect(sent?.get('no_transform')).toBe('true');
+		expect(sent?.get('content_type')).toBe('video/mp4');
+		expect(sent?.get('size')).toBe('10');
 	});
 });
