@@ -169,6 +169,10 @@ async function uploadNip96(file: File, configuredUrl: string, signal?: AbortSign
 	form.append('file', file);
 	form.append('size', String(file.size));
 	if (file.type) form.append('content_type', file.type);
+	// 縮めるのは okra が済ませているので、サーバーには作り直さずそのまま置いてもらう（NIP-96 の no_transform）。
+	// 付けないと share.yabu.me は動画を縦横比に関係なく 640x480 に作り直し、正方形や縦長の動画が引き伸ばされる。
+	// eHagaki から上げたファイルはそのまま置かれている（2026-11-28 に share.yabu.me の配信と照合）
+	form.append('no_transform', 'true');
 	const res = await fetch(apiUrl, {
 		method: 'POST',
 		headers: { Authorization: auth },
