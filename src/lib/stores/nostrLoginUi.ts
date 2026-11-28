@@ -28,6 +28,10 @@ const NOSTR_LOGIN_CSS = `
     font-size: 1.4rem !important;
     color: var(--text) !important;
   }
+  /* 左上の「Nostr ログイン」。nostr-login の明暗（右上の ☀・🌙 で切り替わる）が okra と違っても読めるように、okra の色にする */
+  .nl-logo {
+    color: var(--text) !important;
+  }
   div.nl-title,
   p.nl-title {
     font-size: 1rem !important;

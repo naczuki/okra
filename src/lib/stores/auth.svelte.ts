@@ -94,6 +94,10 @@ export async function initAuth() {
 		// NIP-46（Amber など）は init が復元の終わりを待たずに返るので、記録が残っていれば nlAuth か時間切れまで待つ
 		if (auth.pubkey || !hasStoredLogin()) auth.restoring = false;
 	}
+	// nostr-login は明暗を端末に覚えていて（nl-dark-mode）、init の darkMode よりそちらを使う。okra の色は端末の設定に
+	// 従うので、okra を閉じている間に端末の明暗が変わると食い違う（「Nostr ログイン」の見出しが背景と同じ色になって
+	// 見えなくなる）。起動するたびに端末の設定に合わせ直す
+	setDarkMode(dark.matches);
 	dark.addEventListener('change', (e) => setDarkMode(e.matches));
 	auth.initialized = true;
 }
