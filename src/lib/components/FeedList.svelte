@@ -11,7 +11,7 @@
 		exhausted,
 		onmore,
 		item,
-		empty = '見つかりませんでした',
+		empty = '投稿がありません',
 		feed,
 		muteExcept
 	}: {
@@ -132,12 +132,12 @@
 		<span>読み込み中…</span>
 	{:else if shownItems.length === 0 && feed?.sparse && !exhausted}
 		<!-- 手元で絞るタイムライン（メディアなど）は、読んだ範囲に無くても前にあるかもしれない -->
-		<p class="none">読み込んだ範囲には見つかりませんでした</p>
-		<button type="button" onclick={onmore}>さらに前を探す</button>
+		<p class="none">この範囲には投稿がありません</p>
+		<button type="button" onclick={onmore}>もっと読み込む</button>
 	{:else if shownItems.length === 0}
 		<span>{empty}</span>
 	{:else if exhausted && shown >= shownItems.length}
-		<span>ここまで</span>
+		<span>これ以上はありません</span>
 	{:else}
 		<button type="button" onclick={() => (shown < shownItems.length ? (shown += PAGE) : onmore())}>もっと見る</button>
 	{/if}

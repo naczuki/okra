@@ -42,7 +42,7 @@
 	const maxSats = $derived(plan ? Math.floor(plan.pay.maxSendable / 1000) : Infinity);
 	const sats = $derived(custom.trim() ? Number(custom.trim().replace(/[,，]/g, '')) : amount);
 	const amountError = $derived.by(() => {
-		if (sats === undefined || !Number.isInteger(sats) || sats <= 0) return '金額（sats）を整数で入れてください';
+		if (sats === undefined || !Number.isInteger(sats) || sats <= 0) return '金額（sats）を整数で入力してください';
 		if (plan && (sats < minSats || sats > maxSats)) {
 			return `相手のウォレットが受け付けるのは ${minSats.toLocaleString()}〜${maxSats.toLocaleString()} sats です`;
 		}
@@ -221,12 +221,12 @@
 			{:else if step === 'error'}
 				<p class="error">{errorMessage}</p>
 				{#if !zapDialog.split}
-					<button type="button" onclick={start}>もう一度試す</button>
+					<button type="button" onclick={start}>再試行</button>
 				{/if}
 			{:else if step === 'form' || step === 'invoicing'}
 				{#if plan && !plan.pay.allowsNostr}
 					<p class="warn">
-						この人のウォレットは zap（NIP-57）に対応していません。普通の送金になり、zap の記録（受領書）は残りません。
+						相手のウォレットは zap（NIP-57）に非対応のため、通常の送金となり zap の受領書は残りません。
 					</p>
 				{/if}
 				<form onsubmit={getInvoice}>
@@ -254,21 +254,21 @@
 						<small class="error">{amountError}</small>
 					{/if}
 					<button type="submit" class="ok" disabled={!!amountError || step === 'invoicing'}>
-						{step === 'invoicing' ? '請求書を作っています…' : `${sats && !amountError ? sats.toLocaleString() + ' sats ' : ''}の請求書を作る`}
+						{step === 'invoicing' ? '請求書を発行しています…' : `${sats && !amountError ? sats.toLocaleString() + ' sats ' : ''}の請求書を発行`}
 					</button>
 				</form>
 			{:else if step === 'invoice'}
-				<p class="amount">{sats?.toLocaleString()} sats の請求書ができました</p>
+				<p class="amount">{sats?.toLocaleString()} sats の請求書を発行しました</p>
 				<!-- BOLT 11：QR コードには大文字を使う（SHOULD）。大文字だと英数字モードになり、QR も小さくなる -->
 				<div class="qr-box">
 					<QrCode text={invoice.toUpperCase()} size={240} label="{sats?.toLocaleString()} sats の請求書の QR コード" />
-					<small>ほかの端末のウォレットで読み取って払えます</small>
+					<small>ほかの端末のウォレットアプリで読み取って、支払うこともできます。</small>
 				</div>
 				<div class="pay">
 					{#if hasWebLN()}
 						<button type="button" class="ok" disabled={paying || paidByWebLN} onclick={payByWebLN}>
 							{#if paidByWebLN}<Icon name="check" />{:else}<Icon name="zap" />{/if}
-							{paying ? '支払い中…' : paidByWebLN ? '支払いました' : 'WebLN（拡張機能）で払う'}
+							{paying ? '支払い中…' : paidByWebLN ? '支払いました' : 'WebLN（拡張機能）で支払う'}
 						</button>
 					{/if}
 					<a class="button" class:ok={!hasWebLN()} href="lightning:{invoice}"
@@ -279,13 +279,13 @@
 				<code class="invoice" title={invoice}>{invoice}</code>
 				{#if plan?.pay.allowsNostr}
 					<p class="muted">
-						{paidByWebLN ? '支払いました。受領書（kind:9735）が届くのを待っています…' : '払うと、受領書（kind:9735）が届き次第、自動で閉じます。'}
+						{paidByWebLN ? '支払いました。受領書（kind:9735）が届くのを待っています…' : '支払い完了後、受領書（kind:9735）が届き次第、自動で閉じます。'}
 					</p>
 				{:else}
-					<p class="muted">この相手からは受領書が届かないので、払い終わったら閉じてください。</p>
+					<p class="muted">この相手からは受領書が届かないため、支払い完了後に閉じてください。</p>
 				{/if}
 			{:else if step === 'done'}
-				<p class="done"><Icon name="check" />{sats?.toLocaleString()} sats を送りました</p>
+				<p class="done"><Icon name="check" />{sats?.toLocaleString()} sats を送信しました</p>
 			{/if}
 		</div>
 	{/if}

@@ -43,7 +43,7 @@
 	loading={notificationFeed.loading}
 	exhausted={notificationFeed.exhausted}
 	onmore={() => notificationFeed.loadMore()}
-	empty="通知はまだありません"
+	empty="まだ通知がありません"
 >
 	{#snippet item(event: NostrEvent)}
 		<NotificationItem {event} me={session.pubkey ?? ''} />

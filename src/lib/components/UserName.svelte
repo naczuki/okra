@@ -49,7 +49,8 @@
 	.name {
 		all: unset;
 		cursor: pointer;
-		font-weight: 600;
+		font-weight: 700;
+		font-feature-settings: 'palt';
 		color: inherit;
 		overflow: hidden;
 		text-overflow: ellipsis;

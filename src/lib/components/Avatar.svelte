@@ -82,7 +82,7 @@
 	.avatar {
 		display: inline-block;
 		flex: none;
-		border-radius: 50%;
+		border-radius: var(--avatar-radius);
 		object-fit: cover;
 		background: var(--surface-2);
 	}
@@ -90,7 +90,7 @@
 		all: unset;
 		display: inline-flex;
 		flex: none;
-		border-radius: 50%;
+		border-radius: var(--avatar-radius);
 		cursor: pointer;
 	}
 	.avatar-link:focus-visible {

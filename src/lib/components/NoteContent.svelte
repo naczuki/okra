@@ -58,7 +58,7 @@
 		onkeydown={(e) => e.stopPropagation()}
 	>
 		<span class="cw-reason">{warning || '⚠CW'}</span>
-		<span class="cw-toggle">{revealed ? '隠す' : 'タップで表示'}</span>
+		<span class="cw-toggle">{revealed ? '隠す' : '表示する'}</span>
 	</button>
 {/if}
 {#if warning === undefined || revealed}
@@ -154,11 +154,13 @@
 	.content {
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
-		line-height: 1.6;
+		line-height: 1.7;
+		/* 行末に1文字だけ残らないよう、ブラウザに折り返しを整えさせる */
+		text-wrap: pretty;
 	}
 	/* カスタム絵文字で行間が開かないよう、高さを行の高さ（line-height）と同じにして上にそろえる（まとめたーと同じ） */
 	.content :global(.custom-emoji) {
-		height: 1.6em;
+		height: 1.7em;
 		vertical-align: top;
 	}
 	.content a {

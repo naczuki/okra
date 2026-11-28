@@ -41,19 +41,19 @@
 							? cur
 							: [...cur, { id, relays: wssRelays() }]
 				),
-			unpin ? 'ピン留めを外しました' : 'ピン留めしました'
+			unpin ? 'ピン留めを解除しました' : 'ピン留めしました'
 		);
 	}
 
 	async function toggleJoin() {
 		if (joined) {
 			const ok = await confirmAction({
-				title: 'チャンネル一覧から外しますか？',
+				title: 'チャンネル一覧から削除しますか？',
 				message: '公開チャットリスト（kind:10005）から削除します。ピン留めはそのままです。',
-				okLabel: '外す'
+				okLabel: '削除する'
 			});
 			if (!ok) return;
-			return run(() => updatePublicChats({ remove: id }), '一覧から外しました');
+			return run(() => updatePublicChats({ remove: id }), '一覧から削除しました');
 		}
 		return run(() => updatePublicChats({ add: { id, relay: wssRelays()[0] } }), '一覧に追加しました');
 	}
@@ -64,15 +64,15 @@
 		type="button"
 		aria-pressed={joined}
 		disabled={busy || !session.pubkey}
-		title={joined ? '公開チャットリスト（kind:10005）から外す' : '公開チャットリスト（kind:10005）に追加'}
+		title={joined ? '公開チャットリスト（kind:10005）から削除' : '公開チャットリスト（kind:10005）に追加'}
 		onclick={toggleJoin}
-		>{#if !joined}<Icon name="plus" size="1.05em" />{/if}{joined ? '一覧から外す' : '一覧に追加'}</button
+		>{#if !joined}<Icon name="plus" size="1.05em" />{/if}{joined ? '一覧から削除' : '一覧に追加'}</button
 	>
 	<button
 		type="button"
 		aria-pressed={pinned}
 		disabled={busy || !session.pubkey}
-		title={pinned ? 'ピン留めを外す' : 'ピン留めしてタブに表示'}
+		title={pinned ? 'ピン留めを解除' : 'ピン留めしてタブに表示'}
 		onclick={togglePin}><Icon name="pin" size="1.05em" />{pinned ? 'ピン留め中' : 'ピン留め'}</button
 	>
 	{#if createEvent}

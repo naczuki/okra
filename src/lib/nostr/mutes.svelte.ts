@@ -216,7 +216,7 @@ export async function setMuted(type: MuteType, value: string, mute: boolean): Pr
 			{ ...ownDataRelays(), timeout: 6000 }
 		);
 		if (!latest && muteState.event) {
-			throw new Error('保存済みのミュートリスト（kind:10000）を取得できませんでした。しばらくしてからもう一度お試しください');
+			throw new Error('保存済みのミュートリスト（kind:10000）を取得できませんでした。しばらくしてから再度お試しください');
 		}
 		const base = latest && muteState.event && muteState.event.created_at > latest.created_at ? muteState.event : latest;
 		// 非公開の項目が読めないまま保存すると消えてしまうので、必ず復号してから変える

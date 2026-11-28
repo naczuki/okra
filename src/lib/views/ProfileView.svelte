@@ -47,6 +47,7 @@
 	import StatusEditor from '../components/StatusEditor.svelte';
 	import ZapButton from '../components/ZapButton.svelte';
 	import Icon from '../components/Icon.svelte';
+	import PostButton from '../components/PostButton.svelte';
 	import { refreshStatus, statuses } from '../nostr/statuses.svelte';
 	import { isActiveStatus } from '../nostr/status';
 	import { clock } from '../stores/ui.svelte';
@@ -126,12 +127,12 @@
 			.join('、');
 		if (searched.fromList) {
 			return list
-			? `このアカウントの書き込みリレー（${list}）と自分の読み込みリレーから探しました`
-			: 'このアカウントの書き込みリレーは自分の読み込みリレーと同じだったため、自分の読み込みリレーから探しました';
+			? `このアカウントの書き込みリレー（${list}）と自分の読み込みリレーから取得しました`
+			: 'このアカウントの書き込みリレーは自分の読み込みリレーと同じだったため、自分の読み込みリレーから取得しました';
 		}
 		return `このアカウントのリレーリスト（kind:10002）に書き込みリレーがないため、自分の読み込みリレー${
 			list ? `と、イベントを受け取ったリレーヒント（${list}）` : 'だけ'
-		}から探しました`;
+		}から取得しました`;
 	});
 	/** その人の投稿などを探すリレー（自分の読み込みリレーにも聞く） */
 	function postRelays(): string[] | undefined {
@@ -171,11 +172,11 @@
 	/** bookmarks は自分のページだけ（Feed ではなく、自分のブックマークのリストを出す） */
 	type Tab = 'notes' | 'media' | 'articles' | 'reactions' | 'tl' | 'bookmarks';
 	const TABS: { id: Tab; label: string; feed: Feed; empty: string }[] = [
-		{ id: 'notes', label: '投稿', feed, empty: '見つかりませんでした' },
-		{ id: 'media', label: 'メディア', feed: media, empty: '見つかりませんでした' },
-		{ id: 'articles', label: '記事', feed: articles, empty: '見つかりませんでした' },
-		{ id: 'reactions', label: 'リアクション', feed: reactions, empty: '見つかりませんでした' },
-		{ id: 'tl', label: 'TL', feed: userTl, empty: '見つかりませんでした' }
+		{ id: 'notes', label: '投稿', feed, empty: '投稿がありません' },
+		{ id: 'media', label: 'メディア', feed: media, empty: 'メディアがありません' },
+		{ id: 'articles', label: '記事', feed: articles, empty: '記事がありません' },
+		{ id: 'reactions', label: 'リアクション', feed: reactions, empty: 'リアクションがありません' },
+		{ id: 'tl', label: 'TL', feed: userTl, empty: '投稿がありません' }
 	];
 	let tab = $state<Tab>('notes');
 	const current = $derived(TABS.find((t) => t.id === tab) ?? TABS[0]);
@@ -394,7 +395,7 @@
 	}
 
 	function relayMode(r: RelayConfig): string {
-		return r.read && r.write ? '読み・書き' : r.read ? '読み' : '書き';
+		return r.read && r.write ? '読み込み・書き込み' : r.read ? '読み込みのみ' : '書き込みのみ';
 	}
 
 	async function copyNpub() {
@@ -522,9 +523,9 @@
 			{/if}
 			{#if tab === 'tl' && contactsReady}
 				<p class="tl-note">
-					{#if contacts}フォローしている{theirFollows.length}人と本人の投稿{:else}フォロー一覧（kind:3）が見つからないので、本人の投稿だけ{/if}を、{theirReadRelays.length
-						? 'この人の読み込みリレー'
-						: 'この人のリレーリストが見つからないので、自分の読み込みリレー'}から読んでいます
+					{#if contacts}フォローしている{theirFollows.length}人と本人の投稿{:else}フォロー一覧（kind:3）を取得できないため、本人の投稿のみ{/if}を、{theirReadRelays.length
+						? 'このアカウントの読み込みリレー'
+						: 'このアカウントのリレーリストが見つからないため、自分の読み込みリレー'}から読んでいます
 				</p>
 			{/if}
 			<!-- 読み込みを始める前（書き込みリレーを調べている間）も「読み込み中」にする -->
@@ -556,9 +557,7 @@
 <!-- プロフィール画面でも（どのタブでも）投稿ボタンを出す。押したときはホームと同じふつうの新規投稿
      （この人へのリプライ・メンションなどは入れない） -->
 {#if auth.pubkey}
-	<button type="button" class="fab" class:hidden={composer.open} aria-label="投稿" onclick={() => openNewPost()}
-		><Icon name="pencil" size={24} /></button
-	>
+	<PostButton hidden={composer.open} label="投稿" layer={21} onclick={() => openNewPost()} />
 {/if}
 
 <Sheet bind:open={relaysOpen} title="{displayName(pubkey)} のリレー">
@@ -573,7 +572,7 @@
 			<ul class="relay-list">
 				{#each theirRelays as r (r.url)}
 					<li>
-						<button type="button" class="relay-row" onclick={() => openRelay(r.url)} title="このリレーのタイムラインを開く">
+						<button type="button" class="relay-row" onclick={() => openRelay(r.url)} title="このリレーのタイムラインを表示">
 							<Icon name="relay" size="1.05em" />
 							<span class="relay-url">{r.url}</span>
 							<span class="relay-mode">{relayMode(r)}</span>
@@ -583,7 +582,7 @@
 			</ul>
 		{/if}
 		<p class="sheet-note">
-			リレーリスト（NIP-65 kind:10002）の内容です。押すと、そのリレーのタイムラインを開きます。
+			リレーリスト（NIP-65 kind:10002）の一覧です。選択すると、該当リレーのタイムラインを表示します。
 		</p>
 		<button
 			type="button"
@@ -597,30 +596,6 @@
 </Sheet>
 
 <style>
-	/* 投稿ボタン：ホーム（Main.svelte）と同じく下の真ん中（左下は↑） */
-	.fab {
-		position: fixed;
-		left: 50%;
-		translate: -50% 0;
-		/* 下に固定したタブの見出し（下端の余白を含む）の上に出す */
-		bottom: calc(1.25rem + max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)));
-		width: 56px;
-		height: 56px;
-		border-radius: 50%;
-		border: none;
-		display: grid;
-		place-items: center;
-		background: var(--accent);
-		color: var(--on-accent);
-		font-size: 1.5rem;
-		box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
-		cursor: pointer;
-		/* 重ねて開いた画面（z-index: 20）の上、投稿画面（40）の下 */
-		z-index: 21;
-	}
-	.fab.hidden {
-		visibility: hidden;
-	}
 	.banner {
 		display: block;
 		width: 100%;

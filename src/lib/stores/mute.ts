@@ -21,7 +21,7 @@ export async function muteUser(pubkey: string) {
 	const name = displayName(pubkey);
 	const ok = await confirmAction({
 		title: `${name} をミュートしますか？`,
-		message: `この人の投稿・リポスト・リアクション・通知を表示しなくなります。${NOTE}`,
+		message: `このアカウントの投稿・リポスト・リアクション・通知を表示しなくなります。${NOTE}`,
 		okLabel: 'ミュートする'
 	});
 	if (ok) await save('p', pubkey, true, `${name} をミュートしました`);

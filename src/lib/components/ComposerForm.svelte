@@ -407,7 +407,7 @@
 				<Avatar pubkey={q.pubkey} size={18} />
 				<span class="who">{displayName(q.pubkey)}</span>
 				<span class="text"><EmojiText text={summary(q)} emojis={emojiMap(q)} /></span>
-				<button type="button" class="remove" aria-label="引用をやめる" title="引用をやめる" onclick={() => removeQuote(q.id)}
+				<button type="button" class="remove" aria-label="引用を削除" title="引用を削除" onclick={() => removeQuote(q.id)}
 					><Icon name="close" size={16} /></button
 				>
 			</div>
@@ -474,7 +474,7 @@
 						title={a.error ??
 							(a.status === 'processing'
 								? '縮小中'
-								: `${a.name}：${size.long}${a.status === 'uploading' ? '。アップロード中' : ''}`)}
+								: `${a.name}（${size.long}${a.status === 'uploading' ? '・アップロード中' : ''}）`)}
 					>
 						<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
 						<button
@@ -501,7 +501,7 @@
 							<!-- 元の大きさ → 縮めたあとの大きさ（縮めなかったときは元の大きさだけ） -->
 							<span class="status size" aria-label={size.long}>{size.short}</span>
 						{/if}
-						<button type="button" class="remove" aria-label="{a.name} を外す" onclick={() => removeAttachment(a.id)}
+						<button type="button" class="remove" aria-label="{a.name} を削除" onclick={() => removeAttachment(a.id)}
 							><Icon name="close" size={14} /></button
 						>
 					</li>
@@ -573,7 +573,7 @@
 		>
 		<span class="spacer"></span>
 		{#if failed}
-			<span class="hint error">失敗したファイルを外してください</span>
+			<span class="hint error">失敗したファイルを削除してください</span>
 		{:else if pending}
 			<span class="hint">アップロード中…</span>
 		{/if}

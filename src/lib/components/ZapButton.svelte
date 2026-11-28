@@ -39,8 +39,8 @@
 	<button
 		type="button"
 		class={variant}
-		aria-label={event ? 'この投稿に zap' : 'この人に zap'}
-		title={event ? 'この投稿に zap' : 'この人に zap'}
+		aria-label={event ? 'この投稿に zap' : 'このアカウントに zap'}
+		title={event ? 'この投稿に zap' : 'このアカウントに zap'}
 		onclick={open}><Icon name="zap" size={variant === 'pill' ? '1.15em' : 18} /></button
 	>
 {/if}

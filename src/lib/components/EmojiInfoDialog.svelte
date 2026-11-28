@@ -129,7 +129,7 @@
 	<section class="set">
 		{#if !address}
 			<p class="note">
-				この絵文字には、どの絵文字セットに属するかが書かれていません（NIP-30 の emoji タグの4つ目の値）。絵文字だけを追加できます。
+				この絵文字には絵文字セットの情報（NIP-30 emoji タグの4番目の要素）がありません。この絵文字単体で追加できます。
 			</p>
 		{:else if set}
 			<div class="set-head">
@@ -145,7 +145,7 @@
 			</div>
 			{#if auth.pubkey && !mySet}
 				<p class="note">
-					セットごと追加すると、自分の絵文字リスト（kind:10030）にこのセットを追加します（作った人が更新するとリストの絵文字も変わります）。
+					セットごと追加すると、自分の絵文字リスト（kind:10030）にこのセットを登録します。セットを作った人が更新すると、リストの絵文字も変わります。
 				</p>
 			{/if}
 			<div class="grid" role="group" aria-label="絵文字セットの絵文字（押すと選択します）">
@@ -162,7 +162,7 @@
 				{/each}
 			</div>
 			{#if setEmojis.length > 0}
-				<p class="note">押すと、上で選んでいる絵文字が変わります（1つずつ追加できます）。</p>
+				<p class="note">選択すると、上で選択中の絵文字が切り替わります。追加は1つずつ行えます。</p>
 			{/if}
 		{:else if setMissing}
 			<p class="note">絵文字セット（kind:30030）が見つかりませんでした。</p>

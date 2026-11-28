@@ -43,8 +43,8 @@
 		class:on={settings.dataSaver}
 		aria-pressed={settings.dataSaver}
 		title={settings.dataSaver
-			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}${settings.showStatus && !settings.showStatusInDataSaver ? '・ステータス' : ''}を止めています（タップでFULLへ）`
-			: 'FULL：全部表示しています（タップでモバイル用へ）'}
+			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}${settings.showStatus && !settings.showStatusInDataSaver ? '・ステータス' : ''}を停止しています（クリックで FULL に切替）`
+			: 'FULL：すべて表示しています（クリックでモバイル用に切替）'}
 		onclick={toggleDataSaver}
 	>
 		<Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.15em" />{settings.dataSaver ? 'モバイル用' : 'FULL'}
@@ -100,11 +100,14 @@
 		padding-top: max(0.4rem, env(safe-area-inset-top));
 		background: var(--surface);
 		flex: none;
+		/* 画面の部品の文字（名前・ボタン）は、かなの幅を詰めてすっきり見せる */
+		font-feature-settings: 'palt';
 	}
 	h1 {
 		margin: 0;
-		font-size: 1.1rem;
-		letter-spacing: 0.04em;
+		font-size: var(--fs-l);
+		font-weight: 700;
+		letter-spacing: -0.01em;
 		margin-right: auto;
 		white-space: nowrap;
 	}
@@ -137,22 +140,31 @@
 	.icon:hover {
 		background: var(--surface-2);
 	}
+	/* 自分のアバターのボタン：アバターが角丸の四角なので、押したときの面も同じ形にする */
+	.icon.me {
+		border-radius: var(--r-m);
+	}
+	/* 通信量モードの切り替え。FULL は輪郭だけ、モバイル用は色を付けて「いま絞っている」と分かるようにする */
 	.saver {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.25rem;
-		font-size: 0.82rem;
-		padding: 0.3rem 0.7rem;
+		gap: 0.3rem;
+		font-size: var(--fs-s);
+		font-weight: 600;
+		padding: 0.3rem 0.75rem 0.3rem 0.6rem;
 		border-radius: 999px;
 		border: 1px solid var(--border-strong);
+		color: var(--muted);
 		min-height: 34px;
 		white-space: nowrap;
+	}
+	.saver:hover {
+		background: var(--surface-2);
 	}
 	.saver.on {
 		background: var(--warn-soft);
 		border-color: var(--warn);
 		color: var(--warn-text);
-		font-weight: 600;
 	}
 	.login {
 		padding: 0.35rem 0.9rem;

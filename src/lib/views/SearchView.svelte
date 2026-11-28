@@ -78,7 +78,7 @@
 		const since = dateToUnix(sinceDate);
 		const until = dateToUnix(untilDate, true);
 		if (allKinds.length === 0) {
-			error = '種類を1つ以上選んでください';
+			error = '種類を1つ以上選択してください';
 			return;
 		}
 		if (since !== undefined && until !== undefined && since > until) {
@@ -159,7 +159,7 @@
 						<label><input type="date" bind:value={untilDate} min={sinceDate || undefined} max={today} aria-label="この日まで" /> まで</label>
 						<button type="button" class="ghost" disabled={!sinceDate && !untilDate} onclick={clearDates}>期間をクリア</button>
 					</div>
-					<p class="hint">この端末の時刻で、開始日の0時から終了日の終わりまで。片方だけの指定でもかまいません。</p>
+					<p class="hint">期間は、この端末の時刻で開始日の0時から終了日の23時59分までです。片方のみの指定も可能です。</p>
 				</fieldset>
 			</details>
 		</form>

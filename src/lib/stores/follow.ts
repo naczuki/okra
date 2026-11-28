@@ -22,7 +22,7 @@ export async function unfollowUser(pubkey: string) {
 	const ok = await confirmAction({
 		title: `${name} のフォローを解除しますか？`,
 		message:
-			'フォロー一覧（NIP-02 kind:3）から外します。ホームのタイムラインにこの人の投稿が出なくなります。ほかの端末やクライアントとも共有します。',
+			'フォロー一覧（NIP-02 kind:3）から削除します。ホームのタイムラインにこのアカウントの投稿が表示されなくなります。ほかの端末やクライアントとも共有します。',
 		okLabel: 'フォロー解除する'
 	});
 	if (ok) await save(pubkey, false, `${name} のフォローを解除しました`);

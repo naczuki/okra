@@ -71,7 +71,7 @@
 			if (isDefault) {
 				// デフォルトのリアクションを変える（NIP-78 に保存して端末間で同期）
 				await updateAppSettings((s) => ({ ...s, defaultReaction: choice }));
-				toast('デフォルトのリアクションを変えました');
+				toast('デフォルトのリアクションを変更しました');
 			} else if (target) {
 				await react(target, choice);
 				rememberReaction(choice);
@@ -106,9 +106,9 @@
 				<div class="row head">
 					<strong>
 						{#if isDefault}
-							デフォルトのリアクションを選ぶ
+							デフォルトのリアクションを選択
 						{:else if isPost}
-							本文にカスタム絵文字を入れる
+							本文にカスタム絵文字を挿入
 						{:else}
 							リアクション{picker.target?.kind === 7 ? '（リアクションへ）' : ''}
 						{/if}
@@ -154,18 +154,18 @@
 						aria-label="リアクションの内容"
 						maxlength="64"
 					/>
-					<button type="submit" disabled={sending || !text.trim()}>送る</button>
+					<button type="submit" disabled={sending || !text.trim()}>送信</button>
 				</form>
 				{/if}
 				<div class="row">
-					<input type="search" bind:value={query} placeholder="カスタム絵文字を探す" aria-label="カスタム絵文字を探す" />
+					<input type="search" bind:value={query} placeholder="カスタム絵文字を検索" aria-label="カスタム絵文字を検索" />
 					{#if !isDefault}
 						<button
 							type="button"
 							class="create"
-							title={query.trim() ? `「${query.trim()}」から絵文字を作る` : 'カスタム絵文字を作る'}
+							title={query.trim() ? `「${query.trim()}」から絵文字を作成` : 'カスタム絵文字を作成'}
 							onclick={() => (picker.mode = 'create')}
-							><Icon name="plus" size="1.05em" />{query.trim() ? 'この文字で作る' : '作る'}</button
+							><Icon name="plus" size="1.05em" />{query.trim() ? 'この文字で作成' : '作成'}</button
 						>
 					{/if}
 				</div>
@@ -188,7 +188,7 @@
 						</li>
 					{:else}
 						<li class="muted">
-							{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が見つかりませんでした' : '見つかりませんでした'}
+							{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が登録されていません' : '見つかりませんでした'}
 						</li>
 					{/each}
 				</ul>

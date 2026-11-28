@@ -6,4 +6,4 @@
 	let { pin, active }: { pin: PinnedChannel; active: boolean } = $props();
 </script>
 
-<ChannelTimeline id={pin.id} relays={pin.relays} {active} notFoundHint="設定またはチャンネル一覧タブから外せます" />
+<ChannelTimeline id={pin.id} relays={pin.relays} {active} notFoundHint="設定またはチャンネル一覧タブから解除・削除できます" />

@@ -98,9 +98,9 @@ async function convert(file: File, level: VideoLevel): Promise<Reply> {
 		await conversion.execute();
 		const buffer = target.buffer;
 		if (!buffer) throw new Error('書き出した動画がありません');
-		if (buffer.byteLength >= file.size) return { type: 'skip', reason: '縮めても小さくなりません' };
+		if (buffer.byteLength >= file.size) return { type: 'skip', reason: '縮小してもファイルサイズが小さくなりません' };
 		if (audioTracks.length > 0 && (await audioTrackCount(new Blob([buffer]))) < audioTracks.length) {
-			return { type: 'skip', reason: '縮めると音声が消えます' };
+			return { type: 'skip', reason: '縮小すると音声が消えます' };
 		}
 		return { type: 'done', buffer };
 	} finally {

@@ -73,7 +73,7 @@
 		const url = normalizeRelayUrl(/^[a-z]+:\/\//i.test(text) ? text : `wss://${text}`);
 		// 秘密鍵（nsec）を貼ったときに wss:// を補ってリレーとしてつながないよう、nsec が入っていたら弾く
 		if (!url || !url.startsWith('wss://') || hasNsec(text)) {
-			toast('リレーの URL（wss://…）を入れてください', true);
+			toast('リレーの URL（wss://…）を入力してください', true);
 			return;
 		}
 		const key = relayKey(url);
@@ -120,8 +120,8 @@
 						<button
 							type="button"
 							class="remove"
-							aria-label="{short(url)} を候補から外す"
-							title="候補から外す"
+							aria-label="{short(url)} を候補から除外"
+							title="候補から除外"
 							onclick={() => removeExtra(url)}><Icon name="close" size="0.95em" /></button
 						>
 					{/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// ↑（一番上に戻る）。左下に出す（下の真ん中は投稿ボタン）
+	// ↑（一番上に戻る）。投稿ボタン（下の真ん中）と同じ段の左端に、影なしの控えめな丸で出す（左利きなので左。2026-11-28）
 	let { onclick }: { onclick: () => void } = $props();
 </script>
 
@@ -19,18 +19,25 @@
 <style>
 	.to-top {
 		position: fixed;
-		left: max(1.25rem, calc(50vw - 340px + 1.25rem));
-		bottom: calc(1.25rem + 6px + max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)));
+		/* 列（最大 680px）の左端の内側。幅の広い画面では列に合わせる */
+		left: max(1rem, calc(50vw - 340px + 1rem));
+		/* 投稿ボタン（52px）と中心の高さを合わせる（40px なので 6px 上げる） */
+		bottom: calc(1rem + 6px + max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)));
 		z-index: 10;
 		display: grid;
 		place-items: center;
-		width: 44px;
-		height: 44px;
+		width: 40px;
+		height: 40px;
+		padding: 0;
 		border-radius: 50%;
 		border: 1px solid var(--border-strong);
-		background: var(--surface);
-		color: var(--text);
-		box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+		/* 下の投稿が透けて見える程度に薄くして、影なしで置く */
+		background: color-mix(in oklab, var(--surface) 90%, transparent);
+		color: var(--muted);
 		cursor: pointer;
+	}
+	.to-top:hover {
+		background: var(--surface-2);
+		color: var(--text);
 	}
 </style>

@@ -42,7 +42,7 @@
 				<ul class="relays">
 					{#each eventInfo.relays as url (url)}
 						<li>
-							<button type="button" class="relay" onclick={() => openRelay(url)} title="このリレーのタイムラインを開く">
+							<button type="button" class="relay" onclick={() => openRelay(url)} title="このリレーのタイムラインを表示">
 								<Icon name="relay" size="1.05em" /><span class="url">{url}</span>
 							</button>
 						</li>

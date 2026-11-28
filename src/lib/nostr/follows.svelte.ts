@@ -27,13 +27,13 @@ export async function setFollowing(pubkey: string, follow: boolean): Promise<boo
 		const latest = fetched && fetched.pubkey === me && fetched.kind === FOLLOW_LIST_KIND ? fetched : undefined;
 		const local = ownContactsInfo();
 		if (!latest && (local.event || local.at > 0 || session.follows.length > 0)) {
-			throw new Error('保存済みのフォロー一覧（kind:3）を取得できませんでした。しばらくしてからもう一度お試しください');
+			throw new Error('保存済みのフォロー一覧（kind:3）を取得できませんでした。しばらくしてから再度お試しください');
 		}
 		// 手元に取得済みの一覧の方が新しければ、そちらを元にする（取れた版が古いリレーのものだったとき）
 		const base = latest && local.event && local.event.created_at > latest.created_at ? local.event : latest;
 		if (base && base.created_at < local.at) {
 			// 前に開いたときにはもっと新しい一覧があった（中身は手元に無い）。古い一覧で上書きしない
-			throw new Error('最新のフォロー一覧（kind:3）を取得できませんでした。しばらくしてからもう一度お試しください');
+			throw new Error('最新のフォロー一覧（kind:3）を取得できませんでした。しばらくしてから再度お試しください');
 		}
 		const next = editFollowList(base?.tags ?? [], pubkey, follow);
 		if (!next.changed) {

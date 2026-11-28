@@ -227,7 +227,7 @@ export function addFiles(files: Iterable<File>) {
 	for (const file of files) {
 		const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : null;
 		if (!kind) {
-			toast(`画像か動画を選んでください（${file.name}）`, true);
+			toast(`画像か動画を選択してください（${file.name}）`, true);
 			continue;
 		}
 		const id = ++attachmentSeq;

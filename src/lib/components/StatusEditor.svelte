@@ -148,8 +148,8 @@
 						type="button"
 						class="ghost"
 						aria-expanded={emojiOpen}
-						title="カスタム絵文字を入れる"
-						aria-label="カスタム絵文字を入れる"
+						title="カスタム絵文字を挿入"
+						aria-label="カスタム絵文字を挿入"
 						onclick={() => (emojiOpen = !emojiOpen)}><Icon name="smile" size={20} /></button
 					>
 				</div>
@@ -157,7 +157,7 @@
 
 			{#if emojiOpen}
 				<div class="emoji-box">
-					<input type="search" bind:value={emojiQuery} placeholder="カスタム絵文字を探す" aria-label="カスタム絵文字を探す" />
+					<input type="search" bind:value={emojiQuery} placeholder="カスタム絵文字を検索" aria-label="カスタム絵文字を検索" />
 					<ul class="emoji-grid" class:codes={!showCustomEmoji()}>
 						{#each filteredEmojis as e (e.shortcode + e.url)}
 							<li>
@@ -171,7 +171,7 @@
 							</li>
 						{:else}
 							<li class="muted">
-								{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が見つかりませんでした' : '見つかりませんでした'}
+								{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が登録されていません' : '見つかりませんでした'}
 							</li>
 						{/each}
 					</ul>
@@ -185,7 +185,7 @@
 			<label class="field">
 				<span>リンク（任意）</span>
 				<input type="url" bind:value={url} placeholder="https://…" inputmode="url" />
-				{#if urlError}<small class="error">http:// か https:// で始まる URL を入れてください</small>{/if}
+				{#if urlError}<small class="error">http:// または https:// で始まる URL を入力してください</small>{/if}
 			</label>
 
 			<label class="field">
@@ -195,15 +195,15 @@
 						<option value={c}>{expiryLabel(c)}</option>
 					{/each}
 				</select>
-				<small>期限（NIP-40）に対応している書き込みリレーにのみ送信します。</small>
+				<small>期限を設定すると、期限（NIP-40）に対応している書き込みリレーにのみ送信します。</small>
 			</label>
 
 			<div class="actions">
 				{#if current}
-					<button type="button" class="danger" disabled={busy} onclick={() => save(true)}>消す</button>
+					<button type="button" class="danger" disabled={busy} onclick={() => save(true)}>クリア</button>
 				{/if}
 				<span class="spacer"></span>
-				<button type="button" disabled={busy} onclick={() => (open = false)}>やめる</button>
+				<button type="button" disabled={busy} onclick={() => (open = false)}>キャンセル</button>
 				<button type="submit" class="ok" disabled={busy || urlError}>{busy ? '送信中…' : '保存'}</button>
 			</div>
 		</form>

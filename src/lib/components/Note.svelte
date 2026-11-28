@@ -181,16 +181,18 @@
 	async function remove() {
 		moreOpen = false;
 		const label = isRepost ? 'リポスト' : event.kind === 7 ? 'リアクション' : '投稿';
+		// 付けたもの（リポスト・リアクション）は「取り消す」、書いたもの（投稿）は「削除」
+		const undo = isRepost || event.kind === 7;
 		const ok = await confirmAction({
-			title: `この${label}を削除しますか？`,
-			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
-			okLabel: '削除する',
+			title: `この${label}を${undo ? '取り消しますか' : '削除しますか'}？`,
+			message: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
+			okLabel: undo ? '取り消す' : '削除する',
 			danger: true
 		});
 		if (!ok) return;
 		try {
 			await deleteEvents([event]);
-			toast(`${label}を削除しました`);
+			toast(`${label}を${undo ? '取り消しました' : '削除しました'}`);
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -205,7 +207,7 @@
 		const unpin = pinned;
 		try {
 			await setPinned(event, !unpin);
-			toast(unpin ? 'ピン留めを外しました' : 'プロフィールにピン留めしました');
+			toast(unpin ? 'ピン留めを解除しました' : 'プロフィールにピン留めしました');
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -378,7 +380,7 @@
 						popovertarget="{uid}-more"><Icon name="more" /></button
 					>
 					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
-						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
+						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを表示</MenuItem>
 						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
 						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
 						{#if event.kind === 1}
@@ -387,7 +389,7 @@
 						{/if}
 						{#if canPin}
 							<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
-								>{pinned ? 'プロフィールのピン留めを外す' : 'プロフィールにピン留めする'}</MenuItem
+								>{pinned ? 'プロフィールのピン留めを解除' : 'プロフィールにピン留め'}</MenuItem
 							>
 						{/if}
 						{#if mine}
@@ -420,13 +422,15 @@
 <style>
 	.note {
 		display: flex;
-		gap: 0.65rem;
-		padding: 0.75rem 1rem;
+		gap: 0.75rem;
+		padding: 0.85rem 1rem 0.7rem;
 		border-bottom: 1px solid var(--border);
 		min-width: 0;
 	}
+	/* スレッドなどで開いている投稿：薄い緑の面と、左端の太線（アクセント）で示す */
 	.note.highlight {
 		background: var(--accent-soft);
+		box-shadow: inset 3px 0 0 var(--accent);
 	}
 	.repost {
 		display: block;
@@ -469,6 +473,7 @@
 	.repost-head time {
 		margin-left: auto;
 		flex: none;
+		font-variant-numeric: tabular-nums;
 	}
 	/* リポストの via は、リポストした人の行の時刻のすぐ左。縮めるのは名前の方で、via は長いときだけ決まった幅で切る */
 	.repost-head .via {
@@ -509,7 +514,8 @@
 		margin-left: auto;
 		flex: none;
 		color: var(--muted);
-		font-size: 0.8rem;
+		font-size: var(--fs-s);
+		font-variant-numeric: tabular-nums;
 		cursor: pointer;
 	}
 	.reply-to {

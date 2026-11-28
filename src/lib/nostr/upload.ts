@@ -243,7 +243,7 @@ export async function uploadFile(
 	server: UploadServer,
 	opts: { signal?: AbortSignal } = {}
 ): Promise<UploadResult> {
-	if (!isHttpUrl(server.url)) throw new Error('アップロード先の URL が正しくありません（設定の「投稿」で直せます）');
+	if (!isHttpUrl(server.url)) throw new Error('アップロード先 URL が不正です（設定の「投稿」から変更できます）');
 	return server.protocol === 'blossom'
 		? uploadBlossom(file, server.url, opts.signal)
 		: uploadNip96(file, server.url, opts.signal);

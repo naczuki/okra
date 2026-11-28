@@ -73,7 +73,7 @@
 	loading={feed.loading || (!info && !notFound)}
 	exhausted={feed.exhausted}
 	onmore={() => feed.loadMore()}
-	empty="まだ発言がありません"
+	empty="まだ書き込みがありません"
 >
 	{#snippet item(event: NostrEvent)}
 		<Note {event} channel={info} />
