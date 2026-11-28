@@ -185,7 +185,7 @@
 		const undo = isRepost || event.kind === 7;
 		const ok = await confirmAction({
 			title: `この${label}を${undo ? '取り消しますか' : '削除しますか'}？`,
-			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
+			message: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
 			okLabel: undo ? '取り消す' : '削除する',
 			danger: true
 		});
@@ -207,7 +207,7 @@
 		const unpin = pinned;
 		try {
 			await setPinned(event, !unpin);
-			toast(unpin ? 'ピン留めを外しました' : 'プロフィールにピン留めしました');
+			toast(unpin ? 'ピン留めを解除しました' : 'プロフィールにピン留めしました');
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -380,7 +380,7 @@
 						popovertarget="{uid}-more"><Icon name="more" /></button
 					>
 					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
-						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを見る</MenuItem>
+						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを表示</MenuItem>
 						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
 						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
 						{#if event.kind === 1}
@@ -389,7 +389,7 @@
 						{/if}
 						{#if canPin}
 							<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
-								>{pinned ? 'プロフィールのピン留めを外す' : 'プロフィールにピン留めする'}</MenuItem
+								>{pinned ? 'プロフィールのピン留めを解除' : 'プロフィールにピン留め'}</MenuItem
 							>
 						{/if}
 						{#if mine}

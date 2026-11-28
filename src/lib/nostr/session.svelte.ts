@@ -452,7 +452,7 @@ export async function updatePinnedChannels(
 		{ ...ownDataRelays(), timeout: 6000 }
 	);
 	if (!latest && session.pinnedChannels.length > 0) {
-		throw new Error('保存済みのピン留め（kind:10001）を取得できませんでした。しばらくしてからもう一度お試しください');
+		throw new Error('保存済みのピン留め（kind:10001）を取得できませんでした。しばらくしてから再度お試しください');
 	}
 	const next = change(parsePinned(latest));
 	await publish({
@@ -484,7 +484,7 @@ export async function updatePublicChats(change: {
 	);
 	if (!latest && session.publicChats.length > 0) {
 		// 取得に失敗した可能性があるので、上書きして消してしまわないよう止める
-		throw new Error('保存済みのチャンネル一覧（kind:10005）を取得できませんでした。しばらくしてからもう一度お試しください');
+		throw new Error('保存済みのチャンネル一覧（kind:10005）を取得できませんでした。しばらくしてから再度お試しください');
 	}
 	let tags = latest ? latest.tags.map((t) => [...t]) : [];
 	const remove = change.remove;
@@ -520,12 +520,12 @@ export async function updateRelayList(next: RelayConfig[]): Promise<void> {
 		{ ...ownDataRelays(), timeout: 6000 }
 	);
 	if (!latest && session.relaysFromList) {
-		throw new Error('保存済みのリレーリスト（kind:10002）を取得できませんでした。しばらくしてからもう一度お試しください');
+		throw new Error('保存済みのリレーリスト（kind:10002）を取得できませんでした。しばらくしてから再度お試しください');
 	}
 	if (latest && applyRelayListEvent(latest)) {
 		saveCache(pubkey);
 		throw new Error(
-			'ほかの端末でリレーリストが更新されていたので、読み込み直しました。確かめてからもう一度保存してください'
+			'ほかの端末でリレーリストが更新されていたので、読み込み直しました。確認してから再度保存してください'
 		);
 	}
 	const others = latest ? latest.tags.filter((t) => t[0] !== 'r').map((t) => [...t]) : [];
@@ -614,7 +614,7 @@ export async function addEmojiSetRef(address: string, relayHint = ''): Promise<N
 	const latest = await fetchLatest({ kinds: [10030], authors: [pubkey] }, { ...ownDataRelays(), timeout: 8000 });
 	if (!latest && session.emojiList) {
 		// 取得に失敗した可能性があるので、上書きして消してしまわないよう止める
-		throw new Error('絵文字リストの最新版を取得できませんでした。しばらくしてからもう一度お試しください');
+		throw new Error('絵文字リストの最新版を取得できませんでした。しばらくしてから再度お試しください');
 	}
 	const tags = latest ? latest.tags.map((t) => [...t]) : [];
 	if (tags.some((t) => t[0] === 'a' && t[1] === address)) {
@@ -652,7 +652,7 @@ export async function addEmojiTo(dest: EmojiDestination, emoji: CustomEmoji): Pr
 		dest.kind === 10030 ? !!session.emojiList : session.myEmojiSets.some((e) => dTag(e) === dest.d);
 	if (!latest && known) {
 		// 取得に失敗した可能性があるので、上書きして消してしまわないよう止める
-		throw new Error('追加先の最新版を取得できませんでした。しばらくしてからもう一度お試しください');
+		throw new Error('追加先の最新版を取得できませんでした。しばらくしてから再度お試しください');
 	}
 
 	const tags = latest ? latest.tags.map((t) => [...t]) : dest.kind === 30030 ? [['d', dest.d]] : [];

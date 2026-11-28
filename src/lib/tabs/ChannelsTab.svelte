@@ -114,8 +114,8 @@
 	<input
 		type="search"
 		bind:value={query}
-		placeholder="名前・nevent・ID で探す"
-		aria-label="チャンネルを探す"
+		placeholder="名前・nevent・ID で検索"
+		aria-label="チャンネルを検索"
 		enterkeyhint="search"
 	/>
 	<button type="submit" disabled={searching || !query.trim()}>検索</button>

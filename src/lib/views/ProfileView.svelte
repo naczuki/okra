@@ -127,12 +127,12 @@
 			.join('、');
 		if (searched.fromList) {
 			return list
-			? `このアカウントの書き込みリレー（${list}）と自分の読み込みリレーから探しました`
-			: 'このアカウントの書き込みリレーは自分の読み込みリレーと同じだったため、自分の読み込みリレーから探しました';
+			? `このアカウントの書き込みリレー（${list}）と自分の読み込みリレーから取得しました`
+			: 'このアカウントの書き込みリレーは自分の読み込みリレーと同じだったため、自分の読み込みリレーから取得しました';
 		}
 		return `このアカウントのリレーリスト（kind:10002）に書き込みリレーがないため、自分の読み込みリレー${
 			list ? `と、イベントを受け取ったリレーヒント（${list}）` : 'だけ'
-		}から探しました`;
+		}から取得しました`;
 	});
 	/** その人の投稿などを探すリレー（自分の読み込みリレーにも聞く） */
 	function postRelays(): string[] | undefined {
@@ -395,7 +395,7 @@
 	}
 
 	function relayMode(r: RelayConfig): string {
-		return r.read && r.write ? '読み・書き' : r.read ? '読み' : '書き';
+		return r.read && r.write ? '読み込み・書き込み' : r.read ? '読み込みのみ' : '書き込みのみ';
 	}
 
 	async function copyNpub() {
@@ -523,9 +523,9 @@
 			{/if}
 			{#if tab === 'tl' && contactsReady}
 				<p class="tl-note">
-					{#if contacts}フォローしている{theirFollows.length}人と本人の投稿{:else}フォロー一覧（kind:3）が見つからないので、本人の投稿だけ{/if}を、{theirReadRelays.length
-						? 'この人の読み込みリレー'
-						: 'この人のリレーリストが見つからないので、自分の読み込みリレー'}から読んでいます
+					{#if contacts}フォローしている{theirFollows.length}人と本人の投稿{:else}フォロー一覧（kind:3）を取得できないため、本人の投稿のみ{/if}を、{theirReadRelays.length
+						? 'このアカウントの読み込みリレー'
+						: 'このアカウントのリレーリストが見つからないため、自分の読み込みリレー'}から読んでいます
 				</p>
 			{/if}
 			<!-- 読み込みを始める前（書き込みリレーを調べている間）も「読み込み中」にする -->
@@ -572,7 +572,7 @@
 			<ul class="relay-list">
 				{#each theirRelays as r (r.url)}
 					<li>
-						<button type="button" class="relay-row" onclick={() => openRelay(r.url)} title="このリレーのタイムラインを開く">
+						<button type="button" class="relay-row" onclick={() => openRelay(r.url)} title="このリレーのタイムラインを表示">
 							<Icon name="relay" size="1.05em" />
 							<span class="relay-url">{r.url}</span>
 							<span class="relay-mode">{relayMode(r)}</span>
@@ -582,7 +582,7 @@
 			</ul>
 		{/if}
 		<p class="sheet-note">
-			リレーリスト（NIP-65 kind:10002）の内容です。押すと、そのリレーのタイムラインを開きます。
+			リレーリスト（NIP-65 kind:10002）の一覧です。選択すると、該当リレーのタイムラインを表示します。
 		</p>
 		<button
 			type="button"

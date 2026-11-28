@@ -45,7 +45,7 @@
 	/** 投稿に入れるために作る（リアクションしない） */
 	const forPost = $derived(!!onpost);
 	/** 「送る」の代わりの言葉 */
-	const usePhrase = $derived(forPost ? '作って本文に入れました' : '作って送りました');
+	const usePhrase = $derived(forPost ? '作成して本文に挿入しました' : '作成して送信しました');
 
 	// ---- 前回使った見た目（端末ごと） ----
 	const STYLE_KEY = 'okra.emojiMaker.v1';
@@ -216,18 +216,18 @@
 
 	async function submitText() {
 		if (isEmpty || problem) {
-			message = problem ?? '文字を入れてください';
+			message = problem ?? '文字を入力してください';
 			return;
 		}
 		// 打ちかけの文字で決めた名前が残らないよう、送るときに決め直す
 		const code = shortcode.trim() || (await defaultShortcode(spec));
 		if (!SHORTCODE_RE.test(code)) {
-			message = '半角英数字・ハイフン・アンダースコアのみ';
+			message = '半角英数字・ハイフン・アンダースコアのみ使用できます';
 			return;
 		}
 		const dest = parseDestination();
 		if (dest && inDestination(dest, code)) {
-			message = `:${code}: は追加先に存在します。ショートコードを変えてください`;
+			message = `:${code}: は追加先にすでに登録されています。ショートコードを変更してください`;
 			return;
 		}
 		if (!(await confirmNsec('publish', text, code))) return;
@@ -235,7 +235,7 @@
 		message = '';
 		try {
 			const s = $state.snapshot(spec) as EmojiSpec;
-			message = '画像作成中';
+			message = '画像を生成中…';
 			const imageUrl = await upload(await textEmojiFile(s, code));
 			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
 			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest);
@@ -252,7 +252,7 @@
 	async function submitImage() {
 		const code = shortcode.trim();
 		if (!SHORTCODE_RE.test(code)) {
-			message = '半角英数字・ハイフン・アンダースコアのみ';
+			message = '半角英数字・ハイフン・アンダースコアのみ使用できます';
 			return;
 		}
 		if (!file && !/^https:\/\//.test(url.trim())) {
@@ -261,7 +261,7 @@
 		}
 		const dest = parseDestination();
 		if (dest && inDestination(dest, code)) {
-			message = `:${code}: は追加先に存在します。ショートコードを変えてください`;
+			message = `:${code}: は追加先にすでに登録されています。ショートコードを変更してください`;
 			return;
 		}
 		if (!(await confirmNsec('publish', code, file ? undefined : url))) return;
@@ -270,7 +270,7 @@
 		try {
 			let imageUrl = url.trim();
 			if (file) {
-				message = '画像を縮めています…';
+				message = '画像を縮小しています…';
 				imageUrl = await upload(await shrinkEmojiImage(file));
 			}
 			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
@@ -295,10 +295,10 @@
 <form class="creator" onsubmit={submit}>
 	<div class="row head">
 		<button type="button" class="ghost back" onclick={onback}><Icon name="arrow-left" size="1.1em" />戻る</button>
-		<strong>絵文字を作る</strong>
+		<strong>絵文字を作成</strong>
 	</div>
 
-	<div class="tabs" role="group" aria-label="作り方">
+	<div class="tabs" role="group" aria-label="作成方法">
 		<button type="button" aria-pressed={tab === 'text'} onclick={() => ((tab = 'text'), (message = ''))}>
 			文字から
 		</button>
@@ -377,7 +377,7 @@
 				<span>縁取り</span>
 				<select value={outlineMode} onchange={(e) => setOutlineMode(e.currentTarget.value)}>
 					<option value="auto">自動</option>
-					<option value="pick">色を選ぶ</option>
+					<option value="pick">色を選択</option>
 					<option value="none">なし</option>
 				</select>
 			</label>
@@ -392,7 +392,7 @@
 		</div>
 
 		<details>
-			<summary>並べ方・縁の太さを変える</summary>
+			<summary>配置・縁の太さを変更</summary>
 			<div class="details">
 				<label class="inline">
 					<span>形</span>
@@ -460,7 +460,7 @@
 		<fieldset>
 			<legend>画像</legend>
 			<label class="file">
-				<span>ファイルをアップロード（高さ128px以内に縮小。アニメーションGIF等はそのまま）</span>
+				<span>ファイルをアップロード（高さ128px以内に縮小。アニメーションGIFなどはそのまま）</span>
 				<input
 					type="file"
 					accept="image/*"

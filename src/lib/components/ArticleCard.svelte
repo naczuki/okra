@@ -64,7 +64,7 @@
 		menuOpen = false;
 		const ok = await confirmAction({
 			title: 'この記事を削除しますか？',
-			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
+			message: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
 			okLabel: '削除する',
 			danger: true
 		});
@@ -132,7 +132,7 @@
 			<PopupMenu id="{uid}-menu" anchor={menuButton} bind:open={menuOpen} label="リポスト・引用">
 				<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
 				<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
-				<MenuItem icon="around" onclick={openAround}>前後のTLを見る</MenuItem>
+				<MenuItem icon="around" onclick={openAround}>前後のタイムラインを表示</MenuItem>
 				<MenuItem icon="copy" onclick={copyLink}>naddr をコピー</MenuItem>
 				<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
 				<BookmarkMenuItems {event} />

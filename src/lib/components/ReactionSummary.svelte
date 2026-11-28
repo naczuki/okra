@@ -162,7 +162,7 @@
 	async function undo(targets: NostrEvent[]) {
 		const ok = await confirmAction({
 			title: 'リアクションを取り消しますか？',
-			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
+			message: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
 			okLabel: '取り消す',
 			danger: true
 		});
@@ -185,16 +185,16 @@
 			type="button"
 			class="react"
 			class:sent={myShown.length > 0}
-			aria-label={myShown.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送る'}
-			title={myShown.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送る'}
+			aria-label={myShown.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送信'}
+			title={myShown.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送信'}
 			disabled={sending}
 			onclick={sendDefault}
 			><ReactionContent content={shownReaction.content} emojiUrl={shownReaction.emojiUrl} /></button
 		><button
 			type="button"
 			class="pick"
-			aria-label="ほかのリアクションを選ぶ"
-			title="ほかのリアクションを選ぶ"
+			aria-label="ほかのリアクションを選択"
+			title="ほかのリアクションを選択"
 			onclick={(e) => {
 				e.stopPropagation();
 				openPicker(event);
@@ -278,7 +278,7 @@
 						type="button"
 						class="small"
 						disabled={afterLoading}
-						title="リポストした人が、リポストのあとに最初に書いた投稿を探します"
+						title="リポストしたアカウントが、リポスト後に最初に投稿した内容を取得します"
 						onclick={() => loadAfterReposts(afterPending)}
 						>{afterLoading ? '取得中…' : afterTried ? '直後の投稿を取得し直す' : '直後の投稿を取得'}</button
 					>
@@ -317,10 +317,10 @@
 								{:else}
 									<p class="muted after-msg">
 										{after.state === 'loading'
-											? '直後の投稿を探しています…'
+											? '直後の投稿を取得しています…'
 											: after.state === 'none'
-												? 'リポストのあとの投稿は見つかりませんでした'
-												: 'リレーから返事がありませんでした'}
+												? 'リポスト後の投稿は見つかりませんでした'
+												: 'リレーから応答がありませんでした'}
 									</p>
 								{/if}
 							</div>
@@ -368,7 +368,7 @@
 				{#if validZaps.length > 0}<span class="total">（合計 {zapTotal.toLocaleString()} sats）</span>{/if}
 			</h4>
 			{#if !zapsLoaded.has(key) || zapPending > 0}
-				<p class="muted">{zapsLoaded.has(key) ? '受領書を確かめています…' : '読み込み中…'}</p>
+				<p class="muted">{zapsLoaded.has(key) ? '受領書を確認しています…' : '読み込み中…'}</p>
 			{/if}
 			<ul>
 				{#each validZaps as z (z.id)}
@@ -384,7 +384,7 @@
 			</ul>
 			{#if zapHidden > 0}
 				<p class="muted small-note">
-					受領書を確認できなかったもの・発行元が一致しなかったもの {zapHidden} 件は表示していません
+					受領書を確認できなかった項目・発行元が一致しなかった項目 {zapHidden} 件は非表示です
 				</p>
 			{/if}
 		</section>

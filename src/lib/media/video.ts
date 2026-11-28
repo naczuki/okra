@@ -47,7 +47,7 @@ export async function compressVideo(
 			if (m.type === 'done') {
 				resolve(new File([m.buffer], compressedVideoName(file.name), { type: 'video/mp4' }));
 			} else {
-				if (m.type === 'error') console.warn('[compressVideo] 縮められなかったので元のままアップロードします', m.message);
+				if (m.type === 'error') console.warn('[compressVideo] 縮小できなかったため元のままアップロードします', m.message);
 				else console.info('[compressVideo] 元のままアップロードします：', m.reason);
 				resolve(file);
 			}

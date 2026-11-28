@@ -49,7 +49,7 @@
 </script>
 
 {#if session.ready && lists.length === 0}
-	<p class="hint">フォローセット（NIP-51 kind:30000）が見つかりませんでした</p>
+	<p class="hint">フォローセット（NIP-51 kind:30000）が登録されていません</p>
 {:else}
 	<div class="picker">
 		<label>

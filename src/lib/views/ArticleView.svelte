@@ -63,7 +63,7 @@
 		if (!event) return;
 		const ok = await confirmAction({
 			title: 'この記事を削除しますか？',
-			message: '削除要求（NIP-09）を送ります。リレーやほかのクライアントによっては残ることがあります。',
+			message: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
 			okLabel: '削除する',
 			danger: true
 		});
@@ -160,7 +160,7 @@
 					<p class="note">{comments.loading ? '読み込み中…' : 'まだコメントがありません'}</p>
 				{/each}
 				<p class="note">
-					コメントの表示だけに対応しています。投稿にはまだ対応していません。
+					コメントの表示にのみ対応しています。投稿にはまだ対応していません。
 				</p>
 			</section>
 		{:else if missingAddresses.has(address) || !parsed}

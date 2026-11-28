@@ -14,7 +14,7 @@
 	async function run(add: boolean, priv = false) {
 		try {
 			await setBookmarked(event, add, priv);
-			toast(add ? (priv ? 'ブックマークしました（非公開）' : 'ブックマークしました') : 'ブックマークを外しました');
+			toast(add ? (priv ? 'ブックマークしました（非公開）' : 'ブックマークしました') : 'ブックマークを解除しました');
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -23,7 +23,7 @@
 
 {#if saved}
 	<MenuItem icon="bookmark" disabled={bookmarks.busy} onclick={() => run(false)}
-		>ブックマークを外す{savedPrivate ? '（非公開）' : ''}</MenuItem
+		>ブックマークを解除{savedPrivate ? '（非公開）' : ''}</MenuItem
 	>
 {:else}
 	<MenuItem icon="bookmark" disabled={bookmarks.busy} onclick={() => run(true)}>ブックマーク（公開）</MenuItem>

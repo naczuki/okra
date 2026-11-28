@@ -33,7 +33,7 @@
 </script>
 
 {#if session.follows.length === 0 && session.ready}
-	<p class="hint">フォローが見つかりませんでした（kind:3）</p>
+	<p class="hint">フォローリスト（kind:3）が見つかりませんでした</p>
 {/if}
 
 <FeedList

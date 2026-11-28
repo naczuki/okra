@@ -120,7 +120,7 @@ async function save(
 			{ ...ownDataRelays(), timeout: 6000 }
 		);
 		if (!latest && bookmarks.event) {
-			throw new Error('保存済みのブックマーク（kind:10003）を取得できませんでした。しばらくしてからもう一度お試しください');
+			throw new Error('保存済みのブックマーク（kind:10003）を取得できませんでした。しばらくしてから再度お試しください');
 		}
 		const base = latest && bookmarks.event && bookmarks.event.created_at > latest.created_at ? bookmarks.event : latest;
 		const basePub = base ? base.tags.map((t) => [...t]) : [];

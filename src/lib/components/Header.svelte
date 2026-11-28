@@ -43,8 +43,8 @@
 		class:on={settings.dataSaver}
 		aria-pressed={settings.dataSaver}
 		title={settings.dataSaver
-			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}${settings.showStatus && !settings.showStatusInDataSaver ? '・ステータス' : ''}を止めています（押すとFULLに切り替え）`
-			: 'FULL：全部表示しています（押すとモバイル用に切り替え）'}
+			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}${settings.showStatus && !settings.showStatusInDataSaver ? '・ステータス' : ''}を停止しています（クリックで FULL に切替）`
+			: 'FULL：すべて表示しています（クリックでモバイル用に切替）'}
 		onclick={toggleDataSaver}
 	>
 		<Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.15em" />{settings.dataSaver ? 'モバイル用' : 'FULL'}

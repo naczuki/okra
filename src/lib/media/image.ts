@@ -224,7 +224,7 @@ export async function compressImage(file: File, level: QualityLevel, signal?: Ab
 		};
 	} catch (e) {
 		if (signal?.aborted) throw e;
-		console.warn('[compressImage] 縮められなかったので元のままアップロードします', e);
+		console.warn('[compressImage] 縮小できなかったため元のままアップロードします', e);
 		return original();
 	} finally {
 		release?.();

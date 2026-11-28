@@ -146,7 +146,7 @@
 	}
 
 	function unpin(id: string) {
-		return change((cur) => cur.filter((c) => c.id !== id), 'ピン留めを外しました');
+		return change((cur) => cur.filter((c) => c.id !== id), 'ピン留めを解除しました');
 	}
 
 	function move(id: string, delta: number) {
@@ -174,7 +174,7 @@
 			}
 		}
 		if (!id) {
-			toast('nevent / note / 16進数64桁のIDを入れてください', true);
+			toast('nevent / note / 16進数64桁の ID を入力してください', true);
 			return;
 		}
 		const info = await loadChannel(id, relays);
@@ -224,7 +224,7 @@
 		e.preventDefault();
 		const url = normalizeRelayUrl(relayInput);
 		if (!url) {
-			toast('wss:// で始まる URL を入れてください', true);
+			toast('wss:// で始まる URL を入力してください', true);
 			return;
 		}
 		if (relayDraft.some((r) => relayKey(r.url) === relayKey(url))) {
@@ -252,7 +252,7 @@
 		const ok = await confirmAction({
 			title: 'リレーリストを保存しますか？',
 			message: `リレーリスト（kind:10002）を送信します（読み込み ${next.filter((r) => r.read).length} 件・書き込み ${next.filter((r) => r.write).length} 件）。${
-				session.relaysFromList ? '' : 'kind:10002 が見つからないため、新規作成します。'
+				session.relaysFromList ? '' : 'リレーリスト（kind:10002）が見つからないため、新規作成します。'
 			}`,
 			okLabel: '保存する'
 		});
@@ -297,7 +297,7 @@
 				<input type="checkbox" bind:checked={settings.customEmojiInDataSaver} />
 				<span>
 					モバイル用でもカスタム絵文字を表示する
-					<small>オフにすると、モバイル用の間はカスタム絵文字を「:name:」の形（ショートコード）で表示します。絵文字を選ぶ画面も同じです。</small>
+					<small>オフにすると、モバイル用モード中はカスタム絵文字を「:name:」のショートコードで表示します。絵文字を選択する画面も同じです。</small>
 				</span>
 			</label>
 			<label class="check">
@@ -311,7 +311,7 @@
 				<input type="checkbox" bind:checked={settings.showStatusInDataSaver} disabled={!settings.showStatus} />
 				<span>
 					モバイル用でもステータスを表示する
-					<small>オフにすると、モバイル用の間はステータスの取得も表示もやめます。</small>
+					<small>オフにすると、モバイル用モード中はステータスの取得と表示を停止します。</small>
 				</span>
 			</label>
 			<label class="check">
@@ -338,7 +338,7 @@
 			ontoggle={(e) => setSectionOpen('tabs', e.currentTarget.open)}
 		>
 			<summary>タブ</summary>
-			<p class="muted small">表示するタブを選びます。1つは表示しておく必要があります。この端末だけの設定です。</p>
+			<p class="muted small">表示するタブを選択します。1つ以上表示する必要があります。この端末のみの設定です。</p>
 			<ul class="list tabs">
 				{#each tabList as t (t.key)}
 					{@const shown = !hiddenTabs.has(t.key)}
@@ -377,7 +377,7 @@
 					<button type="button" onclick={openDefaultReactionPicker}>変更</button>
 				</div>
 				<p class="muted small">
-					リアクションボタンを押すと、ここで選んだ絵文字を送ります（もう一度押すと取り消します）。横の <Icon name="plus" size="1em" /> でほかの絵文字を選べ、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・引用・zap の一覧を開けます。この設定はアプリ専用データ（NIP-78 kind:30078）に保存して、端末間で同期します。
+					リアクションボタンを押すと、ここで選択した絵文字を送信します（もう一度押すと取り消します）。横の <Icon name="plus" size="1em" /> でほかの絵文字を選択でき、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・引用・zap の一覧を開けます。この設定はアプリ専用データ（NIP-78 kind:30078）として保存され、端末間で同期されます。
 				</p>
 			{/if}
 		</details>
@@ -394,13 +394,13 @@
 				<input type="checkbox" bind:checked={settings.clientTag} />
 				<span>
 					投稿にクライアント名を付ける
-					<small>投稿・リプライ・引用・リポスト・リアクションに、クライアント名「okra」（NIP-89 の client タグ）を付けます。対応しているクライアントでは「via okra」と表示されます。この端末だけの設定です。</small>
+					<small>投稿・リプライ・引用・リポスト・リアクションに、クライアント名「okra」（NIP-89 の client タグ）を付けます。対応しているクライアントでは「via okra」と表示されます。この端末のみの設定です。</small>
 				</span>
 			</label>
 
 			<h4>画像・動画の圧縮</h4>
-			<p class="muted small">アップロードの前に、画像・動画を縮める大きさを選びます。「オリジナル」は縮めずにそのまま送ります。この端末だけの設定です。</p>
-			{#each [{ key: 'imageQuality', legend: '画像', hint: '「高」は短い辺 2048px、「中」は 1024px、「低」は 800px の WebP に変換します。20KB 以下のファイルと GIF は、縮めずにそのまま送ります。' }, { key: 'videoQuality', legend: '動画', hint: '「高」は長い辺 1280px、「中」は 640px、「低」は 320px の MP4（H.264・AAC）に変換します。200KB 以下のファイルは、縮めずにそのまま送ります。' }] as group (group.key)}
+			<p class="muted small">アップロードの前に、画像・動画を縮小するサイズを選択します。「オリジナル」は縮小せずにそのまま送信します。この端末のみの設定です。</p>
+			{#each [{ key: 'imageQuality', legend: '画像', hint: '「高」は短い辺 2048px、「中」は 1024px、「低」は 800px の WebP に変換します。20KB 以下のファイルと GIF は、縮小せずにそのまま送信します。' }, { key: 'videoQuality', legend: '動画', hint: '「高」は長い辺 1280px、「中」は 640px、「低」は 320px の MP4（H.264・AAC）に変換します。200KB 以下のファイルは、縮小せずにそのまま送信します。' }] as group (group.key)}
 				<fieldset class="protocol" aria-describedby={group.hint ? `${group.key}-hint` : undefined}>
 					<legend>{group.legend}</legend>
 					{#each qualityOptions as o (o.value)}
@@ -421,7 +421,7 @@
 
 			<form class="upload" aria-labelledby="upload-heading" onsubmit={saveUploadServer} novalidate>
 				<h4 id="upload-heading">画像・動画のアップロード先</h4>
-				<p class="muted small">投稿に添付する画像・動画（圧縮後）と、絵文字メーカーで作った絵文字をアップロードするサーバーです。この端末だけの設定です。</p>
+				<p class="muted small">投稿に添付する画像・動画（圧縮後）と、絵文字メーカーで作った絵文字をアップロードするサーバーです。この端末のみの設定です。</p>
 				<fieldset class="protocol">
 					<legend>方式</legend>
 					<label class="radio"
@@ -456,7 +456,7 @@
 					{#each NIP96_PRESETS as p (p.url)}<option value={p.url}>{p.label}</option>{/each}
 				</datalist>
 				<p id="upload-url-help" class="small" class:error={uploadInvalid} class:muted={!uploadInvalid} aria-live="polite">
-					{#if uploadInvalid}https:// で始まる URL を入れてください。{:else if uploadProtocol === 'nip96'}URL を入れるか、入力欄の候補から選べます（{NIP96_PRESETS.map((p) => p.label).join('・')}）。{:else}Blossom（BUD-02）サーバーの URL を入れてください（例：https://blossom.primal.net）。{/if}
+					{#if uploadInvalid}https:// で始まる URL を入力してください。{:else if uploadProtocol === 'nip96'}URL を入力するか、入力欄の候補から選択できます（{NIP96_PRESETS.map((p) => p.label).join('・')}）。{:else}Blossom（BUD-02）サーバーの URL を入力してください（例：https://blossom.primal.net）。{/if}
 				</p>
 				<div class="row">
 					<button type="submit">保存</button>
@@ -526,7 +526,7 @@
 			{#if !auth.pubkey}
 				<p class="muted">ログインすると使えます。</p>
 			{:else}
-				<p class="muted">ピン留めしたチャンネルは、1つにつき1つのタブとして表示します。この設定はアプリ専用データ（NIP-78 kind:30078）に保存して、端末間で同期します。</p>
+				<p class="muted">ピン留めしたチャンネルは、1つにつき1つのタブとして表示します。この設定はアプリ専用データ（NIP-78 kind:30078）として保存され、端末間で同期されます。</p>
 				<ul class="list">
 					{#each session.pinnedChannels as p, i (p.id)}
 						<li>
@@ -538,7 +538,7 @@
 								aria-label="下へ"
 								onclick={() => move(p.id, 1)}><Icon name="arrow-down" size={16} /></button
 							>
-							<button type="button" disabled={busy} onclick={() => unpin(p.id)}>外す</button>
+							<button type="button" disabled={busy} onclick={() => unpin(p.id)}>解除</button>
 						</li>
 					{:else}
 						<li class="muted">ピン留めしたチャンネルはまだありません</li>
@@ -581,7 +581,7 @@
 				<p class="muted small">
 					{session.relaysFromList
 						? '保存済みのリレーリストを使用しています。'
-						: 'リレーリスト（kind:10002）が見つからないため、代わりのリレーを使っています。保存すると新しく作成されます。'}
+						: 'リレーリスト（kind:10002）が見つからないため、代替リレーを使用しています。保存すると新しく作成されます。'}
 				</p>
 				<ul class="list relay-list">
 					{#each relayDraft as r, i (r.url)}
@@ -611,9 +611,9 @@
 					<button type="button" class="ghost" disabled={savingRelays || !relaysEdited} onclick={revertRelays}>元に戻す</button>
 				</div>
 				<p class="muted small">
-					読み込み {draftRead} 件・書き込み {draftWrite} 件。{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です。{/if}{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}保存の前に最新のリレーリストを取り直して、リレーの部分だけを書き換えます。保存すると、プロフィール・フォロー・リレーリストを新しい書き込みリレーにも送ります。
+					読み込み {draftRead} 件・書き込み {draftWrite} 件。{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です。{/if}{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}保存の前に最新のリレーリストを取り直して、リレーの部分だけを書き換えます。保存すると、プロフィール・フォロー・リレーリストを新しい書き込みリレーにも送信します。
 				</p>
-				<h4>そのほかのリレー（この端末だけ）</h4>
+				<h4>その他のリレー（この端末のみ）</h4>
 			{/if}
 			<form class="relays" onsubmit={saveRelays}>
 				<label>
@@ -621,18 +621,18 @@
 					<textarea rows="3" bind:value={searchText}></textarea>
 				</label>
 				<label>
-					kind:10002 が見つからないときに使うリレー
+					リレーリスト（kind:10002）が見つからないときに使うリレー
 					<textarea rows="3" bind:value={fallbackText}></textarea>
 				</label>
 				<label>
-					プロフィール・フォロー・リレーリストを探すリレー
+					プロフィール・フォロー・リレーリストを検索するリレー
 					<textarea rows="2" bind:value={indexText}></textarea>
 				</label>
 				<div class="row">
 					<button type="submit">保存</button>
 					<button type="button" class="ghost" onclick={resetRelays}>初期値に戻す</button>
 				</div>
-				<p class="muted small">「kind:10002 が見つからないときに使うリレー」の変更は次回ログイン時から反映されます。</p>
+				<p class="muted small">「リレーリスト（kind:10002）が見つからないときに使うリレー」の変更は次回ログイン時から反映されます。</p>
 			</form>
 		</details>
 

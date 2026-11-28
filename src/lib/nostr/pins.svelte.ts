@@ -50,7 +50,7 @@ export async function setPinned(note: NostrEvent, pin: boolean): Promise<void> {
 	try {
 		const latest = await fetchLatest({ kinds: [PIN_LIST_KIND], authors: [me] }, { ...ownDataRelays(), timeout: 6000 });
 		if (!latest && myPins.event) {
-			throw new Error('保存済みのピン留め（kind:10001）を取得できませんでした。しばらくしてからもう一度お試しください');
+			throw new Error('保存済みのピン留め（kind:10001）を取得できませんでした。しばらくしてから再度お試しください');
 		}
 		const base = latest && myPins.event && myPins.event.created_at > latest.created_at ? myPins.event : latest;
 		const tags = base ? base.tags.map((t) => [...t]) : [];

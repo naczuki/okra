@@ -224,7 +224,7 @@ export function layoutOf(text: string, autoBreak: boolean): TextLayout {
 /** 絵文字にできない入力なら、その理由。行数は打った行のとおりに並べるときだけ数える */
 export function textProblem(text: string, autoBreak: boolean): string | undefined {
 	const count = visibleChars(text).length;
-	if (count === 0) return '文字を入れてください';
+	if (count === 0) return '文字を入力してください';
 	if (count > MAX_CHARS) return `${MAX_CHARS}字までです（今は${count}字）`;
 	if (!autoBreak) {
 		const lines = text.split('\n').filter((l) => l.trim() !== '').length;

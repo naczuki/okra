@@ -222,13 +222,13 @@
 					<span>読み込み中…</span>
 				{:else if timeline.newerFailed}
 					<span>読み込めませんでした</span>
-					<button type="button" onclick={() => timeline?.loadNewer()}>もう一度</button>
+					<button type="button" onclick={() => timeline?.loadNewer()}>再試行</button>
 				{:else if timeline.newerDone}
-					<span>ここが最新です</span>
+					<span>最新の投稿まで表示しています</span>
 					<button type="button" onclick={() => timeline?.loadNewer()}>新しい投稿を確認</button>
 				{:else}
 					<button type="button" onclick={() => timeline?.loadNewer()}
-						><Icon name="arrow-up" size="1.1em" /> 新しい投稿を読む</button
+						><Icon name="arrow-up" size="1.1em" /> 新しい投稿を読み込む</button
 					>
 				{/if}
 			</div>
@@ -239,17 +239,17 @@
 				</div>
 			{/each}
 			{#if !target}
-				<p class="msg">この投稿を探しています…</p>
+				<p class="msg">この投稿を取得しています…</p>
 			{/if}
 
 			<div class="edge bottom" bind:this={bottomSentinel}>
 				{#if !timeline || timeline.older.loading}
 					<span>読み込み中…</span>
 				{:else if timeline.older.exhausted}
-					<span>ここまで</span>
+					<span>これ以上はありません</span>
 				{:else}
 					<button type="button" onclick={() => timeline?.older.loadMore()}
-						><Icon name="arrow-down" size="1.1em" /> 古い投稿を読む</button
+						><Icon name="arrow-down" size="1.1em" /> 古い投稿を読み込む</button
 					>
 				{/if}
 			</div>
