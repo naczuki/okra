@@ -47,14 +47,14 @@
 			<Note {event} highlight={inline} />
 		</div>
 	{:else}
-		<div class="row" class:inline class:reacted={info.type === 'reaction'}>
-			{#if info.type !== 'reaction'}
+		<div class="row" class:inline class:hang={info.type === 'reaction' || info.type === 'zap'}>
+			{#if info.type === 'repost'}
 				<span class="icon" aria-hidden="true"
 					><Icon name={icon[info.type]} size="1.1em" /></span
 				>
 			{/if}
 			<div class="main">
-				<div class="line">
+				<div class="line" class:one-line={info.type === 'zap'}>
 					{#if info.type === 'reaction'}
 						<!-- リアクションは種類のアイコンの代わりに、付けられた絵文字そのものを左端（アイコンの列の位置）から出す。
 						     横長のものは縮めずにそのまま出し、名前の側を次の行に回す。画面の幅に収まらないときだけ縮める -->
@@ -66,23 +66,31 @@
 								tappable
 							/></span
 						>
+					{:else if info.type === 'zap'}
+						<!-- zap は種類のアイコンの代わりに、⚡と金額（sats）を左端（アイコンの列の位置）から出す。
+						     金額は横長の絵文字ほど長くならないので、次の行には回さず、名前の側を縮めて1行に並べる -->
+						<span class="sats" aria-hidden="true"
+							><Icon name="zap" size="1.1em" />{#if info.sats !== undefined}{info.sats.toLocaleString()}{/if}</span
+						>
 					{/if}
-					<span class="who">
-						<Avatar pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} size={22} link />
-						<UserName pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} />
-						<span class="what">
-							{#if info.type === 'reaction'}
-								がリアクション
-							{:else if info.type === 'repost'}
-								がリポスト
-							{:else if info.type === 'zap'}
-								が {info.sats !== undefined ? `${info.sats.toLocaleString()} sats` : ''} zap
-							{/if}
+					<!-- アイコン・名前・時刻・その他は1行にまとめる（名前が長いときは名前を縮める） -->
+					<span class="head">
+						<span class="who">
+							<Avatar pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} size={22} link />
+							<UserName pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} />
+							<!-- 「がリアクション」「がリポスト」「が ○ sats zap」は画面には出さない（左の絵文字・アイコン・金額で分かる）。読み上げ用に残す -->
+							<span class="visually-hidden"
+								>{info.type === 'reaction'
+									? 'がリアクション'
+									: info.type === 'repost'
+										? 'がリポスト'
+										: `が ${info.sats !== undefined ? `${info.sats.toLocaleString()} sats ` : ''}zap`}</span
+							>
 						</span>
+						<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
+						<!-- リアクション・リポスト・zap（受領書）そのものの ID と JSON -->
+						<EventMenu {event} size={16} />
 					</span>
-					<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
-					<!-- リアクション・リポスト・zap（受領書）そのものの ID と JSON -->
-					<EventMenu {event} size={16} />
 				</div>
 				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
 				{#if info.targetId}
@@ -130,14 +138,15 @@
 		flex: 1;
 		min-width: 0;
 	}
-	/* リアクションの行はアイコンの列を置かず、その幅（1.6rem）と間隔（0.6rem）の分だけ本文を字下げする。
+	/* リアクション・zap の行はアイコンの列を置かず、その幅（1.6rem）と間隔（0.6rem）の分だけ本文を字下げする。
 	   引用・ボタンの位置はほかの通知と同じになる */
-	.row.reacted .main {
+	.row.hang .main {
 		padding-left: 2.2rem;
 	}
 	/* 字下げした所まではみ出して、アイコンの列の位置から出す。
-	   幅は付けられたものそのまま（正方形なら列の幅と同じ）。画面の幅に収まらないときだけ縮める */
-	.reaction {
+	   幅は付けられたもの（zap は⚡と金額）そのまま（正方形なら列の幅と同じ）。画面の幅に収まらないときだけ縮める */
+	.reaction,
+	.sats {
 		display: inline-flex;
 		justify-content: center;
 		align-items: center;
@@ -160,6 +169,16 @@
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
+	/* zap の金額。リアクション・リポスト・引用・zap の一覧（ReactionSummary）の金額と同じ見た目 */
+	.sats {
+		flex: none;
+		gap: 0.1rem;
+		font-size: 1rem;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		color: var(--warn-text);
+	}
 	.line {
 		display: flex;
 		align-items: center;
@@ -167,19 +186,32 @@
 		min-width: 0;
 		flex-wrap: wrap;
 	}
-	/* アイコン・名前・「がリアクション」などはまとめて折り返す（横長のリアクションの次の行に回る） */
+	.line.one-line {
+		flex-wrap: nowrap;
+	}
+	/* アイコン・名前・時刻・その他の1行。横長のリアクションの横に収まらないときは、
+	   まとめて次の行に回る。名前がとても長くても、幅は行いっぱいまでとして扱い（名前を縮める）、
+	   正方形のリアクションの横には並ぶようにする。ぴったり 100% だと、ぶら下げたリアクションの幅と
+	   間隔の足し算（差し引き 0）の丸めで次の行に回ることがあるので、1px だけ残す */
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: calc(100% - 1px);
+	}
+	/* 幅が足りないときは名前を縮める */
 	.who {
 		display: flex;
 		align-items: center;
 		gap: 0.35rem;
 		min-width: 0;
-		flex-wrap: wrap;
-	}
-	.what {
-		color: var(--muted);
 	}
 	time {
 		margin-left: auto;
+		flex: none;
+		white-space: nowrap;
 		color: var(--muted);
 		font-size: 0.8rem;
 	}
