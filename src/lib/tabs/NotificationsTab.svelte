@@ -1,9 +1,15 @@
 <script lang="ts">
 	import FeedList from '../components/FeedList.svelte';
-	import Icon from '../components/Icon.svelte';
+	import Icon, { type IconName } from '../components/Icon.svelte';
 	import NotificationItem from '../components/NotificationItem.svelte';
 	import { notificationFeed } from '../nostr/feeds.svelte';
-	import { classify, NOTIFICATION_LABEL, type NotificationType } from '../nostr/notifications';
+	import {
+		classify,
+		matchesFilter,
+		NOTIFICATION_FILTER_LABEL,
+		NOTIFICATION_FILTERS,
+		type NotificationFilter
+	} from '../nostr/notifications';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
 
@@ -13,26 +19,37 @@
 		if (active && session.ready) void notificationFeed.start();
 	});
 
-	const types: (NotificationType | 'all')[] = ['all', 'reaction', 'reply', 'mention', 'repost', 'quote', 'zap'];
-	let filter = $state<NotificationType | 'all'>('all');
+	// 「すべて」以外は種類のアイコンだけを出す（読み上げ用の名前は aria-label・title）。
+	// リプライとメンションは1つの絞り込みにまとめる（アイコンはリプライのもの）
+	const icon: Record<Exclude<NotificationFilter, 'all'>, IconName> = {
+		reaction: 'smile',
+		reply: 'reply',
+		repost: 'repost',
+		quote: 'quote',
+		zap: 'zap'
+	};
+	let filter = $state<NotificationFilter>('all');
 	const items = $derived(
 		filter === 'all' || !session.pubkey
 			? notificationFeed.items
-			: notificationFeed.items.filter((e) => classify(e, session.pubkey!)?.type === filter)
+			: notificationFeed.items.filter((e) => {
+					const type = classify(e, session.pubkey!)?.type;
+					return !!type && matchesFilter(type, filter);
+				})
 	);
 </script>
 
 <div class="filters" role="group" aria-label="通知の種類">
-	{#each types as t (t)}
-		<!-- zap は稲妻のアイコンだけで分かるので、文字を出さない -->
+	{#each NOTIFICATION_FILTERS as t (t)}
 		<button
 			type="button"
+			class:icon-only={t !== 'all'}
 			aria-pressed={filter === t}
-			aria-label={t === 'zap' ? NOTIFICATION_LABEL[t] : undefined}
-			title={t === 'zap' ? NOTIFICATION_LABEL[t] : undefined}
+			aria-label={t === 'all' ? undefined : NOTIFICATION_FILTER_LABEL[t]}
+			title={t === 'all' ? undefined : NOTIFICATION_FILTER_LABEL[t]}
 			onclick={() => (filter = t)}
 		>
-			{#if t === 'zap'}<Icon name="zap" size="1.15em" />{:else}{t === 'all' ? 'すべて' : NOTIFICATION_LABEL[t]}{/if}
+			{#if t === 'all'}{NOTIFICATION_FILTER_LABEL[t]}{:else}<Icon name={icon[t]} size="1.15em" />{/if}
 		</button>
 	{/each}
 </div>
@@ -62,6 +79,7 @@
 	.filters button {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		flex: none;
 		font: inherit;
 		font-size: 0.85rem;
@@ -72,6 +90,11 @@
 		color: var(--text);
 		cursor: pointer;
 		min-height: 32px;
+	}
+	/* アイコンだけのボタン。押しやすいよう幅を取る */
+	.filters button.icon-only {
+		min-width: 44px;
+		padding-inline: 0.6rem;
 	}
 	.filters button[aria-pressed='true'] {
 		background: var(--accent);

@@ -40,9 +40,10 @@
 {#if info}
 	{#if info.type === 'reply' || info.type === 'mention' || info.type === 'quote'}
 		<div class="wrap" class:inline>
+			<!-- 種類はアイコンだけで出す（リポストなどの行と同じ左端の列。読み上げ用に「リプライ」などを残す） -->
 			<div class="badge">
-				<Icon name={icon[info.type]} size="1.15em" />
-				{NOTIFICATION_LABEL[info.type]}
+				<Icon name={icon[info.type]} size="1.1em" />
+				<span class="visually-hidden">{NOTIFICATION_LABEL[info.type]}</span>
 			</div>
 			<Note {event} highlight={inline} />
 		</div>
@@ -219,14 +220,16 @@
 		margin: 0.25rem 0 0;
 		white-space: pre-wrap;
 	}
+	/* 種類のアイコン。リポスト・リアクション・zap の行の左端の列（.icon）と同じ位置・大きさにそろえる */
 	.badge {
 		display: flex;
-		align-items: center;
-		gap: 0.3rem;
-		padding: 0.4rem 1rem 0;
-		font-size: 0.8rem;
+		justify-content: center;
+		width: 1.6rem;
+		margin: 0 1rem;
+		padding-top: 0.45rem;
+		font-size: 1.1rem;
+		line-height: 1;
 		color: var(--accent);
-		font-weight: 600;
 	}
 	.wrap :global(.note) {
 		padding-top: 0.35rem;
