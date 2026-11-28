@@ -90,8 +90,9 @@ export async function initAuth() {
 			].join(',')
 		});
 	} finally {
-		// 覚えていたアカウントが使えなかったとき（init の中で logout される）も、ここでログインの案内を出す
-		auth.restoring = false;
+		// 覚えていたアカウントが使えなかったとき（init の中で logout され、端末の記録が消える）は、ここでログインの案内を出す。
+		// NIP-46（Amber など）は init が復元の終わりを待たずに返るので、記録が残っていれば nlAuth か時間切れまで待つ
+		if (auth.pubkey || !hasStoredLogin()) auth.restoring = false;
 	}
 	dark.addEventListener('change', (e) => setDarkMode(e.matches));
 	auth.initialized = true;
