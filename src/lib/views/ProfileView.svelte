@@ -602,12 +602,13 @@
 		max-height: 160px;
 		object-fit: cover;
 	}
-	/* 名前の列が狭くなりすぎるときは、ボタン（フォロー・zap・ミュート）を次の行の右端に回す */
+	/* 名前の列が狭くなりすぎるときは、ボタン（フォロー・zap・ミュート）を次の行の右端に回す。
+	   アイコンは名前の列の上端にそろえる（名前が長くて何行にもなっても、アイコンは名前の横） */
 	.profile {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.8rem;
-		align-items: center;
+		align-items: flex-start;
 		padding: 0.8rem 1rem 0.4rem;
 	}
 	.names {
