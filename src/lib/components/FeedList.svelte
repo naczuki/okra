@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Loading from './Loading.svelte';
 	import { untrack, type Snippet } from 'svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import type { Feed } from '../nostr/feed.svelte';
@@ -129,7 +130,7 @@
 
 <div class="foot" bind:this={sentinel}>
 	{#if loading}
-		<span>読み込み中…</span>
+		<Loading />
 	{:else if shownItems.length === 0 && feed?.sparse && !exhausted}
 		<!-- 手元で絞るタイムライン（メディアなど）は、読んだ範囲に無くても前にあるかもしれない -->
 		<p class="none">この範囲には投稿がありません</p>

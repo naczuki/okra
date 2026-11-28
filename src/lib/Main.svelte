@@ -3,6 +3,7 @@
 	// / と /npub1… などの URL のどちらで開いても同じものを出すので、ページではなくレイアウトに置く
 	// （URL が変わってもタブなどを作り直さない）
 	import Icon from '#lib/components/Icon.svelte';
+	import Loading from '#lib/components/Loading.svelte';
 	import Header from '#lib/components/Header.svelte';
 	import OkraStar from '#lib/components/OkraStar.svelte';
 	import PostButton from '#lib/components/PostButton.svelte';
@@ -126,9 +127,8 @@
 	{:else if !auth.pubkey || !session.ready}
 		<!-- 前回のログインを復元している間（auth.restoring）も、ログインの案内ではなくこちらを出す -->
 		<Header />
-		<main class="welcome loading" role="status">
-			<OkraStar size={40} ring ridges spin />
-			<p>読み込み中…</p>
+		<main class="feed-loading">
+			<Loading />
 		</main>
 	{:else}
 		<SwipeTabs bind:this={swipe} {tabs} bind:active>
@@ -178,8 +178,6 @@
 		position: relative;
 		padding: 3.5rem 1.5rem 2.5rem;
 		line-height: 1.7;
-	}
-	.welcome:not(.loading) {
 		min-height: 22rem;
 	}
 	/* 右下に半分はみ出す星の輪。細い線で、文字やボタンより目立たせない（文字は左上、星は右下に分ける） */
@@ -216,17 +214,10 @@
 		color: var(--on-accent);
 		cursor: pointer;
 	}
-	/* 復元・読み込み中：星がゆっくり回る */
-	.welcome.loading {
-		display: flex;
-		align-items: center;
-		gap: 0.85rem;
-		color: var(--muted);
-	}
-	.welcome.loading p {
-		margin: 0;
-	}
-	.welcome.loading :global(.star) {
-		color: var(--accent);
+	/* 復元・読み込み中：タイムラインの下の「読み込み中」（FeedList の .foot）と同じ位置・見た目にする */
+	.feed-loading {
+		padding: 1.25rem 1rem 6rem;
+		text-align: center;
+		font-size: 0.9rem;
 	}
 </style>
