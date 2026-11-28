@@ -197,10 +197,12 @@
 		   （上端は URL バーと一緒に動き、下端は画面の下のまま）。前の top: 8dvh・height: 33dvh だと、
 		   そのたびに位置と高さが計算し直されて、TL をスクロールするとシートが少し動いて見えた（2026-11-23） */
 		bottom: calc(100svh - 8svh - var(--sheet-height));
-		left: 0.5rem;
-		right: 0.5rem;
+		/* 幅は画面の約9割（88%）にして、左右に外の画面が見えるようにする（前は左右 0.5rem まで広がっていて見にくかった。2026-11-27）。
+		   広い画面では 640px で止める */
+		left: 0;
+		right: 0;
 		margin: 0 auto;
-		max-width: 640px;
+		width: min(88%, 640px);
 		height: var(--sheet-height);
 		display: flex;
 		flex-direction: column;
