@@ -257,7 +257,8 @@
 			<Icon name="repost" size={16} />
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={18} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} />
-			<span class="label">がリポスト</span>
+			<!-- 「がリポスト」は画面には出さない（左のアイコンで分かる）。読み上げ用に残す -->
+			<span class="visually-hidden">がリポスト</span>
 			{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			{#if mine}
@@ -298,7 +299,8 @@
 			>
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={18} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} />
-			<span class="label">がリアクション</span>
+			<!-- 「がリアクション」は画面には出さない（左の絵文字で分かる）。読み上げ用に残す -->
+			<span class="visually-hidden">がリアクション</span>
 			{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			<EventMenu {event} size={16}>
@@ -469,12 +471,6 @@
 		font-size: 0.85rem;
 		color: var(--muted);
 		min-width: 0;
-	}
-	/* 名前がとても長いとき（全角スペースを並べた名前など）に縮めるのは名前だけ。
-	   「がリポスト」「がリアクション」は縮めると1文字ずつの縦書きのようになるので、縮めない */
-	.repost-head .label {
-		flex: none;
-		white-space: nowrap;
 	}
 	.repost-head time {
 		margin-left: auto;

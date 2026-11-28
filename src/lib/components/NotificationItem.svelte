@@ -67,22 +67,22 @@
 							/></span
 						>
 					{/if}
-					<span class="who">
-						<Avatar pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} size={22} link />
-						<UserName pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} />
-						<span class="what">
-							{#if info.type === 'reaction'}
-								がリアクション
-							{:else if info.type === 'repost'}
-								がリポスト
-							{:else if info.type === 'zap'}
-								が {info.sats !== undefined ? `${info.sats.toLocaleString()} sats` : ''} zap
+					<!-- アイコン・名前（zap は金額も）・時刻・その他は1行にまとめる（名前が長いときは名前を縮める） -->
+					<span class="head">
+						<span class="who">
+							<Avatar pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} size={22} link />
+							<UserName pubkey={info.actor} seenIn={info.actor === event.pubkey ? event.id : undefined} />
+							{#if info.type === 'zap'}
+								<span class="what">が {info.sats !== undefined ? `${info.sats.toLocaleString()} sats` : ''} zap</span>
+							{:else}
+								<!-- 「がリアクション」「がリポスト」は画面には出さない（左の絵文字・アイコンで分かる）。読み上げ用に残す -->
+								<span class="visually-hidden">{info.type === 'reaction' ? 'がリアクション' : 'がリポスト'}</span>
 							{/if}
 						</span>
+						<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
+						<!-- リアクション・リポスト・zap（受領書）そのものの ID と JSON -->
+						<EventMenu {event} size={16} />
 					</span>
-					<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
-					<!-- リアクション・リポスト・zap（受領書）そのものの ID と JSON -->
-					<EventMenu {event} size={16} />
 				</div>
 				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
 				{#if info.targetId}
@@ -167,19 +167,40 @@
 		min-width: 0;
 		flex-wrap: wrap;
 	}
-	/* アイコン・名前・「がリアクション」などはまとめて折り返す（横長のリアクションの次の行に回る） */
+	/* アイコン・名前（zap は金額も）・時刻・その他の1行。横長のリアクションの横に収まらないときは、
+	   まとめて次の行に回る。名前がとても長くても、幅は行いっぱいまでとして扱い（名前を縮める）、
+	   正方形のリアクションの横には並ぶようにする。ぴったり 100% だと、ぶら下げたリアクションの幅と
+	   間隔の足し算（差し引き 0）の丸めで次の行に回ることがあるので、1px だけ残す */
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: calc(100% - 1px);
+	}
+	/* 幅が足りないときは名前から縮める。zap の「が ○ sats zap」は折り返さない（1文字ずつの縦書きのようになるので）。
+	   名前を縮めきってもまだ足りない（とても狭い画面で大きな文字のとき）ときだけ、「…」で切る */
 	.who {
 		display: flex;
 		align-items: center;
 		gap: 0.35rem;
 		min-width: 0;
-		flex-wrap: wrap;
+	}
+	.who > :global(.name) {
+		flex-shrink: 1000;
 	}
 	.what {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		color: var(--muted);
 	}
 	time {
 		margin-left: auto;
+		flex: none;
+		white-space: nowrap;
 		color: var(--muted);
 		font-size: 0.8rem;
 	}
