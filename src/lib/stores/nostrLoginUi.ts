@@ -60,6 +60,10 @@ const NOSTR_LOGIN_CSS = `
   .nl-footer {
     display: none !important;
   }
+  /* 応答が無いときの案内の「Go to （ドメイン）」。Amber などドメインの無いキーストアでは https:// だけの壊れたリンクになるので隠す */
+  a[href="https://"] {
+    display: none !important;
+  }
   .nl-action-button,
   a,
   [class*='text-blue'] {
@@ -105,6 +109,9 @@ const DICT: Record<string, string> = {
 	'Bunker URL': 'Bunker URL',
 	'Establishing connection to your key storage.': 'キーストアに接続しています…',
 	'Press Cancel to abort': '中止するにはキャンセルを押してください',
+	// 署名などを頼んでから5秒たっても応答が無いときに右上に出る案内（キャンセルで待つのをやめる）
+	'No response from signer. Check your key storage app.':
+		'キーストアから応答がありません。キーストアのアプリを開いて確認してください。',
 	Cancel: 'キャンセル',
 	'Signing in...': 'ログインしています…',
 	'Nostr profiles are based on cryptographic keys. You can create keys right here, or with a key storage app.':

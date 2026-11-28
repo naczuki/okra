@@ -39,8 +39,13 @@ export function toast(text: string, error = false) {
 	}, error ? 6000 : 3000);
 }
 
+/** エラーを画面に出す文にする。nostr-login の NIP-46 の時間切れ（Nip46Error、code が TIMEOUT）とキャンセルは日本語にする */
 export function errorText(e: unknown): string {
-	return e instanceof Error ? e.message : String(e);
+	if (!(e instanceof Error)) return String(e);
+	if (e.name === 'Nip46Error' && (e as Error & { code?: unknown }).code === 'TIMEOUT')
+		return 'キーストアから応答がありませんでした';
+	if (e.message === 'Cancelled by user') return 'キャンセルしました';
+	return e.message;
 }
 
 // ---- リアクションピッカー ----

@@ -263,7 +263,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | --- | --- | --- |
 | フレームワーク | SvelteKit 3＋Svelte 5（SSRなしのSPA、トップは事前生成） | `/npub1…` などの ID のページは事前生成せず、Worker が空の画面を返す |
 | Nostr通信 | rx-nostr＋@rx-nostr/crypto（署名検証） | まとめたーで使用。eHagakiも使っている |
-| ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login） | window.nostrを用意し、拡張機能（NIP-07）・NIP-46・nsecの直接入力をまとめて扱う。まとめたーと同じパッチ（QR接続を取り消したあとAmberなどで接続できなくなる問題）を当て、画面を日本語化する。NIP-55は後回し |
+| ログイン・署名 | [nostr-login](https://www.npmjs.com/package/@konemono/nostr-login)（@konemono/nostr-login） | window.nostrを用意し、拡張機能（NIP-07）・NIP-46・nsecの直接入力をまとめて扱う。まとめたーと同じパッチ（QR接続を取り消したあとAmberなどで接続できなくなる問題）を当て、画面を日本語化する。ほかに、Amber がバックグラウンドで応答しないときのためのパッチ（保存したログインの復元で connect を送らない・ログアウトで signer の応答を3秒までしか待たない・署名で signer が応答しないまま時間切れ（30秒）になったら再試行しない）も当てている。NIP-55は後回し |
 | 投稿 | okra の投稿画面（自前） | 2026-11-23 まではeHagaki Host-owned Composer Lite（入力欄・カスタム絵文字の入力・画像と動画の圧縮はeHagaki。2026-11-21 に Full から替えた） |
 | 長文記事の表示 | marked＋DOMPurify | まとめたーと同じ |
 | アイコンの無い人の絵 | DiceBear（@dicebear/core＋@dicebear/styles の Gaze） | core は MIT、Gaze の絵は CC0 1.0（DiceBear 作）。v10 の使い方（`new Style(definition)`・`new Avatar(style, { seed })`）で、公開鍵を種にして手元で SVG を作る |
