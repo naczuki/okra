@@ -195,7 +195,7 @@
 						<option value={c}>{expiryLabel(c)}</option>
 					{/each}
 				</select>
-				<small>期限（NIP-40）に対応している書き込みリレーにのみ送信します。</small>
+				<small>期限を付けると、期限（NIP-40）に対応している書き込みリレーにだけ送ります。</small>
 			</label>
 
 			<div class="actions">

@@ -160,11 +160,11 @@
 		>標準（{FONT_SIZE_DEFAULT}px）に戻す</button
 	>
 {/if}
-<p class="muted small">{FONT_SIZE_MIN}〜{FONT_SIZE_MAX}px。すぐに反映されます。</p>
+<p class="muted small">文字の大きさは {FONT_SIZE_MIN}〜{FONT_SIZE_MAX}px の範囲で選べます。変更はすぐに反映されます。</p>
 
 <h4>フォント</h4>
 <p class="muted small">
-	今のフォント：{current ? current.family : '端末のデフォルト'}{#if current && settings.dataSaver}（モバイル用設定では端末デフォルトで表示）{/if}
+	今のフォント：{current ? current.family : '端末のデフォルト'}{#if current && settings.dataSaver}（モバイル用の間は、端末のデフォルトで表示します）{/if}
 </p>
 <fieldset class="mode">
 	<legend class="visually-hidden">フォントの選び方</legend>
@@ -185,7 +185,7 @@
 		oninput={() => (checkMessage = '')}
 	/>
 	{#if !list}
-		<p class="muted small">候補を読み込んでいます…</p>
+		<p class="muted small">候補を読み込み中…</p>
 	{:else if listFailed}
 		<p class="muted small">フォント一覧を読み込めませんでした。フォント名を入力して「確認」を押してください。</p>
 		<button type="button" disabled={checking || !query.trim()} onclick={checkTyped}
@@ -193,7 +193,7 @@
 		>
 		{#if checkMessage}<p class="error small" role="status">{checkMessage}</p>{/if}
 	{:else}
-		<p class="muted small">日本語対応フォント（全{list.length}件、よく使われている順）。{results.length}件を表示しています</p>
+		<p class="muted small">日本語に対応したフォント（全 {list.length} 件、よく使われている順）のうち {results.length} 件を表示しています。</p>
 		<ul class="fonts" aria-label="フォントの一覧" bind:this={listEl}>
 			{#each results as f (f.family)}
 				<li>
@@ -236,7 +236,7 @@
 	<p class="muted small">フォントを選ぶと見本が更新されます。</p>
 {/if}
 {#if settings.dataSaver && previewFont}
-	<p class="muted small">モバイル用設定でも、見本のフォントは読み込みます。フルモードに切り替えたときに全体に反映されます。</p>
+	<p class="muted small">モバイル用の間も、見本にはこのフォントを読み込みます。全体に反映されるのは、FULL に切り替えたときです。</p>
 {/if}
 <div class="actions">
 	<button type="button" class="primary" disabled={unchanged || (mode === 'google' && !candidate)} onclick={apply}
@@ -246,14 +246,13 @@
 
 <h4>フォントのキャッシュ</h4>
 <p class="muted small">
-	読み込んだフォントファイルは、okra のストレージに保存し、その後は通信なしで表示します。
-	絵文字メーカーのフォントも含みます。
+	読み込んだフォントのファイルは、この端末のブラウザに保存します。次からは通信せずに表示します。絵文字メーカーのフォントも同じです。
 </p>
 <p class="small">
 	{#if cacheInfo}
-		今の量：{cacheInfo.files}ファイル・{formatBytes(cacheInfo.bytes)}
+		保存している量：{cacheInfo.files} ファイル・{formatBytes(cacheInfo.bytes)}
 	{:else}
-		今の量：数えられませんでした
+		保存している量：確認できませんでした
 	{/if}
 </p>
 <button type="button" disabled={clearing || cacheInfo?.files === 0} onclick={clearCache}>フォントのキャッシュを消す</button>

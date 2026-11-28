@@ -159,7 +159,7 @@
 						<label><input type="date" bind:value={untilDate} min={sinceDate || undefined} max={today} aria-label="この日まで" /> まで</label>
 						<button type="button" class="ghost" disabled={!sinceDate && !untilDate} onclick={clearDates}>期間をクリア</button>
 					</div>
-					<p class="hint">この端末の時刻で、開始日の0時から終了日の終わりまで。片方だけの指定でもかまいません。</p>
+					<p class="hint">期間は、この端末の時刻で開始日の0時から終了日の終わりまでです。片方だけの指定もできます。</p>
 				</fieldset>
 			</details>
 		</form>

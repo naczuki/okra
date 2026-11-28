@@ -262,7 +262,7 @@
 				<!-- BOLT 11：QR コードには大文字を使う（SHOULD）。大文字だと英数字モードになり、QR も小さくなる -->
 				<div class="qr-box">
 					<QrCode text={invoice.toUpperCase()} size={240} label="{sats?.toLocaleString()} sats の請求書の QR コード" />
-					<small>ほかの端末のウォレットで読み取って払えます</small>
+					<small>ほかの端末のウォレットアプリで読み取って、支払うこともできます。</small>
 				</div>
 				<div class="pay">
 					{#if hasWebLN()}

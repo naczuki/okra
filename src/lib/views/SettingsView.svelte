@@ -290,35 +290,35 @@
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
 					モバイル用（通信量を抑える）
-					<small>画像・動画は押したときだけ読み込み、アイコンとリンクプレビューは読み込みません。カスタム絵文字とステータスは下の設定に従います。ヘッダーのボタンでも切り替えられます。</small>
+					<small>画像・動画は押したときだけ読み込み、アイコンとリンクプレビューは読み込みません。カスタム絵文字とステータスは、下の2つの設定で決まります。ヘッダーのボタンでも切り替えられます。</small>
 				</span>
 			</label>
 			<label class="check sub">
 				<input type="checkbox" bind:checked={settings.customEmojiInDataSaver} />
 				<span>
 					モバイル用でもカスタム絵文字を表示する
-					<small>オフにすると、モバイル用設定ではカスタム絵文字をショートコード（:name:）で表示します。絵文字ピッカーもショートコードで表示します。</small>
+					<small>オフにすると、モバイル用の間はカスタム絵文字を「:name:」の形（ショートコード）で表示します。絵文字を選ぶ画面も同じです。</small>
 				</span>
 			</label>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.showStatus} />
 				<span>
 					タイムラインにステータスを表示する
-					<small>名前の下に、その人のステータス（NIP-38。<Icon name="status" size="1em" /> はひとこと、<Icon name="music" size="1em" /> は聴いている曲）を表示します。オフにすると取得しません。プロフィール画面には常に表示します。</small>
+					<small>名前の下に、その人のステータス（NIP-38。<Icon name="status" size="1em" /> はひとこと、<Icon name="music" size="1em" /> は聴いている曲）を表示します。オフにすると取得もしません。プロフィール画面には、この設定にかかわらず表示します。</small>
 				</span>
 			</label>
 			<label class="check sub">
 				<input type="checkbox" bind:checked={settings.showStatusInDataSaver} disabled={!settings.showStatus} />
 				<span>
 					モバイル用でもステータスを表示する
-					<small>オフのときは、モバイル用の間はステータスを取得も表示もしません。</small>
+					<small>オフにすると、モバイル用の間はステータスの取得も表示もやめます。</small>
 				</span>
 			</label>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.mixNotificationsInHome} />
 				<span>
 					ホームTLに通知を流す
-					<small>リアクション・リプライ・メンション・リポスト・引用・zap をホームTLに表示します。</small>
+					<small>自分宛てのリアクション・リプライ・メンション・リポスト・引用・zap を、ホームTLの投稿に混ぜて表示します。</small>
 				</span>
 			</label>
 		</details>
@@ -338,7 +338,7 @@
 			ontoggle={(e) => setSectionOpen('tabs', e.currentTarget.open)}
 		>
 			<summary>タブ</summary>
-			<p class="muted small">表示するタブを選びます（この端末だけの設定）。最低でも1つは表示してください。</p>
+			<p class="muted small">表示するタブを選びます。1つは表示しておく必要があります。この端末だけの設定です。</p>
 			<ul class="list tabs">
 				{#each tabList as t (t.key)}
 					{@const shown = !hiddenTabs.has(t.key)}
@@ -377,7 +377,7 @@
 					<button type="button" onclick={openDefaultReactionPicker}>変更</button>
 				</div>
 				<p class="muted small">
-					リアクションボタンを押すとこの絵文字を送ります（もう一度押すと取り消します）。横の <Icon name="plus" size="1em" /> でほかの絵文字、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・引用・zap の一覧を出せます。設定はアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。
+					リアクションボタンを押すと、ここで選んだ絵文字を送ります（もう一度押すと取り消します）。横の <Icon name="plus" size="1em" /> でほかの絵文字を選べ、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・引用・zap の一覧を開けます。この設定はアプリ専用データ（NIP-78 kind:30078）に保存して、端末間で同期します。
 				</p>
 			{/if}
 		</details>
@@ -388,19 +388,19 @@
 			ontoggle={(e) => setSectionOpen('post', e.currentTarget.open)}
 		>
 			<summary>投稿</summary>
-			<p class="muted small">投稿画面では、「:」に続けて打つとカスタム絵文字の、「@」に続けて打つとメンションの候補が出ます。Ctrl＋Enter（Mac は ⌘＋Enter）でも投稿できます。</p>
+			<p class="muted small">投稿画面では、「:」に続けて文字を打つとカスタム絵文字、「@」に続けて打つとメンションの候補が出ます。Ctrl＋Enter（Mac は ⌘＋Enter）でも投稿できます。</p>
 
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.clientTag} />
 				<span>
 					投稿にクライアント名を付ける
-					<small>送るもの（投稿・リプライ・引用・リポスト・リアクション）に client タグ（NIP-89）「okra」を付けます。okra やほかのクライアントで「via okra」と表示されます。この端末だけの設定です。</small>
+					<small>投稿・リプライ・引用・リポスト・リアクションに、クライアント名「okra」（NIP-89 の client タグ）を付けます。対応しているクライアントでは「via okra」と表示されます。この端末だけの設定です。</small>
 				</span>
 			</label>
 
 			<h4>画像・動画の圧縮</h4>
-			<p class="muted small">アップロードする前の圧縮の設定です。この端末だけの設定です。</p>
-			{#each [{ key: 'imageQuality', legend: '画像', hint: '高は短い辺 2048px、中は 1024px、低は 800px の WebP にします（20KB 以下と GIF は縮めません）。' }, { key: 'videoQuality', legend: '動画', hint: '高は長い辺 1280px、中は 640px、低は 320px の MP4（H.264・AAC）にします（200KB 以下は縮めません）。' }] as group (group.key)}
+			<p class="muted small">アップロードの前に、画像・動画を縮める大きさを選びます。「オリジナル」は縮めずにそのまま送ります。この端末だけの設定です。</p>
+			{#each [{ key: 'imageQuality', legend: '画像', hint: '「高」は短い辺 2048px、「中」は 1024px、「低」は 800px の WebP に変換します。20KB 以下のファイルと GIF は、縮めずにそのまま送ります。' }, { key: 'videoQuality', legend: '動画', hint: '「高」は長い辺 1280px、「中」は 640px、「低」は 320px の MP4（H.264・AAC）に変換します。200KB 以下のファイルは、縮めずにそのまま送ります。' }] as group (group.key)}
 				<fieldset class="protocol" aria-describedby={group.hint ? `${group.key}-hint` : undefined}>
 					<legend>{group.legend}</legend>
 					{#each qualityOptions as o (o.value)}
@@ -421,7 +421,7 @@
 
 			<form class="upload" aria-labelledby="upload-heading" onsubmit={saveUploadServer} novalidate>
 				<h4 id="upload-heading">画像・動画のアップロード先</h4>
-				<p class="muted small">投稿画面で選んだ画像・動画（圧縮後）と絵文字メーカーで作った絵文字のアップロード先です。この端末だけの設定です。</p>
+				<p class="muted small">投稿に添付する画像・動画（圧縮後）と、絵文字メーカーで作った絵文字をアップロードするサーバーです。この端末だけの設定です。</p>
 				<fieldset class="protocol">
 					<legend>方式</legend>
 					<label class="radio"
@@ -456,7 +456,7 @@
 					{#each NIP96_PRESETS as p (p.url)}<option value={p.url}>{p.label}</option>{/each}
 				</datalist>
 				<p id="upload-url-help" class="small" class:error={uploadInvalid} class:muted={!uploadInvalid} aria-live="polite">
-					{#if uploadInvalid}https:// で始まる URL を入れてください。{:else if uploadProtocol === 'nip96'}例：{NIP96_PRESETS.map((p) => p.label).join('・')}{:else}Blossom（BUD-02）のサーバーの URL（例：https://blossom.primal.net）。{/if}
+					{#if uploadInvalid}https:// で始まる URL を入れてください。{:else if uploadProtocol === 'nip96'}URL を入れるか、入力欄の候補から選べます（{NIP96_PRESETS.map((p) => p.label).join('・')}）。{:else}Blossom（BUD-02）サーバーの URL を入れてください（例：https://blossom.primal.net）。{/if}
 				</p>
 				<div class="row">
 					<button type="submit">保存</button>
@@ -475,11 +475,11 @@
 				<p class="muted">ログインすると使えます。</p>
 			{:else}
 				<p class="muted small">
-					ミュートリスト（NIP-51 kind:10000）。このアプリから追加するものは非公開（NIP-44 で暗号化）になります。
+					ミュートの一覧です（NIP-51 kind:10000）。このアプリで追加したものは、暗号化（NIP-44）して非公開で保存します。
 				</p>
 				{#if muteState.privateError}
 					<p class="error small">
-						非公開の項目を読めませんでした：{muteState.privateError}（読めるまでは変更を保存しません）。
+						非公開の項目を読み込めませんでした：{muteState.privateError}。読み込めるまでは、ミュートの変更を保存しません。
 					</p>
 				{/if}
 				<h4>ユーザー（{mutedUserList.length}）</h4>
@@ -492,7 +492,7 @@
 							<button type="button" disabled={muteState.busy} onclick={() => unmuteUser(pk)}>解除</button>
 						</li>
 					{:else}
-						<li class="muted">ありません</li>
+						<li class="muted">ミュートしているユーザーはいません</li>
 					{/each}
 				</ul>
 				<h4>スレッド（{mutedThreadList.length}）</h4>
@@ -506,12 +506,12 @@
 							<button type="button" disabled={muteState.busy} onclick={() => unmuteThread(id)}>解除</button>
 						</li>
 					{:else}
-						<li class="muted">ありません</li>
+						<li class="muted">ミュートしているスレッドはありません</li>
 					{/each}
 				</ul>
 				{#if muteState.otherCount > 0}
 					<p class="muted small">
-						ほかのクライアントで登録したハッシュタグ・単語など {muteState.otherCount} 件は、このアプリでは使いませんが、保存するときもそのまま残します。
+						ほかのクライアントで登録したハッシュタグ・単語など {muteState.otherCount} 件は、このアプリでは使いません。保存しても消えずに残ります。
 					</p>
 				{/if}
 			{/if}
@@ -526,7 +526,7 @@
 			{#if !auth.pubkey}
 				<p class="muted">ログインすると使えます。</p>
 			{:else}
-				<p class="muted">ピン留めはアプリ専用データ（NIP-78 kind:30078）に保存し、端末間で同期します。1チャンネル1タブで表示します。</p>
+				<p class="muted">ピン留めしたチャンネルは、1つにつき1つのタブとして表示します。この設定はアプリ専用データ（NIP-78 kind:30078）に保存して、端末間で同期します。</p>
 				<ul class="list">
 					{#each session.pinnedChannels as p, i (p.id)}
 						<li>
@@ -541,7 +541,7 @@
 							<button type="button" disabled={busy} onclick={() => unpin(p.id)}>外す</button>
 						</li>
 					{:else}
-						<li class="muted">まだありません</li>
+						<li class="muted">ピン留めしたチャンネルはまだありません</li>
 					{/each}
 				</ul>
 
@@ -566,7 +566,7 @@
 					/>
 					<button type="submit" disabled={busy}>追加</button>
 				</form>
-				<p class="muted small">NIP-28 の仕様には「NIP-29を推奨」という注記があります（このアプリは NIP-28 のチャンネルを扱います）。</p>
+				<p class="muted small">このアプリが扱うのは NIP-28 のチャンネルです。NIP-28 の仕様には「NIP-29 を推奨」という注記があります。</p>
 			{/if}
 		</details>
 
@@ -611,16 +611,13 @@
 					<button type="button" class="ghost" disabled={savingRelays || !relaysEdited} onclick={revertRelays}>元に戻す</button>
 				</div>
 				<p class="muted small">
-					読み込み {draftRead} 件・書き込み {draftWrite} 件。
-					{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です。{/if}
-					{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}
-					保存するときは最新版を取り直してから r タグだけを置き換え、プロフィール・フォロー・リレーリストを新しい書き込みリレーへ送信します。
+					読み込み {draftRead} 件・書き込み {draftWrite} 件。{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です。{/if}{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}保存の前に最新のリレーリストを取り直して、リレーの部分だけを書き換えます。保存すると、プロフィール・フォロー・リレーリストを新しい書き込みリレーにも送ります。
 				</p>
 				<h4>そのほかのリレー（この端末だけ）</h4>
 			{/if}
 			<form class="relays" onsubmit={saveRelays}>
 				<label>
-					検索リレー（NIP-50、1行に1つ）
+					検索に使うリレー（NIP-50。1行に1つ）
 					<textarea rows="3" bind:value={searchText}></textarea>
 				</label>
 				<label>

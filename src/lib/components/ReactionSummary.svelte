@@ -384,7 +384,7 @@
 			</ul>
 			{#if zapHidden > 0}
 				<p class="muted small-note">
-					受領書を確かめられなかったもの・発行元が合わなかったもの {zapHidden} 件は出していません
+					受領書を確認できなかったもの・発行元が一致しなかったもの {zapHidden} 件は表示していません
 				</p>
 			{/if}
 		</section>
