@@ -50,7 +50,10 @@
 		event: NostrEvent;
 		channel?: ChannelInfo;
 		highlight?: boolean;
-		/** 長くても畳まずに全部出す（スレッド画面で開いた投稿そのもの） */
+		/**
+		 * スレッド画面で開いた投稿そのもの。長くても畳まずに全部出し、一覧（▽）を最初から開く。
+		 * 押してもスレッドを開き直さない
+		 */
 		full?: boolean;
 	} = $props();
 
@@ -166,6 +169,24 @@
 
 	function openThread() {
 		openView({ type: 'thread', id: event.id });
+	}
+
+	/** 押してもスレッドを開かない所：それぞれの動きがあるもの（ボタン・リンク・入力欄・動画・引用の枠・メニュー）と、ボタンの行 */
+	const OWN_ACTION =
+		'a, button, input, textarea, select, label, summary, video, audio, iframe, [role="button"], [role="link"], [tabindex], [popover], dialog, footer';
+
+	// 投稿の、ボタンやリンクではない所（本文・余白）を押したらスレッドを開く（Twitter と同じ）。
+	// キーボードでは時刻のボタンで開ける。ボタンの行は、ボタンを押しそこねたときに画面が移らないように外す。
+	// 文字を選んだとき（ドラッグして離したときも click が来る）と、新しいタブで開く操作では開かない
+	function onCardClick(e: MouseEvent) {
+		if (full || e.defaultPrevented) return;
+		if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+		const target = e.target;
+		if (!(target instanceof Element)) return;
+		const hit = target.closest(OWN_ACTION);
+		if (hit && (e.currentTarget as Element).contains(hit)) return;
+		if (window.getSelection()?.toString()) return;
+		openThread();
 	}
 
 	async function doRepost() {
@@ -326,7 +347,9 @@
 		{/if}
 	</article>
 {:else}
-	<article class="note" class:highlight>
+	<!-- 押すとスレッドを開く（onCardClick）。キーボードでは時刻のボタンで開けるので、article 自体はフォーカスさせない -->
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+	<article class="note" class:highlight class:tappable={!full} onclick={onCardClick}>
 		<Avatar pubkey={event.pubkey} seenIn={event.id} size={40} link />
 		<div class="main">
 			<header>
@@ -372,7 +395,7 @@
 						<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
 					</PopupMenu>
 					<!-- 並びは「リプライ・リポスト・リアクション・zap・▽（一覧）」。zap は ReactionSummary がリアクションと ▽ の間に出す -->
-					<ReactionSummary {event} zap />
+					<ReactionSummary {event} zap open={full} />
 					<button
 						bind:this={moreButton}
 						type="button"
@@ -428,6 +451,14 @@
 		padding: 0.85rem 1rem 0.7rem;
 		border-bottom: 1px solid var(--border);
 		min-width: 0;
+	}
+	/* 押すとスレッドを開く投稿 */
+	.note.tappable {
+		cursor: pointer;
+	}
+	/* ボタンの行の隙間は押してもスレッドを開かない */
+	.note.tappable footer {
+		cursor: default;
 	}
 	/* スレッドなどで開いている投稿：薄い緑の面と、左端の太線（アクセント）で示す */
 	.note.highlight {

@@ -30,6 +30,7 @@
 	import { repostReaction } from '../stores/reactionRepost';
 	import Icon from './Icon.svelte';
 	import type { NostrEvent } from '../nostr/types';
+	import { onMount } from 'svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 	import { clock, errorText, openPicker, absoluteTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
@@ -49,11 +50,14 @@
 
 	let {
 		event,
-		zap = false
+		zap = false,
+		open = false
 	}: {
 		event: NostrEvent;
 		/** リアクションと ▽ の間に zap のボタンを出す（投稿のボタン列で使う） */
 		zap?: boolean;
+		/** 一覧を最初から開いておく（スレッド画面で開いた投稿） */
+		open?: boolean;
 	} = $props();
 
 	const key = $derived(reactionKey(event));
@@ -130,15 +134,24 @@
 		return { content: r.content === '' ? '+' : r.content, emojiUrl: reactionEmojiUrl(r) };
 	});
 
-	function toggle(e: MouseEvent) {
-		e.stopPropagation();
-		expanded = !expanded;
-		if (expanded) {
+	function setExpanded(value: boolean) {
+		expanded = value;
+		if (value) {
 			trackReactions(key);
 			void loadReposts(event);
 			void loadQuotes(event);
 			void loadZaps(event);
 		}
+	}
+
+	// スレッド画面で開いた投稿は、一覧を最初から開いて取りに行く
+	onMount(() => {
+		if (open) setExpanded(true);
+	});
+
+	function toggle(e: MouseEvent) {
+		e.stopPropagation();
+		setExpanded(!expanded);
 	}
 
 	// 1タップでデフォルトのリアクション。付けてあれば（デフォルト以外でも）取り消す
@@ -216,11 +229,17 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="breakdown" onclick={(e) => e.stopPropagation()}>
 		<section>
-			<!-- 届いた分から出す。取っている間の件数は途中のもので、下に「読み込み中…」を出す（0件なら取り終えてから「0」） -->
-			<h4>リアクション {loaded || shownList.length > 0 ? shownList.length : ''}</h4>
-			{#if !loaded}
-				<p class="muted">読み込み中…</p>
-			{/if}
+			<!-- 見出しは種類のアイコンと件数（読み上げ用に「リアクション」などを残す）。
+			     届いた分から出す。取っている間の件数は途中のもので、同じ行に「読み込み中…」を出す（0件なら取り終えてから「0」） -->
+			<div class="section-head">
+				<h4>
+					<Icon name="okra" size="1.1em" /><span class="visually-hidden">リアクション</span>
+					{loaded || shownList.length > 0 ? shownList.length : ''}
+				</h4>
+				{#if !loaded}
+					<p class="muted">読み込み中…</p>
+				{/if}
+			</div>
 			<!-- 左の列に「絵文字＋数」、右の列に付けた人。2人目からは右の列にそろえて並べる -->
 			<div class="groups">
 				{#each groups as g (g.key)}
@@ -272,7 +291,13 @@
 		</section>
 		<section>
 			<div class="section-head">
-				<h4>リポスト {reposts.has(key) ? repostList.length : ''}</h4>
+				<h4>
+					<Icon name="repost" size="1.1em" /><span class="visually-hidden">リポスト</span>
+					{reposts.has(key) ? repostList.length : ''}
+				</h4>
+				{#if !repostsLoaded.has(key)}
+					<p class="muted">読み込み中…</p>
+				{/if}
 				{#if threadView && (afterLoading || afterPending.length > 0)}
 					<button
 						type="button"
@@ -284,9 +309,6 @@
 					>
 				{/if}
 			</div>
-			{#if !repostsLoaded.has(key)}
-				<p class="muted">読み込み中…</p>
-			{/if}
 			<ul>
 				{#each repostList as r (r.id)}
 					{@const after = threadView ? afterReposts.get(r.id) : undefined}
@@ -336,10 +358,15 @@
 			</ul>
 		</section>
 		<section>
-			<h4>引用 {quotes.has(key) ? quoteList.length : ''}</h4>
-			{#if !quotesLoaded.has(key)}
-				<p class="muted">読み込み中…</p>
-			{/if}
+			<div class="section-head">
+				<h4>
+					<Icon name="quote" size="1.1em" /><span class="visually-hidden">引用</span>
+					{quotes.has(key) ? quoteList.length : ''}
+				</h4>
+				{#if !quotesLoaded.has(key)}
+					<p class="muted">読み込み中…</p>
+				{/if}
+			</div>
 			<ul>
 				{#each quoteList as q (q.id)}
 					{@const text = previewText(q)}
@@ -362,14 +389,16 @@
 			</ul>
 		</section>
 		<section>
-			<h4>
-				<Icon name="zap" size="1.1em" /><span class="visually-hidden">zap</span>
-				{validZaps.length > 0 || (zapsLoaded.has(key) && zapPending === 0) ? validZaps.length : ''}
-				{#if validZaps.length > 0}<span class="total">（合計 {zapTotal.toLocaleString()} sats）</span>{/if}
-			</h4>
-			{#if !zapsLoaded.has(key) || zapPending > 0}
-				<p class="muted">{zapsLoaded.has(key) ? '受領書を確認しています…' : '読み込み中…'}</p>
-			{/if}
+			<div class="section-head">
+				<h4>
+					<Icon name="zap" size="1.1em" /><span class="visually-hidden">zap</span>
+					{validZaps.length > 0 || (zapsLoaded.has(key) && zapPending === 0) ? validZaps.length : ''}
+					{#if validZaps.length > 0}<span class="total">（合計 {zapTotal.toLocaleString()} sats）</span>{/if}
+				</h4>
+				{#if !zapsLoaded.has(key) || zapPending > 0}
+					<p class="muted">{zapsLoaded.has(key) ? '受領書を確認しています…' : '読み込み中…'}</p>
+				{/if}
+			</div>
 			<ul>
 				{#each validZaps as z (z.id)}
 					{@const info = receiptInfo(z)}
@@ -464,11 +493,16 @@
 		flex-basis: 100%;
 	}
 	h4 {
-		margin: 0 0 0.3rem;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		margin: 0;
 		font-size: 0.85rem;
 		color: var(--muted);
+		font-variant-numeric: tabular-nums;
 	}
 	.groups {
+		margin-top: 0.3rem;
 		display: grid;
 		grid-template-columns: minmax(2.8em, max-content) minmax(0, 1fr);
 		column-gap: 0.6rem;
@@ -505,7 +539,7 @@
 	}
 	ul {
 		list-style: none;
-		margin: 0.25rem 0 0;
+		margin: 0.3rem 0 0;
 		padding: 0;
 		display: grid;
 		gap: 0.2rem;
@@ -607,16 +641,18 @@
 		height: 1.2em;
 		vertical-align: middle;
 	}
-	/* リポストの見出しと「直後の投稿を取得」 */
+	/* 各欄の見出しの行：種類のアイコンと件数、「読み込み中…」、（リポストは）「直後の投稿を取得」 */
 	.section-head {
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 0.4rem;
-		margin-bottom: 0.3rem;
+		gap: 0.2rem 0.5rem;
+		min-height: 24px;
 	}
-	.section-head h4 {
-		margin: 0;
+	/* 0件の欄は見出しの行だけにする（空の一覧の余白を取らない） */
+	.groups:empty,
+	ul:empty {
+		display: none;
 	}
 	.section-head button {
 		margin-left: auto;

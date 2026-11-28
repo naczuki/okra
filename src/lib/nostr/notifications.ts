@@ -145,3 +145,25 @@ export const NOTIFICATION_LABEL: Record<NotificationType, string> = {
 	quote: '引用',
 	zap: 'zap'
 };
+
+/** 通知タブの絞り込み。リプライとメンションは1つにまとめる（「reply」で両方を出す） */
+export type NotificationFilter = 'all' | Exclude<NotificationType, 'mention'>;
+
+export const NOTIFICATION_FILTERS: NotificationFilter[] = ['all', 'reaction', 'reply', 'repost', 'quote', 'zap'];
+
+/** 絞り込みの読み上げ用の名前（画面には「すべて」以外アイコンだけを出す） */
+export const NOTIFICATION_FILTER_LABEL: Record<NotificationFilter, string> = {
+	all: 'すべて',
+	reaction: 'リアクション',
+	reply: 'リプライ・メンション',
+	repost: 'リポスト',
+	quote: '引用',
+	zap: 'zap'
+};
+
+/** 通知の種類が絞り込みに入るか */
+export function matchesFilter(type: NotificationType, filter: NotificationFilter): boolean {
+	if (filter === 'all') return true;
+	if (filter === 'reply') return type === 'reply' || type === 'mention';
+	return type === filter;
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '../components/Icon.svelte';
 	import Note from '../components/Note.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { eventCache, missingEvents, putEvent, requestEvent } from '../nostr/cache.svelte';
@@ -148,6 +149,8 @@
 		if (ids.length > 0) void query(ids);
 	});
 
+	const repliesLoading = $derived(replies.loading || deeperLoading > 0);
+
 	/** 字下げは、この深さまで（狭い画面で本文が細くなりすぎないように） */
 	const MAX_INDENT = 4;
 
@@ -184,10 +187,13 @@
 		{:else}
 			<p class="msg">投稿を読み込み中…</p>
 		{/if}
-		{#if descendants.length > 0}
-			<h3>リプライ {descendants.length}件{replies.loading || deeperLoading > 0 ? '（読み込み中…）' : ''}</h3>
-		{:else if replies.loading || deeperLoading > 0}
-			<p class="msg">リプライを読み込み中…</p>
+		<!-- 見出しはリプライのアイコンと件数（読み上げ用に「リプライ」を残す）。取っている間は同じ行に「読み込み中…」 -->
+		{#if descendants.length > 0 || repliesLoading}
+			<h3>
+				<Icon name="reply" size="1.1em" /><span class="visually-hidden">リプライ</span>
+				{#if descendants.length > 0}<span>{descendants.length}</span>{/if}
+				{#if repliesLoading}<span class="loading">読み込み中…</span>{/if}
+			</h3>
 		{/if}
 		{#each descendants as d (d.event.id)}
 			<div class="reply" class:nested={d.depth > 0} style:--indent={Math.min(d.depth, MAX_INDENT)}>
@@ -205,11 +211,18 @@
 		color: var(--muted);
 	}
 	h3 {
+		display: flex;
+		align-items: center;
+		gap: 0.3rem 0.5rem;
 		margin: 0;
 		padding: 0.6rem 1rem;
 		font-size: 0.85rem;
 		color: var(--muted);
+		font-variant-numeric: tabular-nums;
 		border-bottom: 1px solid var(--border);
+	}
+	h3 .loading {
+		font-weight: 400;
 	}
 	/* 返信の返信は字下げして、左に線を引く */
 	.reply.nested {

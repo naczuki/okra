@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { bolt11Sats, classify } from './notifications';
+import { bolt11Sats, classify, matchesFilter } from './notifications';
 import type { NostrEvent } from './types';
 
 const ME = '1'.repeat(64);
@@ -102,5 +102,19 @@ describe('classify', () => {
 		const nevent = nip19.neventEncode({ id: MY_NOTE, relays: ['wss://nevent.example'] });
 		const info = classify(ev(1, [['q', MY_NOTE, 'wss://q.example'], ['p', ME]], `nostr:${nevent}`), ME);
 		expect(info?.targetRelays).toEqual(['wss://q.example', 'wss://nevent.example']);
+	});
+});
+
+describe('matchesFilter', () => {
+	it('「リプライ」の絞り込みにはメンションも入る', () => {
+		expect(matchesFilter('reply', 'reply')).toBe(true);
+		expect(matchesFilter('mention', 'reply')).toBe(true);
+		expect(matchesFilter('quote', 'reply')).toBe(false);
+	});
+	it('ほかの絞り込みは同じ種類だけ。「すべて」は全部', () => {
+		expect(matchesFilter('reaction', 'reaction')).toBe(true);
+		expect(matchesFilter('repost', 'reaction')).toBe(false);
+		expect(matchesFilter('mention', 'all')).toBe(true);
+		expect(matchesFilter('zap', 'all')).toBe(true);
 	});
 });
