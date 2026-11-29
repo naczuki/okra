@@ -64,9 +64,8 @@
 					<span class="date">{fullTime(event.created_at)}</span>
 				</div>
 			</div>
-			{#if isEncryptedContent(event.content)}
-				<p class="msg">本文はありません</p>
-			{:else if event.content.trim()}
+			<!-- 本文が空か暗号文（NIP-51 の非公開の項目）なら、リリースノートは無いものとする -->
+			{#if event.content.trim() && !isEncryptedContent(event.content)}
 				<MarkdownBody content={event.content} />
 			{:else}
 				<p class="msg">リリースノートはありません</p>
