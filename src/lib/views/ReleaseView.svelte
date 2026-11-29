@@ -1,17 +1,17 @@
 <script lang="ts">
 	// アプリのリリース（NIP-51 Release artifact sets、kind:30063）。本文のリリースノートを Markdown で表示する。
 	// 見出しはアプリ（kind:32267）の名前＋バージョン（「Pinosu 1.0.0」）
+	import ArticleActions from '../components/ArticleActions.svelte';
 	import Avatar from '../components/Avatar.svelte';
 	import MarkdownBody from '../components/MarkdownBody.svelte';
 	import UserName from '../components/UserName.svelte';
-	import { naddrOf, parseAddress } from '../nostr/article';
+	import { parseAddress } from '../nostr/article';
 	import { addressCache, missingAddresses, requestAddress } from '../nostr/cache.svelte';
 	import { seenRelays } from '../nostr/client';
 	import { isDeleted } from '../nostr/deletions.svelte';
 	import { appMeta, isEncryptedContent, releaseInfo, releaseTitle } from '../nostr/release';
-	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { settings } from '../stores/settings.svelte';
-	import { fullTime, toast } from '../stores/ui.svelte';
+	import { fullTime } from '../stores/ui.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 
 	let { address, relays = [] }: { address: string; relays?: string[] } = $props();
@@ -33,16 +33,6 @@
 	const app = $derived(info?.appAddress ? addressCache.get(info.appAddress) : undefined);
 	const title = $derived(event ? releaseTitle(event, app) : undefined);
 	const icon = $derived(settings.dataSaver ? undefined : appMeta(app).icon);
-
-	async function copyLink() {
-		if (!event) return;
-		try {
-			await navigator.clipboard.writeText(`nostr:${naddrOf(event)}`);
-			toast('naddr をコピーしました');
-		} catch {
-			toast('コピーできませんでした', true);
-		}
-	}
 </script>
 
 <ViewFrame title={title ?? 'リリース'}>
@@ -71,11 +61,8 @@
 				<p class="msg">リリースノートはありません</p>
 			{/if}
 
-			<footer>
-				<button type="button" onclick={copyLink}>naddr をコピー</button>
-				<button type="button" onclick={() => showEventInfo(event)}>JSON</button>
-				<a href="https://njump.me/{naddrOf(event)}" target="_blank" rel="noopener noreferrer">njump で開く</a>
-			</footer>
+			<!-- ボタンの行は投稿・記事の画面と同じ（ArticleActions）。記事の画面と同じく、一覧（▽）を最初から開く -->
+			<div class="actions"><ArticleActions {event} open /></div>
 		{:else if missingAddresses.has(address) || !parsed}
 			<p class="msg">リリースが見つかりませんでした</p>
 		{:else}
@@ -128,26 +115,11 @@
 		color: var(--muted);
 		font-size: 0.8rem;
 	}
-	footer {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
+	/* 本文との間に線を引く（記事の画面と同じ） */
+	.actions {
 		margin-top: 1.5rem;
-		padding-top: 0.8rem;
+		padding-top: 0.15rem;
 		border-top: 1px solid var(--border);
-	}
-	footer > button,
-	footer > a {
-		font: inherit;
-		font-size: 0.9rem;
-		padding: 0.3rem 0.8rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-strong);
-		background: var(--surface);
-		color: var(--text);
-		cursor: pointer;
-		text-decoration: none;
 	}
 	.msg {
 		padding: 1rem 0;

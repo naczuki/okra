@@ -1,5 +1,6 @@
 <script lang="ts">
-	// PopupMenu の1項目：アイコンと文字。押すとメニューを閉じてから動く
+	// PopupMenu の1項目：アイコンと文字。押すとメニューを閉じてから動く。
+	// href があれば、ほかのサイト（njump など）を新しいタブで開くリンクにする
 	import type { Snippet } from 'svelte';
 	import Icon, { type IconName } from './Icon.svelte';
 	import { popupMenuCloser } from './PopupMenu.svelte';
@@ -9,32 +10,42 @@
 		danger = false,
 		disabled = false,
 		onclick,
+		href,
 		children
 	}: {
 		icon: IconName;
 		/** 削除など（赤い文字） */
 		danger?: boolean;
 		disabled?: boolean;
-		onclick: () => void;
+		onclick?: () => void;
+		/** 新しいタブで開くリンク（onclick の代わり） */
+		href?: string;
 		children: Snippet;
 	} = $props();
 
 	const close = popupMenuCloser();
 </script>
 
-<button
-	type="button"
-	class="item"
-	class:danger
-	{disabled}
-	onclick={() => {
-		close();
-		onclick();
-	}}
->
-	<Icon name={icon} size={20} />
-	<span class="label">{@render children()}</span>
-</button>
+{#if href}
+	<a class="item" class:danger {href} target="_blank" rel="noopener noreferrer" onclick={close}>
+		<Icon name={icon} size={20} />
+		<span class="label">{@render children()}</span>
+	</a>
+{:else}
+	<button
+		type="button"
+		class="item"
+		class:danger
+		{disabled}
+		onclick={() => {
+			close();
+			onclick?.();
+		}}
+	>
+		<Icon name={icon} size={20} />
+		<span class="label">{@render children()}</span>
+	</button>
+{/if}
 
 <style>
 	.item {
@@ -50,6 +61,8 @@
 		font: inherit;
 		font-size: 0.95rem;
 		text-align: left;
+		text-decoration: none;
+		box-sizing: border-box;
 		cursor: pointer;
 	}
 	.item:hover,

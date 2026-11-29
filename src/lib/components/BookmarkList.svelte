@@ -14,7 +14,6 @@
 	} from '../nostr/cache.svelte';
 	import { isDeleted } from '../nostr/deletions.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
-	import ArticleCard from './ArticleCard.svelte';
 	import Icon from './Icon.svelte';
 	import Note from './Note.svelte';
 
@@ -59,7 +58,8 @@
 	<div class="item">
 		{#if it.private}<span class="private"><Icon name="lock" size="0.95em" /> 非公開</span>{/if}
 		{#if e && !isDeleted(e)}
-			{#if e.kind === 30023}<div class="article"><ArticleCard event={e} /></div>{:else}<Note event={e} />{/if}
+			<!-- 記事（kind:30023）も Note が投稿と同じ形で出す（ArticleCard） -->
+			<Note event={e} />
 		{:else}
 			<p class="msg row">
 				<span
@@ -90,8 +90,7 @@
 		color: var(--muted);
 		font-size: 0.72rem;
 	}
-	.private + :global(.note),
-	.private + .article :global(.card) {
+	.private + :global(.note) {
 		padding-top: 0.35rem;
 	}
 	.msg {
