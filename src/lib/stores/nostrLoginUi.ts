@@ -10,7 +10,11 @@ const NOSTR_LOGIN_CSS = `
   [class~='text-xl'] {
     font-size: 1rem !important;
   }
+  /* nostr-login は幅 640px 以上でしか中央寄せしない（sm:mx-auto）。最大幅を 440px に絞っているので、
+     画面幅が 440〜640px のときに左に寄ってしまう。どの幅でも中央に置く */
   .nl-bg {
+    margin-left: auto !important;
+    margin-right: auto !important;
     border-radius: 14px !important;
     max-height: 90dvh !important;
     overflow-y: auto !important;
