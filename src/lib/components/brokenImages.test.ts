@@ -2,17 +2,51 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // 画像の代わり：読み込めるかは net.ok で決め、読み込んだ URL を net.loads に覚える
-const net = vi.hoisted(() => ({ ok: new Set<string>(), loads: [] as string[], referrer: [] as string[] }));
+const net = vi.hoisted(() => ({
+	ok: new Set<string>(),
+	/** 読み込み中のまま止まる（load も error も来ない）画像 */
+	hang: new Set<string>(),
+	loads: [] as string[],
+	referrer: [] as string[],
+	/** 打ち切られた（src を外された）画像 */
+	aborted: [] as string[]
+}));
 class FakeImage {
 	onload: (() => void) | null = null;
 	onerror: (() => void) | null = null;
 	referrerPolicy = '';
+	private url = '';
 	set src(url: string) {
+		this.url = url;
 		net.loads.push(url);
 		net.referrer.push(this.referrerPolicy);
+		if (net.hang.has(url)) return;
 		queueMicrotask(() => (net.ok.has(url) ? this.onload?.() : this.onerror?.()));
 	}
+	removeAttribute(name: string) {
+		if (name === 'src') net.aborted.push(this.url);
+	}
 }
+
+// 画面に入ったかを外から決める IntersectionObserver の代わり
+const io = vi.hoisted(() => ({
+	observed: new Set<unknown>(),
+	callback: undefined as undefined | ((entries: { target: unknown; isIntersecting: boolean }[]) => void)
+}));
+class FakeIntersectionObserver {
+	constructor(cb: (entries: { target: unknown; isIntersecting: boolean }[]) => void) {
+		io.callback = cb;
+	}
+	observe(el: unknown) {
+		io.observed.add(el);
+	}
+	unobserve(el: unknown) {
+		io.observed.delete(el);
+	}
+}
+const enter = (el: unknown) => io.callback?.([{ target: el, isIntersecting: true }]);
+/** 画面の img の代わり（complete と load・error だけ） */
+const fakeImg = () => Object.assign(new EventTarget(), { complete: false }) as unknown as HTMLImageElement & { complete: boolean };
 
 const A = 'https://image.example/a.jpg';
 const B = 'https://image.example/b.jpg';
@@ -26,8 +60,13 @@ beforeEach(async () => {
 	vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
 	vi.resetModules();
 	net.ok.clear();
+	net.hang.clear();
 	net.loads = [];
 	net.referrer = [];
+	net.aborted = [];
+	io.observed.clear();
+	io.callback = undefined;
+	vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
 	win = new EventTarget();
 	doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
 	vi.stubGlobal('Image', FakeImage);
@@ -147,5 +186,87 @@ describe('読み込めなかった画像の読み直し', () => {
 		expect(loadsOf(A)).toBe(1);
 		await vi.advanceTimersByTimeAsync(100);
 		expect(loadsOf(A)).toBe(2);
+	});
+});
+
+describe('読み込み中のまま止まった画像', () => {
+	it('読み直しが止まったままなら1分で打ち切って、次の読み直しを待つ', async () => {
+		net.hang.add(A);
+		mod.markBroken(A);
+		await vi.advanceTimersByTimeAsync(3_000);
+		expect(loadsOf(A)).toBe(1);
+		await vi.advanceTimersByTimeAsync(mod.PROBE_TIMEOUT - 100);
+		expect(net.aborted).toEqual([]);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(net.aborted).toEqual([A]);
+		// 次の読み直し（10秒後）で読み込めれば出す
+		net.hang.delete(A);
+		net.ok.add(A);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(loadsOf(A)).toBe(2);
+		expect(mod.isBroken(A)).toBe(false);
+	});
+
+	it('画面に入ってから20秒経っても load も error も来なければ、読み込めなかったことにする', async () => {
+		const img = fakeImg();
+		const stop = mod.watchStall(A)(img);
+		expect(io.observed.has(img)).toBe(true);
+		enter(img);
+		await vi.advanceTimersByTimeAsync(mod.STALL_MS - 100);
+		expect(mod.isBroken(A)).toBe(false);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(mod.isBroken(A)).toBe(true);
+		expect(io.observed.has(img)).toBe(false);
+		if (typeof stop === 'function') stop();
+	});
+
+	it('画面に入る前（loading="lazy" でまだ読み込みを始めていない）は数えない', async () => {
+		const img = fakeImg();
+		mod.watchStall(A)(img);
+		await vi.advanceTimersByTimeAsync(mod.STALL_MS * 10);
+		expect(mod.isBroken(A)).toBe(false);
+		enter(img);
+		await vi.advanceTimersByTimeAsync(mod.STALL_MS);
+		expect(mod.isBroken(A)).toBe(true);
+	});
+
+	it('読み込めたら（load）数えるのをやめる', async () => {
+		const img = fakeImg();
+		mod.watchStall(A)(img);
+		enter(img);
+		await vi.advanceTimersByTimeAsync(5_000);
+		img.complete = true;
+		img.dispatchEvent(new Event('load'));
+		await vi.advanceTimersByTimeAsync(mod.STALL_MS * 2);
+		expect(mod.isBroken(A)).toBe(false);
+		expect(io.observed.has(img)).toBe(false);
+	});
+
+	it('もう読み込み終わっている img は見張らない', () => {
+		const img = fakeImg();
+		img.complete = true;
+		mod.watchStall(A)(img);
+		expect(io.observed.has(img)).toBe(false);
+	});
+
+	it('画面が隠れている間は止まったとみなさず、戻ってから数える', async () => {
+		const img = fakeImg();
+		mod.watchStall(A)(img);
+		enter(img);
+		doc.visibilityState = 'hidden';
+		await vi.advanceTimersByTimeAsync(mod.STALL_MS * 3);
+		expect(mod.isBroken(A)).toBe(false);
+		doc.visibilityState = 'visible';
+		await vi.advanceTimersByTimeAsync(mod.STALL_MS);
+		expect(mod.isBroken(A)).toBe(true);
+	});
+
+	it('外したら（画像が変わった・消えた）数えるのをやめる', async () => {
+		const img = fakeImg();
+		const stop = mod.watchStall(A)(img);
+		enter(img);
+		if (typeof stop === 'function') stop();
+		await vi.advanceTimersByTimeAsync(mod.STALL_MS * 2);
+		expect(mod.isBroken(A)).toBe(false);
 	});
 });

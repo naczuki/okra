@@ -5,7 +5,7 @@
 	import { seenRelays } from '../nostr/client';
 	import { settings } from '../stores/settings.svelte';
 	import { gazeAvatar } from './gazeAvatar.svelte';
-	import { isBroken, markBroken } from './brokenImages.svelte';
+	import { isBroken, markBroken, watchStall } from './brokenImages.svelte';
 
 	let {
 		pubkey,
@@ -60,6 +60,7 @@
 			onerror={() => {
 				if (picture) markBroken(picture);
 			}}
+			{@attach picture && !isImageDataUrl(picture) ? watchStall(picture) : undefined}
 		/>
 	{:else}
 		<span class="avatar" aria-hidden="true" style:width="{size}px" style:height="{size}px"></span>

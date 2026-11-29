@@ -2,7 +2,9 @@
 // 前は一度読み込めないと、その丸はリロードするまでずっと代わりの絵のままだった。
 // 回線が不安定なときに一度読み込めなかっただけでもそうなるので（2026-11-29）、間をおいて読み直す。
 // 読み直しは画面に出さない Image で試し、読み込めたら外す（使っている所はその場で画像に戻る）。
-// 同じ URL はアプリ全体で1つにまとめる（同じ人のアイコンがいくつ並んでいても、読み直しは1回）
+// 同じ URL はアプリ全体で1つにまとめる（同じ人のアイコンがいくつ並んでいても、読み直しは1回）。
+// 読み込み中のまま止まった画像（load も error も来ない）も、読み込めなかったものとして扱う（watchStall）
+import type { Attachment } from 'svelte/attachments';
 import { SvelteSet } from 'svelte/reactivity';
 import { trimOldest } from '../nostr/bounded';
 
@@ -10,6 +12,10 @@ import { trimOldest } from '../nostr/bounded';
 export const RETRY_DELAYS = [3_000, 10_000, 30_000, 2 * 60_000, 5 * 60_000];
 /** 覚えておく URL の数の上限（超えたら古いものから忘れる。忘れた画像は、使っている所がまた読み込んでみる） */
 const BROKEN_MAX = 1000;
+/** 画面に入ってからこれだけ経っても読み込みが終わらない画像は、止まったとみなす */
+export const STALL_MS = 20_000;
+/** 読み直し（画面に出さない Image）を打ち切るまでの時間。大きい画像でも遅い回線で読み終わるよう、長めにする */
+export const PROBE_TIMEOUT = 60_000;
 
 interface Retry {
 	/** 読み直した回数（読み込めたあとも残し、また読み込めなくなったら続きから間を延ばす） */
@@ -67,17 +73,32 @@ function tryAgain(url: string) {
 	});
 }
 
-/** 画面に出さずに読み込んでみる。img と同じく Referer を付けない（付けると断るサーバーがある） */
+/**
+ * 画面に出さずに読み込んでみる。img と同じく Referer を付けない（付けると断るサーバーがある）。
+ * 読み込み中のまま止まったら、PROBE_TIMEOUT で打ち切って読み込めなかったことにする
+ */
 function probe(url: string): Promise<boolean> {
 	return new Promise((resolve) => {
+		let img: HTMLImageElement | undefined;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const settle = (ok: boolean) => {
+			clearTimeout(timer);
+			if (img) {
+				img.onload = img.onerror = null;
+				// 打ち切ったときは通信もやめる
+				if (!ok) img.removeAttribute('src');
+			}
+			resolve(ok);
+		};
 		try {
-			const img = new Image();
+			img = new Image();
 			img.referrerPolicy = 'no-referrer';
-			img.onload = () => resolve(true);
-			img.onerror = () => resolve(false);
+			img.onload = () => settle(true);
+			img.onerror = () => settle(false);
+			timer = setTimeout(() => settle(false), PROBE_TIMEOUT);
 			img.src = url;
 		} catch {
-			resolve(false);
+			settle(false);
 		}
 	});
 }
@@ -125,4 +146,62 @@ function listen() {
 	listening = true;
 	window.addEventListener('online', onOnline);
 	document.addEventListener('visibilitychange', onVisible);
+}
+
+// ---- 読み込み中のまま止まった画像 ----
+// 回線が不安定だと、画像の通信が失敗で終わらずに止まったままになり、error が来ないことがある。
+// そのままだと丸が空のまま（代わりの絵にもならない）なので、画面に入ってから STALL_MS 経っても読み込みが終わらない画像は
+// markBroken する（代わりの絵にして通信をやめ、あとで読み直す）。
+// loading="lazy" の img は画面の近くに来るまで読み込みを始めない（そのあいだも complete は false）ので、
+// 数え始めるのは画面に入ってから（Chrome が読み込みを始める距離は画面より広いので、画面に入れば始まっている）
+
+/** 画面に入るのを待っている img → 入ったときに数え始める関数 */
+const onEnter = new Map<Element, () => void>();
+let io: IntersectionObserver | undefined;
+
+function observer(): IntersectionObserver {
+	io ??= new IntersectionObserver((entries) => {
+		for (const e of entries) if (e.isIntersecting) onEnter.get(e.target)?.();
+	});
+	return io;
+}
+
+/**
+ * img に付ける（`{@attach watchStall(url)}`）。画面に入ってから STALL_MS 経っても load も error も来なければ、
+ * 止まったとみなして markBroken(url) する。画面が隠れている間は通信が止まっていることがあるので数えない
+ */
+export function watchStall(url: string): Attachment<HTMLImageElement> {
+	return (img) => {
+		if (typeof IntersectionObserver === 'undefined' || img.complete) return;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const unobserve = () => {
+			onEnter.delete(img);
+			io?.unobserve(img);
+		};
+		const stop = () => {
+			clearTimeout(timer);
+			timer = undefined;
+			unobserve();
+			img.removeEventListener('load', stop);
+			img.removeEventListener('error', stop);
+		};
+		const check = () => {
+			timer = undefined;
+			if (img.complete) return stop();
+			if (document.visibilityState === 'hidden') {
+				timer = setTimeout(check, STALL_MS);
+				return;
+			}
+			stop();
+			markBroken(url);
+		};
+		onEnter.set(img, () => {
+			unobserve();
+			timer ??= setTimeout(check, STALL_MS);
+		});
+		img.addEventListener('load', stop);
+		img.addEventListener('error', stop);
+		observer().observe(img);
+		return stop;
+	};
 }

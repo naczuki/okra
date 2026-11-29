@@ -29,7 +29,7 @@ vi.mock('./client', () => ({
 	streamEventsWithStats: vi.fn(async (filters: unknown, onBatch: (events: NostrEvent[]) => void) => {
 		relay.filters.push(filters);
 		onBatch(relay.events);
-		return { events: relay.events, stats: new Map(), timedOut: false };
+		return { events: relay.events, stats: new Map(), timedOut: false, unanswered: [] };
 	}),
 	publish: vi.fn(),
 	relayHint: () => '',

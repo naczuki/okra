@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { confirmNsec } from '../stores/nsecGuard';
-	import { isBroken, markBroken } from '../components/brokenImages.svelte';
+	import { isBroken, markBroken, watchStall } from '../components/brokenImages.svelte';
 	import ChannelActions from '../components/ChannelActions.svelte';
 	import { channels, loadChannel, loadChannels, searchChannels } from '../nostr/channels.svelte';
 	import { decodePointer } from '../nostr/nip19';
@@ -97,6 +97,7 @@
 						loading="lazy"
 						referrerpolicy="no-referrer"
 						onerror={() => markBroken(picture)}
+						{@attach watchStall(picture)}
 					/>
 				{:else}#{/if}
 			</span>
