@@ -31,7 +31,7 @@
 	import { parseRelayList } from '../nostr/relays';
 	import { session } from '../nostr/session.svelte';
 	import { followUser, unfollowUser } from '../stores/follow';
-	import { hasMedia } from '../nostr/content';
+	import { hasMedia, previewText } from '../nostr/content';
 	import { npubOf } from '../nostr/nip19';
 	import { searchNotes } from '../nostr/search';
 	import { confirmNsec } from '../stores/nsecGuard';
@@ -283,12 +283,16 @@
 	});
 	// 新しくピン留めしたものから（リストは足した順に並んでいる。NIP-51）
 	const pinnedIds = $derived(pinnedIdsOf(pinList).toReversed());
+	/**
+	 * ピン留めした投稿を探す先。ほかの人の投稿もピン留めできるので、作者は決めつけない
+	 * （ヒントのリレー・この人の書き込みリレー。既定のリレーは requestEvent・スレッド画面が足す）
+	 */
+	function pinRelays(id: string): string[] {
+		const hint = pinTagOf(pinList, id)?.[2];
+		return hint?.startsWith('wss://') ? [hint, ...writeRelays] : writeRelays;
+	}
 	$effect(() => {
-		for (const id of pinnedIds) {
-			const hint = pinTagOf(pinList, id)?.[2];
-			// ほかの人の投稿もピン留めできるので、作者は決めつけない（ヒントのリレー・この人の書き込みリレー・既定のリレーで探す）
-			requestEvent(id, hint?.startsWith('wss://') ? [hint, ...writeRelays] : writeRelays);
-		}
+		for (const id of pinnedIds) requestEvent(id, pinRelays(id));
 	});
 	/** 出すもの（削除されたもの・見つからなかったものは出さない。取れるまでは「読み込み中」） */
 	const pinnedShown = $derived(
@@ -298,6 +302,13 @@
 			return missingEvents.has(id) ? [] : [{ id, event: undefined }];
 		})
 	);
+	/** 2つ目からのピン留めのアイコンの説明（読み上げ・マウスを乗せたときの吹き出し）。本文は1行で40文字まで */
+	function pinLabel(event: NostrEvent | undefined): string {
+		if (!event) return 'ピン留めした投稿（読み込み中）を開く';
+		const text = previewText(event);
+		const excerpt = text.length > 40 ? `${text.slice(0, 40)}…` : text;
+		return `${displayName(event.pubkey)}${excerpt ? `「${excerpt}」` : 'の投稿'}を開く`;
+	}
 
 	/**
 	 * その人のフォロー一覧（kind:3）を読む（書き込みリレーが分かってから。見つからなければ前の値のまま）。
@@ -510,15 +521,37 @@
 		{:else}
 			{@const shown = current.feed}
 			{#if tab === 'notes' && pinnedShown.length > 0}
+				{@const [firstPin, ...otherPins] = pinnedShown}
 				<section class="pinned" aria-label="ピン留め">
 					<h3><Icon name="pin" size="1em" /> ピン留め</h3>
-					{#each pinnedShown as p (p.id)}
-						{#if p.event}
-							<Note event={p.event} />
-						{:else}
-							<p class="msg">ピン留めした投稿を読み込み中…</p>
-						{/if}
-					{/each}
+					<!-- 1つ目（いちばん新しくピン留めしたもの）はふつうの投稿の形で出す -->
+					{#if firstPin.event}
+						<Note event={firstPin.event} />
+					{:else}
+						<p class="msg">ピン留めした投稿を読み込み中…</p>
+					{/if}
+					<!-- 2つ目からは場所を取らないよう、投稿した人のアイコンだけを並べる。押すとその投稿を開く -->
+					{#if otherPins.length > 0}
+						<ul class="pinned-more" aria-label="ほかのピン留め">
+							{#each otherPins as p (p.id)}
+								{@const label = pinLabel(p.event)}
+								<li>
+									<button
+										type="button"
+										aria-label={label}
+										title={label}
+										onclick={() => openView({ type: 'thread', id: p.id, relays: pinRelays(p.id) })}
+									>
+										{#if p.event}
+											<Avatar pubkey={p.event.pubkey} seenIn={p.event.id} size={32} />
+										{:else}
+											<span class="pin-loading" aria-hidden="true"></span>
+										{/if}
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
 				</section>
 			{/if}
 			{#if tab === 'tl' && contactsReady}
@@ -674,6 +707,31 @@
 	}
 	.pinned > :global(.note:last-child) {
 		border-bottom: none;
+	}
+	/* 2つ目からのピン留め：1つ目の投稿の下に、アイコンを横に並べる（入りきらなければ折り返す） */
+	.pinned-more {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0.6rem 1rem 0.7rem;
+		list-style: none;
+	}
+	.pinned-more button {
+		all: unset;
+		display: inline-flex;
+		border-radius: var(--avatar-radius);
+		cursor: pointer;
+	}
+	.pinned-more button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.pin-loading {
+		width: 32px;
+		height: 32px;
+		border-radius: var(--avatar-radius);
+		background: var(--surface-2);
 	}
 	.searched {
 		margin: 0;
