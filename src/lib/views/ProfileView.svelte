@@ -511,8 +511,12 @@
 			{@const shown = current.feed}
 			{#if tab === 'notes' && pinnedShown.length > 0}
 				<section class="pinned" aria-label="ピン留め">
-					<h3><Icon name="pin" size="1em" /> ピン留め</h3>
-					{#each pinnedShown as p (p.id)}
+					<h3 class="pin-head"><Icon name="pin" size="1em" /> ピン留め</h3>
+					{#each pinnedShown as p, i (p.id)}
+						<!-- 2つ目からは、文字なしでピンのマークだけ出す（どこまでがピン留めか分かるように） -->
+						{#if i > 0}
+							<div class="pin-head" aria-hidden="true"><Icon name="pin" size="1em" /></div>
+						{/if}
 						{#if p.event}
 							<Note event={p.event} />
 						{:else}
@@ -662,7 +666,7 @@
 	.pinned {
 		border-bottom: 6px solid var(--surface-2);
 	}
-	.pinned h3 {
+	.pin-head {
 		display: flex;
 		align-items: center;
 		gap: 0.3rem;
