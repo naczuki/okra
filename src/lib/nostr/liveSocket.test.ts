@@ -2,7 +2,7 @@
 // 偽のリレーの接続（FakeSocket）で、死んだ接続（送っても届かず、何も返さず、close も来ない）をまねる
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRxForwardReq, createRxNostr } from 'rx-nostr';
-import { createLiveWebSocket, PROBE_TIMEOUT_MS, QUIET_MS } from './liveSocket';
+import { ANSWER_TIMEOUT_MS, createLiveWebSocket, RESUME_QUIET_MS } from './liveSocket';
 import type { NostrEvent } from './types';
 
 /** 偽のリレーの接続。REQ には EOSE、EVENT には OK を返す。dead にすると、送っても届かず何も返さない */
@@ -76,36 +76,44 @@ const probes = (fake: FakeSocket) =>
 	fake.received.filter((m) => m[0] === 'REQ' && String(m[1]).startsWith('okra-alive-'));
 
 describe('生きている接続', () => {
-	it('最近なにか届いていれば、送るときに確かめない', async () => {
-		const { socket, fake } = await openSocket();
-		await vi.advanceTimersByTimeAsync(QUIET_MS - 1);
+	it('送ったものに返事が来れば何もしない（確かめる問い合わせも送らない）', async () => {
+		const { socket, fake, seen, closes } = await openSocket();
 		socket.send(JSON.stringify(['EVENT', { id: 'a' }]));
-		expect(probes(fake)).toHaveLength(0);
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS * 2);
+		expect(fake.received).toEqual([['EVENT', { id: 'a' }]]);
+		expect(seen).toEqual([['OK', 'a', true, '']]);
+		expect(closes).toEqual([]);
 	});
 
-	it('しばらく何も届いていなければ、頼みを送ったあとに確かめる。返事は受け手に渡さず、購読を閉じる', async () => {
+	it('CLOSE には返事を待たない', async () => {
+		const { socket, fake, closes } = await openSocket();
+		fake.dead = true;
+		socket.send(JSON.stringify(['CLOSE', 'x']));
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS * 2);
+		expect(closes).toEqual([]);
+	});
+
+	it('画面に戻ったとき（checkIfQuiet）は問い合わせで確かめる。返事は受け手に渡さず、購読を閉じる', async () => {
 		const { socket, fake, seen, closes } = await openSocket();
-		await vi.advanceTimersByTimeAsync(QUIET_MS + 1);
-		socket.send(JSON.stringify(['EVENT', { id: 'a' }]));
-		// 頼みが先、確かめる問い合わせがあと
-		expect(fake.received[0]).toEqual(['EVENT', { id: 'a' }]);
+		// 少し前に何か届いていれば確かめない
+		socket.checkIfQuiet(RESUME_QUIET_MS);
+		expect(probes(fake)).toHaveLength(0);
+		await vi.advanceTimersByTimeAsync(RESUME_QUIET_MS + 1);
+		socket.checkIfQuiet(RESUME_QUIET_MS);
 		expect(probes(fake)).toHaveLength(1);
-		await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS + 1);
-		const id = probes(fake)[0][1];
-		expect(fake.received).toContainEqual(['CLOSE', id]);
-		// 頼みの OK は渡し、問い合わせの EOSE は渡さない
-		expect(seen).toEqual([['OK', 'a', true, '']]);
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS * 2);
+		expect(fake.received).toContainEqual(['CLOSE', probes(fake)[0][1]]);
+		expect(seen).toEqual([]);
 		expect(closes).toEqual([]);
 	});
 });
 
 describe('黙って死んだ接続', () => {
-	it('確かめても返事が無ければ、close（1006）を出す。そのあとに来るものは渡さない', async () => {
+	it('送ったものに返事が来なければ close（1006）を出す。そのあとに来るものは渡さない', async () => {
 		const { socket, fake, seen, closes } = await openSocket();
 		fake.dead = true;
-		await vi.advanceTimersByTimeAsync(QUIET_MS + 1);
 		socket.send(JSON.stringify(['EVENT', { id: 'a' }]));
-		await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS - 1);
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS - 1);
 		expect(closes).toEqual([]);
 		await vi.advanceTimersByTimeAsync(1);
 		expect(closes).toEqual([1006]);
@@ -117,26 +125,31 @@ describe('黙って死んだ接続', () => {
 		expect(closes).toEqual([1006]);
 	});
 
-	it('問い合わせへの返事でなくても、待っている間に何か届けば生きているとする', async () => {
+	it('返事が来た直後に死んだ接続でも、次に送ったときに気づく（回線が揺れた直後にまた署名を頼む）', async () => {
+		const { socket, fake, closes } = await openSocket();
+		socket.send(JSON.stringify(['EVENT', { id: 'a' }]));
+		await vi.advanceTimersByTimeAsync(1_000);
+		fake.dead = true;
+		socket.send(JSON.stringify(['EVENT', { id: 'b' }]));
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+		expect(closes).toEqual([1006]);
+	});
+
+	it('待っていた返事でなくても、待っている間に何か届けば生きているとする', async () => {
 		const { socket, fake, closes } = await openSocket();
 		fake.dead = true;
-		await vi.advanceTimersByTimeAsync(QUIET_MS + 1);
 		socket.send(JSON.stringify(['EVENT', { id: 'a' }]));
 		fake.reply(['NOTICE', 'hello']);
-		await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS * 2);
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS * 2);
 		expect(closes).toEqual([]);
 	});
 
-	it('画面に戻ったときと同じく checkIfQuiet で確かめられる（少し前に何か届いていれば確かめない）', async () => {
+	it('画面に戻ったとき（checkIfQuiet）も、問い合わせに返事が無ければ close を出す', async () => {
 		const { socket, fake, closes } = await openSocket();
+		await vi.advanceTimersByTimeAsync(RESUME_QUIET_MS + 1);
 		fake.dead = true;
-		socket.checkIfQuiet(2_000);
-		expect(probes(fake)).toHaveLength(0);
-		fake.dead = false;
-		await vi.advanceTimersByTimeAsync(2_001);
-		fake.dead = true;
-		socket.checkIfQuiet(2_000);
-		await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS);
+		socket.checkIfQuiet(RESUME_QUIET_MS);
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
 		expect(closes).toEqual([1006]);
 	});
 });
@@ -164,14 +177,13 @@ describe('rx-nostr と組み合わせる', () => {
 		const first = FakeSocket.all[0];
 		expect(first.received.filter((m) => m[0] === 'REQ')).toHaveLength(1);
 
-		// しばらく放っておいた間に、接続が黙って死んだ
+		// 回線が揺れて、接続が黙って死んだ（直前まで返事が来ていた）
 		first.dead = true;
-		await vi.advanceTimersByTimeAsync(QUIET_MS + 1);
 		const event = (n: number) =>
 			({ id: String(n).repeat(64), kind: 24133, pubkey: 'f'.repeat(64), created_at: 1, tags: [], content: '', sig: 's' }) as NostrEvent;
 		rxNostr.send(event(1)).subscribe({ error: () => {} });
 		states.length = 0;
-		await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS + 1500);
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS + 1500);
 
 		// つなぎ直して connected になる（nostr-login はこれを見て、返事の来ていない頼みを送り直す）
 		expect(states).toEqual(['waiting-for-retrying', 'retrying', 'connected']);

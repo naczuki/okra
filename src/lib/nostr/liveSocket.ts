@@ -1,17 +1,17 @@
 // NIP-46 のリレーへの WebSocket で、黙って死んだ接続に気づく。
-// スマホの回線や Android のブラウザでは、しばらく放っておいた接続や、画面を離れていた間の接続が、
-// 閉じた知らせ（close）が来ないまま、送っても相手に届かない接続になることがある。rx-nostr は close が
-// 来ればつなぎ直す（購読と、OK を待っている送信も送り直す）が、来なければ「つながっている」のままで、
-// nostr-login の「つなぎ直し」（RelayHealthManager）も何もしない。署名の頼みがリレーに届かず、
-// 署名アプリには何も来ないまま、時間切れまで待つことになる（2026-11-29 にユーザーから、Amber でも
-// nokandro でも、okra を開いた直後は書けるのに、時間がたつと署名が終わらなくなると聞いた）。
-// そこで、しばらく何も届いていない接続で送るときと、画面に戻ったとき・回線が戻ったときに、リレーに
-// 小さな問い合わせ（REQ。EOSE がすぐ返る）を送り、返事が無ければ閉じたことにして rx-nostr につなぎ直させる
+// スマホの回線が不安定になったとき（基地局や Wi-Fi・モバイル回線の切り替わりなど）や、しばらく放っておいた
+// 接続・画面を離れていた間の接続は、閉じた知らせ（close）が来ないまま、送っても相手に届かない接続になることが
+// ある。rx-nostr は close が来ればつなぎ直す（購読と、OK を待っている送信も送り直す）が、来なければ
+// 「つながっている」のままで、nostr-login の「つなぎ直し」（RelayHealthManager）も何もしない。署名の頼みが
+// リレーに届かず、署名アプリには何も来ないまま、時間切れまで待つことになる（2026-11-29 にユーザーから、
+// Amber でも nokandro でも、okra を開いた直後は書けるのに、時間がたつと（回線が不安定になったあとかもしれない）
+// 署名が終わらなくなると聞いた）。
+// リレーは送ったもの（EVENT・REQ・AUTH・COUNT）に必ず返事をする（OK・EOSE・COUNT など）ので、送ってから
+// 少し待っても何も届かなければ、死んだ接続として close を出し、rx-nostr につなぎ直させる。画面に戻ったとき・
+// 回線が戻ったときは、小さな問い合わせ（REQ。EOSE がすぐ返る）を送って同じように確かめる
 
-/** これより長く何も届いていない接続で送るときは、生きているか確かめる */
-export const QUIET_MS = 20_000;
-/** 確かめる問い合わせに、これだけ待っても何も届かなければ、死んだ接続とする */
-export const PROBE_TIMEOUT_MS = 4_000;
+/** 送ってから、これだけ待っても何も届かなければ、死んだ接続とする */
+export const ANSWER_TIMEOUT_MS = 4_000;
 /** 画面に戻ったとき・回線が戻ったときは、これより長く何も届いていない接続を確かめる */
 export const RESUME_QUIET_MS = 2_000;
 /** 確かめる問い合わせの購読 ID の頭（この ID への返事は rx-nostr に渡さない） */
@@ -50,7 +50,8 @@ export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => 
 
 	class LiveWebSocket extends Base {
 		#heardAt: number;
-		#probeTimer: ReturnType<typeof setTimeout> | undefined;
+		/** 送ったものへの返事を待っている間のタイマー（何か届けば止める） */
+		#answerTimer: ReturnType<typeof setTimeout> | undefined;
 		/** 返事をまだ受け取っていない問い合わせの ID */
 		#probeIds = new Set<string>();
 		#dead = false;
@@ -72,17 +73,16 @@ export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => 
 					e.stopImmediatePropagation();
 					return;
 				}
-				clearTimeout(this.#probeTimer);
-				this.#probeTimer = undefined;
+				clearTimeout(this.#answerTimer);
+				this.#answerTimer = undefined;
 				sockets.delete(this);
 			});
 		}
 
 		send(data: Parameters<WebSocket['send']>[0]): void {
-			const quiet = now() - this.#heardAt > QUIET_MS;
 			super.send(data);
-			// 頼みは先に送っておく（生きていればそのまま届く）。死んでいれば、つなぎ直したあとに送り直される
-			if (quiet) this.check();
+			// CLOSE には返事が無いこともあるので待たない
+			if (typeof data === 'string' && !data.startsWith('["CLOSE"')) this.#waitForAnswer();
 		}
 
 		/** 何も届かないまま quietMs より長くたっていれば、生きているか確かめる */
@@ -90,9 +90,9 @@ export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => 
 			if (now() - this.#heardAt > quietMs) this.check();
 		}
 
-		/** 生きているか確かめる問い合わせを送る（確かめている途中なら何もしない） */
+		/** 生きているか確かめる問い合わせを送る（返事を待っている途中なら何もしない） */
 		check(): void {
-			if (this.#dead || this.#probeTimer !== undefined || this.readyState !== OPEN) return;
+			if (this.#dead || this.#answerTimer !== undefined || this.readyState !== OPEN) return;
 			const id = PROBE_PREFIX + Math.random().toString(36).slice(2, 10);
 			try {
 				super.send(JSON.stringify(['REQ', id, { ids: [NO_SUCH_ID], limit: 1 }]));
@@ -100,7 +100,13 @@ export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => 
 				return;
 			}
 			this.#probeIds.add(id);
-			this.#probeTimer = setTimeout(() => this.#kill(), PROBE_TIMEOUT_MS);
+			this.#waitForAnswer();
+		}
+
+		/** ANSWER_TIMEOUT_MS のうちに何も届かなければ、死んだ接続とする（もう待っていればそのまま） */
+		#waitForAnswer(): void {
+			if (this.#dead || this.#answerTimer !== undefined || this.readyState !== OPEN) return;
+			this.#answerTimer = setTimeout(() => this.#kill(), ANSWER_TIMEOUT_MS);
 		}
 
 		#onMessage(e: MessageEvent): void {
@@ -109,9 +115,9 @@ export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => 
 				return;
 			}
 			this.#heardAt = now();
-			// 問い合わせへの返事でなくても、何か届けば生きている
-			clearTimeout(this.#probeTimer);
-			this.#probeTimer = undefined;
+			// 待っていた返事でなくても、何か届けば生きている
+			clearTimeout(this.#answerTimer);
+			this.#answerTimer = undefined;
 			const reply = this.#probeIds.size > 0 ? probeReply(e.data) : null;
 			if (!reply || !this.#probeIds.has(reply.id)) return;
 			e.stopImmediatePropagation();
@@ -126,7 +132,7 @@ export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => 
 		}
 
 		#kill(): void {
-			this.#probeTimer = undefined;
+			this.#answerTimer = undefined;
 			if (this.#dead) return;
 			this.#dead = true;
 			sockets.delete(this);
@@ -143,6 +149,7 @@ export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => 
 
 	if (typeof document !== 'undefined' && typeof window !== 'undefined') {
 		// 画面に戻ったとき・回線が戻ったとき：裏にいた間や回線が切れていた間に、接続が死んでいることが多い
+		// （回線が揺れただけでは online は来ないことが多い。そのときは次に送ったときに分かる）
 		const onResume = () => {
 			if (document.visibilityState === 'hidden') return;
 			for (const socket of sockets) socket.checkIfQuiet(RESUME_QUIET_MS);
