@@ -2,6 +2,7 @@
 // 非公開の項目（暗号文）を消さずに書き直せるか、読めないときは保存しないか、を見る
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NostrEvent } from './types';
+import { fakeNip44Decrypt, fakeNip44Encrypt } from './fakeNip44';
 
 const ME = 'a'.repeat(64);
 const A = '1'.repeat(64);
@@ -24,14 +25,11 @@ vi.mock('./client', () => ({
 	writeRelays: () => []
 }));
 
-// 暗号化の代わり：NIP-44 は "44:"、NIP-04 は "…?iv=04" を付けるだけ
+// 暗号化の代わり：NIP-44 は形だけまねる（fakeNip44.ts）。NIP-04 は "…?iv=04" を付けるだけ
 const signer = {
 	nip44: {
-		encrypt: vi.fn(async (_pk: string, text: string) => `44:${text}`),
-		decrypt: vi.fn(async (_pk: string, text: string) => {
-			if (!text.startsWith('44:')) throw new Error('復号できません');
-			return text.slice(3);
-		})
+		encrypt: vi.fn(async (_pk: string, text: string) => fakeNip44Encrypt(text)),
+		decrypt: vi.fn(async (_pk: string, text: string) => fakeNip44Decrypt(text))
 	},
 	nip04: {
 		encrypt: vi.fn(async (_pk: string, text: string) => `${text}?iv=04`),
@@ -61,8 +59,8 @@ function list(tags: string[][], content = '', created_at = 100): NostrEvent {
 	return { id: `${created_at}`.padStart(64, '0'), pubkey: ME, created_at, kind: 10000, tags, content, sig: '' };
 }
 
-const enc44 = (tags: string[][]) => `44:${JSON.stringify(tags)}`;
-const privateOf = (content: string) => JSON.parse(content.replace(/^44:/, '')) as string[][];
+const enc44 = (tags: string[][]) => fakeNip44Encrypt(JSON.stringify(tags));
+const privateOf = (content: string) => JSON.parse(fakeNip44Decrypt(content)) as string[][];
 
 beforeEach(() => {
 	client.latest = undefined;
@@ -114,8 +112,19 @@ describe('setMuted', () => {
 	});
 
 	it('非公開の項目が読めないときは保存しない（消してしまわないため）', async () => {
-		client.latest = list([['p', A]], 'こわれた暗号文');
+		client.latest = list([['p', A]], enc44([['p', B]]));
+		signer.nip44.decrypt.mockImplementationOnce(async () => {
+			throw new Error('復号できません');
+		});
 		await expect(setMuted('p', C, true)).rejects.toThrow('復号できません');
+		expect(client.published).toHaveLength(0);
+		expect(muteState.busy).toBe(false);
+	});
+
+	it('content が暗号文の形でなければ、署名アプリに頼まずに読めないとし、保存もしない', async () => {
+		client.latest = list([['p', A]], 'こわれた暗号文');
+		await expect(setMuted('p', C, true)).rejects.toThrow('暗号文の形になっていません');
+		expect(signer.nip44.decrypt).not.toHaveBeenCalled();
 		expect(client.published).toHaveLength(0);
 		expect(muteState.busy).toBe(false);
 	});
@@ -142,9 +151,19 @@ describe('loadMuteList', () => {
 	});
 
 	it('復号できなければ公開の項目だけ使い、理由を残す', async () => {
-		await loadMuteList(ME, list([['p', A]], 'こわれた暗号文'));
+		signer.nip44.decrypt.mockImplementationOnce(async () => {
+			throw new Error('復号できません');
+		});
+		await loadMuteList(ME, list([['p', A]], enc44([['p', B]])));
 		expect([...mutedPubkeys]).toEqual([A]);
 		expect(muteState.privateError).toContain('復号できません');
+	});
+
+	it('content が暗号文の形でなければ、署名アプリに頼まずに公開の項目だけ使い、理由を残す', async () => {
+		await loadMuteList(ME, list([['p', A]], 'こわれた暗号文'));
+		expect(signer.nip44.decrypt).not.toHaveBeenCalled();
+		expect([...mutedPubkeys]).toEqual([A]);
+		expect(muteState.privateError).toContain('暗号文の形になっていません');
 	});
 
 	it('古い版では上書きしない', async () => {
@@ -184,7 +203,7 @@ describe('端末への保存', () => {
 		client.latest = ev;
 		// 復号に時間がかかる署名方法（リモート署名など）のつもり
 		signer.nip44.decrypt.mockImplementationOnce(
-			(_pk: string, text: string) => new Promise((ok) => setTimeout(() => ok(text.slice(3)), 30))
+			(_pk: string, text: string) => new Promise((ok) => setTimeout(() => ok(fakeNip44Decrypt(text)), 30))
 		);
 		restoreMutes(ME);
 		expect([...mutedPubkeys]).toEqual([A]);

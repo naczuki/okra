@@ -12,6 +12,7 @@ import { relayKey } from './relays';
 import { trimOldest } from './bounded';
 import { cachedVerifier } from './verifyCache';
 import { firstThenNewer, type EarlyLatest } from './latest';
+import { askSigner } from './signerQueue';
 import { settings } from '../stores/settings.svelte';
 
 export type { LazyFilter };
@@ -447,14 +448,18 @@ export function withClientTag(tags: string[][]): string[][] {
 	return [...tags, ['client', CLIENT_NAME]];
 }
 
-/** window.nostr（nostr-login）で署名だけする（ザップリクエストなど、リレーに送らないもの） */
+/**
+ * window.nostr（nostr-login）で署名だけする（ザップリクエストなど、リレーに送らないもの）。
+ * 暗号化・復号やほかの署名と同時には頼まない（signerQueue.ts）
+ */
 export async function signEvent(params: EventParams): Promise<NostrEvent> {
-	return (await signer.signEvent({
+	const event = {
 		kind: params.kind,
 		content: params.content,
 		tags: params.tags as never,
 		created_at: params.created_at ?? Math.floor(Date.now() / 1000)
-	})) as NostrEvent;
+	};
+	return (await askSigner(() => signer.signEvent(event))) as NostrEvent;
 }
 
 /**

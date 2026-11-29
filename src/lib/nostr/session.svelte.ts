@@ -20,7 +20,7 @@ import { clearBookmarks, setMyBookmarkList } from './bookmarks.svelte';
 import { BOOKMARK_LIST_KIND } from './bookmarklist';
 import { MUTE_LIST_KIND } from './mutelist';
 import { FOLLOW_LIST_KIND, followsOf } from './followlist';
-import { clearFollowSetSecrets, decryptFollowSets, hasPrivateItems } from './followSets.svelte';
+import { clearFollowSetSecrets, decryptFollowSets, isFollowSet } from './followSets.svelte';
 
 /** NIP-78 アプリ専用データの d タグ（チャンネルのピン留め） */
 export const PINNED_CHANNELS_D = 'okra/pinned-channels';
@@ -136,7 +136,8 @@ function applyCache(c: SessionCache) {
 	session.myEmojiSets = c.myEmojiSets ?? [];
 	session.publicChats = c.publicChats ?? [];
 	session.pinnedChannels = c.pinnedChannels ?? [];
-	session.followSets = c.followSets ?? [];
+	// 前の版で覚えた分には、今はリストとして出さないもの（d が "mute" など）が入っていることがある
+	session.followSets = (c.followSets ?? []).filter(isFollowSet);
 	session.appSettings = c.appSettings ?? { defaultReaction: DEFAULT_REACTION };
 	setRelays(session.relays);
 }
@@ -318,10 +319,9 @@ export async function startSession(pubkey: string) {
 	if (pinned) session.pinnedChannels = parsePinned(pinned);
 	const appSettings = latestWithD(events, 30078, APP_SETTINGS_D);
 	if (appSettings) session.appSettings = parseAppSettings(appSettings);
-	// 非公開の人だけのリスト（公開の p タグが無く、content に暗号文があるもの）も入れる
-	const followSets = latestPerD(events, 30000).filter(
-		(e) => e.tags.some((t) => t[0] === 'p') || hasPrivateItems(e)
-	);
+	// 非公開の人だけのリスト（公開の p タグが無く、content に暗号文があるもの）も入れる。
+	// 使われなくなった d（"mute"）や、平文の時刻だけのもの（notifications/lastOpened など）は入れない
+	const followSets = latestPerD(events, 30000).filter(isFollowSet);
 	if (followSets.length > 0 || !cached) session.followSets = followSets;
 	// 非公開の項目の復号は待たない（ミュートと同じ）
 	decryptFollowSets(pubkey, session.followSets);
