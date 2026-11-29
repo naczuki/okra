@@ -116,6 +116,24 @@ function depth(): number {
 	return page.state.depth ?? 0;
 }
 
+/**
+ * 戻り始めた（history.go を呼んだ）ときの履歴の状態。戻り終わると page.state は別のものになる。
+ * history.go はすぐには戻らず、戻り終わるまで page.state（depth）は前のまま。その間にもう一度閉じると、
+ * 同じ数をもう一度戻ってしまい、okra より前のページ（ブラウザの新しいタブ・リンク元のページ）まで出てしまう。
+ * ヘッダーのアプリ名は、Header とタブの show の両方から closeAllViews を呼ぶので、1回押しただけでこうなっていた
+ */
+let goingBackFrom: App.PageState | undefined;
+
+/** 戻っている途中か（戻り始めたときの状態のままか） */
+function goingBack(): boolean {
+	return goingBackFrom !== undefined && goingBackFrom === page.state;
+}
+
+function goBack(delta: number) {
+	goingBackFrom = page.state;
+	history.go(-delta);
+}
+
 export function openView(view: View) {
 	const stack = [...viewStack(), view];
 	void goto(pathOfStack(stack), { shallow: true, state: { stack, depth: depth() + 1 } });
@@ -133,8 +151,9 @@ function replaceWithHome() {
 }
 
 export function closeView() {
+	if (goingBack()) return;
 	if (depth() > 0) {
-		history.back();
+		goBack(1);
 	} else if (viewStack().length > 0) {
 		replaceWithHome();
 	}
@@ -142,6 +161,7 @@ export function closeView() {
 
 /** 重ねた画面を全部閉じる（ヘッダーのアプリ名・下のタブの見出しを押したとき） */
 export function closeAllViews() {
+	if (goingBack()) return;
 	const stack = viewStack();
 	if (stack.length === 0) return;
 	const d = depth();
@@ -153,5 +173,5 @@ export function closeAllViews() {
 	if (stack.length > d) {
 		window.addEventListener('popstate', () => setTimeout(replaceWithHome, 0), { once: true });
 	}
-	history.go(-d);
+	goBack(d);
 }
