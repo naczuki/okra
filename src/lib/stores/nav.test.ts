@@ -1,5 +1,6 @@
-// 重ねた画面を閉じる：history.go が戻り終わる前にもう一度閉じても、okra より前のページまで戻らないか
+// 重ねた画面を閉じる：history.go が戻り終わる前にもう一度閉じても、okra より前のページまで戻らないか。naddr で開く画面の種類も
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Pointer } from '../nostr/links';
 
 // ブラウザの履歴の代わり。history.go は、ブラウザと同じくすぐには戻らず、あとで（setTimeout）戻って popstate を出す。
 // 続けて呼ぶと、そのたびに今いるところから数えて戻る（Chromium で確かめた動き）
@@ -37,7 +38,8 @@ vi.mock('$app/navigation', () => ({
 vi.mock('../nostr/client', () => ({ relayHint: () => '' }));
 vi.mock('../nostr/cache.svelte', () => ({ eventCache: new Map() }));
 
-const { closeAllViews, closeView, openView } = await import('./nav.svelte');
+const { closeAllViews, closeView, openView, pathOfStack, viewOfPointer } = await import('./nav.svelte');
+const { pointerFromPath } = await import('../nostr/links');
 
 const PK = '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e';
 
@@ -149,5 +151,41 @@ describe('closeView', () => {
 		closeView();
 		await settle();
 		expect(current().path).toBe('/');
+	});
+});
+
+describe('naddr で開く画面', () => {
+	const pointer = (kind: number): Pointer => ({
+		type: 'address',
+		kind,
+		pubkey: PK,
+		identifier: 'io.example.app@1.0.0',
+		relays: ['wss://relay.example.com']
+	});
+
+	it('長文記事（kind:30023）は記事、アプリのリリース（kind:30063）はリリースの画面', () => {
+		expect(viewOfPointer(pointer(30023))).toEqual({
+			type: 'article',
+			address: `30023:${PK}:io.example.app@1.0.0`,
+			relays: ['wss://relay.example.com']
+		});
+		expect(viewOfPointer(pointer(30063))).toEqual({
+			type: 'release',
+			address: `30063:${PK}:io.example.app@1.0.0`,
+			relays: ['wss://relay.example.com']
+		});
+	});
+
+	it('ほかの種類は開けない', () => {
+		expect(viewOfPointer(pointer(30030))).toBeUndefined();
+		expect(viewOfPointer(pointer(32267))).toBeUndefined();
+	});
+
+	it('リリースの画面のアドレス欄は naddr で、その URL を開き直すとリリースの画面に戻る', () => {
+		const view = viewOfPointer(pointer(30063));
+		const path = pathOfStack(view ? [view] : []);
+		expect(path).toMatch(/^\/naddr1/);
+		const back = pointerFromPath(path);
+		expect(back && viewOfPointer(back)).toEqual(view);
 	});
 });

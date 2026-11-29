@@ -6,7 +6,7 @@
 	import { streamEvents } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
 	import { addressOf, commentInfo, replyInfo } from '../nostr/tags';
-	import { replaceView } from '../stores/nav.svelte';
+	import { replaceView, viewOfAddress } from '../stores/nav.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import ViewFrame from './ViewFrame.svelte';
 	import { mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
@@ -22,10 +22,15 @@
 	$effect(() => requestEvent(id, relays, author));
 	const event = $derived(eventCache.get(id));
 
-	// ID だけで開いたもの（検索欄・URL の note／nevent）がチャンネル（kind:40）や長文記事（kind:30023）なら、その画面で開き直す
+	// ID だけで開いたもの（検索欄・URL の note／nevent）がチャンネル（kind:40）・長文記事（kind:30023）・
+	// アプリのリリース（kind:30063）なら、その画面で開き直す
 	$effect(() => {
-		if (event?.kind === 40) replaceView({ type: 'channel', id: event.id, relays });
-		else if (event?.kind === 30023) replaceView({ type: 'article', address: addressOf(event), relays });
+		if (!event) return;
+		if (event.kind === 40) replaceView({ type: 'channel', id: event.id, relays });
+		else {
+			const view = viewOfAddress(addressOf(event), relays);
+			if (view) replaceView(view);
+		}
 	});
 
 	function parentOf(e: NostrEvent): string | undefined {
