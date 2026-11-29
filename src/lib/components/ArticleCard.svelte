@@ -132,8 +132,6 @@
 <style>
 	/* ---- 引用の中（compact）：枠で囲んだカード ---- */
 	.card {
-		/* 本文（NoteContent の pre-wrap）の中に置くので、要素の間の空白が空の行にならないよう戻す */
-		white-space: normal;
 		margin: 0.4rem 0;
 		padding: 0.5rem 0.65rem;
 		border: 1px solid var(--border);
