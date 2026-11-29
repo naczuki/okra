@@ -359,22 +359,42 @@
 	let query = $state('');
 	let results = $state<NostrEvent[] | null>(null);
 	let searching = $state(false);
+	// 前の検索の結果が遅れて届いても、新しい検索・クリアのあとには出さない
+	let searchRun = 0;
 
 	async function search(e: SubmitEvent) {
 		e.preventDefault();
 		if (!query.trim()) {
-			results = null;
+			clearSearch();
 			return;
 		}
 		if (!(await confirmNsec('search', query))) return;
+		const id = ++searchRun;
 		searching = true;
+		// 前の結果は消して「検索中…」にする（残したままだと、検索し直したのか分からないため）
+		results = [];
 		try {
-			results = await searchNotes(query, [pubkey]);
+			const found = await searchNotes(query, [pubkey], {
+				// 届いた分から出す（search.nos.today などが EOSE を返さないと、全部待つと12秒かかるため。検索画面と同じ）
+				onUpdate: (events) => {
+					if (id === searchRun) results = events;
+				}
+			});
+			if (id === searchRun) results = found;
 		} catch (err) {
-			toast(errorText(err), true);
+			if (id === searchRun) {
+				results = null;
+				toast(errorText(err), true);
+			}
 		} finally {
-			searching = false;
+			if (id === searchRun) searching = false;
 		}
+	}
+
+	function clearSearch() {
+		searchRun++;
+		searching = false;
+		results = null;
 	}
 
 	// 「その他」：プロフィール（kind:0）の JSON・受け取ったリレーと、その人のリレー（kind:10002）
@@ -481,32 +501,40 @@
 				aria-label="このアカウントから検索"
 				enterkeyhint="search"
 			/>
-			<button type="submit" disabled={searching}>検索</button>
+			<button type="submit">検索</button>
 			{#if results}
-				<button type="button" class="ghost" onclick={() => ((results = null), (query = ''))}>クリア</button>
+				<button type="button" class="ghost" onclick={() => (clearSearch(), (query = ''))}>クリア</button>
 			{/if}
 		</form>
 
 		<div class="tabs" role="tablist" aria-label="表示するもの">
 			{#each TABS as t (t.id)}
-				<button type="button" role="tab" aria-selected={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
+				<button type="button" role="tab" aria-selected={!results && tab === t.id} onclick={() => (clearSearch(), (tab = t.id))}
+					>{t.label}</button
+				>
 			{/each}
 			{#if isMe}
-				<button type="button" role="tab" aria-selected={tab === 'bookmarks'} onclick={() => (tab = 'bookmarks')}
+				<button
+					type="button"
+					role="tab"
+					aria-selected={!results && tab === 'bookmarks'}
+					onclick={() => (clearSearch(), (tab = 'bookmarks'))}
 					>ブックマーク</button
 				>
 			{/if}
 		</div>
 
-		{#if tab === 'bookmarks' && isMe}
-			<BookmarkList />
-		{:else if results}
-			{#if results.length === 0}
+		{#if results}
+			{#if searching && results.length === 0}
+				<p class="msg">検索中…</p>
+			{:else if results.length === 0}
 				<p class="msg">見つかりませんでした</p>
 			{/if}
 			{#each results as event (event.id)}
 				<Note {event} />
 			{/each}
+		{:else if tab === 'bookmarks' && isMe}
+			<BookmarkList />
 		{:else}
 			{@const shown = current.feed}
 			{#if tab === 'notes' && pinnedShown.length > 0}
