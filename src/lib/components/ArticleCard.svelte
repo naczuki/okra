@@ -1,7 +1,7 @@
 <script lang="ts">
 	// 長文記事（NIP-23 kind:30023）。押すと全文（記事の画面）を開く。
 	// タイムラインなどでは投稿（Note）と同じ形（左にアイコン、右に名前・中身・ボタンの行）で出し、
-	// 「長文記事」の印・題名・要約・画像で記事と分かるようにする（枠で囲むと引用に見えるため）。
+	// 「記事」の印・題名・要約・画像のサムネイルで記事と分かるようにする（枠で囲むと引用に見えるため）。
 	// 引用（本文中の naddr・引用の枠の中）では compact：枠で囲んだカードにする
 	import { articleMeta } from '../nostr/article';
 	import { putAddressable } from '../nostr/cache.svelte';
@@ -80,7 +80,7 @@
 				/>
 			{/if}
 			<div class="text">
-				<span class="label"><Icon name="article" size="1.1em" /> 長文記事</span>
+				<span class="label"><Icon name="article" size="1.1em" /> 記事</span>
 				<strong class="title">{meta.title}</strong>
 				{#if meta.summary}<p class="summary">{meta.summary}</p>{/if}
 				{#if meta.topics.length > 0}
@@ -103,22 +103,27 @@
 			</header>
 			<BridgeBadge {event} />
 			<UserStatus pubkey={event.pubkey} />
-			<p class="kind"><Icon name="article" size="1.1em" /> 長文記事</p>
-			<p class="post-title">{meta.title}</p>
-			{#if meta.summary}<p class="post-summary">{meta.summary}</p>{/if}
-			{#if meta.topics.length > 0}
-				<p class="post-topics">{meta.topics.map((t) => `#${t}`).join(' ')}</p>
-			{/if}
-			{#if image}
-				<img
-					class="hero"
-					src={image}
-					alt=""
-					loading="lazy"
-					referrerpolicy="no-referrer"
-					onerror={() => (imageFailed = true)}
-				/>
-			{/if}
+			<p class="kind"><Icon name="article" size="1.1em" /> 記事</p>
+			<!-- 題名・要約・ハッシュタグの右に、見出しの画像のサムネイル -->
+			<div class="post-body">
+				<div class="post-text">
+					<p class="post-title">{meta.title}</p>
+					{#if meta.summary}<p class="post-summary">{meta.summary}</p>{/if}
+					{#if meta.topics.length > 0}
+						<p class="post-topics">{meta.topics.map((t) => `#${t}`).join(' ')}</p>
+					{/if}
+				</div>
+				{#if image}
+					<img
+						class="post-thumb"
+						src={image}
+						alt=""
+						loading="lazy"
+						referrerpolicy="no-referrer"
+						onerror={() => (imageFailed = true)}
+					/>
+				{/if}
+			</div>
 			<ArticleActions {event} />
 		</div>
 	</article>
@@ -227,12 +232,12 @@
 		font-variant-numeric: tabular-nums;
 		cursor: pointer;
 	}
-	/* 「長文記事」の印。投稿の「〜へのリプライ」の行の位置に、アクセント色で出す */
+	/* 「記事」の印。投稿の「〜へのリプライ」の行の位置に、アクセント色で出す。名前の行と詰まらないよう上を少し空ける */
 	.kind {
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
-		margin: 0.1rem 0 0.15rem;
+		margin: 0.4rem 0 0.15rem;
 		color: var(--accent);
 		font-size: 0.8rem;
 		font-weight: 600;
@@ -262,15 +267,23 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	/* 見出しの画像。投稿の画像と同じ角と枠で、横いっぱいに切り抜いて出す */
-	.hero {
-		display: block;
-		width: 100%;
-		aspect-ratio: 2 / 1;
-		max-height: 220px;
-		margin-top: 0.5rem;
+	.post-body {
+		display: flex;
+		gap: 0.75rem;
+		align-items: flex-start;
+	}
+	.post-text {
+		flex: 1;
+		min-width: 0;
+	}
+	/* 見出しの画像は右に小さく。正方形に切り抜く（投稿の画像と同じ角と枠） */
+	.post-thumb {
+		flex: none;
+		width: 76px;
+		height: 76px;
+		margin-top: 0.2rem;
 		object-fit: cover;
-		border-radius: 10px;
+		border-radius: 8px;
 		border: 1px solid var(--border);
 		background: var(--surface-2);
 	}
