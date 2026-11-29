@@ -1,20 +1,18 @@
 // フォローセット（NIP-51 kind:30000）の非公開の人を、署名を差し替えて復号できるか確かめる
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NostrEvent } from './types';
+import { fakeNip44Decrypt, fakeNip44Encrypt } from './fakeNip44';
 
 const ME = 'a'.repeat(64);
 const A = '1'.repeat(64);
 const B = '2'.repeat(64);
 const C = '3'.repeat(64);
 
-// 暗号化の代わり：NIP-44 は "44:" を付けるだけ
+// 暗号化の代わり：NIP-44 の形だけまねる（fakeNip44.ts）
 const signer = {
 	nip44: {
-		encrypt: vi.fn(async (_pk: string, text: string) => `44:${text}`),
-		decrypt: vi.fn(async (_pk: string, text: string) => {
-			if (!text.startsWith('44:')) throw new Error('復号できません');
-			return text.slice(3);
-		})
+		encrypt: vi.fn(async (_pk: string, text: string) => fakeNip44Encrypt(text)),
+		decrypt: vi.fn(async (_pk: string, text: string) => fakeNip44Decrypt(text))
 	}
 };
 (globalThis as unknown as { window: unknown }).window = { nostr: signer };
@@ -26,23 +24,24 @@ const {
 	followSetError,
 	followSetMembers,
 	hasPrivateMembers,
+	isFollowSet,
 	privatePubkeys
 } = await import('./followSets.svelte');
 
 let n = 0;
-function set(tags: string[][], content = '', pubkey = ME): NostrEvent {
+function set(tags: string[][], content = '', pubkey = ME, d?: string): NostrEvent {
 	n++;
 	return {
 		id: n.toString(16).padStart(64, '0'),
 		pubkey,
 		created_at: 1000,
 		kind: 30000,
-		tags: [['d', `list-${n}`], ...tags],
+		tags: [['d', d ?? `list-${n}`], ...tags],
 		content,
 		sig: ''
 	};
 }
-const enc = (tags: string[][]) => `44:${JSON.stringify(tags)}`;
+const enc = (tags: string[][]) => fakeNip44Encrypt(JSON.stringify(tags));
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
@@ -53,6 +52,23 @@ beforeEach(() => {
 describe('privatePubkeys', () => {
 	it('p タグの公開鍵（64桁の16進）だけを取る', () => {
 		expect(privatePubkeys([['p', A], ['t', 'nostr'], ['p', 'zz'], ['p', B, 'wss://r']])).toEqual([A, B]);
+	});
+});
+
+describe('isFollowSet', () => {
+	it('人（公開の p タグ）か非公開の項目（暗号文）があるものはリスト', () => {
+		expect(isFollowSet(set([['p', A]]))).toBe(true);
+		expect(isFollowSet(set([], enc([['p', B]])))).toBe(true);
+	});
+
+	it('NIP-51 で使わなくなった d が "mute" のものは出さない（今はミュートリスト kind:10000）', () => {
+		expect(isFollowSet(set([['p', A]], enc([['p', B]]), ME, 'mute'))).toBe(false);
+	});
+
+	it('昔のクライアントが平文の時刻だけを入れたもの（d が notifications/lastOpened など）は出さない', () => {
+		expect(isFollowSet(set([], '1697953231', ME, 'notifications/lastOpened'))).toBe(false);
+		expect(isFollowSet(set([], '1679175853', ME, 'chats/null/lastOpened'))).toBe(false);
+		expect(isFollowSet(set([]))).toBe(false);
 	});
 });
 
@@ -97,8 +113,21 @@ describe('decryptFollowSets', () => {
 		expect(followSetMembers(s)).toEqual([A]);
 	});
 
+	it('content が暗号文の形でなければ、非公開の項目は無いものとして復号を頼まない', async () => {
+		const s = set([['p', A]], '1697953231');
+		decryptFollowSets(ME, [s]);
+		await settle();
+		expect(signer.nip44.decrypt).not.toHaveBeenCalled();
+		expect(followSetDecrypted(s)).toBe(true);
+		expect(hasPrivateMembers(s)).toBe(false);
+		expect(followSetMembers(s)).toEqual([A]);
+	});
+
 	it('読めなければ公開の人だけで、理由を残す', async () => {
-		const s = set([['p', A]], 'broken');
+		const s = set([['p', A]], enc([['p', B]]));
+		signer.nip44.decrypt.mockImplementationOnce(async () => {
+			throw new Error('復号できません');
+		});
 		decryptFollowSets(ME, [s]);
 		await settle();
 		expect(followSetDecrypted(s)).toBe(false);

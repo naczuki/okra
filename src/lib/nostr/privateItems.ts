@@ -1,6 +1,6 @@
 // NIP-51 のリストの非公開の項目（content の暗号文）。window.nostr（nostr-login が用意する）で暗号化・復号する。
 // 書くときは NIP-44、読むときは NIP-04 の暗号文（"?iv=" を含む）も読む（NIP-51）
-import { isNip04Ciphertext, parsePrivateTags } from './mutelist';
+import { isNip04Ciphertext, isNip44Payload, parsePrivateTags } from './mutelist';
 import { askSigner } from './signerQueue';
 
 /**
@@ -44,6 +44,8 @@ export async function decryptPrivateTags(content: string, me: string): Promise<s
 		if (!nip04) throw new Error('この署名方法は NIP-04 の復号に対応していません');
 		plain = await oneAtATime(() => nip04.decrypt(me, content), timeout);
 	} else {
+		// 暗号文の形でないものは署名アプリに頼まずに「読めない」とする（無いものとはしない。保存すると消えてしまうので）
+		if (!isNip44Payload(content)) throw new Error('非公開の項目が暗号文の形になっていません');
 		const nip44 = n?.nip44;
 		if (!nip44) throw new Error('この署名方法は NIP-44 の復号に対応していません');
 		plain = await oneAtATime(() => nip44.decrypt(me, content), timeout);

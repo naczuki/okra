@@ -1,8 +1,9 @@
 // 自分のフォローセット（NIP-51 kind:30000）の非公開の項目。content の暗号文を復号して、公開の人と合わせて使う。
 // 復号した中身はメモリの中だけに持つ（端末に覚えるのは暗号文のままのイベント）。同じ版の復号は1回だけ頼む
 import { SvelteMap } from 'svelte/reactivity';
+import { isNip04Ciphertext, isNip44Payload } from './mutelist';
 import { decryptPrivateTags } from './privateItems';
-import { tagValues } from './tags';
+import { dTag, tagValues } from './tags';
 import type { NostrEvent } from './types';
 
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -15,9 +16,28 @@ const privateErrors = new SvelteMap<string, string>();
 const requested = new Set<string>();
 let owner: string | null = null;
 
-/** 非公開の項目があるか（content に暗号文があるか） */
+/**
+ * 非公開の項目があるか（content に暗号文があるか）。暗号文の形でないもの（昔のクライアントが平文で入れた時刻など）は、
+ * 非公開の項目ではないので無いものとする（復号を頼まない。okra はリストを書き換えないので、消してしまうこともない）
+ */
 export function hasPrivateItems(set: NostrEvent): boolean {
-	return set.content.trim() !== '';
+	return isNip04Ciphertext(set.content) || isNip44Payload(set.content);
+}
+
+/**
+ * NIP-51 で使わなくなったリストの d（kind:30000 の "mute"。今はミュートリスト kind:10000 を使う）。
+ * 昔のクライアントが作ったものが残っていることがあるが、リストとしては出さない
+ */
+const DEPRECATED_D = new Set(['mute']);
+
+/**
+ * リストタブに出すフォローセットか：人（公開の p タグ）か非公開の項目（暗号文）があり、使われなくなった d ではないもの。
+ * kind:30000 には、昔のクライアントが平文の時刻を入れたもの（d が notifications/lastOpened など）もあるので、
+ * 中身が無いものは出さない
+ */
+export function isFollowSet(set: NostrEvent): boolean {
+	if (DEPRECATED_D.has(dTag(set))) return false;
+	return set.tags.some((t) => t[0] === 'p') || hasPrivateItems(set);
 }
 
 /** 非公開の項目を復号できたか（非公開の項目が無いものは true） */

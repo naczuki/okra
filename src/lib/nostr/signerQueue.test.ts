@@ -1,6 +1,7 @@
 // 署名アプリへの頼み（非公開の項目の暗号化・復号、署名）を1件ずつにするか確かめる。
 // Nostash（NIP-07）は同時に頼むと返事が別の頼みに届く（https://github.com/tyiu/nostash/issues/1）ので、そのまねをする
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeNip44Decrypt, fakeNip44Encrypt } from './fakeNip44';
 
 const ME = 'a'.repeat(64);
 const A = '1'.repeat(64);
@@ -8,7 +9,7 @@ const B = '2'.repeat(64);
 const C = '3'.repeat(64);
 
 // Nostash のまね：返事の宛先を1つの変数に入れる（署名・暗号化・復号で同じもの）ので、前の頼みが終わる前に
-// 次を頼むと、前の頼みの返事が次の頼みに届き、前の頼みには返事が来ない。暗号化は "44:" を付けるだけ
+// 次を頼むと、前の頼みの返事が次の頼みに届き、前の頼みには返事が来ない。暗号化は NIP-44 の形だけまねる（fakeNip44.ts）
 let replyTo: ((value: unknown) => void) | undefined;
 let asking = 0;
 let mostAtOnce = 0;
@@ -31,8 +32,8 @@ const signer = {
 	getPublicKey: async () => ME,
 	signEvent: nostashLike((event: Record<string, unknown>) => ({ ...event, id: 'e'.repeat(64), sig: 's'.repeat(128) })),
 	nip44: {
-		encrypt: nostashLike((_pk: string, text: string) => `44:${text}`),
-		decrypt: nostashLike((_pk: string, text: string) => text.slice(3))
+		encrypt: nostashLike((_pk: string, text: string) => fakeNip44Encrypt(text)),
+		decrypt: nostashLike((_pk: string, text: string) => fakeNip44Decrypt(text))
 	}
 };
 (globalThis as unknown as { window: unknown }).window = { nostr: signer };
@@ -41,7 +42,7 @@ const { decryptPrivateTags, encryptPrivateTags } = await import('./privateItems'
 const { signEvent } = await import('./client');
 const { auth } = await import('../stores/auth.svelte');
 
-const enc = (tags: string[][]) => `44:${JSON.stringify(tags)}`;
+const enc = (tags: string[][]) => fakeNip44Encrypt(JSON.stringify(tags));
 
 beforeEach(() => {
 	mostAtOnce = 0;
@@ -116,7 +117,7 @@ describe('1件ずつ頼む', () => {
 		// 1件目は返事が来ない（Nostash は復号に失敗すると返事をしない）。2件目は返事に65秒かかる（承認を待つなど）
 		signer.nip44.decrypt.mockImplementationOnce(() => new Promise<string>(() => {}));
 		signer.nip44.decrypt.mockImplementationOnce(
-			(_pk: string, text: string) => new Promise<string>((ok) => setTimeout(() => ok(text.slice(3)), 65_000))
+			(_pk: string, text: string) => new Promise<string>((ok) => setTimeout(() => ok(fakeNip44Decrypt(text)), 65_000))
 		);
 		const first = decryptPrivateTags(enc([['p', A]]), ME);
 		const second = decryptPrivateTags(enc([['p', B]]), ME);
@@ -136,8 +137,8 @@ describe('1件ずつ頼む', () => {
 
 	it('NIP-46（nostr-login の connect）は前の頼みを待たずに頼む（同時に頼んでもずれない）', async () => {
 		auth.method = 'connect';
-		signer.nip44.decrypt.mockImplementationOnce(async (_pk: string, text: string) => text.slice(3));
-		signer.nip44.decrypt.mockImplementationOnce(async (_pk: string, text: string) => text.slice(3));
+		signer.nip44.decrypt.mockImplementationOnce(async (_pk: string, text: string) => fakeNip44Decrypt(text));
+		signer.nip44.decrypt.mockImplementationOnce(async (_pk: string, text: string) => fakeNip44Decrypt(text));
 		const first = decryptPrivateTags(enc([['p', A]]), ME);
 		const second = decryptPrivateTags(enc([['p', B]]), ME);
 		// どちらの返事も待たないうちに、2件とも頼んでいる
