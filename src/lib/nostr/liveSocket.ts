@@ -1,0 +1,170 @@
+// NIP-46 のリレーへの WebSocket で、黙って死んだ接続に気づく。
+// スマホの回線や Android のブラウザでは、しばらく放っておいた接続や、画面を離れていた間の接続が、
+// 閉じた知らせ（close）が来ないまま、送っても相手に届かない接続になることがある。rx-nostr は close が
+// 来ればつなぎ直す（購読と、OK を待っている送信も送り直す）が、来なければ「つながっている」のままで、
+// nostr-login の「つなぎ直し」（RelayHealthManager）も何もしない。署名の頼みがリレーに届かず、
+// 署名アプリには何も来ないまま、時間切れまで待つことになる（2026-11-29 にユーザーから、Amber でも
+// nokandro でも、okra を開いた直後は書けるのに、時間がたつと署名が終わらなくなると聞いた）。
+// そこで、しばらく何も届いていない接続で送るときと、画面に戻ったとき・回線が戻ったときに、リレーに
+// 小さな問い合わせ（REQ。EOSE がすぐ返る）を送り、返事が無ければ閉じたことにして rx-nostr につなぎ直させる
+
+/** これより長く何も届いていない接続で送るときは、生きているか確かめる */
+export const QUIET_MS = 20_000;
+/** 確かめる問い合わせに、これだけ待っても何も届かなければ、死んだ接続とする */
+export const PROBE_TIMEOUT_MS = 4_000;
+/** 画面に戻ったとき・回線が戻ったときは、これより長く何も届いていない接続を確かめる */
+export const RESUME_QUIET_MS = 2_000;
+/** 確かめる問い合わせの購読 ID の頭（この ID への返事は rx-nostr に渡さない） */
+const PROBE_PREFIX = 'okra-alive-';
+/** 無いイベントの ID（問い合わせると、すぐ EOSE が返る） */
+const NO_SUCH_ID = '0'.repeat(64);
+const OPEN = 1;
+
+type SocketCtor = new (url: string | URL, protocols?: string | string[]) => WebSocket;
+
+/** 問い合わせへの返事（["EOSE", id]・["CLOSED", id, …]）なら、その種類と ID */
+function probeReply(data: unknown): { type: string; id: string } | null {
+	if (typeof data !== 'string' || !data.includes(PROBE_PREFIX)) return null;
+	try {
+		const msg = JSON.parse(data) as unknown;
+		if (!Array.isArray(msg) || typeof msg[1] !== 'string') return null;
+		if (msg[0] !== 'EOSE' && msg[0] !== 'CLOSED') return null;
+		return { type: msg[0], id: msg[1] };
+	} catch {
+		return null;
+	}
+}
+
+/** rx-nostr に渡す close（CloseEvent の無い環境では code を付けた Event） */
+function closeEvent(code: number, reason: string): Event {
+	if (typeof CloseEvent === 'function') return new CloseEvent('close', { code, reason });
+	return Object.assign(new Event('close'), { code, reason, wasClean: false });
+}
+
+/**
+ * 黙って死んだ接続に気づく WebSocket を作る（Base はふつう端末の WebSocket）。
+ * 死んだと分かったら、本物の close を待たずに close（1006＝異常な切断）を出す。rx-nostr はそれでつなぎ直す
+ */
+export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => Date.now()) {
+	const sockets = new Set<LiveWebSocket>();
+
+	class LiveWebSocket extends Base {
+		#heardAt: number;
+		#probeTimer: ReturnType<typeof setTimeout> | undefined;
+		/** 返事をまだ受け取っていない問い合わせの ID */
+		#probeIds = new Set<string>();
+		#dead = false;
+		/** 死んだ接続として close を出したあと（本物の close などは rx-nostr に渡さない） */
+		#closeReported = false;
+
+		constructor(url: string | URL, protocols?: string | string[]) {
+			super(url, protocols);
+			this.#heardAt = now();
+			sockets.add(this);
+			// ここで足す受け手は、rx-nostr があとから足す受け手より先に呼ばれる
+			this.addEventListener('open', () => (this.#heardAt = now()));
+			this.addEventListener('message', (e) => this.#onMessage(e as MessageEvent));
+			this.addEventListener('error', (e) => {
+				if (this.#closeReported) e.stopImmediatePropagation();
+			});
+			this.addEventListener('close', (e) => {
+				if (this.#closeReported) {
+					e.stopImmediatePropagation();
+					return;
+				}
+				clearTimeout(this.#probeTimer);
+				this.#probeTimer = undefined;
+				sockets.delete(this);
+			});
+		}
+
+		send(data: Parameters<WebSocket['send']>[0]): void {
+			const quiet = now() - this.#heardAt > QUIET_MS;
+			super.send(data);
+			// 頼みは先に送っておく（生きていればそのまま届く）。死んでいれば、つなぎ直したあとに送り直される
+			if (quiet) this.check();
+		}
+
+		/** 何も届かないまま quietMs より長くたっていれば、生きているか確かめる */
+		checkIfQuiet(quietMs: number): void {
+			if (now() - this.#heardAt > quietMs) this.check();
+		}
+
+		/** 生きているか確かめる問い合わせを送る（確かめている途中なら何もしない） */
+		check(): void {
+			if (this.#dead || this.#probeTimer !== undefined || this.readyState !== OPEN) return;
+			const id = PROBE_PREFIX + Math.random().toString(36).slice(2, 10);
+			try {
+				super.send(JSON.stringify(['REQ', id, { ids: [NO_SUCH_ID], limit: 1 }]));
+			} catch {
+				return;
+			}
+			this.#probeIds.add(id);
+			this.#probeTimer = setTimeout(() => this.#kill(), PROBE_TIMEOUT_MS);
+		}
+
+		#onMessage(e: MessageEvent): void {
+			if (this.#dead) {
+				e.stopImmediatePropagation();
+				return;
+			}
+			this.#heardAt = now();
+			// 問い合わせへの返事でなくても、何か届けば生きている
+			clearTimeout(this.#probeTimer);
+			this.#probeTimer = undefined;
+			const reply = this.#probeIds.size > 0 ? probeReply(e.data) : null;
+			if (!reply || !this.#probeIds.has(reply.id)) return;
+			e.stopImmediatePropagation();
+			this.#probeIds.delete(reply.id);
+			if (reply.type === 'EOSE') {
+				try {
+					super.send(JSON.stringify(['CLOSE', reply.id]));
+				} catch {
+					// 送れなければそのまま（次に確かめるときに分かる）
+				}
+			}
+		}
+
+		#kill(): void {
+			this.#probeTimer = undefined;
+			if (this.#dead) return;
+			this.#dead = true;
+			sockets.delete(this);
+			try {
+				super.close();
+			} catch {
+				// 閉じられなくても、rx-nostr には閉じたと知らせる
+			}
+			// 本物の close はいつ来るか分からない（相手に届かないので、閉じるやりとりも終わらない）
+			this.dispatchEvent(closeEvent(1006, 'no answer from relay'));
+			this.#closeReported = true;
+		}
+	}
+
+	if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+		// 画面に戻ったとき・回線が戻ったとき：裏にいた間や回線が切れていた間に、接続が死んでいることが多い
+		const onResume = () => {
+			if (document.visibilityState === 'hidden') return;
+			for (const socket of sockets) socket.checkIfQuiet(RESUME_QUIET_MS);
+		};
+		document.addEventListener('visibilitychange', onResume);
+		window.addEventListener('focus', onResume);
+		window.addEventListener('pageshow', onResume);
+		window.addEventListener('online', onResume);
+	}
+
+	return LiveWebSocket;
+}
+
+/** nostr-login の NIP-46 のリレーが使う WebSocket（パッチを当てた RelayPool が読む） */
+const NIP46_SOCKET_KEY = '__okraNip46WebSocket';
+
+/**
+ * nostr-login の NIP-46 のリレーに、黙って死んだ接続に気づく WebSocket を使わせる。
+ * nostr-login を読み込む前に呼ぶ（RelayPool を作るときに読まれる）。ほかのリレーの接続は変えない
+ */
+export function useLiveSocketForNip46(): void {
+	if (typeof WebSocket === 'undefined') return;
+	const g = globalThis as unknown as Record<string, unknown>;
+	g[NIP46_SOCKET_KEY] ??= createLiveWebSocket(WebSocket);
+}
