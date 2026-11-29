@@ -125,7 +125,7 @@ describe('黙って死んだ接続', () => {
 		expect(closes).toEqual([1006]);
 	});
 
-	it('返事が来た直後に死んだ接続でも、次に送ったときに気づく（回線が揺れた直後にまた署名を頼む）', async () => {
+	it('返事が来た直後に死んだ接続でも、次に送ったときに気づく（回線が揺れた直後にまた署名を依頼する）', async () => {
 		const { socket, fake, closes } = await openSocket();
 		socket.send(JSON.stringify(['EVENT', { id: 'a' }]));
 		await vi.advanceTimersByTimeAsync(1_000);
@@ -185,7 +185,7 @@ describe('rx-nostr と組み合わせる', () => {
 		states.length = 0;
 		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS + 1500);
 
-		// つなぎ直して connected になる（nostr-login はこれを見て、返事の来ていない頼みを送り直す）
+		// つなぎ直して connected になる（nostr-login はこれを見て、返事の来ていない依頼を送り直す）
 		expect(states).toEqual(['waiting-for-retrying', 'retrying', 'connected']);
 		expect(FakeSocket.all).toHaveLength(2);
 		// 新しい接続で、購読を張り直している
