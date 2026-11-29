@@ -26,8 +26,8 @@ export function withTimeout<T>(p: Promise<T>, ms: number, message: string): Prom
 }
 
 /**
- * 署名アプリに頼み（ほかの頼みとの順番は signerQueue.ts）、返事が来なければ時間切れにする。
- * 待ち時間は署名アプリに頼んだときから数える（前の頼みを待っている間に時間切れにしない）
+ * 署名アプリに依頼し（ほかの依頼との順番は signerQueue.ts）、返事が来なければ時間切れにする。
+ * 待ち時間は署名アプリに依頼したときから数える（前の依頼を待っている間に時間切れにしない）
  */
 function oneAtATime<T>(ask: () => Promise<T>, message: string): Promise<T> {
 	return askSigner(() => withTimeout(ask(), SIGNER_WAIT_MS, message));
@@ -44,7 +44,7 @@ export async function decryptPrivateTags(content: string, me: string): Promise<s
 		if (!nip04) throw new Error('この署名方法は NIP-04 の復号に対応していません');
 		plain = await oneAtATime(() => nip04.decrypt(me, content), timeout);
 	} else {
-		// 暗号文の形でないものは署名アプリに頼まずに「読めない」とする（無いものとはしない。保存すると消えてしまうので）
+		// 暗号文の形でないものは署名アプリに依頼せずに「読めない」とする（無いものとはしない。保存すると消えてしまうので）
 		if (!isNip44Payload(content)) throw new Error('非公開の項目が暗号文の形になっていません');
 		const nip44 = n?.nip44;
 		if (!nip44) throw new Error('この署名方法は NIP-44 の復号に対応していません');

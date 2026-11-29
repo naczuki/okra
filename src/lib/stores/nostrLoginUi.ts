@@ -117,7 +117,7 @@ const DICT: Record<string, string> = {
 	'Bunker URL': 'Bunker URL',
 	'Establishing connection to your key storage.': 'キーストアに接続しています…',
 	'Press Cancel to abort': '中止するにはキャンセルを押してください',
-	// 署名などを頼んでから5秒たっても応答が無いときに右上に出る案内（キャンセルで待つのをやめる）
+	// 署名などを依頼してから5秒たっても応答が無いときに右上に出る案内（キャンセルで待つのをやめる）
 	'No response from signer. Check your key storage app.':
 		'キーストアから応答がありません。キーストアのアプリを開いて確認してください。',
 	Cancel: 'キャンセル',

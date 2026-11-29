@@ -37,8 +37,8 @@ export function isNip04Ciphertext(content: string): boolean {
 /**
  * NIP-44（v2）の暗号文の形か。NIP-44 の decode_payload と同じ確かめ方をする：先頭が "#" でない・132文字以上・
  * base64 として読めて99バイト以上・先頭のバイト（版）が 2。署名アプリもこれに合わないものは復号できないので、
- * 合わないもの（昔のクライアントが kind:30000 に平文で入れた時刻など）は頼まない
- * （Nostash は復号に失敗すると返事をしないので、頼むと時間切れまで待つことになる）
+ * 合わないもの（昔のクライアントが kind:30000 に平文で入れた時刻など）は依頼しない
+ * （Nostash は復号に失敗すると返事をしないので、依頼すると時間切れまで待つことになる）
  */
 export function isNip44Payload(content: string): boolean {
 	if (content.length < 132 || content[0] === '#') return false;

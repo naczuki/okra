@@ -450,7 +450,7 @@ export function withClientTag(tags: string[][]): string[][] {
 
 /**
  * window.nostr（nostr-login）で署名だけする（ザップリクエストなど、リレーに送らないもの）。
- * 暗号化・復号やほかの署名と同時には頼まない（signerQueue.ts）
+ * 暗号化・復号やほかの署名と同時には依頼しない（signerQueue.ts）
  */
 export async function signEvent(params: EventParams): Promise<NostrEvent> {
 	const event = {
