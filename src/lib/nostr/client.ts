@@ -156,6 +156,21 @@ export interface FetchResult {
 	stats: RelayStats;
 	/** 全部のリレーの返事（EOSE）がそろう前に、timeout で打ち切った */
 	timedOut: boolean;
+	/**
+	 * 問い合わせたのに返事（EOSE・CLOSED）が来なかったリレー。
+	 * rx-nostr の eoseTimeout は、ほかの購読のイベントが途切れたときに、返事の無いリレーを待たずに問い合わせを終える
+	 * （回線が不安定なときなど）。そのときも timedOut は false になるので、「無かった」のか「返事が無かった」のかはこちらで見る
+	 */
+	unanswered: string[];
+}
+
+let fetchSeq = 0;
+
+/** 問い合わせる先のリレー（useOptions と同じ決め方。relays が無ければ既定の読み込みリレー） */
+function askedRelays(opts: QueryOptions): string[] {
+	const own = opts.relays ?? [];
+	const all = [...own, ...(own.length === 0 || opts.withDefault ? readRelays() : [])];
+	return [...new Map(all.map((r) => [relayKey(r), r])).values()];
 }
 
 /** fetchEvents と同じ。加えてリレーごとの件数・最古時刻を返す（ページングの判断用） */
@@ -164,16 +179,21 @@ export function fetchEventsWithStats(
 	opts: FetchOptions & { onEvent?: (event: NostrEvent) => void } = {}
 ): Promise<FetchResult> {
 	return new Promise((resolve) => {
-		const req = createRxBackwardReq();
+		const id = `okra-fetch-${++fetchSeq}`;
+		const req = createRxBackwardReq(id);
 		const events = new Map<string, NostrEvent>();
 		const stats: RelayStats = new Map();
+		const answered = new Set<string>();
+		const stopListening = onRelayFinished(id, (from) => answered.add(relayKey(from)));
 		let finished = false;
 		const finish = (timedOut = false) => {
 			if (finished) return;
 			finished = true;
 			clearTimeout(timer);
+			stopListening();
 			sub?.unsubscribe();
-			resolve({ events: [...events.values()], stats, timedOut });
+			const unanswered = askedRelays(opts).filter((r) => !answered.has(relayKey(r)));
+			resolve({ events: [...events.values()], stats, timedOut, unanswered });
 		};
 		// rx-nostr の eoseTimeout は、ほかの購読も含めてイベントが途切れたときにしか効かない
 		// （全部の購読で共有している流れに掛かっているため）。EOSE を返さないリレーがあると、ここまで待つ

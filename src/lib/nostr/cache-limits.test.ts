@@ -13,6 +13,10 @@ vi.mock('./client', () => ({
 		fetched.filters.push(filter);
 		return [];
 	},
+	streamEventsWithStats: async (filter: unknown) => {
+		fetched.filters.push(filter);
+		return { events: [], stats: new Map(), timedOut: false, unanswered: [] };
+	},
 	readRelays: () => [],
 	writeRelays: () => [],
 	subscribe: () => ({ update() {}, close() {} })

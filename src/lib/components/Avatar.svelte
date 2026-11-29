@@ -5,6 +5,7 @@
 	import { seenRelays } from '../nostr/client';
 	import { settings } from '../stores/settings.svelte';
 	import { gazeAvatar } from './gazeAvatar.svelte';
+	import { isBroken, markBroken } from './brokenImages.svelte';
 
 	let {
 		pubkey,
@@ -26,11 +27,11 @@
 	$effect(() => requestProfile(pubkey));
 
 	const profile = $derived(profiles.get(pubkey));
-	let failedUrl = $state('');
-	// data: のアイコンは読み込みの通信が無いので、通信量を抑えるモードでも出す
+	// data: のアイコンは読み込みの通信が無いので、通信量を抑えるモードでも出す。
+	// 読み込めなかったものは、読み直して読み込めるまで代わりの絵にする（brokenImages。読み込めたらその場で戻る）
 	const picture = $derived.by(() => {
 		const url = profile?.picture;
-		if (!url || failedUrl === url) return undefined;
+		if (!url || isBroken(url)) return undefined;
 		return settings.dataSaver && !isImageDataUrl(url) ? undefined : url;
 	});
 
@@ -57,7 +58,7 @@
 			style:width="{size}px"
 			style:height="{size}px"
 			onerror={() => {
-				if (picture) failedUrl = picture;
+				if (picture) markBroken(picture);
 			}}
 		/>
 	{:else}

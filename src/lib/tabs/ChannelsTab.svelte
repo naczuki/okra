@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { confirmNsec } from '../stores/nsecGuard';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { isBroken, markBroken } from '../components/brokenImages.svelte';
 	import ChannelActions from '../components/ChannelActions.svelte';
 	import { channels, loadChannel, loadChannels, searchChannels } from '../nostr/channels.svelte';
 	import { decodePointer } from '../nostr/nip19';
@@ -76,11 +76,10 @@
 		error = '';
 	}
 
-	// アイコンは通信量を抑えるモードでは出さない（読み込めなかったものも出さない）
-	const failedPictures = new SvelteSet<string>();
+	// アイコンは通信量を抑えるモードでは出さない（読み込めなかったものも、読み直して読み込めるまで出さない。brokenImages）
 	function pictureOf(id: string): string | undefined {
 		const url = channels.get(id)?.picture;
-		if (settings.dataSaver || !isSafeUrl(url) || failedPictures.has(url)) return undefined;
+		if (settings.dataSaver || !isSafeUrl(url) || isBroken(url)) return undefined;
 		return url;
 	}
 </script>
@@ -97,7 +96,7 @@
 						alt=""
 						loading="lazy"
 						referrerpolicy="no-referrer"
-						onerror={() => failedPictures.add(picture)}
+						onerror={() => markBroken(picture)}
 					/>
 				{:else}#{/if}
 			</span>

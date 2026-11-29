@@ -11,11 +11,30 @@ interface FakeSub {
 	updates: number;
 }
 const subs: FakeSub[] = [];
-const fake = vi.hoisted(() => ({ indexRelays: ['wss://index.example'] }));
+const fake = vi.hoisted(() => ({
+	indexRelays: ['wss://index.example'],
+	/** プロフィールの問い合わせ（authors）を順に */
+	asked: [] as string[][],
+	/** リレーが持っているプロフィール */
+	held: new Map<string, unknown>(),
+	/** 返事（EOSE）を返さないリレー */
+	silent: [] as string[],
+	/** 問い合わせが timeout で打ち切られるか */
+	timedOut: false
+}));
 
 vi.mock('./client', () => ({
 	fetchEvents: async () => [],
 	streamEvents: async () => [],
+	streamEventsWithStats: async (
+		filter: { authors?: string[] },
+		onBatch: (events: NostrEvent[]) => void
+	) => {
+		fake.asked.push(filter.authors ?? []);
+		const events = (filter.authors ?? []).flatMap((a) => (fake.held.has(a) ? [fake.held.get(a) as NostrEvent] : []));
+		if (events.length) onBatch(events);
+		return { events, stats: new Map(), timedOut: fake.timedOut, unanswered: [...fake.silent] };
+	},
 	readRelays: () => [],
 	writeRelays: () => [],
 	subscribe: (filters: LazyFilter[], onEvent: (e: NostrEvent) => void, opts: { relays?: string[] } = {}) => {
@@ -55,10 +74,15 @@ beforeEach(async () => {
 	vi.resetModules();
 	subs.length = 0;
 	fake.indexRelays = ['wss://index.example'];
+	fake.asked = [];
+	fake.held.clear();
+	fake.silent = [];
+	fake.timedOut = false;
 	cache = await import('./cache.svelte');
 });
 afterEach(() => {
 	vi.useRealTimers();
+	vi.unstubAllGlobals();
 });
 
 const live = () => subs.filter((s) => !s.closed);
@@ -133,5 +157,127 @@ describe('プロフィールの新着の購読', () => {
 		await vi.advanceTimersByTimeAsync(200);
 		expect(indexSub()).toBeUndefined();
 		expect(authorsOf(defaultSub())).toEqual([pk(1), pk(2), pk(3)]);
+	});
+});
+
+describe('返事の無いリレーがあって見つからなかったプロフィールの取り直し', () => {
+	const asks = (pubkey: string) => fake.asked.filter((a) => a.includes(pubkey)).length;
+	/** 取り直しの間を全部待つ（最後の取り直しの問い合わせが終わるところまで） */
+	const waitAllRetries = async () => {
+		for (const d of cache.PROFILE_RETRY_DELAYS) await vi.advanceTimersByTimeAsync(d + 200);
+	};
+
+	it('返事の無いリレーがあって見つからなかった人は、10秒・30秒・2分・10分あとに取り直し、それで終わる', async () => {
+		fake.silent = ['wss://silent.example'];
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(asks(pk(1))).toBe(1);
+		await vi.advanceTimersByTimeAsync(9_000);
+		expect(asks(pk(1))).toBe(1);
+		await vi.advanceTimersByTimeAsync(1_200);
+		expect(asks(pk(1))).toBe(2);
+		await vi.advanceTimersByTimeAsync(30_200);
+		expect(asks(pk(1))).toBe(3);
+		await vi.advanceTimersByTimeAsync(120_200);
+		expect(asks(pk(1))).toBe(4);
+		await vi.advanceTimersByTimeAsync(600_200);
+		expect(asks(pk(1))).toBe(5);
+		await vi.advanceTimersByTimeAsync(3_600_000);
+		expect(asks(pk(1))).toBe(5);
+	});
+
+	it('取り直しで届いたら名前がその場で出て、それからは取り直さない', async () => {
+		fake.silent = ['wss://silent.example'];
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(cache.profiles.has(pk(1))).toBe(false);
+		expect(cache.missingProfiles.has(pk(1))).toBe(true);
+		fake.held.set(pk(1), profileEvent(pk(1), 100, 'ペコ'));
+		await vi.advanceTimersByTimeAsync(10_200);
+		expect(cache.displayName(pk(1))).toBe('ペコ');
+		expect(cache.missingProfiles.has(pk(1))).toBe(false);
+		await waitAllRetries();
+		expect(asks(pk(1))).toBe(2);
+	});
+
+	it('timeout で打ち切ったときも取り直す', async () => {
+		fake.timedOut = true;
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		await vi.advanceTimersByTimeAsync(10_200);
+		expect(asks(pk(1))).toBe(2);
+	});
+
+	it('全部のリレーが答えて、それでも無かった人は取り直さない', async () => {
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		await waitAllRetries();
+		expect(asks(pk(1))).toBe(1);
+	});
+
+	it('取り直しを待っている人は、まとめて1回で問い合わせる', async () => {
+		fake.silent = ['wss://silent.example'];
+		cache.requestProfile(pk(1));
+		cache.requestProfile(pk(2));
+		await vi.advanceTimersByTimeAsync(200);
+		await vi.advanceTimersByTimeAsync(10_200);
+		expect(fake.asked).toEqual([
+			[pk(1), pk(2)],
+			[pk(1), pk(2)]
+		]);
+	});
+
+	it('通信が戻ったら（online）、回数を使い切った人も今すぐ取り直し、間も最初から数え直す', async () => {
+		const win = new EventTarget();
+		vi.stubGlobal('window', win);
+		vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+		fake.silent = ['wss://silent.example'];
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		await waitAllRetries();
+		expect(asks(pk(1))).toBe(5);
+		win.dispatchEvent(new Event('online'));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(asks(pk(1))).toBe(6);
+		await vi.advanceTimersByTimeAsync(10_200);
+		expect(asks(pk(1))).toBe(7);
+	});
+
+	it('画面に戻ったら、回数を使い切った人を1回取り直す（1分のうちに何度戻っても1回）', async () => {
+		vi.stubGlobal('window', new EventTarget());
+		const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+		vi.stubGlobal('document', doc);
+		fake.silent = ['wss://silent.example'];
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		await waitAllRetries();
+		expect(asks(pk(1))).toBe(5);
+		doc.dispatchEvent(new Event('visibilitychange'));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(asks(pk(1))).toBe(6);
+		doc.dispatchEvent(new Event('visibilitychange'));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(asks(pk(1))).toBe(6);
+		await vi.advanceTimersByTimeAsync(60_000);
+		doc.dispatchEvent(new Event('visibilitychange'));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(asks(pk(1))).toBe(7);
+		// 回数は使い切ったままなので、そのあと待っても取り直さない
+		await vi.advanceTimersByTimeAsync(3_600_000);
+		expect(asks(pk(1))).toBe(7);
+	});
+
+	it('取り直しの間を待っている最中に画面に戻っても、待っている人はそのまま待つ', async () => {
+		vi.stubGlobal('window', new EventTarget());
+		const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+		vi.stubGlobal('document', doc);
+		fake.silent = ['wss://silent.example'];
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		doc.dispatchEvent(new Event('visibilitychange'));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(asks(pk(1))).toBe(1);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(asks(pk(1))).toBe(2);
 	});
 });
