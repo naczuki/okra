@@ -1,7 +1,9 @@
 <script lang="ts">
-	// 長文記事（NIP-23 kind:30023）のボタンの行。タイムラインの記事（ArticleCard）と記事の画面（ArticleView）で使う。
+	// 長文記事（NIP-23 kind:30023）とアプリのリリース（kind:30063）のボタンの行。
+	// タイムラインの記事（ArticleCard）・記事の画面（ArticleView）・リリースの画面（ReleaseView）で使う。
 	// 並びは投稿（Note）と同じ：「リポスト・引用」（メニュー）・リアクション・zap・▽（一覧）と、右端の「その他」。
-	// 記事にはまだ返信（kind:1111）を書けないので、リプライのボタンは無い（投稿でも返信できない kind では出さない）。
+	// 返信（kind:1111）はまだ書けないので、リプライのボタンは無い（投稿でも返信できない kind では出さない）。
+	// ブックマーク（NIP-51 の a タグは kind:30023 の記事）と「前後のタイムライン」（タイムラインに出るのは記事だけ）は記事だけ。
 	// ログインしていないときは「その他」の読むだけの項目だけ。下に via（クライアント名）を右寄せで出す
 	import { repost } from '../nostr/actions';
 	import { naddrOf } from '../nostr/article';
@@ -36,6 +38,9 @@
 	} = $props();
 
 	const mine = $derived(!!auth.pubkey && event.pubkey === auth.pubkey);
+	const isArticle = $derived(event.kind === 30023);
+	/** 削除の確認・知らせで呼ぶ名前 */
+	const noun = $derived(isArticle ? '記事' : 'リリース');
 	const via = $derived(clientName(event));
 	// 自分がリポストした記事は、リポストのボタンに色を付ける
 	const reposted = $derived(!!auth.pubkey && repostedByMe(reactionKey(event)));
@@ -70,7 +75,7 @@
 	async function remove() {
 		moreOpen = false;
 		const ok = await confirmAction({
-			title: 'この記事を削除しますか？',
+			title: `この${noun}を削除しますか？`,
 			message: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
 			okLabel: '削除する',
 			danger: true
@@ -78,7 +83,7 @@
 		if (!ok) return;
 		try {
 			await deleteEvents([event]);
-			toast('記事を削除しました');
+			toast(`${noun}を削除しました`);
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -127,15 +132,17 @@
 		popovertarget="{uid}-more"><Icon name="more" /></button
 	>
 	<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
-		{#if auth.pubkey}
+		{#if auth.pubkey && isArticle}
 			<MenuItem icon="around" onclick={openAround}>前後のタイムラインを表示</MenuItem>
 		{/if}
 		<MenuItem icon="copy" onclick={copyLink}>naddr をコピー</MenuItem>
 		<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
 		<MenuItem icon="external" href={njump}>njump で開く</MenuItem>
 		{#if auth.pubkey}
-			<!-- ブックマーク（NIP-51 kind:10003 の a タグ） -->
-			<BookmarkMenuItems {event} />
+			{#if isArticle}
+				<!-- ブックマーク（NIP-51 kind:10003 の a タグ） -->
+				<BookmarkMenuItems {event} />
+			{/if}
 			{#if mine}
 				<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
 			{:else}
