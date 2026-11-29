@@ -65,7 +65,7 @@
 				</div>
 			</div>
 			{#if isEncryptedContent(event.content)}
-				<p class="msg">本文は暗号文なので表示しません</p>
+				<p class="msg">本文はありません</p>
 			{:else if event.content.trim()}
 				<MarkdownBody content={event.content} />
 			{:else}
