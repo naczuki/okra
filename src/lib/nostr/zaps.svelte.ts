@@ -135,12 +135,12 @@ export async function loadZaps(event: NostrEvent) {
 		{ kinds: [9735], '#e': [event.id] }
 	];
 	if (isAddressable(event)) filters.push({ kinds: [9735], '#a': [key] });
-	const { timedOut } = await streamEventsWithStats(filters, (batch) => mergeEvents(zapReceipts, key, batch), {
+	const { timedOut, unanswered } = await streamEventsWithStats(filters, (batch) => mergeEvents(zapReceipts, key, batch), {
 		timeout: SUMMARY_TIMEOUT
 	});
 	if (!zapReceipts.has(key)) zapReceipts.set(key, []);
 	zapsLoaded.add(key);
-	if (timedOut) zapsRequested.delete(key);
+	if (timedOut || unanswered.length > 0) zapsRequested.delete(key);
 }
 
 // ---- ザップを送る ----

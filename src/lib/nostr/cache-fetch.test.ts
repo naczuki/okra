@@ -45,6 +45,8 @@ vi.mock('./client', () => ({
 		if (unique.length) onBatch(unique);
 		return unique;
 	},
+	// プロフィールの取得（ここでは確かめない）
+	streamEventsWithStats: async () => ({ events: [], stats: new Map(), timedOut: false, unanswered: [] }),
 	readRelays: () => fake.read,
 	writeRelays: () => fake.write,
 	subscribe: () => ({ update() {}, close() {} })

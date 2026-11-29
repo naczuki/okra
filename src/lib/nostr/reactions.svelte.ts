@@ -38,7 +38,8 @@ export const fullyLoaded = new SvelteSet<string>();
 /**
  * 一覧（▽）の取得を打ち切るまでの時間。開いて待つものなので短めにする。
  * 届いた分はその場で出しているので、打ち切っても取れた分は見える。
- * 打ち切ったもの（返事の無いリレーがあったもの）は、次に開いたときに取り直して足す
+ * 打ち切ったもの（返事の無いリレーがあったもの）は、次に開いたときに取り直して足す。
+ * rx-nostr の eoseTimeout で、返事の無いリレーを待たずに終わったもの（timedOut は false、unanswered がある）も同じ
  */
 export const SUMMARY_TIMEOUT = 4000;
 
@@ -95,13 +96,13 @@ export async function loadReposts(event: NostrEvent) {
 		{ kinds: [6, 16], '#e': [event.id] }
 	];
 	if (isAddressable(event)) filters.push({ kinds: [16], '#a': [key] });
-	const { timedOut } = await streamEventsWithStats(filters, (batch) => mergeEvents(reposts, key, batch), {
+	const { timedOut, unanswered } = await streamEventsWithStats(filters, (batch) => mergeEvents(reposts, key, batch), {
 		timeout: SUMMARY_TIMEOUT
 	});
 	// 0件でも、取り終えたことが分かるように空の一覧を置く（自分のリポストを足す addMyRepost もこれを見る）
 	if (!reposts.has(key)) reposts.set(key, []);
 	repostsLoaded.add(key);
-	if (timedOut) repostsRequested.delete(key);
+	if (timedOut || unanswered.length > 0) repostsRequested.delete(key);
 }
 
 /** キー -> そのイベントを引用している投稿（NIP-18 の q タグ） */
@@ -127,14 +128,14 @@ export async function loadQuotes(event: NostrEvent) {
 	// リレーが条件どおりに絞らなかったときに備えて、手元でも q タグを確かめる
 	const isQuote = (e: NostrEvent) =>
 		QUOTE_KINDS.includes(e.kind) && e.tags.some((t) => t[0] === 'q' && refs.includes(t[1]));
-	const { timedOut } = await streamEventsWithStats(
+	const { timedOut, unanswered } = await streamEventsWithStats(
 		{ kinds: QUOTE_KINDS, '#q': refs },
 		(batch) => mergeEvents(quotes, key, batch.filter(isQuote)),
 		{ timeout: SUMMARY_TIMEOUT }
 	);
 	if (!quotes.has(key)) quotes.set(key, []);
 	quotesLoaded.add(key);
-	if (timedOut) quotesRequested.delete(key);
+	if (timedOut || unanswered.length > 0) quotesRequested.delete(key);
 }
 
 // ---- 自分のリアクションとリポストだけ先に調べる（「付けた」「リポストした」と分かるようにするため。軽い） ----

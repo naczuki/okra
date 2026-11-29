@@ -8,7 +8,12 @@ interface Pending {
 	filters: unknown;
 	timeout?: number;
 	push(events: NostrEvent[]): void;
-	finish(opts?: { timedOut?: boolean; stats?: Map<string, { count: number; oldest: number }> }): void;
+	finish(opts?: {
+		timedOut?: boolean;
+		stats?: Map<string, { count: number; oldest: number }>;
+		/** 返事（EOSE）の無かったリレー */
+		unanswered?: string[];
+	}): void;
 }
 const relay = vi.hoisted(() => ({ calls: [] as Pending[], byRelay: [] as ByRelayCall[] }));
 
@@ -61,8 +66,8 @@ vi.mock('./client', () => ({
 					all.push(...events);
 					onBatch(events);
 				},
-				finish({ timedOut = false, stats = new Map() } = {}) {
-					resolve({ events: all, stats, timedOut });
+				finish({ timedOut = false, stats = new Map(), unanswered = [] } = {}) {
+					resolve({ events: all, stats, timedOut, unanswered });
 				}
 			});
 		})
@@ -145,6 +150,45 @@ describe('リポスト', () => {
 		last().finish();
 		await p2;
 		expect(r.reposts.get(target.id)?.map((e) => e.id)).toEqual([b.id, a.id]);
+	});
+});
+
+describe('返事の無いリレーがあって、時間切れの前に終わったもの（rx-nostr の eoseTimeout）', () => {
+	it('リポストは、次に開いたときに取り直す', async () => {
+		const target = ev({});
+		const p = r.loadReposts(target);
+		last().finish({ unanswered: ['wss://b.test'] });
+		await p;
+		expect(r.repostsLoaded.has(target.id)).toBe(true);
+		void r.loadReposts(target);
+		expect(relay.calls).toHaveLength(2);
+	});
+
+	it('引用も、次に開いたときに取り直す', async () => {
+		const target = ev({});
+		const p = r.loadQuotes(target);
+		last().finish({ unanswered: ['wss://b.test'] });
+		await p;
+		void r.loadQuotes(target);
+		expect(relay.calls).toHaveLength(2);
+	});
+
+	it('zap の受領書も、次に開いたときに取り直す', async () => {
+		const target = ev({});
+		const p = z.loadZaps(target);
+		last().finish({ unanswered: ['wss://b.test'] });
+		await p;
+		void z.loadZaps(target);
+		expect(relay.calls).toHaveLength(2);
+	});
+
+	it('全部のリレーが答えたものは、もう取りに行かない', async () => {
+		const target = ev({});
+		const p = r.loadQuotes(target);
+		last().finish();
+		await p;
+		await r.loadQuotes(target);
+		expect(relay.calls).toHaveLength(1);
 	});
 });
 

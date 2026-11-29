@@ -1,5 +1,13 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { fetchEvents, readRelays, streamEvents, subscribe, writeRelays, type Subscription } from './client';
+import {
+	fetchEvents,
+	readRelays,
+	streamEvents,
+	streamEventsWithStats,
+	subscribe,
+	writeRelays,
+	type Subscription
+} from './client';
 import type { NostrEvent, Profile } from './types';
 import { settings } from '../stores/settings.svelte';
 import { auth } from '../stores/auth.svelte';
@@ -39,6 +47,18 @@ let liveIndexProfiles: { sub: Subscription; relays: string } | undefined;
 /** 新着を購読する人数の上限と、1つのフィルタに入れる人数 */
 const PROFILE_LIVE_MAX = 500;
 const PROFILE_LIVE_CHUNK = 250;
+/**
+ * 返事の無いリレーがあって見つからなかった人を取り直すまでの間（1回目、2回目…）。
+ * 前は一度取れないと、その人の名前もアイコンもリロードするまで出なかった。回線が不安定なときに一度取れなかっただけでも
+ * そうなるので（2026-11-29）、間をおいて取り直す。使い切ったら、通信が戻ったとき・画面に戻ったときに取り直す。
+ * 全部のリレーが「無い」と答えた人は取り直さない
+ */
+export const PROFILE_RETRY_DELAYS = [10_000, 30_000, 2 * 60_000, 10 * 60_000];
+/** 画面に戻ったときに取り直すのは、前に取り直してからこれだけ経ってから（続けざまにアプリを切り替えたとき用） */
+const PROFILE_RESUME_MIN_GAP = 60_000;
+const profileRetries = new Map<string, { tries: number; timer?: ReturnType<typeof setTimeout> }>();
+let lastProfileResume = 0;
+let listeningProfileRetries = false;
 
 /** kind:0 の website。https:// などが無いもの（example.com）は https:// を補う。http(s) 以外は使わない */
 export function websiteUrl(value: string | undefined): string | undefined {
@@ -87,6 +107,7 @@ export function putProfileEvent(event: NostrEvent) {
 		profileEvents.set(event.pubkey, event);
 		profiles.set(event.pubkey, profile);
 		missingProfiles.delete(event.pubkey);
+		forgetProfileRetry(event.pubkey);
 		trimOldest(profiles, PROFILE_MAX, (pk) => {
 			profileEvents.delete(pk);
 			requestedProfiles.delete(pk);
@@ -106,6 +127,11 @@ export function requestProfile(pubkey: string) {
 	if (requestedProfiles.has(pubkey)) return;
 	markProfileRequested(pubkey);
 	rememberProfile(pubkey);
+	queueProfile(pubkey);
+}
+
+/** まとめて問い合わせる列に入れる（少し待って、そのあいだに入った人と一緒に問い合わせる） */
+function queueProfile(pubkey: string) {
 	profileQueue.push(pubkey);
 	clearTimeout(profileTimer);
 	profileTimer = setTimeout(flushProfiles, 150);
@@ -116,13 +142,73 @@ async function flushProfiles() {
 	while (profileQueue.length > 0) {
 		const batch = profileQueue.splice(0, 200);
 		// 届いた分から出す（全部のリレーの返事を待たない。あとから新しい版が届いたら置き換わる）
-		await streamEvents({ kinds: [0], authors: batch }, putProfileEvents, {
+		const { timedOut, unanswered } = await streamEventsWithStats({ kinds: [0], authors: batch }, putProfileEvents, {
 			relays: settings.indexRelays,
 			withDefault: true,
 			timeout: 8000
 		});
-		for (const pk of batch) if (!profiles.has(pk)) addMissingProfile(pk);
+		// 返事の無いリレーがあったら、そこに有ったかもしれない
+		const incomplete = timedOut || unanswered.length > 0;
+		for (const pk of batch) {
+			if (profiles.has(pk)) continue;
+			addMissingProfile(pk);
+			if (incomplete) retryProfileLater(pk);
+			else forgetProfileRetry(pk);
+		}
 	}
+}
+
+/** 返事の無いリレーがあって見つからなかった人を、間をおいて取り直す（PROFILE_RETRY_DELAYS） */
+function retryProfileLater(pubkey: string) {
+	listenProfileRetries();
+	const r = profileRetries.get(pubkey) ?? { tries: 0 };
+	profileRetries.set(pubkey, r);
+	trimOldest(profileRetries, MISSING_MAX);
+	clearTimeout(r.timer);
+	r.timer = undefined;
+	if (r.tries >= PROFILE_RETRY_DELAYS.length) return;
+	r.timer = setTimeout(() => {
+		// 上限で忘れた・その間に見つかった人は取り直さない
+		if (profileRetries.get(pubkey) !== r) return;
+		r.timer = undefined;
+		r.tries++;
+		queueProfile(pubkey);
+	}, PROFILE_RETRY_DELAYS[r.tries]);
+}
+
+function forgetProfileRetry(pubkey: string) {
+	const r = profileRetries.get(pubkey);
+	if (!r) return;
+	clearTimeout(r.timer);
+	profileRetries.delete(pubkey);
+}
+
+/**
+ * 取り直しを待っている人を、待たずに今取り直す。
+ * 通信が戻ったとき（online）は回数を数え直す。画面に戻ったときは、待っている最中の人（タイマーのある人）はそのままにして、
+ * 回数を使い切った人だけ取り直す
+ */
+function retryProfilesNow(reset: boolean) {
+	for (const [pk, r] of profileRetries) {
+		if (!reset && r.timer) continue;
+		clearTimeout(r.timer);
+		r.timer = undefined;
+		if (reset) r.tries = 0;
+		queueProfile(pk);
+	}
+}
+
+function listenProfileRetries() {
+	if (listeningProfileRetries || typeof window === 'undefined') return;
+	listeningProfileRetries = true;
+	window.addEventListener('online', () => retryProfilesNow(true));
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState !== 'visible') return;
+		const now = Date.now();
+		if (now - lastProfileResume < PROFILE_RESUME_MIN_GAP) return;
+		lastProfileResume = now;
+		retryProfilesNow(false);
+	});
 }
 
 function putProfileEvents(events: NostrEvent[]) {
