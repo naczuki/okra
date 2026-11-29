@@ -1,0 +1,201 @@
+<script lang="ts">
+	// 長文記事（NIP-23 kind:30023）のボタンの行。タイムラインの記事（ArticleCard）と記事の画面（ArticleView）で使う。
+	// 並びは投稿（Note）と同じ：「リポスト・引用」（メニュー）・リアクション・zap・▽（一覧）と、右端の「その他」。
+	// 記事にはまだ返信（kind:1111）を書けないので、リプライのボタンは無い（投稿でも返信できない kind では出さない）。
+	// ログインしていないときは「その他」の読むだけの項目だけ。下に via（クライアント名）を右寄せで出す
+	import { repost } from '../nostr/actions';
+	import { naddrOf } from '../nostr/article';
+	import { putEvent } from '../nostr/cache.svelte';
+	import { deleteEvents } from '../nostr/deletions.svelte';
+	import { mutedPubkeys, muteState } from '../nostr/mutes.svelte';
+	import { reactionKey, repostedByMe } from '../nostr/reactions.svelte';
+	import { clientName } from '../nostr/tags';
+	import type { NostrEvent } from '../nostr/types';
+	import { auth } from '../stores/auth.svelte';
+	import { openQuote } from '../stores/composer.svelte';
+	import { confirmAction } from '../stores/confirm.svelte';
+	import { showEventInfo } from '../stores/eventInfo.svelte';
+	import { muteUser, unmuteUser } from '../stores/mute';
+	import { openView } from '../stores/nav.svelte';
+	import { timelineSourceGetter } from '../stores/timelineSource';
+	import { errorText, toast } from '../stores/ui.svelte';
+	import BookmarkMenuItems from './BookmarkMenuItems.svelte';
+	import Icon from './Icon.svelte';
+	import MenuItem from './MenuItem.svelte';
+	import MenuSection from './MenuSection.svelte';
+	import PopupMenu from './PopupMenu.svelte';
+	import ReactionSummary from './ReactionSummary.svelte';
+
+	let {
+		event,
+		open = false
+	}: {
+		event: NostrEvent;
+		/** 一覧（▽）を最初から開いておく（記事の画面。スレッド画面で開いた投稿と同じ） */
+		open?: boolean;
+	} = $props();
+
+	const mine = $derived(!!auth.pubkey && event.pubkey === auth.pubkey);
+	const via = $derived(clientName(event));
+	// 自分がリポストした記事は、リポストのボタンに色を付ける
+	const reposted = $derived(!!auth.pubkey && repostedByMe(reactionKey(event)));
+	const repostLabel = $derived(reposted ? 'リポスト済み・引用' : 'リポスト・引用');
+	const njump = $derived(`https://njump.me/${naddrOf(event)}`);
+	const userMuted = $derived(mutedPubkeys.has(event.pubkey));
+
+	// 「リポスト・引用」と「その他」は、ボタンのそばに浮かせたメニュー（PopupMenu）で出す
+	const uid = $props.id();
+	let repostOpen = $state(false);
+	let repostButton = $state<HTMLElement>();
+	let moreOpen = $state(false);
+	let moreButton = $state<HTMLElement>();
+
+	// 前後のタイムライン：この記事が出ているタイムライン（タブ・画面が知らせる。分からなければホーム）で出す
+	const timelineSource = timelineSourceGetter();
+	function openAround() {
+		putEvent(event);
+		openView({ type: 'around', id: event.id, at: event.created_at, source: $state.snapshot(timelineSource()) });
+	}
+
+	async function doRepost() {
+		repostOpen = false;
+		try {
+			await repost(event);
+			toast('リポストしました');
+		} catch (e) {
+			toast(errorText(e), true);
+		}
+	}
+
+	async function remove() {
+		moreOpen = false;
+		const ok = await confirmAction({
+			title: 'この記事を削除しますか？',
+			message: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
+			okLabel: '削除する',
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			await deleteEvents([event]);
+			toast('記事を削除しました');
+		} catch (e) {
+			toast(errorText(e), true);
+		}
+	}
+
+	async function copyLink() {
+		moreOpen = false;
+		try {
+			await navigator.clipboard.writeText(`nostr:${naddrOf(event)}`);
+			toast('naddr をコピーしました');
+		} catch {
+			toast('コピーできませんでした', true);
+		}
+	}
+
+	function toggleUserMute() {
+		moreOpen = false;
+		void (userMuted ? unmuteUser(event.pubkey) : muteUser(event.pubkey));
+	}
+</script>
+
+<footer>
+	{#if auth.pubkey}
+		<button
+			bind:this={repostButton}
+			type="button"
+			class:reposted
+			aria-label={repostLabel}
+			title={repostLabel}
+			aria-expanded={repostOpen}
+			popovertarget="{uid}-repost"><Icon name="repost" /></button
+		>
+		<PopupMenu id="{uid}-repost" anchor={repostButton} bind:open={repostOpen} label="リポスト・引用">
+			<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
+			<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
+		</PopupMenu>
+		<ReactionSummary {event} zap {open} />
+	{/if}
+	<button
+		bind:this={moreButton}
+		type="button"
+		class="more"
+		aria-label="その他"
+		title="その他"
+		aria-expanded={moreOpen}
+		popovertarget="{uid}-more"><Icon name="more" /></button
+	>
+	<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
+		{#if auth.pubkey}
+			<MenuItem icon="around" onclick={openAround}>前後のタイムラインを表示</MenuItem>
+		{/if}
+		<MenuItem icon="copy" onclick={copyLink}>naddr をコピー</MenuItem>
+		<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
+		<MenuItem icon="external" href={njump}>njump で開く</MenuItem>
+		{#if auth.pubkey}
+			<!-- ブックマーク（NIP-51 kind:10003 の a タグ） -->
+			<BookmarkMenuItems {event} />
+			{#if mine}
+				<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
+			{:else}
+				<MenuSection title="ミュート">
+					<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleUserMute}
+						>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
+					>
+				</MenuSection>
+			{/if}
+		{/if}
+	</PopupMenu>
+</footer>
+{#if via}<p class="via-line" title="via {via}">via {via}</p>{/if}
+
+<style>
+	footer {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		margin-top: 0.35rem;
+		flex-wrap: wrap;
+	}
+	footer > button {
+		display: inline-flex;
+		align-items: center;
+		font: inherit;
+		background: none;
+		border: 1px solid transparent;
+		border-radius: 999px;
+		padding: 0.15rem 0.55rem;
+		min-height: 32px;
+		cursor: pointer;
+		color: var(--muted);
+	}
+	footer > button:hover {
+		background: var(--surface-2);
+	}
+	/* メニューを開いているボタン（どのメニューが開いているか分かるように） */
+	footer > button[aria-expanded='true'] {
+		background: var(--surface-2);
+		border-color: var(--border-strong);
+		color: var(--text);
+	}
+	/* 自分がリポストした記事 */
+	footer > button.reposted {
+		color: var(--accent);
+		border-color: var(--accent);
+	}
+	footer > .more {
+		margin-left: auto;
+	}
+	/* via はボタンの行の右下。長いときは見た目だけ「…」にする（文字列は切らない） */
+	.via-line {
+		margin: 0.1rem 0 0;
+		text-align: right;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--muted);
+		font-size: 0.72rem;
+		line-height: 1.3;
+	}
+</style>

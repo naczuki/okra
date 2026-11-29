@@ -54,7 +54,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - その場で作った絵文字の追加先は、その都度選ぶ。初期値は「追加しない（リアクションを送るだけ）」で、ほかに自分の絵文字リスト（kind:10030）か既存の絵文字セット（kind:30030）
 - 検索リレーは設定で変えられるようにする。初期値はsearch.nos.todayとnostr.wine
 - kind:10002が見つからないときのリレーは、まとめたーと同じyabu.me・r.kojira.io・nos.lol・relay.primal.net。プロフィール・フォロー・リレーリストはdirectory.yabu.meとpurplepag.esにも探しに行く（どちらも設定で変えられる）
-- 長文記事（[NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md)、kind:30023）は、タイムライン（ホーム・リスト・グローバル・プロフィール）と引用（naddr）にカードで出し、タップで全文をMarkdownで表示する。プロフィールには「記事」タブを置く
+- 長文記事（[NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md)、kind:30023）は、タイムライン（ホーム・リスト・グローバル・プロフィール）には投稿と同じ形（「長文記事」の印・題名・要約・画像と、投稿と同じボタンの行）で出し、引用（naddr）にはカードで出す。タップで全文をMarkdownで表示する。プロフィールには「記事」タブを置く
 - アプリのリリース（[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) の Release artifact sets、kind:30063。Zapstore が出している）は、引用（naddr）にカードで出し、タップでリリースノート（本文の Markdown）を長文記事と同じ見た目で表示する。見出しはアプリ（kind:32267）の名前＋バージョン（「Pinosu 1.0.0」）で、アプリの名前が取れるまではアプリの ID。アプリのアイコンも出す（通信量を抑えるモードでは出さない）。アプリの ID とバージョンは `a` タグ（NIP-51 の例）か `i`・`version` タグ（Zapstore の今の形）から読み、どちらも無ければ `d`（ID@バージョン）から。アプリは、リリースを受け取ったリレーにも探しに行く（2026-11-29 にユーザーから頼まれた。ほかのクライアントは本文を出しているのに、okra では njump へのリンクになっていたため）
 - リリースの本文は Markdown として出す（kind:1 は NIP-10 で「markdown や HTML を使わない（SHOULD NOT）」だが、kind:30063 は NIP-51 の例で本文が Markdown のリリースノート）。lumilumi と nostter は本文を kind:1 と同じく文字のまま出していて、Markdown の記号もそのまま見える（2026-11-29 に両方のコードで確認）。okra は記事と同じく Markdown で出すことにした（同じ日にユーザーと決めた）
 - ただし NIP-51 ではセットの content は非公開の項目の暗号文を入れる場所なので、本文が暗号文（全体が NIP-04 の `base64?iv=base64`、または空白の無い NIP-44 の形）なら出さず、本文が空のときと同じ「リリースノートはありません」とする（2026-11-29 にユーザーから。最初は「本文は暗号文なので表示しません」、次に「本文はありません」にしていた）。カードの抜粋も出さない。本文の中の URL の `?iv=` や、空白を含む文は暗号文としない（同じ日にユーザーと決めた。lumilumi は知らない kind の本文に `?iv=` があれば出さない）
@@ -156,7 +156,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | カスタム絵文字をその場で作る | 文字や画像からその場で作って送る。選べば絵文字リストにも追加する | streets | [NIP-30](https://github.com/nostr-protocol/nips/blob/master/30.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10030 / 30030 |
 | 通信量モード切替 | FULL（画像など全部表示。ボタンの表示は「FULL」。2026-11-22 にユーザーから「WiFi」から変えるよう頼まれた）とモバイル用（通信量を抑える）をすぐ切り替える。モバイル用でカスタム絵文字を出すかは設定で選ぶ | — | — |
 | デフォルトリアクション | 決めておいた絵文字を1タップで送る。端末間で同期 | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md)、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
-| 長文記事のMarkdown表示 | 長文記事をカードで出し、全文をMarkdownで読む | — | [NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md) |
+| 長文記事のMarkdown表示 | 長文記事をタイムラインに出し、全文をMarkdownで読む | — | [NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md) |
 | アプリのリリースの表示 | 引用されたリリースをカードで出し、リリースノートをMarkdownで読む | — | [NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:30063 |
 | NIP-22コメントの表示 | kind:1111をタイムライン・通知・スレッド・記事のコメント欄に出す | — | [NIP-22](https://github.com/nostr-protocol/nips/blob/master/22.md) |
 | 削除 | 自分の投稿・リポスト・記事・リアクションを削除する | — | [NIP-09](https://github.com/nostr-protocol/nips/blob/master/09.md) |

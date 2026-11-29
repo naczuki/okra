@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { repost, repostedEvent } from '../nostr/actions';
 	import { channels, loadChannel, type ChannelInfo } from '../nostr/channels.svelte';
-	import { eventCache, putEvent, requestEvent } from '../nostr/cache.svelte';
+	import { addressCache, addressKey, eventCache, putEvent, requestAddress, requestEvent } from '../nostr/cache.svelte';
 	import { neventOf } from '../nostr/nip19';
 	import { channelRef, clientName, replyAuthorHint, replyInfo } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
@@ -69,6 +69,18 @@
 	});
 	$effect(() => {
 		if (inner) putEvent(inner);
+	});
+	// a タグで引いた記事（kind:30023）は、ふつうの投稿と同じ形（ArticleCard）で出す。
+	// 取れるまでと、見つからない・削除された・ミュートしている人のもの・記事以外（アプリのリリースなど）は引用の枠（NaddrEmbed）
+	$effect(() => {
+		const p = innerAddress;
+		if (p && !inner) requestAddress(p.kind, p.pubkey, p.identifier, p.relays);
+	});
+	const innerArticle = $derived.by(() => {
+		const p = innerAddress;
+		if (!p || inner) return undefined;
+		const e = addressCache.get(addressKey(p.kind, p.pubkey, p.identifier));
+		return e && e.kind === 30023 && !isDeleted(e) && !mutedPubkeys.has(e.pubkey) ? e : undefined;
 	});
 	// content が空のリポスト（kind:6 に多い）は、e タグの ID で取ってきた元の投稿を
 	// ふつうの投稿と同じ大きさで出す。取れるまでと、見つからない・削除された・
@@ -290,6 +302,8 @@
 		</div>
 		{#if inner}
 			<Note event={inner} />
+		{:else if innerArticle}
+			<Note event={innerArticle} />
 		{:else if innerAddress}
 			<div class="repost-embed"><NaddrEmbed pointer={innerAddress} /></div>
 		{:else if fetched}
