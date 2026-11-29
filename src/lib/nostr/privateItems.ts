@@ -1,6 +1,7 @@
 // NIP-51 のリストの非公開の項目（content の暗号文）。window.nostr（nostr-login が用意する）で暗号化・復号する。
 // 書くときは NIP-44、読むときは NIP-04 の暗号文（"?iv=" を含む）も読む（NIP-51）
 import { isNip04Ciphertext, parsePrivateTags } from './mutelist';
+import { askSigner } from './signerQueue';
 
 /**
  * キーストアの応答を待つ時間。nostr-login の NIP-46 の待ち時間（60秒）より少し長くして、
@@ -24,20 +25,12 @@ export function withTimeout<T>(p: Promise<T>, ms: number, message: string): Prom
 	});
 }
 
-/** 最後に頼んだ暗号化・復号が終わる（成功でも失敗でも）と解決する。失敗しても次の頼みを止めない */
-let signerTail: Promise<unknown> = Promise.resolve();
-
 /**
- * 署名アプリへの暗号化・復号の頼みを1件ずつにする（前の頼みの返事か時間切れを待ってから次を頼む）。
- * Nostash（NIP-07）は返事の宛先を1つしか覚えておらず、同時に頼むと前の頼みの返事が次の頼みに届き、
- * 前の頼みには返事が来ない（https://github.com/tyiu/nostash/issues/1）。ログインした直後にミュート・
- * ブックマーク・フォローセットを一度に復号すると、中身が1つずつずれて別のリストに入ってしまう。
+ * 署名アプリに頼み（ほかの頼みとの順番は signerQueue.ts）、返事が来なければ時間切れにする。
  * 待ち時間は署名アプリに頼んだときから数える（前の頼みを待っている間に時間切れにしない）
  */
 function oneAtATime<T>(ask: () => Promise<T>, message: string): Promise<T> {
-	const run = signerTail.then(() => withTimeout(ask(), SIGNER_WAIT_MS, message));
-	signerTail = run.catch(() => {});
-	return run;
+	return askSigner(() => withTimeout(ask(), SIGNER_WAIT_MS, message));
 }
 
 /** 非公開の項目を復号して読む（空なら []） */
