@@ -55,6 +55,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - 検索リレーは設定で変えられるようにする。初期値はsearch.nos.todayとnostr.wine
 - kind:10002が見つからないときのリレーは、まとめたーと同じyabu.me・r.kojira.io・nos.lol・relay.primal.net。プロフィール・フォロー・リレーリストはdirectory.yabu.meとpurplepag.esにも探しに行く（どちらも設定で変えられる）
 - 長文記事（[NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md)、kind:30023）は、タイムライン（ホーム・リスト・グローバル・プロフィール）と引用（naddr）にカードで出し、タップで全文をMarkdownで表示する。プロフィールには「記事」タブを置く
+- アプリのリリース（[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) の Release artifact sets、kind:30063。Zapstore が出している）は、引用（naddr）にカードで出し、タップでリリースノート（本文の Markdown）を長文記事と同じ見た目で表示する。見出しはアプリ（kind:32267）の名前＋バージョン（「Pinosu 1.0.0」）で、アプリの名前が取れるまではアプリの ID。アプリのアイコンも出す（通信量を抑えるモードでは出さない）。アプリの ID とバージョンは `a` タグ（NIP-51 の例）か `i`・`version` タグ（Zapstore の今の形）から読み、どちらも無ければ `d`（ID@バージョン）から。アプリは、リリースを受け取ったリレーにも探しに行く（2026-11-29 にユーザーから頼まれた。ほかのクライアントは本文を Markdown で出しているのに、okra では njump へのリンクになっていたため）
 - NIP-22コメント（kind:1111）は、タイムライン・通知・スレッド・記事のコメント欄に出し、何へのコメントか（記事・投稿・URL）を添える。kind:1にもkind:1111で返信するクライアントがあるので、スレッドの返信にも含める
 - 削除（[NIP-09](https://github.com/nostr-protocol/nips/blob/master/09.md)、kind:5）は、自分の投稿・リポスト・記事・リアクションでできる。確認してから送る
 - タイムラインは1本200件まで。古い方を読み込むと新しい方を外す。↑（一番上に戻る）で一番上に戻ると最新から読み直す（前にあった「最新に戻る」のボタンは↑にまとめた。重ねた画面にも↑を出す。2026-11-21にユーザーから）
@@ -79,8 +80,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - 投稿の「その他」に「JSON・受け取ったリレー」を置く。イベントの JSON（NIP-01 の項目だけ）と、そのイベントを返したリレー（届いた順。自分が送ったものは受け付けたリレーも）を出し、JSON はコピーできる。プロフィール画面の「その他」からは、プロフィール（kind:0）とリレーリスト（kind:10002）の同じものを開ける。ログインしていないときも、投稿の「その他」に読むだけの項目（nevent のコピーと JSON・受け取ったリレー）を出す
 - プロフィール画面の「その他」の「リレー」で、その人のリレーリスト（NIP-65 kind:10002）を、読み込み・書き込みの別つきで一覧にする。押すと、そのリレーだけに問い合わせるタイムライン（グローバルタブと同じ種類。NIP-11 の名前と説明も出す）を開く。「受け取ったリレー」のリレーからも開ける
 - プロフィール画面の自己紹介（kind:0 の about）は、投稿の本文と同じ部品で出す（URL はリンクとリンクプレビュー、画像、`nostr:npub…`・`nevent…` などのカード、#タグ、カスタム絵文字）。kind:0 の website もリンクで出す（`https://` などが無ければ `https://` を補う。http(s) 以外は出さない）
-- 検索欄に ID を入れたら、検索せずにそれを開く。npub・nprofile はプロフィール、note・nevent はスレッド（取ってきたものがチャンネル kind:40 ならチャンネル、長文記事 kind:30023 なら記事の画面で開き直す）、naddr は長文記事（kind:30023）と絵文字セット（kind:30030。絵文字の一覧を出す）。`nostr:` 付き・大文字・njump.me などの URL の中にあるものも読む。16進64桁はイベントIDとして探し、無ければ公開鍵としてプロフィールを探す。空白を含むもの（文章）は ID を含んでいても検索の言葉にする。秘密鍵（nsec）は検索リレーに送らず、入力欄を空にして注意を出す（個人ページ内検索も同じ）
-- ほかのクライアントと同じく、URL のパスに ID を付けて開ける（`/npub1…`・`/nprofile1…`・`/note1…`・`/nevent1…`・`/naddr1…`）。重ねた画面を開くとアドレス欄もその形（プロフィールは npub、スレッドとチャンネルはリレーヒント・作者・kind 付きの nevent、記事は naddr）にし、検索・設定などの ID の無い画面ではその下の画面の URL のままにする（どれにも無ければ `/`）。「okra のリンクをコピー」は置かない（URL は自分が okra とほかのクライアントの両方で開くためのもので、扱いをほかのクライアントと同じにしたいだけ。2026-11-21 にユーザーから聞いた）
+- 検索欄に ID を入れたら、検索せずにそれを開く。npub・nprofile はプロフィール、note・nevent はスレッド（取ってきたものがチャンネル kind:40 ならチャンネル、長文記事 kind:30023 なら記事の画面で開き直す）、naddr は長文記事（kind:30023）・アプリのリリース（kind:30063）・絵文字セット（kind:30030。絵文字の一覧を出す）。`nostr:` 付き・大文字・njump.me などの URL の中にあるものも読む。16進64桁はイベントIDとして探し、無ければ公開鍵としてプロフィールを探す。空白を含むもの（文章）は ID を含んでいても検索の言葉にする。秘密鍵（nsec）は検索リレーに送らず、入力欄を空にして注意を出す（個人ページ内検索も同じ）
+- ほかのクライアントと同じく、URL のパスに ID を付けて開ける（`/npub1…`・`/nprofile1…`・`/note1…`・`/nevent1…`・`/naddr1…`）。重ねた画面を開くとアドレス欄もその形（プロフィールは npub、スレッドとチャンネルはリレーヒント・作者・kind 付きの nevent、記事・リリースは naddr）にし、検索・設定などの ID の無い画面ではその下の画面の URL のままにする（どれにも無ければ `/`）。「okra のリンクをコピー」は置かない（URL は自分が okra とほかのクライアントの両方で開くためのもので、扱いをほかのクライアントと同じにしたいだけ。2026-11-21 にユーザーから聞いた）
 - URL で開いた画面は、ログインしていなくても読むだけで表示する（ログインしていないときは、既定のリレー（kind:10002 が見つからないときのリレー）を読み込み専用で使う）。その画面の戻るボタンは、履歴を戻るとアプリの外に出てしまうので、履歴を増やさずにホームにする
 - ヘッダーのアプリ名・下のタブの見出しで重ねた画面を全部閉じるときは、okra が積んだ履歴の数だけ戻る。戻り終わる前に閉じる操作がもう一度来ても、もう一度は戻らない（重ねた画面の戻るボタンも同じ）。2026-11-29 に、左上の okra を押すとたまに落ちるとユーザーから聞いた。ブックマークやほかのページのリンクから開き、プロフィール・設定などを開いたあとに押すと、okra より前のページ（ブラウザの新しいタブ・リンク元）まで戻っていた。アプリ名は、ヘッダーとタブの切り替えの両方から閉じていて、2回目のときはまだ戻り終わっていないので、同じ数をもう一度戻っていたため。ホーム画面に追加したショートカットから開くと前の履歴が無いので起きない（開発環境の Chromium で、前のページ→okra の順に開いて確かめた）
 - ほかの人のカスタム絵文字（投稿の本文・リアクション・プロフィールの名前と自己紹介・ステータス）を押すと、その絵文字を大きく出し、NIP-30 の emoji タグの4つ目の値（絵文字セット kind:30030 のアドレス）があれば、そのセットの絵文字を一覧にする。1つだけ追加（自分の絵文字リスト kind:10030 か自分の絵文字セット kind:30030 を選ぶ。一覧の絵文字を押すと選び直せる）と、セットごと追加（自分の絵文字リストに `a` タグで入れる。中身は写さないので、作った人が更新すると自分の側も変わる。2026-11-21 にユーザーと決めた）ができる。4つ目の値の無い絵文字は、どのセットのものか探す手段が無いので1つだけ追加できる。ボタンやリンクの中の絵文字（名前のボタン・リアクションの送信ボタンなど）は押せない
@@ -154,6 +155,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | 通信量モード切替 | FULL（画像など全部表示。ボタンの表示は「FULL」。2026-11-22 にユーザーから「WiFi」から変えるよう頼まれた）とモバイル用（通信量を抑える）をすぐ切り替える。モバイル用でカスタム絵文字を出すかは設定で選ぶ | — | — |
 | デフォルトリアクション | 決めておいた絵文字を1タップで送る。端末間で同期 | — | [NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md)、[NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md) |
 | 長文記事のMarkdown表示 | 長文記事をカードで出し、全文をMarkdownで読む | — | [NIP-23](https://github.com/nostr-protocol/nips/blob/master/23.md) |
+| アプリのリリースの表示 | 引用されたリリースをカードで出し、リリースノートをMarkdownで読む | — | [NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:30063 |
 | NIP-22コメントの表示 | kind:1111をタイムライン・通知・スレッド・記事のコメント欄に出す | — | [NIP-22](https://github.com/nostr-protocol/nips/blob/master/22.md) |
 | 削除 | 自分の投稿・リポスト・記事・リアクションを削除する | — | [NIP-09](https://github.com/nostr-protocol/nips/blob/master/09.md) |
 | チャンネル一覧 | ピン留め以外のチャンネルも見る。検索して一覧に追加する | — | [NIP-28](https://github.com/nostr-protocol/nips/blob/master/28.md)、[NIP-50](https://github.com/nostr-protocol/nips/blob/master/50.md)、[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10005 |
@@ -369,7 +371,8 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [NIP-44 Encrypted Payloads (Versioned)](https://github.com/nostr-protocol/nips/blob/master/44.md) — nostr-protocol/nips（GitHub）
 - [NIP-46 Nostr Remote Signing](https://github.com/nostr-protocol/nips/blob/master/46.md) — nostr-protocol/nips（GitHub）
 - [NIP-50 Search Capability](https://github.com/nostr-protocol/nips/blob/master/50.md) — nostr-protocol/nips（GitHub）
-- [NIP-51 Lists](https://github.com/nostr-protocol/nips/blob/master/51.md) — nostr-protocol/nips（GitHub）。kind:10030 は `emoji` と `a`（kind:30030）、kind:30030 は `emoji`。2026-11-21に確認
+- [NIP-51 Lists](https://github.com/nostr-protocol/nips/blob/master/51.md) — nostr-protocol/nips（GitHub）。kind:10030 は `emoji` と `a`（kind:30030）、kind:30030 は `emoji`。2026-11-21に確認。kind:30063（Release artifact sets）は `e`（kind:1063）と `a`（アプリ）を持ち、例では `content` がリリースノートの Markdown、`d` が「アプリの ID@バージョン」。2026-11-29に確認
+- Zapstore のリリース（kind:30063）とアプリ（kind:32267）の実際のタグ — `wss://relay.zapstore.dev` から 2026-11-29 に取得して確認。リリースには `a` タグが無く、`i`（アプリの ID）・`version`・`e`（kind:1063 ではなく kind:3063）が付いている。アプリは `name`・`icon`・`summary` など。この形を決めた仕様（NIP）は確認できていない
 - [NIP-55 Android Signer Application](https://github.com/nostr-protocol/nips/blob/master/55.md) — nostr-protocol/nips（GitHub）
 - [NIP-57 Lightning Zaps](https://github.com/nostr-protocol/nips/blob/master/57.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認
 - [NIP-65 Relay List Metadata](https://github.com/nostr-protocol/nips/blob/master/65.md) — nostr-protocol/nips（GitHub）

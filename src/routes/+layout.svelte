@@ -22,6 +22,7 @@
 	import AroundView from '#lib/views/AroundView.svelte';
 	import ChannelView from '#lib/views/ChannelView.svelte';
 	import ProfileView from '#lib/views/ProfileView.svelte';
+	import ReleaseView from '#lib/views/ReleaseView.svelte';
 	import SearchView from '#lib/views/SearchView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
 	import ThreadView from '#lib/views/ThreadView.svelte';
@@ -95,6 +96,8 @@
 			<SettingsView />
 		{:else if view.type === 'article'}
 			<ArticleView address={view.address} relays={view.relays} />
+		{:else if view.type === 'release'}
+			<ReleaseView address={view.address} relays={view.relays} />
 		{:else if view.type === 'channel'}
 			<ChannelView id={view.id} relays={view.relays} />
 		{:else if view.type === 'around'}

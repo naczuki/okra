@@ -3,7 +3,7 @@
 	import { markdownToBlocks } from '../nostr/markdown';
 	import { decodePointer } from '../nostr/nip19';
 	import { sanitizeHtml } from '../nostr/sanitize';
-	import { openView } from '../stores/nav.svelte';
+	import { openView, viewOfAddress } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import NostrEmbed from './NostrEmbed.svelte';
 	import { iconDataUrl } from './Icon.svelte';
@@ -56,13 +56,12 @@
 		} else if (pointer.type === 'event') {
 			e.preventDefault();
 			openView({ type: 'thread', id: pointer.id, relays: pointer.relays });
-		} else if (pointer.type === 'address' && pointer.kind === 30023) {
+		} else if (pointer.type === 'address') {
+			// 長文記事・アプリのリリースはアプリ内で開く。ほかの種類はリンク先（njump）のまま
+			const view = viewOfAddress(`${pointer.kind}:${pointer.pubkey}:${pointer.identifier}`, pointer.relays);
+			if (!view) return;
 			e.preventDefault();
-			openView({
-				type: 'article',
-				address: `${pointer.kind}:${pointer.pubkey}:${pointer.identifier}`,
-				relays: pointer.relays
-			});
+			openView(view);
 		}
 	}
 </script>

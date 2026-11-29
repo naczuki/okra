@@ -2,7 +2,7 @@
 	// NIP-38 のステータス（general は吹き出し、music は音符のアイコン）。名前の下に小さく出す
 	import { isActiveStatus, type StatusLink, type UserStatus } from '../nostr/status';
 	import { requestStatus, statuses } from '../nostr/statuses.svelte';
-	import { openView } from '../stores/nav.svelte';
+	import { openView, viewOfAddress } from '../stores/nav.svelte';
 	import { showStatuses } from '../stores/settings.svelte';
 	import { clock } from '../stores/ui.svelte';
 	import EmojiText from './EmojiText.svelte';
@@ -39,10 +39,10 @@
 				return () => openView({ type: 'profile', pubkey: link.pubkey });
 			case 'event':
 				return () => openView({ type: 'thread', id: link.id, relays: link.relays });
-			case 'address':
-				return link.address.startsWith('30023:')
-					? () => openView({ type: 'article', address: link.address, relays: link.relays })
-					: undefined;
+			case 'address': {
+				const view = viewOfAddress(link.address, link.relays);
+				return view ? () => openView(view) : undefined;
+			}
 			default:
 				return undefined;
 		}

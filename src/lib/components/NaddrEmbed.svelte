@@ -1,9 +1,11 @@
 <script lang="ts">
-	// naddr（アドレス指定のイベント）の引用。記事（kind:30023）はカードにする
+	// naddr（アドレス指定のイベント）の引用。記事（kind:30023）とアプリのリリース（kind:30063）はカードにする
 	import { addressCache, addressKey, missingAddresses, requestAddress } from '../nostr/cache.svelte';
 	import type { Pointer } from '../nostr/nip19';
+	import { RELEASE_KIND } from '../nostr/release';
 	import * as nip19 from 'nostr-tools/nip19';
 	import ArticleCard from './ArticleCard.svelte';
+	import ReleaseCard from './ReleaseCard.svelte';
 
 	let { pointer }: { pointer: Extract<Pointer, { type: 'address' }> } = $props();
 
@@ -24,6 +26,8 @@
 
 {#if event && event.kind === 30023}
 	<ArticleCard {event} compact relays={pointer.relays} />
+{:else if event && event.kind === RELEASE_KIND}
+	<ReleaseCard {event} relays={pointer.relays} />
 {:else if event || missingAddresses.has(key)}
 	<a class="fallback" href="https://njump.me/{naddr}" target="_blank" rel="noopener noreferrer">
 		{missingAddresses.has(key) ? '見つかりませんでした' : `kind:${pointer.kind} のイベント`}（njump で開く）

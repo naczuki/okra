@@ -3,6 +3,7 @@ import { page } from '$app/state';
 import { parseAddress } from '../nostr/article';
 import { eventCache } from '../nostr/cache.svelte';
 import { relayHint } from '../nostr/client';
+import { RELEASE_KIND } from '../nostr/release';
 import { pathOfPointer, pointerFromPath, type Pointer } from '../nostr/links';
 import type { TimelineSource } from './timelineSource';
 
@@ -14,6 +15,8 @@ export type View =
 	| { type: 'thread'; id: string; relays?: string[]; author?: string }
 	| { type: 'search'; query?: string }
 	| { type: 'article'; address: string; relays?: string[] }
+	/** アプリのリリース（kind:30063） */
+	| { type: 'release'; address: string; relays?: string[] }
 	| { type: 'channel'; id: string; relays?: string[] }
 	/** 投稿（id、時刻 at）の前後のタイムライン */
 	| { type: 'around'; id: string; at: number; source: TimelineSource }
@@ -33,8 +36,16 @@ export function viewStack(): View[] {
 	return view ? [view] : [];
 }
 
+/** naddr で開く画面（長文記事 kind:30023・アプリのリリース kind:30063）。ほかの種類は undefined */
+export function viewOfAddress(address: string, relays?: string[]): View | undefined {
+	const kind = address.slice(0, address.indexOf(':'));
+	if (kind === '30023') return { type: 'article', address, relays };
+	if (kind === String(RELEASE_KIND)) return { type: 'release', address, relays };
+	return undefined;
+}
+
 /**
- * ID（npub・nevent・naddr など）で開く画面。開けない種類（naddr の記事以外）は undefined。
+ * ID（npub・nevent・naddr など）で開く画面。開けない種類（naddr の記事・リリース以外）は undefined。
  * nevent の kind が分からないものはスレッドで開き、取れてからチャンネル・記事なら開き直す（ThreadView）
  */
 export function viewOfPointer(p: Pointer): View | undefined {
@@ -45,10 +56,7 @@ export function viewOfPointer(p: Pointer): View | undefined {
 			if (p.kind === 40) return { type: 'channel', id: p.id, relays: p.relays };
 			return { type: 'thread', id: p.id, relays: p.relays, author: p.author };
 		case 'address':
-			if (p.kind === 30023) {
-				return { type: 'article', address: `${p.kind}:${p.pubkey}:${p.identifier}`, relays: p.relays };
-			}
-			return undefined;
+			return viewOfAddress(`${p.kind}:${p.pubkey}:${p.identifier}`, p.relays);
 	}
 }
 
@@ -71,7 +79,8 @@ function pointerOfView(view: View): Pointer | undefined {
 		}
 		case 'channel':
 			return { type: 'event', id: view.id, relays: hints(view.id, view.relays), kind: 40 };
-		case 'article': {
+		case 'article':
+		case 'release': {
 			const a = parseAddress(view.address);
 			return a ? { type: 'address', ...a, relays: view.relays ?? [] } : undefined;
 		}
@@ -102,7 +111,8 @@ export function viewKey(view: View): string {
 		case 'around':
 			return `${view.type}:${view.id}`;
 		case 'article':
-			return `article:${view.address}`;
+		case 'release':
+			return `${view.type}:${view.address}`;
 		case 'relay':
 			return `relay:${view.url}`;
 		case 'search':
