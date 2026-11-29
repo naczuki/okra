@@ -4,7 +4,7 @@
 	import { seenRelays } from '../nostr/client';
 	import { plainExcerpt } from '../nostr/markdown';
 	import { parseAddress } from '../nostr/article';
-	import { releaseInfo, releaseTitle } from '../nostr/release';
+	import { isEncryptedContent, releaseInfo, releaseTitle } from '../nostr/release';
 	import { addressOf } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { openView } from '../stores/nav.svelte';
@@ -24,7 +24,8 @@
 	});
 	const app = $derived(info.appAddress ? addressCache.get(info.appAddress) : undefined);
 	const title = $derived(releaseTitle(event, app));
-	const excerpt = $derived(plainExcerpt(event.content));
+	// 本文が暗号文なら抜粋は出さない
+	const excerpt = $derived(isEncryptedContent(event.content) ? '' : plainExcerpt(event.content));
 
 	function open() {
 		openView({ type: 'release', address: addressOf(event), relays });

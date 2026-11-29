@@ -1,6 +1,8 @@
-// アプリのリリース（kind:30063）の見出し：アプリの ID・バージョン・アプリ（kind:32267）のアドレスの読み方
+// アプリのリリース（kind:30063）の見出し：アプリの ID・バージョン・アプリ（kind:32267）のアドレスの読み方と、本文が暗号文かの見分け
 import { describe, expect, it } from 'vitest';
-import { appMeta, releaseInfo, releaseTitle } from './release';
+import { generateSecretKey, getPublicKey, nip44 } from 'nostr-tools';
+import { isNip44Payload } from './mutelist';
+import { appMeta, isEncryptedContent, releaseInfo, releaseTitle } from './release';
 import type { NostrEvent } from './types';
 
 const PK = '28325397535e68d766955819c0916e0ffa520848ad33357e79bc7cee7ff8d47e';
@@ -83,5 +85,35 @@ describe('appMeta', () => {
 		]);
 		expect(appMeta(app)).toEqual({ name: 'Pinosu', icon: undefined });
 		expect(appMeta(undefined)).toEqual({});
+	});
+});
+
+describe('isEncryptedContent', () => {
+	it('NIP-44 の暗号文（前後の改行は無視）', () => {
+		const key = nip44.v2.utils.getConversationKey(generateSecretKey(), getPublicKey(generateSecretKey()));
+		const c = nip44.v2.encrypt(JSON.stringify([['p', PK]]), key);
+		expect(isEncryptedContent(c)).toBe(true);
+		expect(isEncryptedContent(`${c}\n`)).toBe(true);
+	});
+
+	it('NIP-04 の暗号文（base64?iv=base64）', () => {
+		expect(isEncryptedContent('3mA0bzEP5qmqlMtBbFZo3Q==?iv=4f1lKvjZ7fmGQgvbBXsbGg==')).toBe(true);
+	});
+
+	it('リリースノート（Markdown）・空は暗号文ではない', () => {
+		expect(isEncryptedContent('### Features\n\n* read feeds ([#967](https://github.com/o/p/issues/967))')).toBe(false);
+		expect(isEncryptedContent('')).toBe(false);
+	});
+
+	it('本文の中の URL に ?iv= があっても暗号文ではない', () => {
+		expect(isEncryptedContent('see https://example.com/download?iv=abc for details')).toBe(false);
+	});
+
+	it('英字と空白だけの長い文は、atob で読めて先頭のバイトが 2 になっても暗号文ではない', () => {
+		const squeezed = `Also${'fixedmanysmallbugsinthisversion'.repeat(6)}`;
+		const text = squeezed.slice(0, squeezed.length - (squeezed.length % 4)).match(/.{1,24}/g)!.join(' ');
+		// NIP-44 の形を見るだけ（isNip44Payload）なら、この文は暗号文として通ってしまう
+		expect(isNip44Payload(text)).toBe(true);
+		expect(isEncryptedContent(text)).toBe(false);
 	});
 });

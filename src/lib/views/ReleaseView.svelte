@@ -8,7 +8,7 @@
 	import { addressCache, missingAddresses, requestAddress } from '../nostr/cache.svelte';
 	import { seenRelays } from '../nostr/client';
 	import { isDeleted } from '../nostr/deletions.svelte';
-	import { appMeta, releaseInfo, releaseTitle } from '../nostr/release';
+	import { appMeta, isEncryptedContent, releaseInfo, releaseTitle } from '../nostr/release';
 	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { fullTime, toast } from '../stores/ui.svelte';
@@ -64,7 +64,9 @@
 					<span class="date">{fullTime(event.created_at)}</span>
 				</div>
 			</div>
-			{#if event.content.trim()}
+			{#if isEncryptedContent(event.content)}
+				<p class="msg">本文は暗号文なので表示しません</p>
+			{:else if event.content.trim()}
 				<MarkdownBody content={event.content} />
 			{:else}
 				<p class="msg">リリースノートはありません</p>
