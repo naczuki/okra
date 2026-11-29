@@ -1,5 +1,5 @@
 // 自分のフォローセット（NIP-51 kind:30000）の非公開の項目。content の暗号文を復号して、公開の人と合わせて使う。
-// 復号した中身はメモリの中だけに持つ（端末に覚えるのは暗号文のままのイベント）。同じ版の復号は1回だけ頼む
+// 復号した中身はメモリの中だけに持つ（端末に覚えるのは暗号文のままのイベント）。同じ版の復号は1回だけ依頼する
 import { SvelteMap } from 'svelte/reactivity';
 import { isNip04Ciphertext, isNip44Payload } from './mutelist';
 import { decryptPrivateTags } from './privateItems';
@@ -12,13 +12,13 @@ const HEX64 = /^[0-9a-f]{64}$/;
 const privateMembers = new SvelteMap<string, string[]>();
 /** 復号できなかったもの（イベントの id → 理由） */
 const privateErrors = new SvelteMap<string, string>();
-/** 復号を頼んでいるもの・頼んで失敗したもの（同じ版は頼み直さない） */
+/** 復号を依頼しているもの・依頼して失敗したもの（同じ版は依頼し直さない） */
 const requested = new Set<string>();
 let owner: string | null = null;
 
 /**
  * 非公開の項目があるか（content に暗号文があるか）。暗号文の形でないもの（昔のクライアントが平文で入れた時刻など）は、
- * 非公開の項目ではないので無いものとする（復号を頼まない。okra はリストを書き換えないので、消してしまうこともない）
+ * 非公開の項目ではないので無いものとする（復号を依頼しない。okra はリストを書き換えないので、消してしまうこともない）
  */
 export function hasPrivateItems(set: NostrEvent): boolean {
 	return isNip04Ciphertext(set.content) || isNip44Payload(set.content);

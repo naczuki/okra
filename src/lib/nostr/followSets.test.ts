@@ -113,7 +113,7 @@ describe('decryptFollowSets', () => {
 		expect(followSetMembers(s)).toEqual([A]);
 	});
 
-	it('content が暗号文の形でなければ、非公開の項目は無いものとして復号を頼まない', async () => {
+	it('content が暗号文の形でなければ、非公開の項目は無いものとして復号を依頼しない', async () => {
 		const s = set([['p', A]], '1697953231');
 		decryptFollowSets(ME, [s]);
 		await settle();

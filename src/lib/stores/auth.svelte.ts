@@ -1,5 +1,6 @@
 // ログインは nostr-login（拡張機能 NIP-07・NIP-46・秘密鍵 nsec）。window.nostr を用意する。
 import { setupNostrLoginUi } from './nostrLoginUi';
+import { useLiveSocketForNip46 } from '../nostr/liveSocket';
 interface AuthDetail {
 	type: 'login' | 'signup' | 'logout';
 	pubkey?: string;
@@ -65,6 +66,8 @@ export async function initAuth() {
 	});
 
 	setupNostrLoginUi();
+	// NIP-46 のリレーの接続が黙って死んだら気づいてつなぎ直す（liveSocket.ts）。nostr-login を読み込む前に
+	useLiveSocketForNip46();
 	const dark = window.matchMedia('(prefers-color-scheme: dark)');
 	const { init, setDarkMode } = await import('@konemono/nostr-login');
 	try {

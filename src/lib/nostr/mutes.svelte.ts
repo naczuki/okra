@@ -36,7 +36,7 @@ let publicTags: string[][] = [];
 let privateTags: string[][] = [];
 /** privateTags がどの版（イベント ID）を復号したものか。復号できていなければ undefined（privateTags は空） */
 let privateOf: string | undefined;
-/** 復号中の版。同じ版を続けて読み込んだとき、署名アプリに二度頼まないようにする */
+/** 復号中の版。同じ版を続けて読み込んだとき、署名アプリに二度依頼しないようにする */
 let decrypting: { id: string; promise: Promise<string[][]> } | undefined;
 
 // 端末に残すのはミュートリストのイベント（非公開の項目は暗号文のまま）だけ。復号した中身はメモリ上にしか置かない。

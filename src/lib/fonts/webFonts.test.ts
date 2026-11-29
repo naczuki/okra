@@ -10,7 +10,7 @@ describe('文字の設定', () => {
 		expect(clampFontSize('x')).toBe(15);
 	});
 
-	it('書体の CSS は、その書体にある 400 と 700 だけ頼む', () => {
+	it('書体の CSS は、その書体にある 400 と 700 だけ取得する', () => {
 		expect(fontCssUrl({ family: 'Zen Maru Gothic', weights: [300, 400, 700, 900] })).toBe(
 			'https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap'
 		);
@@ -38,7 +38,7 @@ describe('文字の設定', () => {
 		expect(searchFonts(list, '')).toHaveLength(2);
 	});
 
-	it('見本は見本の文字の分だけ頼み、本当の書体名と重ならない名前で入れる', () => {
+	it('見本は見本の文字の分だけ取得し、本当の書体名と重ならない名前で入れる', () => {
 		expect(sampleCssUrl('Zen Maru Gothic')).toBe(
 			'https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic&text=%E3%81%82%E3%82%A2%E4%BA%9CAa'
 		);

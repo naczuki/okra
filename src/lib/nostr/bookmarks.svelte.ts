@@ -124,7 +124,7 @@ async function save(
 		}
 		const base = latest && bookmarks.event && bookmarks.event.created_at > latest.created_at ? bookmarks.event : latest;
 		const basePub = base ? base.tags.map((t) => [...t]) : [];
-		// 公開で足すだけなら、非公開の項目（content）は復号せずにそのまま残す（署名アプリに復号を頼まない）
+		// 公開で足すだけなら、非公開の項目（content）は復号せずにそのまま残す（署名アプリに復号を依頼しない）
 		if (add && !priv && base?.content.trim()) {
 			const inState = bookmarks.event?.id === base.id && bookmarks.privateReady;
 			const known = inState ? privateTags : [];

@@ -40,7 +40,7 @@ export function validWebFont(v: unknown): WebFont | null {
 }
 
 /**
- * 書体の CSS の URL。本文（400）と太字（700）のうち、その書体にあるものだけ頼む。
+ * 書体の CSS の URL。本文（400）と太字（700）のうち、その書体にあるものだけ取得する。
  * 太さが分からないとき（一覧から選んでいない）は、書体の既定の太さだけ
  */
 export function fontCssUrl(font: WebFont): string {

@@ -121,7 +121,7 @@ describe('setMuted', () => {
 		expect(muteState.busy).toBe(false);
 	});
 
-	it('content が暗号文の形でなければ、署名アプリに頼まずに読めないとし、保存もしない', async () => {
+	it('content が暗号文の形でなければ、署名アプリに依頼せずに読めないとし、保存もしない', async () => {
 		client.latest = list([['p', A]], 'こわれた暗号文');
 		await expect(setMuted('p', C, true)).rejects.toThrow('暗号文の形になっていません');
 		expect(signer.nip44.decrypt).not.toHaveBeenCalled();
@@ -159,7 +159,7 @@ describe('loadMuteList', () => {
 		expect(muteState.privateError).toContain('復号できません');
 	});
 
-	it('content が暗号文の形でなければ、署名アプリに頼まずに公開の項目だけ使い、理由を残す', async () => {
+	it('content が暗号文の形でなければ、署名アプリに依頼せずに公開の項目だけ使い、理由を残す', async () => {
 		await loadMuteList(ME, list([['p', A]], 'こわれた暗号文'));
 		expect(signer.nip44.decrypt).not.toHaveBeenCalled();
 		expect([...mutedPubkeys]).toEqual([A]);
@@ -172,7 +172,7 @@ describe('loadMuteList', () => {
 		expect([...mutedPubkeys]).toEqual([A]);
 	});
 
-	it('同じ版を続けて読み込んでも、復号を頼むのは1回', async () => {
+	it('同じ版を続けて読み込んでも、復号を依頼するのは1回', async () => {
 		const ev = list([['p', A]], enc44([['p', B]]));
 		await Promise.all([loadMuteList(ME, ev), loadMuteList(ME, ev)]);
 		await loadMuteList(ME, ev);
