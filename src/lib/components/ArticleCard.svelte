@@ -158,6 +158,8 @@
 		border-radius: 10px;
 		background: var(--surface-2);
 		font-size: 0.92em;
+		/* 引用は投稿の本文（pre-wrap）の中に置くので、タグの間の改行を空白として出さない */
+		white-space: normal;
 	}
 	header {
 		display: flex;
