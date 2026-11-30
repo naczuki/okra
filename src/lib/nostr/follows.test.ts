@@ -1,7 +1,7 @@
 // フォロー・フォロー解除（NIP-02 kind:3）。リレーと署名を差し替えて、
 // 最新版のタグと content を残して p タグだけ変えるか、フォローが消えそうなときに保存しないか、を見る
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { editFollowList, followsOf, isFollowing } from './followlist';
+import { editFollowList, followsOf, isFollowing, petnameOf } from './followlist';
 import type { NostrEvent } from './types';
 
 const ME = 'a'.repeat(64);
@@ -88,6 +88,17 @@ describe('followsOf / isFollowing', () => {
 		expect(isFollowing(ev, C)).toBe(true);
 		expect(isFollowing(ev, B)).toBe(false);
 		expect(isFollowing(undefined, A)).toBe(false);
+	});
+});
+
+describe('petnameOf', () => {
+	it('p タグの4つ目の値（呼び名）を読む。無い・空・フォローしていなければ undefined', () => {
+		const ev = contacts([['p', A, 'wss://r', ' おくら '], ['p', B, '', ''], ['p', C]]);
+		expect(petnameOf(ev, A)).toBe('おくら');
+		expect(petnameOf(ev, B)).toBeUndefined();
+		expect(petnameOf(ev, C)).toBeUndefined();
+		expect(petnameOf(ev, ME)).toBeUndefined();
+		expect(petnameOf(undefined, A)).toBeUndefined();
 	});
 });
 

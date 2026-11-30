@@ -5,6 +5,7 @@
 	import type { NostrEvent } from '../nostr/types';
 	import { clock, fullTime, absoluteTime } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
+	import BadgeAwardCard from './BadgeAwardCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import EventMenu from './EventMenu.svelte';
 	import Icon, { type IconName } from './Icon.svelte';
@@ -33,7 +34,8 @@
 		mention: 'at',
 		repost: 'repost',
 		quote: 'quote',
-		zap: 'zap'
+		zap: 'zap',
+		badge: 'medal'
 	};
 </script>
 
@@ -49,7 +51,7 @@
 		</div>
 	{:else}
 		<div class="row" class:inline class:hang={info.type === 'reaction' || info.type === 'zap'}>
-			{#if info.type === 'repost'}
+			{#if info.type === 'repost' || info.type === 'badge'}
 				<span class="icon" aria-hidden="true"
 					><Icon name={icon[info.type]} size="1.1em" /></span
 				>
@@ -85,7 +87,9 @@
 									? 'がリアクション'
 									: info.type === 'repost'
 										? 'がリポスト'
-										: `が ${info.sats !== undefined ? `${info.sats.toLocaleString()} sats ` : ''}zap`}</span
+										: info.type === 'badge'
+											? 'からバッジ'
+											: `が ${info.sats !== undefined ? `${info.sats.toLocaleString()} sats ` : ''}zap`}</span
 							>
 						</span>
 						<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
@@ -94,6 +98,9 @@
 					</span>
 				</div>
 				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
+				{#if info.type === 'badge'}
+					<BadgeAwardCard award={event} {me} />
+				{/if}
 				{#if info.targetId}
 					<EmbeddedNote id={info.targetId} relays={info.targetRelays} author={me} />
 				{/if}

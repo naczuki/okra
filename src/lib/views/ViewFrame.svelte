@@ -9,13 +9,17 @@
 	let {
 		title,
 		children,
+		actions,
 		onrefresh
 	}: {
 		title: string;
 		children: Snippet;
+		/** ヘッダーの右端に置くもの（プロフィールのフォローボタンなど） */
+		actions?: Snippet;
 		/**
-		 * 画面の中身を読み直す。渡すと、ヘッダーに再読み込みのボタンを出し、
-		 * 中身の一番上で下に引っ張って離しても読み直す（重ねた画面ではブラウザの「引っ張って更新」が起きないため）
+		 * 画面の中身を読み直す。渡すと、中身の一番上で下に引っ張って離すと読み直す
+		 * （重ねた画面ではブラウザの「引っ張って更新」が起きないため）。
+		 * ヘッダーには再読み込みのボタンを置かない（2026-11-30 にユーザーと決めた。PC 向けにはプロフィールの「…」に置く）
 		 */
 		onrefresh?: () => Promise<unknown>;
 	} = $props();
@@ -32,7 +36,8 @@
 	let dragging = $state(false);
 	let refreshing = $state(false);
 
-	async function refresh() {
+	/** 読み直す（引っ張って更新と同じく、丸を回して見せる）。画面の「…」の「再読み込み」から呼ぶ */
+	export async function refresh() {
 		if (!onrefresh || refreshing) return;
 		refreshing = true;
 		const started = performance.now();
@@ -130,16 +135,8 @@
 	<header>
 		<button type="button" aria-label="戻る" onclick={closeView}><Icon name="arrow-left" size={22} /></button>
 		<h2>{title}</h2>
-		{#if onrefresh}
-			<button
-				type="button"
-				class="reload"
-				class:spinning={refreshing}
-				aria-label="この画面を再読み込み"
-				title="再読み込み"
-				aria-busy={refreshing}
-				onclick={refresh}><Icon name="refresh" size={20} /></button
-			>
+		{#if actions}
+			<div class="actions">{@render actions()}</div>
 		{/if}
 	</header>
 	<div class="main">
@@ -199,10 +196,16 @@
 		border-bottom: 1px solid var(--border);
 		flex: none;
 	}
-	header:has(.reload) {
-		padding-right: 0.4rem;
+	header:has(.actions) {
+		padding-right: 0.6rem;
 	}
-	header button {
+	.actions {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	header > button {
 		display: grid;
 		place-items: center;
 		flex: none;
@@ -216,7 +219,7 @@
 		color: var(--text);
 		cursor: pointer;
 	}
-	header button:hover {
+	header > button:hover {
 		background: var(--surface-2);
 	}
 	h2 {
@@ -286,8 +289,7 @@
 	.pull > :global(svg) {
 		rotate: calc(var(--turn) * 270deg);
 	}
-	.pull.spinning > :global(svg),
-	.reload.spinning > :global(svg) {
+	.pull.spinning > :global(svg) {
 		animation: spin 0.8s linear infinite;
 	}
 	@keyframes spin {
@@ -299,8 +301,7 @@
 		.pull {
 			transition: none;
 		}
-		.pull.spinning > :global(svg),
-		.reload.spinning > :global(svg) {
+		.pull.spinning > :global(svg) {
 			animation: none;
 		}
 	}

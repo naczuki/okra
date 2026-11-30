@@ -8,7 +8,7 @@ import {
 	writeRelays,
 	type Subscription
 } from './client';
-import type { NostrEvent, Profile } from './types';
+import type { Birthday, NostrEvent, Profile } from './types';
 import { settings } from '../stores/settings.svelte';
 import { auth } from '../stores/auth.svelte';
 import { addressOf, emojiSetsOf, emojiTags, isSafeUrl, pictureSrc } from './tags';
@@ -68,6 +68,22 @@ export function websiteUrl(value: string | undefined): string | undefined {
 	return isSafeUrl(url) ? url : undefined;
 }
 
+/** NIP-24 の birthday を読む（範囲外の数・数でないものは捨てる。何も残らなければ undefined） */
+export function birthdayOf(value: unknown): Birthday | undefined {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+	const v = value as Record<string, unknown>;
+	const int = (x: unknown, min: number, max: number) =>
+		typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max ? x : undefined;
+	const out: Birthday = {};
+	const year = int(v.year, 1, 9999);
+	const month = int(v.month, 1, 12);
+	const day = int(v.day, 1, 31);
+	if (year !== undefined) out.year = year;
+	if (month !== undefined) out.month = month;
+	if (day !== undefined) out.day = day;
+	return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function parseProfile(event: NostrEvent): Profile | undefined {
 	try {
 		const json = JSON.parse(event.content) as Record<string, unknown>;
@@ -83,6 +99,7 @@ export function parseProfile(event: NostrEvent): Profile | undefined {
 			nip05: str(json.nip05),
 			lud16: str(json.lud16),
 			lud06: str(json.lud06),
+			birthday: birthdayOf(json.birthday),
 			emojis: Object.fromEntries(emojiTags(event).map((e) => [e.shortcode, e.url])),
 			emojiSets: emojiSetsOf(event),
 			created_at: event.created_at
