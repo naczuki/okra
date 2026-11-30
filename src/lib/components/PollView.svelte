@@ -44,6 +44,8 @@
 	const voting = $derived(canVote && !showResults);
 	const top = $derived(Math.max(0, ...[...tally.voters.values()].map((v) => v.length)));
 	const loading = $derived(!votes?.loaded);
+	/** 投票する前に途中経過を見ている */
+	const peekable = $derived(peek && canVote && !(mine && !revoting));
 
 	function pick(id: string) {
 		if (!voting || sending) return;
@@ -161,37 +163,42 @@
 		</ul>
 	{/if}
 
+	<!-- 左にボタン、右に「〇〇ユーザーが投票」と残り時間。途中経過に切り替えても右の位置は動かない -->
 	<div class="meta">
-		{#if voting}
-			<button type="button" class="vote" disabled={selected.length === 0 || sending} onclick={vote}
-				>{sending ? '送信中…' : '投票する'}</button
-			>
+		{#if voting || peekable || (canVote && mine) || revoting}
+			<span class="start">
+				{#if voting}
+					<button type="button" class="vote" disabled={selected.length === 0 || sending} onclick={vote}
+						>{sending ? '送信中…' : '投票する'}</button
+					>
+				{:else if peekable}
+					<button type="button" class="vote ghost" onclick={togglePeek}>投票に戻る</button>
+				{/if}
+				{#if revoting}
+					<button type="button" class="link" onclick={cancelRevote}>やめる</button>
+				{:else if canVote && mine}
+					<button type="button" class="link" onclick={startRevote}>投票し直す</button>
+				{/if}
+			</span>
 		{/if}
-		{#if voting || (peek && canVote && !(mine && !revoting))}
-			<!-- 投票する前は、押すと途中経過を出す -->
-			<button type="button" class="link" aria-pressed={peek} onclick={togglePeek}
-				>{loading ? '読み込み中…' : `${tally.total} ユーザーが投票`}</button
-			>
-		{:else}
-			<span>{loading && tally.total === 0 ? '読み込み中…' : `${tally.total} ユーザーが投票`}</span>
-		{/if}
-		{#if poll.endsAt !== undefined}
-			<span aria-hidden="true">・</span>
-			{#if ended}
-				<span title={fullTime(poll.endsAt)}>締め切りました（{absoluteTime(poll.endsAt, clock.now)}）</span>
+		<span class="end">
+			{#if voting || peekable}
+				<!-- 投票する前は、押すと途中経過を出す（もう一度押すと戻る） -->
+				<button type="button" class="link" aria-pressed={peek} onclick={togglePeek}
+					>{loading ? '読み込み中…' : `${tally.total} ユーザーが投票`}</button
+				>
 			{:else}
-				<span title={fullTime(poll.endsAt)}>{remainingText(poll.endsAt, clock.now)}</span>
+				<span>{loading && tally.total === 0 ? '読み込み中…' : `${tally.total} ユーザーが投票`}</span>
 			{/if}
-		{/if}
-		{#if peek && voting === false && canVote && !(mine && !revoting)}
-			<button type="button" class="link" onclick={togglePeek}>投票に戻る</button>
-		{/if}
-		{#if canVote && mine && !revoting}
-			<button type="button" class="link" onclick={startRevote}>投票し直す</button>
-		{/if}
-		{#if revoting}
-			<button type="button" class="link" onclick={cancelRevote}>やめる</button>
-		{/if}
+			{#if poll.endsAt !== undefined}
+				<span aria-hidden="true">・</span>
+				{#if ended}
+					<span title={fullTime(poll.endsAt)}>締め切りました（{absoluteTime(poll.endsAt, clock.now)}）</span>
+				{:else}
+					<span title={fullTime(poll.endsAt)}>{remainingText(poll.endsAt, clock.now)}</span>
+				{/if}
+			{/if}
+		</span>
 	</div>
 </div>
 
@@ -345,6 +352,24 @@
 		background: var(--accent);
 		color: var(--on-accent);
 		cursor: pointer;
+	}
+	.vote.ghost {
+		background: none;
+		color: var(--accent);
+	}
+	.start {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.start .vote {
+		min-width: 6.5rem;
+	}
+	.end {
+		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
 	}
 	.vote:disabled {
 		opacity: 0.45;
