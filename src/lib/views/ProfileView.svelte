@@ -68,6 +68,8 @@
 	import { ensureMyBadges, loadProfileBadges, myBadges, requestBadge, shownBadges } from '../nostr/badges.svelte';
 	import ProfileDetails from '../components/ProfileDetails.svelte';
 	import BadgeManager from '../components/BadgeManager.svelte';
+	import FollowSetPicker from '../components/FollowSetPicker.svelte';
+	import { isGroupMuted, kindMuteState, setGroupMuted, type KindMuteGroup } from '../nostr/kindMutes.svelte';
 
 	let {
 		pubkey,
@@ -392,6 +394,20 @@
 
 	let frame = $state<ViewFrame>();
 
+	// ---- 「その他」：リストに追加・リポスト／リアクションだけのミュート（NIP-51 kind:30007） ----
+	let listsOpen = $state(false);
+	const repostsMuted = $derived(isGroupMuted(pubkey, 'repost'));
+	const reactionsMuted = $derived(isGroupMuted(pubkey, 'reaction'));
+	async function toggleKindMute(group: KindMuteGroup, mute: boolean) {
+		const what = group === 'repost' ? 'リポスト' : 'リアクション';
+		try {
+			await setGroupMuted(pubkey, group, mute);
+			toast(mute ? `このアカウントの${what}をミュートしました` : `このアカウントの${what}のミュートを解除しました`);
+		} catch (err) {
+			toast(errorText(err), true);
+		}
+	}
+
 	$effect(() => {
 		let alive = true;
 		void loadWriteRelays().finally(() => {
@@ -597,6 +613,19 @@
 				<MenuItem icon="code" onclick={showProfileJson}>JSON・リレー（kind:0）</MenuItem>
 				<MenuItem icon="copy" onclick={copyNpub}>npub をコピー</MenuItem>
 				{#if auth.pubkey && !isMe}
+					<MenuItem icon="plus" onclick={() => (listsOpen = true)}>リストに追加</MenuItem>
+					<MenuItem
+						icon="repost"
+						disabled={kindMuteState.busy}
+						onclick={() => toggleKindMute('repost', !repostsMuted)}
+						>{repostsMuted ? 'リポストのミュートを解除' : 'リポストをミュート'}</MenuItem
+					>
+					<MenuItem
+						icon="okra"
+						disabled={kindMuteState.busy}
+						onclick={() => toggleKindMute('reaction', !reactionsMuted)}
+						>{reactionsMuted ? 'リアクションのミュートを解除' : 'リアクションをミュート'}</MenuItem
+					>
 					<MenuItem
 						icon="mute"
 						danger={!muted}
@@ -701,6 +730,10 @@
 {#if isMe}
 	<StatusEditor bind:open={statusEditorOpen} />
 	<BadgeManager bind:open={manageOpen} me={pubkey} />
+{/if}
+
+{#if auth.pubkey && !isMe}
+	<FollowSetPicker bind:open={listsOpen} {pubkey} name={displayName(pubkey)} />
 {/if}
 
 <!-- プロフィール画面でも（どのタブでも）投稿ボタンを出す。押したときはホームと同じふつうの新規投稿

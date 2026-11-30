@@ -15,6 +15,7 @@ import {
 import type { NostrEvent } from './types';
 import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
 import { settings } from '../stores/settings.svelte';
+import { isKindMuted } from './kindMutes.svelte';
 
 export const mutedPubkeys = new SvelteSet<string>();
 export const mutedThreads = new SvelteSet<string>();
@@ -104,6 +105,8 @@ function apply(event: NostrEvent | undefined, priv: string[][] | undefined) {
 
 /** ミュートしているものか（表示のときに隠す。データは消さないので、解除するとすぐ戻る） */
 export function isMuted(event: NostrEvent, except?: string): boolean {
+	// その人のリポスト・リアクションだけをミュートしたもの（NIP-51 kind:30007）
+	if (isKindMuted(event, except)) return true;
 	return isMutedBy(event, { pubkeys: mutedPubkeys, threads: mutedThreads }, except);
 }
 
