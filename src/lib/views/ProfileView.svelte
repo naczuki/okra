@@ -614,6 +614,13 @@
 				<MenuItem icon="copy" onclick={copyNpub}>npub をコピー</MenuItem>
 				{#if auth.pubkey && !isMe}
 					<MenuItem icon="plus" onclick={() => (listsOpen = true)}>リストに追加</MenuItem>
+					<!-- ミュート→リポストをミュート→リアクションをミュートの順（2026-12-01 にユーザーと決めた） -->
+					<MenuItem
+						icon="mute"
+						danger={!muted}
+						disabled={muteState.busy}
+						onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}>{muted ? 'ミュート解除' : 'ミュート'}</MenuItem
+					>
 					<MenuItem
 						icon="repost"
 						disabled={kindMuteState.busy}
@@ -625,12 +632,6 @@
 						disabled={kindMuteState.busy}
 						onclick={() => toggleKindMute('reaction', !reactionsMuted)}
 						>{reactionsMuted ? 'リアクションのミュートを解除' : 'リアクションをミュート'}</MenuItem
-					>
-					<MenuItem
-						icon="mute"
-						danger={!muted}
-						disabled={muteState.busy}
-						onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}>{muted ? 'ミュート解除' : 'ミュート'}</MenuItem
 					>
 				{/if}
 				<!-- 再読み込みはいつも一番下（PC は引っ張って更新ができないため。2026-11-30 にユーザーと決めた） -->
