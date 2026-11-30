@@ -348,7 +348,7 @@
 					{#if mine}
 						<MenuItem icon="trash" danger onclick={remove}>取り消す</MenuItem>
 					{:else}
-						<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleUserMute}
+						<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}
 							>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
 						>
 					{/if}
@@ -442,7 +442,7 @@
 						{#if !mine || canMuteThread}
 							<MenuSection title="ミュート">
 								{#if !mine}
-									<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleUserMute}
+									<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}
 										>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
 									>
 								{/if}

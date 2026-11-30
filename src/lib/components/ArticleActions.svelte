@@ -147,7 +147,7 @@
 				<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
 			{:else}
 				<MenuSection title="ミュート">
-					<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleUserMute}
+					<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}
 						>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
 					>
 				</MenuSection>

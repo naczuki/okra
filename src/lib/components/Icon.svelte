@@ -180,7 +180,9 @@
 			'M10 11v6',
 			'M14 11v6'
 		],
-		// 音の出ないスピーカー（ミュート）
+		// 人（ユーザー）
+		user: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'M4 21a8 8 0 0 1 16 0'],
+		// 音の出ないスピーカー（スレッドのミュート）
 		mute: ['M11 5 6.5 9H3.5v6h3l4.5 4Z', 'M16 9.5l5 5', 'M21 9.5l-5 5'],
 		// 上下の矢印と真ん中の線（前後のタイムライン）
 		around: ['M5 12h14', 'M12 3v5', 'M9 5.5 12 3l3 2.5', 'M12 21v-5', 'M9 18.5 12 21l3-2.5'],
@@ -195,19 +197,46 @@
 		]
 	} satisfies Record<string, (string | [string, number])[]>;
 
-	export type IconName = keyof typeof ICONS;
+	/**
+	 * ミュートのアイコン：元のアイコンに左上から右下への斜め線を引く（斜め線の両側は元の線を消して、重なって見えないようにする）。
+	 * 2026-12-01 にユーザーとモックで決めた（ユーザー・リポスト・リアクションのミュートを見分けやすく。
+	 * 右下にバツの案で一度作ったが、実物ではミュートらしさが足りないと言われて斜め線にした）
+	 */
+	const MUTED = {
+		'user-mute': 'user',
+		'repost-mute': 'repost',
+		'okra-mute': 'okra'
+	} satisfies Record<string, keyof typeof ICONS>;
+	const MUTED_SLASH = 'M3 3l18 18';
+	/** 元の線を消す幅（斜め線のまわり） */
+	const MUTED_CUT_WIDTH = 4.5;
+
+	export type IconName = keyof typeof ICONS | keyof typeof MUTED;
+
+	function basePaths(name: keyof typeof ICONS): { d: string; w: number }[] {
+		return (ICONS[name] as (string | [string, number])[]).map((p) =>
+			typeof p === 'string' ? { d: p, w: 2 } : { d: p[0], w: p[1] }
+		);
+	}
 
 	/**
 	 * アイコンの SVG を data: URL にする（HTML の文字列で作る所で、CSS の mask に使う）。
 	 * 線の色は黒にしておき、mask と background-color: currentColor で文字色にする
 	 */
 	export function iconDataUrl(name: IconName): string {
-		const paths = (ICONS[name] as (string | [string, number])[])
-			.map((p) => {
-				const [d, w] = typeof p === 'string' ? [p, 2] : p;
-				return `<path d="${d}" stroke-width="${w}"/>`;
-			})
-			.join('');
+		let paths: string;
+		if (name in MUTED) {
+			const base = basePaths(MUTED[name as keyof typeof MUTED])
+				.map((p) => `<path d="${p.d}" stroke-width="${p.w}"/>`)
+				.join('');
+			paths =
+				`<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="white"/><path d="${MUTED_SLASH}" stroke="black" stroke-width="${MUTED_CUT_WIDTH}"/></mask>` +
+				`<g mask="url(#m)">${base}</g><path d="${MUTED_SLASH}" stroke-width="2"/>`;
+		} else {
+			paths = basePaths(name as keyof typeof ICONS)
+				.map((p) => `<path d="${p.d}" stroke-width="${p.w}"/>`)
+				.join('');
+		}
 		const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 		return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 	}
@@ -225,9 +254,9 @@
 		fill?: boolean;
 	} = $props();
 	const length = $derived(typeof size === 'number' ? `${size}px` : size);
-	const paths = $derived(
-		(ICONS[name] as (string | [string, number])[]).map((p) => (typeof p === 'string' ? { d: p, w: 2 } : { d: p[0], w: p[1] }))
-	);
+	const mutedBase = $derived(name in MUTED ? MUTED[name as keyof typeof MUTED] : undefined);
+	const paths = $derived(basePaths(mutedBase ?? (name as keyof typeof ICONS)));
+	const maskId = $props.id();
 </script>
 
 <svg
@@ -242,9 +271,22 @@
 	aria-hidden="true"
 	focusable="false"
 >
-	{#each paths as p, i (i)}
-		<path d={p.d} stroke-width={p.w} fill={fill && i === 0 ? 'currentColor' : 'none'} />
-	{/each}
+	{#if mutedBase}
+		<mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+			<rect width="24" height="24" fill="white" />
+			<path d={MUTED_SLASH} stroke="black" stroke-width={MUTED_CUT_WIDTH} />
+		</mask>
+		<g mask="url(#{maskId})">
+			{#each paths as p, i (i)}
+				<path d={p.d} stroke-width={p.w} />
+			{/each}
+		</g>
+		<path d={MUTED_SLASH} stroke-width="2" />
+	{:else}
+		{#each paths as p, i (i)}
+			<path d={p.d} stroke-width={p.w} fill={fill && i === 0 ? 'currentColor' : 'none'} />
+		{/each}
+	{/if}
 </svg>
 
 <style>
