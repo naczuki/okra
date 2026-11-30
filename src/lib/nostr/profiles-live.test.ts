@@ -13,6 +13,7 @@ interface FakeSub {
 const subs: FakeSub[] = [];
 const fake = vi.hoisted(() => ({
 	indexRelays: ['wss://index.example'],
+	searchRelays: ['wss://search.example'],
 	/** プロフィールの問い合わせ（authors）を順に */
 	asked: [] as string[][],
 	/** リレーが持っているプロフィール */
@@ -20,12 +21,29 @@ const fake = vi.hoisted(() => ({
 	/** 返事（EOSE）を返さないリレー */
 	silent: [] as string[],
 	/** 問い合わせが timeout で打ち切られるか */
-	timedOut: false
+	timedOut: false,
+	/** インデックスリレー・既定の読み込みリレー以外のリレーが持っているプロフィール（リレー → イベント） */
+	elsewhere: new Map<string, NostrEvent[]>(),
+	/** その先で探した問い合わせ（リレーと authors） */
+	further: [] as { relays: string[]; authors: string[] }[],
+	/** kind:10002 の返事 */
+	relayLists: [] as NostrEvent[]
 }));
 
 vi.mock('./client', () => ({
-	fetchEvents: async () => [],
-	streamEvents: async () => [],
+	fetchEvents: async (filter: { kinds?: number[] }) => (filter.kinds?.includes(10002) ? fake.relayLists : []),
+	streamEvents: async (
+		filter: { authors?: string[] },
+		onBatch: (events: NostrEvent[]) => void,
+		opts: { relays?: string[] } = {}
+	) => {
+		const relays = opts.relays ?? [];
+		const authors = filter.authors ?? [];
+		fake.further.push({ relays, authors });
+		const events = relays.flatMap((r) => fake.elsewhere.get(r) ?? []).filter((e) => authors.includes(e.pubkey));
+		if (events.length) onBatch(events);
+		return events;
+	},
 	streamEventsWithStats: async (
 		filter: { authors?: string[] },
 		onBatch: (events: NostrEvent[]) => void
@@ -78,6 +96,10 @@ beforeEach(async () => {
 	fake.held.clear();
 	fake.silent = [];
 	fake.timedOut = false;
+	fake.searchRelays = ['wss://search.example'];
+	fake.elsewhere.clear();
+	fake.further = [];
+	fake.relayLists = [];
 	cache = await import('./cache.svelte');
 });
 afterEach(() => {
@@ -279,5 +301,58 @@ describe('返事の無いリレーがあって見つからなかったプロフ�
 		expect(asks(pk(1))).toBe(1);
 		await vi.advanceTimersByTimeAsync(10_000);
 		expect(asks(pk(1))).toBe(2);
+	});
+});
+
+describe('インデックスリレー・既定の読み込みリレーに無かったプロフィール', () => {
+	const relayList = (pubkey: string, write: string[]): NostrEvent => ({
+		id: `${pubkey.slice(0, 60)}1000`,
+		pubkey,
+		created_at: 1000,
+		kind: 10002,
+		tags: write.map((url) => ['r', url, 'write']),
+		content: '',
+		sig: ''
+	});
+
+	it('検索リレーにあれば、名前がその場で出る（見つからなかった扱いにしない）', async () => {
+		fake.elsewhere.set('wss://search.example', [profileEvent(pk(1), 100, 'オクラ')]);
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(cache.displayName(pk(1))).toBe('オクラ');
+		expect(cache.missingProfiles.has(pk(1))).toBe(false);
+	});
+
+	it('その人の書き込みリレー（NIP-65）にあれば、そこから取る。同じリレーに聞く人は1回にまとめる', async () => {
+		fake.relayLists = [relayList(pk(1), ['wss://w.example']), relayList(pk(2), ['wss://w.example'])];
+		fake.elsewhere.set('wss://w.example', [profileEvent(pk(1), 100, 'いち'), profileEvent(pk(2), 100, 'に')]);
+		cache.requestProfile(pk(1));
+		cache.requestProfile(pk(2));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(cache.displayName(pk(1))).toBe('いち');
+		expect(cache.displayName(pk(2))).toBe('に');
+		expect(fake.further.filter((q) => q.relays.includes('wss://w.example'))).toEqual([
+			{ relays: ['wss://w.example'], authors: [pk(1), pk(2)] }
+		]);
+	});
+
+	it('インデックスリレーで見つかった人は、その先を探さない', async () => {
+		fake.held.set(pk(1), profileEvent(pk(1), 100, 'ペコ'));
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(fake.further).toEqual([]);
+	});
+
+	it('どこにも無ければ、見つからなかった扱いにする', async () => {
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(fake.further).toEqual([{ relays: ['wss://search.example'], authors: [pk(1)] }]);
+		expect(cache.missingProfiles.has(pk(1))).toBe(true);
+	});
+
+	it('再読み込みでは検索リレーにも聞く', async () => {
+		fake.elsewhere.set('wss://search.example', [profileEvent(pk(1), 100, 'オクラ')]);
+		await cache.refreshProfile(pk(1));
+		expect(cache.displayName(pk(1))).toBe('オクラ');
 	});
 });

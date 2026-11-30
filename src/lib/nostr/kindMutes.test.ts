@@ -38,7 +38,7 @@ vi.mock('./mutelist', async (importOriginal) => ({
 	isNip44Payload: (content: string) => content.startsWith('enc:')
 }));
 
-vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: [] } }));
+vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: [], searchRelays: [] } }));
 
 const { clearKindMutes, isGroupMuted, isKindMuted, kindMuteState, loadKindMutes, setGroupMuted } = await import(
 	'./kindMutes.svelte'

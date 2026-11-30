@@ -444,7 +444,7 @@
 		if (current.id === 'tl') await contactsLoaded;
 		if (closed) return;
 		void current.feed.start();
-		await Promise.all([refreshProfile(pubkey, writeRelays), status, contactsLoaded]);
+		await Promise.all([refreshProfile(pubkey, [...writeRelays, ...extraRelays]), status, contactsLoaded]);
 	}
 
 	// 個人ページ内検索（NIP-50、authors にこの人だけ）

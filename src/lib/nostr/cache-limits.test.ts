@@ -21,7 +21,7 @@ vi.mock('./client', () => ({
 	writeRelays: () => [],
 	subscribe: () => ({ update() {}, close() {} })
 }));
-vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: [] } }));
+vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: [], searchRelays: [] } }));
 
 const id = (i: number) => i.toString(16).padStart(64, '0');
 const note = (i: number): NostrEvent => ({

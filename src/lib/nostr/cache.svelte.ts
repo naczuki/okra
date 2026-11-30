@@ -166,6 +166,7 @@ async function flushProfiles() {
 		});
 		// 返事の無いリレーがあったら、そこに有ったかもしれない
 		const incomplete = timedOut || unanswered.length > 0;
+		await findProfilesFurther(batch.filter((pk) => !profiles.has(pk)));
 		for (const pk of batch) {
 			if (profiles.has(pk)) continue;
 			addMissingProfile(pk);
@@ -173,6 +174,34 @@ async function flushProfiles() {
 			else forgetProfileRetry(pk);
 		}
 	}
+}
+
+/**
+ * インデックスリレーと既定の読み込みリレーに無かった人を、その人の書き込みリレー（NIP-65）と検索リレーで探す。
+ * 前はそこで探すのをやめていたので、プロフィールをそれ以外のリレーにしか置いていない人は、
+ * タイムラインに投稿が出ていても名前もアイコンも出ず、プロフィール画面を何度読み込んでも取れなかった。
+ * 名前で検索すると出たのは、検索リレーに有ったため（2026-11-30）
+ */
+async function findProfilesFurther(pubkeys: string[]) {
+	if (pubkeys.length === 0) return;
+	const asked = new Set([...settings.indexRelays, ...readRelays()].map(relayKey));
+	const search = settings.searchRelays.filter((r) => !asked.has(relayKey(r)));
+	for (const r of search) asked.add(relayKey(r));
+	const writeRelaysOf = await authorWriteRelays(pubkeys);
+	// 同じリレーに聞く人はまとめて1回で聞く
+	const byRelay = new Map<string, string[]>();
+	for (const pk of pubkeys) {
+		for (const r of unaskedRelays(writeRelaysOf.get(pk), asked).slice(0, 3)) {
+			byRelay.set(r, [...(byRelay.get(r) ?? []), pk]);
+		}
+	}
+	const queries = [...byRelay].map(([relay, authors]) => ({ relays: [relay], authors }));
+	if (search.length > 0) queries.push({ relays: search, authors: pubkeys });
+	await Promise.all(
+		queries.map(({ relays, authors }) =>
+			streamEvents({ kinds: [0], authors }, putProfileEvents, { relays, timeout: 8000 })
+		)
+	);
 }
 
 /** 返事の無いリレーがあって見つからなかった人を、間をおいて取り直す（PROFILE_RETRY_DELAYS） */
@@ -240,14 +269,15 @@ function addMissingProfile(pubkey: string) {
 /**
  * この人のプロフィールを今すぐ取り直す（画面の再読み込み用）。
  * requestProfile と違い、前に問い合わせた人・見つからなかった人でももう一度探しに行く。
- * relays を渡すと、インデックスリレーと既定の読み込みリレーに加えてそこも探す（その人の書き込みリレーなど）
+ * インデックスリレー・既定の読み込みリレー・検索リレーで探す。
+ * relays を渡すと、そこも探す（その人の書き込みリレー・投稿を受け取ったリレーなど）
  */
 export async function refreshProfile(pubkey: string, relays: string[] = []): Promise<void> {
 	markProfileRequested(pubkey);
 	rememberProfile(pubkey);
 	updateLiveProfiles();
 	await streamEvents({ kinds: [0], authors: [pubkey] }, putProfileEvents, {
-		relays: [...new Set([...settings.indexRelays, ...relays])],
+		relays: [...new Set([...settings.indexRelays, ...relays, ...settings.searchRelays])],
 		withDefault: true,
 		timeout: 8000
 	});

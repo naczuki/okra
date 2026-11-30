@@ -72,7 +72,7 @@ vi.mock('./client', () => ({
 			});
 		})
 }));
-vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: [] } }));
+vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: [], searchRelays: [] } }));
 
 const r = await import('./reactions.svelte');
 const z = await import('./zaps.svelte');
