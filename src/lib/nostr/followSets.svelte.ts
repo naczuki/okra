@@ -1,8 +1,12 @@
 // 自分のフォローセット（NIP-51 kind:30000）の非公開の項目。content の暗号文を復号して、公開の人と合わせて使う。
 // 復号した中身はメモリの中だけに持つ（端末に覚えるのは暗号文のままのイベント）。同じ版の復号は1回だけ依頼する
 import { SvelteMap } from 'svelte/reactivity';
+import { fetchLatest, publish, replaceableCreatedAt, writeRelays } from './client';
+import { deleteEvents } from './deletions.svelte';
+import { applyFollowSetChange, modeOf, type FollowSetChange, type FollowSetMode } from './followSetEdit';
 import { isNip04Ciphertext, isNip44Payload } from './mutelist';
-import { decryptPrivateTags } from './privateItems';
+import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
+import { settings } from '../stores/settings.svelte';
 import { dTag, tagValues } from './tags';
 import type { NostrEvent } from './types';
 
@@ -18,7 +22,7 @@ let owner: string | null = null;
 
 /**
  * 非公開の項目があるか（content に暗号文があるか）。暗号文の形でないもの（昔のクライアントが平文で入れた時刻など）は、
- * 非公開の項目ではないので無いものとする（復号を依頼しない。okra はリストを書き換えないので、消してしまうこともない）
+ * 非公開の項目ではないので無いものとする（復号を依頼しない。リストを書き換えるときも content はそのまま残すので、消してしまうこともない）
  */
 export function hasPrivateItems(set: NostrEvent): boolean {
 	return isNip04Ciphertext(set.content) || isNip44Payload(set.content);
@@ -31,13 +35,14 @@ export function hasPrivateItems(set: NostrEvent): boolean {
 const DEPRECATED_D = new Set(['mute']);
 
 /**
- * リストタブに出すフォローセットか：人（公開の p タグ）か非公開の項目（暗号文）があり、使われなくなった d ではないもの。
+ * リストタブに出すフォローセットか：人（公開の p タグ）か非公開の項目（暗号文）か名前（title タグ。作ったばかりの空のリスト）があり、
+ * 使われなくなった d ではないもの。
  * kind:30000 には、昔のクライアントが平文の時刻を入れたもの（d が notifications/lastOpened など）もあるので、
  * 中身が無いものは出さない
  */
 export function isFollowSet(set: NostrEvent): boolean {
 	if (DEPRECATED_D.has(dTag(set))) return false;
-	return set.tags.some((t) => t[0] === 'p') || hasPrivateItems(set);
+	return set.tags.some((t) => t[0] === 'p' || t[0] === 'title') || hasPrivateItems(set);
 }
 
 /** 非公開の項目を復号できたか（非公開の項目が無いものは true） */
@@ -91,4 +96,102 @@ export function clearFollowSetSecrets() {
 	requested.clear();
 	privateMembers.clear();
 	privateErrors.clear();
+}
+
+// ---- リストを作る・書き換える・削除する（リストタブの編集シートと、プロフィールの「リストに追加」） ----
+
+export const followSetEdit = $state({ busy: false });
+
+/** リストの入れ方（公開／非公開／混在）。非公開の項目を復号できるまでは、暗号文があれば非公開があるとみなす */
+export function followSetMode(set: NostrEvent): FollowSetMode {
+	const priv = privateMembers.get(set.id);
+	// 復号できていない暗号文は、非公開のユーザーが入っているものとして数える（中身の公開鍵は使わない）
+	const privTags = priv ? priv.map((pk) => ['p', pk]) : hasPrivateItems(set) ? [['p', '0'.repeat(64)]] : [];
+	return modeOf(set.tags, privTags, hasPrivateItems(set));
+}
+
+function ownDataRelays() {
+	return {
+		relays: [...new Set([...settings.indexRelays, ...writeRelays()])],
+		withDefault: true
+	};
+}
+
+async function withBusy<T>(fn: () => Promise<T>): Promise<T> {
+	if (followSetEdit.busy) throw new Error('ほかの変更を保存中です');
+	followSetEdit.busy = true;
+	try {
+		return await fn();
+	} finally {
+		followSetEdit.busy = false;
+	}
+}
+
+/**
+ * リストを書き換える（名前・ユーザーの足し外し・入れ方）。最新版を取り直してから当てて保存し、保存したイベントを返す
+ * （変わらなければ最新版）。ほかのタグと p 以外の非公開の項目はそのまま残す。非公開の項目を変えるときは NIP-44 で暗号化し直す
+ */
+export function editFollowSet(set: NostrEvent, change: FollowSetChange): Promise<NostrEvent> {
+	return withBusy(async () => {
+		const me = set.pubkey;
+		const latest = await fetchLatest(
+			{ kinds: [30000], authors: [me], '#d': [dTag(set)] },
+			{ ...ownDataRelays(), timeout: 6000 }
+		);
+		if (!latest)
+			throw new Error('保存済みのリスト（kind:30000）を取得できませんでした。しばらくしてから再度お試しください');
+		const base = latest.created_at >= set.created_at ? latest : set;
+		const container = hasPrivateItems(base);
+		// 非公開の項目が読めないまま書き換えると、そこにいるユーザーが分からないので必ず復号する
+		const priv = container ? await decryptPrivateTags(base.content, me) : [];
+		const next = applyFollowSetChange(base.tags, priv, change, container);
+		const containerChanged = next.privateContainer !== container;
+		if (!next.publicChanged && !next.privateChanged && !containerChanged) return base;
+		const content =
+			next.privateChanged || containerChanged
+				? await encryptPrivateTags(next.privateTags, me, '非公開のリストに保存', next.privateContainer)
+				: base.content;
+		return await publish({
+			kind: 30000,
+			content,
+			tags: next.publicTags,
+			created_at: replaceableCreatedAt(base)
+		});
+	});
+}
+
+/** リストにこのユーザーを足す・外す（足すときはそのリストの入れ方に合わせる） */
+export function setInFollowSet(set: NostrEvent, pubkey: string, include: boolean): Promise<NostrEvent> {
+	return editFollowSet(set, include ? { add: [pubkey] } : { remove: [pubkey] });
+}
+
+/** 新しいリストを作る（d はランダム） */
+export function createFollowSet(
+	me: string,
+	title: string,
+	mode: 'public' | 'private',
+	members: string[]
+): Promise<NostrEvent> {
+	return withBusy(async () => {
+		const d = crypto.randomUUID();
+		const next = applyFollowSetChange([['d', d]], [], { title, add: members, mode }, false);
+		const content = await encryptPrivateTags(next.privateTags, me, '非公開のリストを作成', next.privateContainer);
+		return await publish({ kind: 30000, content, tags: next.publicTags });
+	});
+}
+
+/**
+ * リストを削除する。削除要求（kind:5）に先立って、中身を空にした版を保存する
+ * （削除要求に従わないリレーやクライアントでも、空のリストはリストとして出ない）
+ */
+export function deleteFollowSet(set: NostrEvent): Promise<void> {
+	return withBusy(async () => {
+		const emptied = await publish({
+			kind: 30000,
+			content: '',
+			tags: [['d', dTag(set)]],
+			created_at: replaceableCreatedAt(set)
+		});
+		await deleteEvents([set, emptied]);
+	});
 }

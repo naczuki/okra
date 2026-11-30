@@ -53,9 +53,17 @@ export async function decryptPrivateTags(content: string, me: string): Promise<s
 	return parsePrivateTags(plain);
 }
 
-/** 非公開の項目を NIP-44 で暗号化する（無ければ空文字）。what は「非公開でミュート」など、できないときの文言 */
-export async function encryptPrivateTags(tags: string[][], me: string, what: string): Promise<string> {
-	if (tags.length === 0) return '';
+/**
+ * 非公開の項目を NIP-44 で暗号化する（無ければ空文字）。what は「非公開でミュート」など、できないときの文言。
+ * keepEmpty なら、項目が無くても空の配列を暗号化する（非公開のリストだと分かるようにするため）
+ */
+export async function encryptPrivateTags(
+	tags: string[][],
+	me: string,
+	what: string,
+	keepEmpty = false
+): Promise<string> {
+	if (tags.length === 0 && !keepEmpty) return '';
 	const nip44 = window.nostr?.nip44;
 	if (!nip44) throw new Error(`この署名方法は NIP-44 の暗号化に対応していないため、${what}できません`);
 	return oneAtATime(() => nip44.encrypt(me, JSON.stringify(tags)), '暗号化がタイムアウトしました');
