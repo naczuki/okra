@@ -16,8 +16,8 @@ import { clearDeletions, registerDeletion, watchOwnDeletions } from './deletions
 import { clearMutes, loadMuteList, restoreMutes } from './mutes.svelte';
 import { clearMyPins, setMyPinList } from './pins.svelte';
 import { PIN_LIST_KIND } from './pinlist';
-import { clearBookmarks, setMyBookmarkList } from './bookmarks.svelte';
-import { BOOKMARK_LIST_KIND } from './bookmarklist';
+import { clearBookmarks, setMyBookmarkList, setMyLegacyBookmarkList } from './bookmarks.svelte';
+import { BOOKMARK_LIST_KIND, LEGACY_BOOKMARK_D, LEGACY_BOOKMARK_KIND } from './bookmarklist';
 import { MUTE_LIST_KIND } from './mutelist';
 import { FOLLOW_LIST_KIND, followsOf } from './followlist';
 import { clearFollowSetSecrets, decryptFollowSets, isFollowSet } from './followSets.svelte';
@@ -298,6 +298,8 @@ export async function startSession(pubkey: string) {
 			{ kinds: [FOLLOW_LIST_KIND, MUTE_LIST_KIND, PIN_LIST_KIND, BOOKMARK_LIST_KIND, 10030, 10005], authors: [pubkey] },
 			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D, APP_SETTINGS_D] },
 			{ kinds: [30000, 30030], authors: [pubkey] },
+			// 古い形式のブックマーク（nostter などが使う）
+			{ kinds: [LEGACY_BOOKMARK_KIND], authors: [pubkey], '#d': [LEGACY_BOOKMARK_D] },
 			{ kinds: [5], authors: [pubkey], limit: 300 }
 		],
 		{ ...ownDataRelays(), timeout: 5000 }
@@ -311,6 +313,7 @@ export async function startSession(pubkey: string) {
 	setMyPinList(pubkey, latestBy(events, PIN_LIST_KIND));
 	// 非公開の項目の復号は待たない（ミュートと同じ）
 	void setMyBookmarkList(pubkey, latestBy(events, BOOKMARK_LIST_KIND));
+	void setMyLegacyBookmarkList(pubkey, latestWithD(events, LEGACY_BOOKMARK_KIND, LEGACY_BOOKMARK_D));
 	const emojiList = latestBy(events, 10030);
 	if (emojiList) session.emojiList = emojiList;
 	const chats = latestBy(events, 10005);

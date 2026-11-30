@@ -1,6 +1,6 @@
 // ブックマーク（NIP-51 kind:10003）の項目の読み書き
 import { describe, expect, it } from 'vitest';
-import { addBookmark, bookmarkItems, removeBookmark } from './bookmarklist';
+import { addBookmark, bookmarkItems, mergeLegacyItems, removeBookmark } from './bookmarklist';
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -48,5 +48,17 @@ describe('removeBookmark', () => {
 	});
 	it('無ければ変えない', () => {
 		expect(removeBookmark([['e', B]], [], 'e', A).changed).toBe(false);
+	});
+});
+
+describe('mergeLegacyItems', () => {
+	it('kind:10003 の項目のあとに、古い形式にだけある項目を legacy を付けてつなぐ', () => {
+		const current = bookmarkItems([['e', A]], []);
+		const legacy = bookmarkItems([['d', 'bookmark'], ['e', A], ['e', B], ['a', ART]], []);
+		expect(mergeLegacyItems(current, legacy)).toEqual([
+			{ type: 'e', value: A, relay: undefined, private: false },
+			{ type: 'a', value: ART, relay: undefined, private: false, legacy: true },
+			{ type: 'e', value: B, relay: undefined, private: false, legacy: true }
+		]);
 	});
 });

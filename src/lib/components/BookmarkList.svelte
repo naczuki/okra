@@ -1,5 +1,5 @@
 <script lang="ts">
-	// 自分のブックマーク（NIP-51 kind:10003）の一覧。自分のプロフィールの「ブックマーク」タブに出す。
+	// 自分のブックマーク（NIP-51 kind:10003 と、古い形式の kind:30001 d "bookmark"）の一覧。自分のプロフィールの「ブックマーク」タブに出す。
 	// 新しく足したものから。非公開の項目には「非公開」と添える。見つからないもの・削除されたものは、その旨と「外す」を出す
 	import { parseAddress } from '../nostr/article';
 	import { bookmarks, removeBookmarkItem } from '../nostr/bookmarks.svelte';
@@ -48,9 +48,11 @@
 	}
 </script>
 
-{#if bookmarks.privateError}
-	<p class="msg warn">非公開ブックマークを読み込めませんでした（{bookmarks.privateError}）。公開ブックマークのみ表示しています。</p>
-{:else if !bookmarks.privateReady}
+{#if bookmarks.privateError || bookmarks.legacyPrivateError}
+	<p class="msg warn">
+		非公開ブックマークを読み込めませんでした（{bookmarks.privateError || bookmarks.legacyPrivateError}）。公開ブックマークのみ表示しています。
+	</p>
+{:else if !bookmarks.privateReady || !bookmarks.legacyPrivateReady}
 	<p class="msg">非公開ブックマークを読み込み中…</p>
 {/if}
 {#each bookmarks.items as it (`${it.type}:${it.value}`)}

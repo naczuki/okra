@@ -60,3 +60,20 @@ export async function encryptPrivateTags(tags: string[][], me: string, what: str
 	if (!nip44) throw new Error(`この署名方法は NIP-44 の暗号化に対応していないため、${what}できません`);
 	return oneAtATime(() => nip44.encrypt(me, JSON.stringify(tags)), '暗号化がタイムアウトしました');
 }
+
+/**
+ * 非公開の項目を、もとの暗号文と同じ方式で暗号化し直す（もとが NIP-04 なら NIP-04、ほかは NIP-44）。
+ * 古い形式のリスト（kind:30001）は、作ったクライアントが NIP-04 しか読めないことがあるので、方式を変えない
+ */
+export async function encryptPrivateTagsLike(
+	tags: string[][],
+	me: string,
+	original: string,
+	what: string
+): Promise<string> {
+	if (tags.length === 0) return '';
+	if (!isNip04Ciphertext(original)) return encryptPrivateTags(tags, me, what);
+	const nip04 = window.nostr?.nip04;
+	if (!nip04) throw new Error(`この署名方法は NIP-04 の暗号化に対応していないため、${what}できません`);
+	return oneAtATime(() => nip04.encrypt(me, JSON.stringify(tags)), '暗号化がタイムアウトしました');
+}
