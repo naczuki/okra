@@ -68,6 +68,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - リポストは、元の投稿をふつうの投稿と同じ大きさで出す。content が空のリポスト（kind:6 に多い）は、e タグの ID で元の投稿を取ってくる
 - 前回の内容（リレー・フォロー・絵文字・ピン留め・設定など）を端末に覚えておき、次に開いたときはすぐ表示して裏で最新にする
 - ミュートは[NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md)のミュートリスト（kind:10000）を使う。対象はユーザーとスレッド。読むときは公開・非公開の両方を読み、追加するときは非公開（[NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md)で暗号化）にする。ほかのクライアントが入れた項目は残す
+- プロフィール画面の「その他」で、その人のリポストだけ・リアクションだけをミュートできる（2026-11-30 にユーザーから頼まれた。保存先は NIP-51 の Kind mute sets（kind:30007、d タグが kind の数字）にすることもユーザーが決めた）。リポストは d が `6` と `16` の両方、リアクションは `7` に入れる。ミュートリストと同じく、読むときは公開・非公開の両方を読み、足すときは非公開、外すときは両方から外す。その人の作ったその種類のイベントを、ミュートと同じところ（タイムライン・通知・リアクションの一覧など）で隠す
+- プロフィール画面の「その他」の「リストに追加」で、自分のリスト（フォローセット kind:30000）を並べ、入っているものに印を付ける。押すとその場で足す・外す（2026-11-30 にユーザーから頼まれた）。足すときは公開の p タグを末尾に、外すときは公開・非公開の両方から外す（非公開から外すときは NIP-44 で暗号化し直す）。保存は最新版を取り直してから当て、ほかのタグと content は残す。非公開の人を読めていないリストは変えられない
 - リアクション一覧は、見た目が同じリアクション（「+」と「⭐」、異体字セレクタだけ違うもの、画像のURLが同じカスタム絵文字など）をまとめて数え、「絵文字＋数」の右に付けた人を字下げして並べる（例：「⭐2 ◯あああ／　　◯いいい」）
 - リアクション（kind:7）そのものをリポストできる（[NIP-18](https://github.com/nostr-protocol/nips/blob/master/18.md)のkind:16、kタグは7）
 - アイコンのタップでもプロフィールを開く。名前はdisplay_nameとnameの両方を出す（同じなら1つ）
@@ -146,7 +148,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 
 ## 機能一覧
 
-最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ、投稿のメニューと前後のタイムラインで2つ、プロフィールのタブで2つ、フォローまわりとタイムラインの表示で4つ、表示・ID・絵文字まわりで6つ、引用の一覧で1つ、リポストの直後の投稿と最近使った絵文字で2つ、via の表示と client タグの設定で2つ、ブリッジ経由の投稿の印で1つ、文字の大きさ・書体の設定で1つ、見えない文字に埋め込まれた文の表示で1つ、プロフィールの NIP-05・もっと見る・バッジで3つ、投票で1つ足して57個。
+最初に挙げた11個に、あとから4つ、さらにタブ・チャンネルまわりで4つ、ミュートなどで6つ、検索の絞り込みなどで3つ、ステータスとザップで3つ、投稿のメニューと前後のタイムラインで2つ、プロフィールのタブで2つ、フォローまわりとタイムラインの表示で4つ、表示・ID・絵文字まわりで6つ、引用の一覧で1つ、リポストの直後の投稿と最近使った絵文字で2つ、via の表示と client タグの設定で2つ、ブリッジ経由の投稿の印で1つ、文字の大きさ・書体の設定で1つ、見えない文字に埋め込まれた文の表示で1つ、プロフィールの NIP-05・もっと見る・バッジで3つ、リストに追加と種類ごとのミュートで2つ、投票で1つ足して59個。
 
 | 機能 | 内容 | 参考 | 関係する仕様 |
 | --- | --- | --- | --- |
@@ -193,6 +195,8 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | NIP-05 の確認 | プロフィール画面で nip05 を nostr.json と照らし合わせ、一致したら印を付ける | — | [NIP-05](https://github.com/nostr-protocol/nips/blob/master/05.md) |
 | プロフィールの「もっと見る」 | 呼び名・誕生日・公開鍵・ライトニング・ほかのサービスのアカウント・バッジをその場で開いて出す | — | [NIP-02](https://github.com/nostr-protocol/nips/blob/master/02.md)（petname）、[NIP-24](https://github.com/nostr-protocol/nips/blob/master/24.md)（birthday）、[NIP-39](https://github.com/nostr-protocol/nips/blob/master/39.md) kind:10011 |
 | バッジ | プロフィールにバッジを出す。贈られたバッジを通知に出して受け取り、自分のプロフィールで並べ替え・外す | — | [NIP-58](https://github.com/nostr-protocol/nips/blob/master/58.md) kind:8・30009・10008（古い kind:30008） |
+| リストに追加 | プロフィール画面の「その他」から、自分のリスト（フォローセット）にその人を足す・外す | — | [NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:30000 |
+| リポスト・リアクションだけのミュート | プロフィール画面の「その他」から、その人のリポスト・リアクションだけを隠す | — | [NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:30007 |
 | 投票 | 投票を出し、選んで回答する。途中経過と選択肢ごとのユーザーの一覧を見る。投稿画面で作る。自分の投票への回答を通知に出す | — | [NIP-88](https://github.com/nostr-protocol/nips/blob/master/88.md) kind:1068・1018 |
 | その人のTL | プロフィール画面の「TL」タブ。その人が npub でログインしたときと同じタイムラインを出す | npubでのログイン | [NIP-02](https://github.com/nostr-protocol/nips/blob/master/02.md) kind:3、[NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md) kind:10002 |
 | 自分のリポスト・リアクションの表示 | 自分がリポスト・リアクションした投稿を、タイムラインのボタンの色で分かるようにする | — | [NIP-18](https://github.com/nostr-protocol/nips/blob/master/18.md)、[NIP-25](https://github.com/nostr-protocol/nips/blob/master/25.md) |
@@ -391,7 +395,7 @@ eHagakiの埋め込み方式（[埋め込み・統合ガイド](https://github.c
 - [NIP-44 Encrypted Payloads (Versioned)](https://github.com/nostr-protocol/nips/blob/master/44.md) — nostr-protocol/nips（GitHub）
 - [NIP-46 Nostr Remote Signing](https://github.com/nostr-protocol/nips/blob/master/46.md) — nostr-protocol/nips（GitHub）
 - [NIP-50 Search Capability](https://github.com/nostr-protocol/nips/blob/master/50.md) — nostr-protocol/nips（GitHub）
-- [NIP-51 Lists](https://github.com/nostr-protocol/nips/blob/master/51.md) — nostr-protocol/nips（GitHub）。kind:10030 は `emoji` と `a`（kind:30030）、kind:30030 は `emoji`。2026-11-21に確認。kind:30063（Release artifact sets）は `e`（kind:1063）と `a`（アプリ）を持ち、例では `content` がリリースノートの Markdown、`d` が「アプリの ID@バージョン」。2026-11-29に確認
+- [NIP-51 Lists](https://github.com/nostr-protocol/nips/blob/master/51.md) — nostr-protocol/nips（GitHub）。kind:10030 は `emoji` と `a`（kind:30030）、kind:30030 は `emoji`。2026-11-21に確認。kind:30063（Release artifact sets）は `e`（kind:1063）と `a`（アプリ）を持ち、例では `content` がリリースノートの Markdown、`d` が「アプリの ID@バージョン」。2026-11-29に確認。Kind mute sets（kind:30007）は d タグが kind の文字列（MUST）で p タグの人をその kind だけミュートする。2026-11-30に確認
 - Zapstore のリリース（kind:30063）とアプリ（kind:32267）の実際のタグ — `wss://relay.zapstore.dev` から 2026-11-29 に取得して確認。リリースには `a` タグが無く、`i`（アプリの ID）・`version`・`e`（kind:1063 ではなく kind:3063）が付いている。アプリは `name`・`icon`・`summary` など。この形を決めた仕様（NIP）は確認できていない
 - [NIP-55 Android Signer Application](https://github.com/nostr-protocol/nips/blob/master/55.md) — nostr-protocol/nips（GitHub）
 - [NIP-57 Lightning Zaps](https://github.com/nostr-protocol/nips/blob/master/57.md) — nostr-protocol/nips（GitHub）。2026-11-20に確認

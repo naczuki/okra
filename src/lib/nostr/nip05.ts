@@ -39,12 +39,20 @@ export function nip05Url(id: Nip05Id): string {
  * 公開鍵は16進の小文字（NIP-05）。大文字で返すサーバーもあるので小文字にして比べる
  */
 export function nip05Matches(json: unknown, id: Nip05Id, pubkey: string): boolean {
-	if (!json || typeof json !== 'object') return false;
+	const found = nip05PubkeyOf(json, id);
+	return found !== undefined && found === pubkey.toLowerCase();
+}
+
+/** nostr.json の names から、local-part の公開鍵を読む（16進64桁でなければ undefined。小文字にして返す） */
+export function nip05PubkeyOf(json: unknown, id: Nip05Id): string | undefined {
+	if (!json || typeof json !== 'object') return undefined;
 	const names = (json as { names?: unknown }).names;
-	if (!names || typeof names !== 'object') return false;
+	if (!names || typeof names !== 'object') return undefined;
 	const record = names as Record<string, unknown>;
 	// キーの大文字小文字が違うだけのものも同じ名前として読む
 	const key = Object.keys(record).find((k) => k.toLowerCase() === id.local);
 	const value = key === undefined ? undefined : record[key];
-	return typeof value === 'string' && value.toLowerCase() === pubkey.toLowerCase();
+	if (typeof value !== 'string') return undefined;
+	const v = value.toLowerCase();
+	return /^[0-9a-f]{64}$/.test(v) ? v : undefined;
 }

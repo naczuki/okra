@@ -12,8 +12,9 @@ import { putProfileEvent, requestProfile } from './cache.svelte';
 import { addressOf, dTag, emojiTags, isSafeUrl, SHORTCODE_RE, tagValues } from './tags';
 import type { CustomEmoji, NostrEvent, ReactionChoice, RelayConfig } from './types';
 import { settings } from '../stores/settings.svelte';
-import { clearDeletions, registerDeletion, watchOwnDeletions } from './deletions.svelte';
+import { clearDeletions, isDeleted, registerDeletion, watchOwnDeletions } from './deletions.svelte';
 import { clearMutes, loadMuteList, restoreMutes } from './mutes.svelte';
+import { clearKindMutes, KIND_MUTE_GROUPS, KIND_MUTE_SET_KIND, kindMuteState, loadKindMutes } from './kindMutes.svelte';
 import { clearMyPins, setMyPinList } from './pins.svelte';
 import { clearMyPolls, loadMyPolls } from './polls.svelte';
 import { PIN_LIST_KIND } from './pinlist';
@@ -246,6 +247,8 @@ export async function startSession(pubkey: string) {
 	watchOwnDeletions(pubkey);
 	// ミュート（NIP-51 kind:10000）は前回の内容ですぐに隠す（最新版はあとで読む）
 	restoreMutes(pubkey);
+	clearKindMutes();
+	kindMuteState.pubkey = pubkey;
 
 	// 前回の内容があれば、それですぐにタイムラインを出す（裏で最新にする）
 	const cached = loadCache(pubkey);
@@ -302,6 +305,11 @@ export async function startSession(pubkey: string) {
 			{ kinds: [FOLLOW_LIST_KIND, MUTE_LIST_KIND, PIN_LIST_KIND, BOOKMARK_LIST_KIND, 10030, 10005], authors: [pubkey] },
 			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D, APP_SETTINGS_D] },
 			{ kinds: [30000, 30030], authors: [pubkey] },
+			{
+				kinds: [KIND_MUTE_SET_KIND],
+				authors: [pubkey],
+				'#d': [...KIND_MUTE_GROUPS.repost, ...KIND_MUTE_GROUPS.reaction]
+			},
 			{ kinds: [5], authors: [pubkey], limit: 300 }
 		],
 		{ ...ownDataRelays(), timeout: 5000 }
@@ -312,6 +320,8 @@ export async function startSession(pubkey: string) {
 	for (const e of events) if (e.kind === 5) registerDeletion(e);
 	// 非公開の項目の復号は待たずに先へ進む（復号できたら反映される）
 	void loadMuteList(pubkey, latestBy(events, MUTE_LIST_KIND));
+	// リポスト・リアクションだけのミュート（kind:30007）。非公開の項目の復号は待たない
+	void loadKindMutes(pubkey, latestPerD(events, KIND_MUTE_SET_KIND));
 	setMyPinList(pubkey, latestBy(events, PIN_LIST_KIND));
 	// 非公開の項目の復号は待たない（ミュートと同じ）
 	void setMyBookmarkList(pubkey, latestBy(events, BOOKMARK_LIST_KIND));
@@ -325,7 +335,8 @@ export async function startSession(pubkey: string) {
 	if (appSettings) session.appSettings = parseAppSettings(appSettings);
 	// 非公開の人だけのリスト（公開の p タグが無く、content に暗号文があるもの）も入れる。
 	// 使われなくなった d（"mute"）や、平文の時刻だけのもの（notifications/lastOpened など）は入れない
-	const followSets = latestPerD(events, 30000).filter(isFollowSet);
+	// 削除したリスト（kind:5 の a タグ）も入れない
+	const followSets = latestPerD(events, 30000).filter((e) => isFollowSet(e) && !isDeleted(e));
 	if (followSets.length > 0 || !cached) session.followSets = followSets;
 	// 非公開の項目の復号は待たない（ミュートと同じ）
 	decryptFollowSets(pubkey, session.followSets);
@@ -422,6 +433,7 @@ export async function loadReferencedEmojiSets() {
 export function endSession() {
 	clearDeletions();
 	clearMutes();
+	clearKindMutes();
 	clearMyPins();
 	clearMyPolls();
 	clearBookmarks();
