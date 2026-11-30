@@ -16,6 +16,7 @@
 	import { dTag, eventTitle } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { errorText, toast } from '../stores/ui.svelte';
+	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import Sheet from './Sheet.svelte';
 
@@ -66,7 +67,12 @@
 	}
 </script>
 
-<Sheet bind:open title="{name} をリストに追加">
+<!-- 見出しは固定にして、ユーザーは中の1行に省略して出す（とても長い名前で見出しが画面を埋めないように。2026-12-01） -->
+<Sheet bind:open title="リストに追加">
+	<div class="target">
+		<Avatar {pubkey} size={28} />
+		<span class="target-name">{name}</span>
+	</div>
 	{#if sets.length === 0}
 		<p class="note">リストがありません。</p>
 	{/if}
@@ -113,7 +119,7 @@
 							>
 						</div>
 						<div class="foot">
-							<span class="who">{name} を入れて作ります</span>
+							<span class="who">このユーザーを入れて作ります</span>
 							<button type="button" class="btn" onclick={() => (creating = false)}>やめる</button>
 							<button type="submit" class="btn pri" disabled={!newTitle.trim() || followSetEdit.busy}>作成</button>
 						</div>
@@ -128,6 +134,21 @@
 </Sheet>
 
 <style>
+	.target {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.7rem;
+		min-width: 0;
+	}
+	.target-name {
+		flex: 1;
+		min-width: 0;
+		font-weight: 600;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	ul {
 		list-style: none;
 		margin: 0;

@@ -88,6 +88,12 @@
 		margin: 0;
 		font-size: 1rem;
 		overflow-wrap: anywhere;
+		/* 見出しに長い名前などが入っても、中身が見えなくならないよう3行までにする */
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		overflow: hidden;
 	}
 	.close {
 		font: inherit;
