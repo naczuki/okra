@@ -35,8 +35,11 @@
 		removeAttachment,
 		removeQuote,
 		submitDraft,
-		target
+		target,
+		canAttachPoll,
+		togglePoll
 	} from '../stores/composer.svelte';
+	import { POLL_DURATIONS, POLL_MAX_OPTIONS, POLL_MIN_OPTIONS } from '../nostr/poll';
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import { longBytes, sizeChange } from '../media/size';
 	import { pastedMedia } from '../media/paste';
@@ -370,7 +373,8 @@
 	/** クリップボードの画像・動画を貼り付けたら添付する（文字も入っているときは、ふつうに文字を貼る） */
 	function onPaste(e: ClipboardEvent) {
 		const files = pastedMedia(e.clipboardData);
-		if (files.length === 0) return;
+		// 投票には画像・動画を付けない（文字はふつうに貼る）
+		if (files.length === 0 || draft.poll) return;
 		e.preventDefault();
 		addFiles(files);
 	}
@@ -455,6 +459,44 @@
 							address={t.emoji.address}
 						/>{:else if t.type === 'mention'}<span class="mention">@{t.label}</span>{:else}{t.text}{/if}{/each}
 			</p>
+		{/if}
+
+		{#if draft.poll}
+			<fieldset class="poll">
+				<legend class="visually-hidden">投票</legend>
+				{#each draft.poll!.options as _, i (i)}
+					<div class="poll-row">
+						<input
+							type="text"
+							id="poll-option-{i}"
+							bind:value={draft.poll!.options[i]}
+							placeholder="選択肢 {i + 1}"
+							aria-label="選択肢 {i + 1}"
+							maxlength="100"
+							enterkeyhint="next"
+							onkeydown={(e) => noImplicitSubmit(e)}
+						/>
+						<button
+							type="button"
+							class="poll-remove"
+							disabled={draft.poll!.options.length <= POLL_MIN_OPTIONS}
+							onclick={() => draft.poll!.options.splice(i, 1)}>外す</button
+						>
+					</div>
+				{/each}
+				{#if draft.poll!.options.length < POLL_MAX_OPTIONS}
+					<button type="button" class="poll-add" onclick={() => draft.poll!.options.push('')}>＋ 選択肢を追加</button>
+				{/if}
+				<div class="poll-sub">
+					<label><input type="checkbox" id="poll-multiple" bind:checked={draft.poll!.multiple} /> 複数選択できる</label>
+					<label
+						>期限 <select id="poll-duration" bind:value={draft.poll!.duration}>
+							{#each POLL_DURATIONS as d (d.seconds)}<option value={d.seconds}>{d.label}</option>{/each}
+						</select></label
+					>
+				</div>
+				<button type="button" class="poll-off" onclick={togglePoll}>投票を外す</button>
+			</fieldset>
 		{/if}
 
 		{#if links.length > 0}
@@ -547,22 +589,25 @@
 	{/if}
 
 	<div class="tools">
-		<button
-			type="button"
-			class="tool"
-			aria-label="画像・動画を添付"
-			title="画像・動画を添付"
-			disabled={draft.sending}
-			onclick={() => fileInput?.click()}><Icon name="image" size={20} /></button
-		>
-		<button
-			type="button"
-			class="tool cw-toggle"
-			class:on={draft.contentWarning}
-			aria-pressed={draft.contentWarning}
-			title="CW（閲覧注意）"
-			onclick={() => (draft.contentWarning = !draft.contentWarning)}>CW</button
-		>
+		<!-- 投票（kind:1068）には画像・動画と CW は付けない -->
+		{#if !draft.poll}
+			<button
+				type="button"
+				class="tool"
+				aria-label="画像・動画を添付"
+				title="画像・動画を添付"
+				disabled={draft.sending}
+				onclick={() => fileInput?.click()}><Icon name="image" size={20} /></button
+			>
+			<button
+				type="button"
+				class="tool cw-toggle"
+				class:on={draft.contentWarning}
+				aria-pressed={draft.contentWarning}
+				title="CW（閲覧注意）"
+				onclick={() => (draft.contentWarning = !draft.contentWarning)}>CW</button
+			>
+		{/if}
 		<button
 			type="button"
 			class="tool"
@@ -571,6 +616,18 @@
 			disabled={draft.sending}
 			onclick={openPicker}><Icon name="smile" size={20} /></button
 		>
+		{#if draft.poll || canAttachPoll()}
+			<button
+				type="button"
+				class="tool"
+				class:on={!!draft.poll}
+				aria-pressed={!!draft.poll}
+				aria-label="投票"
+				title="投票"
+				disabled={draft.sending}
+				onclick={togglePoll}><Icon name="poll" size={20} /></button
+			>
+		{/if}
 		<span class="spacer"></span>
 		{#if failed}
 			<span class="hint error">失敗したファイルを削除してください</span>
@@ -599,6 +656,70 @@
 		flex-direction: column;
 		gap: 0.4rem;
 		padding: 0.5rem 0.75rem;
+	}
+	.poll {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		margin: 0;
+		padding: 0.55rem;
+		border: 1px solid var(--border-strong);
+		border-radius: var(--r-s);
+		flex: none;
+	}
+	.poll-row {
+		display: flex;
+		gap: 0.4rem;
+		align-items: center;
+	}
+	.poll input[type='text'],
+	.poll select {
+		font: inherit;
+		padding: 0.35rem 0.5rem;
+		border: 1px solid var(--border);
+		border-radius: var(--r-s);
+		background: var(--surface);
+		color: var(--text);
+		min-width: 0;
+	}
+	.poll-row input {
+		flex: 1;
+	}
+	.poll button {
+		font: inherit;
+		background: none;
+		border: 0;
+		padding: 0.2rem 0.1rem;
+		cursor: pointer;
+		font-size: var(--fs-s);
+	}
+	.poll-remove {
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	.poll-remove:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.poll-add {
+		align-self: flex-start;
+		color: var(--link);
+	}
+	.poll-off {
+		align-self: flex-start;
+		color: var(--danger);
+	}
+	.poll-sub {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem 1rem;
+		font-size: var(--fs-s);
+	}
+	.poll-sub label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
 	}
 	.context {
 		display: flex;

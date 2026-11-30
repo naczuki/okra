@@ -15,6 +15,8 @@
 	import UserName from './UserName.svelte';
 	import { requestZapVerification, zapVerdict } from '../nostr/zaps.svelte';
 	import { reactionKey, repostedByMe } from '../nostr/reactions.svelte';
+	import { eventCache } from '../nostr/cache.svelte';
+	import { parsePoll, responseChoices } from '../nostr/poll';
 
 	let { event, me, inline = false }: { event: NostrEvent; me: string; inline?: boolean } = $props();
 
@@ -35,8 +37,19 @@
 		repost: 'repost',
 		quote: 'quote',
 		zap: 'zap',
-		badge: 'medal'
+		badge: 'medal',
+		vote: 'poll'
 	};
+	// 投票の回答：どれを選んだか（投票が手元にあれば）
+	const voteChoice = $derived.by(() => {
+		if (info?.type !== 'vote' || !info.targetId) return undefined;
+		const poll = eventCache.get(info.targetId);
+		if (!poll || poll.kind !== 1068) return undefined;
+		const p = parsePoll(poll);
+		const ids = responseChoices(p, event);
+		const labels = ids.map((id) => p.options.find((o) => o.id === id)?.label ?? '').filter(Boolean);
+		return labels.length > 0 ? labels.map((l) => `「${l}」`).join('') : undefined;
+	});
 </script>
 
 {#if info}
@@ -51,7 +64,7 @@
 		</div>
 	{:else}
 		<div class="row" class:inline class:hang={info.type === 'reaction' || info.type === 'zap'}>
-			{#if info.type === 'repost' || info.type === 'badge'}
+			{#if info.type === 'repost' || info.type === 'badge' || info.type === 'vote'}
 				<span class="icon" aria-hidden="true"
 					><Icon name={icon[info.type]} size="1.1em" /></span
 				>
@@ -89,6 +102,8 @@
 										? 'がリポスト'
 										: info.type === 'badge'
 											? 'からバッジ'
+											: info.type === 'vote'
+												? 'が投票'
 											: `が ${info.sats !== undefined ? `${info.sats.toLocaleString()} sats ` : ''}zap`}</span
 							>
 						</span>
@@ -98,6 +113,7 @@
 					</span>
 				</div>
 				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
+				{#if voteChoice}<p class="comment">{voteChoice}に投票</p>{/if}
 				{#if info.type === 'badge'}
 					<BadgeAwardCard award={event} {me} />
 				{/if}

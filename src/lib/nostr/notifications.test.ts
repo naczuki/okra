@@ -112,6 +112,16 @@ describe('classify', () => {
 	});
 });
 
+describe('classify（投票）', () => {
+	it('投票（NIP-88）の回答は、e タグの投票への「投票」。絞り込みは「すべて」だけ', () => {
+		const info = classify(ev(1018, [['e', MY_NOTE], ['response', 'x']]), ME);
+		expect(info).toEqual({ type: 'vote', actor: YOU, targetId: MY_NOTE });
+		expect(matchesFilter('vote', 'all')).toBe(true);
+		expect(matchesFilter('vote', 'reply')).toBe(false);
+		expect(classify(ev(1018, [['e', MY_NOTE]], '', ME), ME)).toBeUndefined();
+	});
+});
+
 describe('matchesFilter', () => {
 	it('「リプライ」の絞り込みにはメンションも入る', () => {
 		expect(matchesFilter('reply', 'reply')).toBe(true);

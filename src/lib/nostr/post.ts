@@ -94,13 +94,15 @@ function threadRoot(target: NostrEvent): { id: string; relay: string; pubkey?: s
 
 /** NIP-22：リアクション（kind:7）かコメント（kind:1111）への返信のタグ。作れなければ undefined */
 function commentReplyTags(target: NostrEvent, hint: string): string[][] | undefined {
-	if (target.kind === 7) {
+	// リアクション（kind:7）・投票（kind:1068。NIP-88）へのコメントは、それ自体をスレッドの元にする
+	if (target.kind === 7 || target.kind === 1068) {
+		const k = String(target.kind);
 		return [
 			['E', target.id, hint, target.pubkey],
-			['K', '7'],
+			['K', k],
 			['P', target.pubkey],
 			['e', target.id, hint, target.pubkey],
-			['k', '7'],
+			['k', k],
 			['p', target.pubkey]
 		];
 	}
@@ -150,7 +152,7 @@ export function buildPost(output: ComposerOutput, opts: { replyTarget?: NostrEve
 			throw new PostBuildError('リプライ先の投稿が見つかりませんでした');
 		}
 		if (target.kind === 1) kind = 1;
-		else if (target.kind === 7 || target.kind === 1111) kind = 1111;
+		else if (target.kind === 7 || target.kind === 1111 || target.kind === 1068) kind = 1111;
 		else throw new PostBuildError(`この種類（kind:${target.kind}）の投稿にはリプライできません`);
 	}
 

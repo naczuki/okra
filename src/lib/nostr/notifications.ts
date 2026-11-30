@@ -3,7 +3,7 @@ import { decodePointer } from './nip19';
 import { commentInfo, reactionTarget, replyInfo, tagValues } from './tags';
 import type { NostrEvent } from './types';
 
-export type NotificationType = 'reaction' | 'reply' | 'mention' | 'repost' | 'quote' | 'zap' | 'badge';
+export type NotificationType = 'reaction' | 'reply' | 'mention' | 'repost' | 'quote' | 'zap' | 'badge' | 'vote';
 
 export interface NotificationInfo {
 	type: NotificationType;
@@ -102,6 +102,11 @@ function classifyKind(event: NostrEvent, me: string): NotificationInfo | undefin
 			return awardAddress(event) && event.tags.some((t) => t[0] === 'p' && t[1] === me)
 				? { type: 'badge', actor: event.pubkey }
 				: undefined;
+		case 1018: {
+			// 投票（NIP-88）の回答。通知のタイムラインは自分の投票の ID で取っている
+			const target = event.tags.find((t) => t[0] === 'e' && t[1])?.[1];
+			return target ? { type: 'vote', actor: event.pubkey, targetId: target } : undefined;
+		}
 		case 7:
 			return { type: 'reaction', actor: event.pubkey, targetId: reactionTarget(event) };
 		case 6:
@@ -150,11 +155,12 @@ export const NOTIFICATION_LABEL: Record<NotificationType, string> = {
 	repost: 'リポスト',
 	quote: '引用',
 	zap: 'zap',
-	badge: 'バッジ'
+	badge: 'バッジ',
+	vote: '投票'
 };
 
-/** 通知タブの絞り込み。リプライとメンションは1つにまとめる（「reply」で両方を出す）。バッジは「すべて」だけに出す */
-export type NotificationFilter = 'all' | Exclude<NotificationType, 'mention' | 'badge'>;
+/** 通知タブの絞り込み。リプライとメンションは1つにまとめる（「reply」で両方を出す）。バッジと投票の回答は「すべて」だけに出す */
+export type NotificationFilter = 'all' | Exclude<NotificationType, 'mention' | 'badge' | 'vote'>;
 
 export const NOTIFICATION_FILTERS: NotificationFilter[] = ['all', 'reaction', 'reply', 'repost', 'quote', 'zap'];
 

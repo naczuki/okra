@@ -13,6 +13,8 @@
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
 	import { reactionEmoji as reactionEmojiOf } from '../nostr/tags';
+	import { parsePoll } from '../nostr/poll';
+	import Icon from './Icon.svelte';
 
 	let {
 		id,
@@ -75,6 +77,10 @@
 		</div>
 		<BridgeBadge {event} />
 		<div class="body"><NoteContent {event} {depth} /></div>
+		{#if event.kind === 1068}
+			<!-- 投票（NIP-88）。選択肢は開いた先で -->
+			<p class="poll-hint"><Icon name="poll" size="1em" /> 投票（選択肢 {parsePoll(event).options.length} 個）</p>
+		{/if}
 	{:else if missingEvents.has(id)}
 		<span class="muted">投稿が見つかりませんでした</span>
 	{:else}
@@ -94,6 +100,11 @@
 		cursor: pointer;
 		white-space: normal;
 		font-size: 0.92em;
+	}
+	.poll-hint {
+		margin: 0.25rem 0 0;
+		color: var(--muted);
+		font-size: 0.85em;
 	}
 	.head {
 		display: flex;
