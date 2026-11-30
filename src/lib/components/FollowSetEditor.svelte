@@ -165,12 +165,11 @@
 
 	async function remove() {
 		if (!set) return;
-		const name = eventTitle(set);
 		try {
 			await deleteFollowSet(set);
 			const d = dTag(set);
 			session.followSets = session.followSets.filter((s) => dTag(s) !== d);
-			toast(`「${name}」を削除しました`);
+			toast('リストを削除しました');
 			open = false;
 		} catch (err) {
 			toast(errorText(err), true);
@@ -189,10 +188,9 @@
 <Sheet bind:open title={set ? 'リストを編集' : '新しいリスト'}>
 	{#if confirmDelete && set}
 		<div class="warn" role="alert">
-			<b>「{eventTitle(set)}」を削除しますか？</b>
-			<span
-				>ユーザーが{members.length}人入っています。削除のお願い（kind:5）を送ります。リレーやほかのクライアントによっては、しばらく残ることがあります。</span
-			>
+			<!-- 文面は投稿・記事の削除（Note・ArticleActions）とそろえる（2026-12-01 にユーザーと決めた） -->
+			<b>このリストを削除しますか？</b>
+			<span>削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。</span>
 		</div>
 		<div class="foot">
 			<span class="sp"></span>
