@@ -1,6 +1,6 @@
 // NIP-05 の確認の結果（プロフィール画面の nip05 の横の印）。同じ人・同じ値は一度だけ確かめる
 import { SvelteMap } from 'svelte/reactivity';
-import { nip05Matches, nip05Url, parseNip05 } from './nip05';
+import { nip05Matches, nip05PubkeyOf, nip05Url, parseNip05 } from './nip05';
 
 /**
  * pending＝確認中、ok＝nostr.json の公開鍵と一致、ng＝一致しない・その名前が無い・NIP-05 の形でない、
@@ -66,4 +66,27 @@ function put(key: string, state: Nip05State) {
 /** 確かめ直す（プロフィール画面の再読み込み） */
 export function forgetNip05(pubkey: string, nip05: string) {
 	results.delete(keyOf(pubkey, nip05));
+}
+
+/** NIP-05 の識別子（name@domain）から公開鍵を引く（リストにユーザーを追加するとき）。見つからなければ undefined */
+export async function lookupNip05(value: string): Promise<string | undefined> {
+	const id = parseNip05(value);
+	if (!id) return undefined;
+	const ctrl = new AbortController();
+	const timer = setTimeout(() => ctrl.abort(), TIMEOUT);
+	try {
+		const res = await fetch(nip05Url(id), {
+			redirect: 'error',
+			signal: ctrl.signal,
+			headers: { Accept: 'application/json' },
+			referrerPolicy: 'no-referrer',
+			credentials: 'omit'
+		});
+		if (!res.ok) return undefined;
+		return nip05PubkeyOf(await res.json(), id);
+	} catch {
+		return undefined;
+	} finally {
+		clearTimeout(timer);
+	}
 }

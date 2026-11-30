@@ -12,7 +12,7 @@ import { putProfileEvent, requestProfile } from './cache.svelte';
 import { addressOf, dTag, emojiTags, isSafeUrl, SHORTCODE_RE, tagValues } from './tags';
 import type { CustomEmoji, NostrEvent, ReactionChoice, RelayConfig } from './types';
 import { settings } from '../stores/settings.svelte';
-import { clearDeletions, registerDeletion, watchOwnDeletions } from './deletions.svelte';
+import { clearDeletions, isDeleted, registerDeletion, watchOwnDeletions } from './deletions.svelte';
 import { clearMutes, loadMuteList, restoreMutes } from './mutes.svelte';
 import { clearKindMutes, KIND_MUTE_GROUPS, KIND_MUTE_SET_KIND, kindMuteState, loadKindMutes } from './kindMutes.svelte';
 import { clearMyPins, setMyPinList } from './pins.svelte';
@@ -331,7 +331,8 @@ export async function startSession(pubkey: string) {
 	if (appSettings) session.appSettings = parseAppSettings(appSettings);
 	// 非公開の人だけのリスト（公開の p タグが無く、content に暗号文があるもの）も入れる。
 	// 使われなくなった d（"mute"）や、平文の時刻だけのもの（notifications/lastOpened など）は入れない
-	const followSets = latestPerD(events, 30000).filter(isFollowSet);
+	// 削除したリスト（kind:5 の a タグ）も入れない
+	const followSets = latestPerD(events, 30000).filter((e) => isFollowSet(e) && !isDeleted(e));
 	if (followSets.length > 0 || !cached) session.followSets = followSets;
 	// 非公開の項目の復号は待たない（ミュートと同じ）
 	decryptFollowSets(pubkey, session.followSets);
