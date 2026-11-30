@@ -196,18 +196,18 @@
 	} satisfies Record<string, (string | [string, number])[]>;
 
 	/**
-	 * ミュートのアイコン：元のアイコンを少し小さくして左上に寄せ、右下にバツを付ける（バツのまわりは元の線を消す）。
-	 * 2026-12-01 にユーザーとモックで決めた（ユーザー・リポスト・リアクションのミュートを見分けやすく）
+	 * ミュートのアイコン：元のアイコンに左上から右下への斜め線を引く（斜め線の両側は元の線を消して、重なって見えないようにする）。
+	 * 2026-12-01 にユーザーとモックで決めた（ユーザー・リポスト・リアクションのミュートを見分けやすく。
+	 * 右下にバツの案で一度作ったが、実物ではミュートらしさが足りないと言われて斜め線にした）
 	 */
 	const MUTED = {
 		'user-mute': 'user',
 		'repost-mute': 'repost',
 		'okra-mute': 'okra'
 	} satisfies Record<string, keyof typeof ICONS>;
-	const MUTED_SCALE = 0.85;
-	const MUTED_X = ['M16.5 16.5l4.5 4.5', 'M21 16.5l-4.5 4.5'];
-	/** バツのまわりで元の線を消す円 */
-	const MUTED_CUT = { cx: 18.75, cy: 18.75, r: 5.6 };
+	const MUTED_SLASH = 'M3 3l18 18';
+	/** 元の線を消す幅（斜め線のまわり） */
+	const MUTED_CUT_WIDTH = 4.5;
 
 	export type IconName = keyof typeof ICONS | keyof typeof MUTED;
 
@@ -225,13 +225,11 @@
 		let paths: string;
 		if (name in MUTED) {
 			const base = basePaths(MUTED[name as keyof typeof MUTED])
-				.map((p) => `<path d="${p.d}" stroke-width="${p.w / MUTED_SCALE}"/>`)
+				.map((p) => `<path d="${p.d}" stroke-width="${p.w}"/>`)
 				.join('');
-			const { cx, cy, r } = MUTED_CUT;
 			paths =
-				`<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="white"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="black"/></mask>` +
-				`<g mask="url(#m)"><g transform="scale(${MUTED_SCALE})">${base}</g></g>` +
-				MUTED_X.map((d) => `<path d="${d}" stroke-width="2"/>`).join('');
+				`<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="white"/><path d="${MUTED_SLASH}" stroke="black" stroke-width="${MUTED_CUT_WIDTH}"/></mask>` +
+				`<g mask="url(#m)">${base}</g><path d="${MUTED_SLASH}" stroke-width="2"/>`;
 		} else {
 			paths = basePaths(name as keyof typeof ICONS)
 				.map((p) => `<path d="${p.d}" stroke-width="${p.w}"/>`)
@@ -274,19 +272,14 @@
 	{#if mutedBase}
 		<mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
 			<rect width="24" height="24" fill="white" />
-			<circle cx={MUTED_CUT.cx} cy={MUTED_CUT.cy} r={MUTED_CUT.r} fill="black" />
+			<path d={MUTED_SLASH} stroke="black" stroke-width={MUTED_CUT_WIDTH} />
 		</mask>
 		<g mask="url(#{maskId})">
-			<g transform="scale({MUTED_SCALE})">
-				{#each paths as p, i (i)}
-					<!-- 小さくしても線の太さは変えない -->
-					<path d={p.d} stroke-width={p.w / MUTED_SCALE} />
-				{/each}
-			</g>
+			{#each paths as p, i (i)}
+				<path d={p.d} stroke-width={p.w} />
+			{/each}
 		</g>
-		{#each MUTED_X as d (d)}
-			<path {d} stroke-width="2" />
-		{/each}
+		<path d={MUTED_SLASH} stroke-width="2" />
 	{:else}
 		{#each paths as p, i (i)}
 			<path d={p.d} stroke-width={p.w} fill={fill && i === 0 ? 'currentColor' : 'none'} />
