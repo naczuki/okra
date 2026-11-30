@@ -7,7 +7,9 @@ import type { NostrEvent } from '../nostr/types';
 import { customEmojis, session } from '../nostr/session.svelte';
 import type { ChannelInfo } from '../nostr/channels.svelte';
 import { displayName, eventCache, inboxRelays, profiles, putEvent, requestProfile } from '../nostr/cache.svelte';
-import { fetchEvents, publish, relayHint, withClientTag } from '../nostr/client';
+import { fetchEvents, publish, relayHint, withClientTag, writeRelays } from '../nostr/client';
+import { pollTags, POLL_KIND } from '../nostr/poll';
+import { addMyPoll } from '../nostr/polls.svelte';
 import { buildPost, channelRelaysOf, type ChannelPostRef, type ComposerOutput, type PostRef } from '../nostr/post';
 import { sha256Hex, uploadFile } from '../nostr/upload';
 import {
@@ -75,10 +77,34 @@ export const draft = $state({
 	emojis: {} as Record<string, ComposerEmoji>,
 	/** 候補から入れたメンション（本文に書いた名前 → 公開鍵）。送るときに nostr:npub… にする */
 	mentions: {} as Record<string, string>,
+	/** 投票（NIP-88）。付けているときは kind:1068 で送り、本文が質問になる */
+	poll: null as PollInput | null,
 	sending: false,
 	/** 入力欄にフォーカスを移す合図（開くたびに増やす） */
 	focusRequest: 0
 });
+
+/** 投稿画面の投票の入力 */
+export interface PollInput {
+	options: string[];
+	multiple: boolean;
+	/** 期限（秒。0 は期限なし。POLL_DURATIONS のどれか） */
+	duration: number;
+}
+
+/** 投票を付けられるか：新規の投稿だけ（リプライ・引用・チャンネルには付けない）。添付・CW とは一緒に使わない */
+export function canAttachPoll(): boolean {
+	return !target.reply && target.quotes.length === 0 && !target.channel && draft.media.length === 0 && !draft.contentWarning;
+}
+
+export function togglePoll() {
+	if (draft.poll) {
+		draft.poll = null;
+		return;
+	}
+	if (!canAttachPoll()) return;
+	draft.poll = { options: ['', ''], multiple: false, duration: 24 * 60 * 60 };
+}
 
 /** 返信先・引用元として渡した投稿（投稿を組み立てるときに返信先の kind・スレッドを見るため） */
 const contextEvents = new Map<string, NostrEvent>();
@@ -151,6 +177,33 @@ export async function submitComposerPost(
 		return { eventId: event.id };
 	} catch (e) {
 		if (!signal.aborted) toast(`投稿に失敗しました：${errorText(e)}`, true);
+		throw e;
+	}
+}
+
+/**
+ * 投票（kind:1068）を送る。本文・ハッシュタグ・絵文字・メンションは kind:1 と同じに作り、選択肢などのタグを足す。
+ * relay タグ（回答を送ってほしいリレー）は自分の書き込みリレー
+ */
+async function submitPoll(output: ComposerOutput, input: PollInput): Promise<void> {
+	try {
+		const base = buildPost(output);
+		const endsAt = input.duration > 0 ? Math.floor(Date.now() / 1000) + input.duration : undefined;
+		const params = {
+			kind: POLL_KIND,
+			content: base.content,
+			tags: withClientTag([
+				...base.tags.filter((t) => t[0] !== 'imeta'),
+				...pollTags({ options: input.options, multiple: input.multiple, endsAt, relays: writeRelays() })
+			])
+		};
+		const recipients = params.tags.filter((t) => t[0] === 'p' && t[1] && t[1] !== auth.pubkey).map((t) => t[1]);
+		const relays = await inboxRelays(recipients).catch(() => []);
+		const event = await publish(params, { relays });
+		putEvent(event);
+		addMyPoll(event);
+	} catch (e) {
+		toast(`投票を作れませんでした：${errorText(e)}`, true);
 		throw e;
 	}
 }
@@ -267,6 +320,7 @@ export function resetDraft() {
 	draft.contentWarningReason = '';
 	draft.emojis = {};
 	draft.mentions = {};
+	draft.poll = null;
 }
 
 /** 投稿に使えるカスタム絵文字（自分の絵文字リストと、そこから参照している絵文字セット） */
@@ -298,8 +352,9 @@ export async function submitDraft(): Promise<void> {
 				channel: target.channel ? channelRefOf(target.channel) : null
 			}
 		});
-		await submitComposerPost(output, { signal: new AbortController().signal });
-		toast('投稿しました');
+		if (draft.poll) await submitPoll(output, draft.poll);
+		else await submitComposerPost(output, { signal: new AbortController().signal });
+		toast(draft.poll ? '投票を作りました' : '投稿しました');
 		resetDraft();
 		// eHagaki のときと同じく、返信先・引用は外す（チャンネルはそのまま）
 		target.reply = null;

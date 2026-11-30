@@ -103,6 +103,21 @@ describe('buildPost', () => {
 		]);
 	});
 
+	it('投票（kind:1068）への返信は、投票をスレッドの元にした NIP-22 の kind:1111', () => {
+		const p = buildPost(out('コメント', { reply: { eventId: ID1, relayHints: [], authorPubkey: A } }), {
+			replyTarget: ev(ID1, A, 1068)
+		});
+		expect(p.kind).toBe(1111);
+		expect(p.tags).toEqual([
+			['E', ID1, '', A],
+			['K', '1068'],
+			['P', A],
+			['e', ID1, '', A],
+			['k', '1068'],
+			['p', A]
+		]);
+	});
+
 	it('コメント（kind:1111）への返信は、スレッドの元のタグを引き継いだ kind:1111', () => {
 		const target = ev(ID2, B, 1111, [
 			['A', `30023:${A}:article`, 'wss://a.test'],

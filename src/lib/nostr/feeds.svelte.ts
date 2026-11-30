@@ -6,16 +6,18 @@ import { classify, NOTIFICATION_KINDS } from './notifications';
 import { session } from './session.svelte';
 import { dTag } from './tags';
 import type { NostrEvent } from './types';
+import { POLL_KIND, POLL_RESPONSE_KIND } from './poll';
+import { myPolls, onMyPollsChange } from './polls.svelte';
 import { settings } from '../stores/settings.svelte';
 
-/** タイムラインに出す種類：投稿・リポスト・NIP-22 コメント・長文記事（NIP-23） */
-export const FEED_KINDS = [1, 6, 16, 1111, 30023];
+/** タイムラインに出す種類：投稿・リポスト・NIP-22 コメント・長文記事（NIP-23）・投票（NIP-88） */
+export const FEED_KINDS = [1, 6, 16, 1111, 30023, POLL_KIND];
 
 /** ホームに出す種類：タイムラインの種類に加えて、チャンネル（NIP-28）への書き込み kind:42 */
 export const HOME_KINDS = [...FEED_KINDS, 42];
 
-/** プロフィール画面の「前後のタイムライン」に出す種類：投稿・リポスト・長文記事 */
-export const PROFILE_KINDS = [1, 6, 16, 30023];
+/** プロフィール画面の「前後のタイムライン」に出す種類：投稿・リポスト・長文記事・投票 */
+export const PROFILE_KINDS = [1, 6, 16, 30023, POLL_KIND];
 
 /** プロフィール画面の「投稿」タブに出す種類：前後のタイムラインの種類に加えて、チャンネル（NIP-28）への書き込み kind:42 */
 export const PROFILE_POST_KINDS = [...PROFILE_KINDS, 42];
@@ -95,9 +97,11 @@ export const notificationFeed = new Feed(
 		const me = session.pubkey;
 		if (!me) return null;
 		// NIP-22 コメントは、スレッドの元の作者（P）が自分のものも
+		// 投票（NIP-88）の回答は p タグが無いので、自分の投票の ID で取る
 		return [
 			{ kinds: NOTIFICATION_KINDS, '#p': [me] },
-			{ kinds: [1111], '#P': [me] }
+			{ kinds: [1111], '#P': [me] },
+			...(myPolls.ids.length > 0 ? [{ kinds: [POLL_RESPONSE_KIND], '#e': myPolls.ids }] : [])
 		];
 	},
 	{
@@ -105,6 +109,11 @@ export const notificationFeed = new Feed(
 		pageSize: 60
 	}
 );
+
+// 自分の投票の一覧が届いたら（ログインの後・投票を作った後）、通知を読み直して回答も取る
+onMyPollsChange(() => {
+	if (notificationFeed.started) notificationFeed.restartAtTop();
+});
 
 /** グローバル：選んだリレー（選んでいなければ読み込みリレー全部）に流れてくる全部 */
 export const globalFeed = new Feed(globalFilters, {

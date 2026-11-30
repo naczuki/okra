@@ -16,6 +16,7 @@ import { clearDeletions, isDeleted, registerDeletion, watchOwnDeletions } from '
 import { clearMutes, loadMuteList, restoreMutes } from './mutes.svelte';
 import { clearKindMutes, KIND_MUTE_GROUPS, KIND_MUTE_SET_KIND, kindMuteState, loadKindMutes } from './kindMutes.svelte';
 import { clearMyPins, setMyPinList } from './pins.svelte';
+import { clearMyPolls, loadMyPolls } from './polls.svelte';
 import { PIN_LIST_KIND } from './pinlist';
 import { clearBookmarks, setMyBookmarkList } from './bookmarks.svelte';
 import { BOOKMARK_LIST_KIND } from './bookmarklist';
@@ -295,6 +296,9 @@ export async function startSession(pubkey: string) {
 	useFallbackRelays();
 	session.ready = true;
 
+	// 自分が作った投票（NIP-88）。回答の通知を取るのに使う（待たない）
+	void loadMyPolls(pubkey, { ...ownDataRelays() });
+
 	// 2. 絵文字・チャンネル・ミュート・ピン留め・設定・リスト・自分の削除要求（タイムラインとは並行）
 	const events = await fetchEvents(
 		[
@@ -431,6 +435,7 @@ export function endSession() {
 	clearMutes();
 	clearKindMutes();
 	clearMyPins();
+	clearMyPolls();
 	clearBookmarks();
 	ownContacts = undefined;
 	session.pubkey = null;

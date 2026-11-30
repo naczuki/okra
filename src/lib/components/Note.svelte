@@ -40,6 +40,7 @@
 	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { isPinnedByMe, myPins, setPinned } from '../nostr/pins.svelte';
 	import BookmarkMenuItems from './BookmarkMenuItems.svelte';
+	import PollView from './PollView.svelte';
 
 	let {
 		event,
@@ -116,9 +117,9 @@
 	const reposted = $derived(!!auth.pubkey && !isRepost && repostedByMe(reactionKey(event)));
 	const repostLabel = $derived(reposted ? 'リポスト済み・引用' : 'リポスト・引用');
 	const deleted = $derived(isDeleted(event));
-	// eHagaki がリプライできるのは kind:1（→kind:1）と kind:1111（→NIP-22 の kind:1111）。チャンネルは kind:42
+	// リプライできるのは kind:1（→kind:1）と kind:1111・投票の kind:1068（→NIP-22 の kind:1111）。チャンネルは kind:42
 	const canReply = $derived(
-		event.kind === 1 || event.kind === 1111 || (event.kind === 42 && !!ownChannel)
+		event.kind === 1 || event.kind === 1111 || event.kind === 1068 || (event.kind === 42 && !!ownChannel)
 	);
 	// 「その他」と「リポスト・引用」は、ボタンのそばに浮かせたメニュー（PopupMenu）で出す
 	const uid = $props.id();
@@ -388,6 +389,10 @@
 				</button>
 			{/if}
 			<Collapsible {full}><NoteContent {event} /></Collapsible>
+			{#if event.kind === 1068}
+				<!-- 投票（NIP-88）：本文が質問、その下に選択肢と結果 -->
+				<PollView {event} />
+			{/if}
 			{#if auth.pubkey}
 				<footer>
 					{#if canReply}
