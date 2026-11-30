@@ -15,6 +15,7 @@
 	import { reactionEmoji as reactionEmojiOf } from '../nostr/tags';
 	import { parsePoll } from '../nostr/poll';
 	import Icon from './Icon.svelte';
+	import ZapCard from './ZapCard.svelte';
 
 	let {
 		id,
@@ -52,6 +53,10 @@
 			<ReactionTarget {event} depth={depth + 1} />
 		{/if}
 	</div>
+{:else if event?.kind === 9735 || event?.kind === 9734}
+	<!-- zap の受領書（kind:9735）・ザップリクエスト（kind:9734）の引用：⚡金額 送った人 → 受け取った人、コメント、zap された投稿。
+	     受領書の作者はウォレットのサーバーなので、作者の名前では出さない -->
+	<div class="embed zap"><ZapCard {event} {depth} /></div>
 {:else}
 <div
 	class="embed"
@@ -126,7 +131,8 @@
 	.muted {
 		color: var(--muted);
 	}
-	.reaction {
+	.reaction,
+	.zap {
 		cursor: default;
 	}
 	.what {

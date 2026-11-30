@@ -31,6 +31,7 @@
 	import { reactionEmoji as reactionEmojiOf } from '../nostr/tags';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
+	import ZapCard from './ZapCard.svelte';
 	import UserStatus from './UserStatus.svelte';
 	import PopupMenu from './PopupMenu.svelte';
 	import MenuItem from './MenuItem.svelte';
@@ -319,6 +320,9 @@
 			</div>
 		{/if}
 	</article>
+{:else if event.kind === 9735 || event.kind === 9734}
+	<!-- zap の受領書（kind:9735）・ザップリクエスト（kind:9734）。引用から開いたときなど -->
+	<article class="note zap-note" class:highlight><ZapCard {event} /></article>
 {:else if event.kind === 7}
 	<!-- リアクション（kind:7）。リアクションのリポスト（kind:16）の中身・プロフィールの「リアクション」タブ・スレッド画面で出る。
 	     リポストと同じく「誰が何でリアクションしたか」の行の下に対象の投稿を出し、対象の投稿のボタンはその投稿に効くようにする。
@@ -493,6 +497,10 @@
 	}
 	.repost-embed {
 		padding: 0 1rem 0.5rem;
+	}
+	.zap-note {
+		display: block;
+		padding: 0.7rem 1rem;
 	}
 	.reaction-card.highlight {
 		background: var(--accent-soft);
