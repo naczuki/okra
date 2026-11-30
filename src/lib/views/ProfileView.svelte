@@ -59,6 +59,15 @@
 	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import type { RelayConfig } from '../nostr/types';
+	import { parseNip05 } from '../nostr/nip05';
+	import { forgetNip05, nip05State } from '../nostr/nip05.svelte';
+	import { petnameOf } from '../nostr/followlist';
+	import { ownContactsInfo } from '../nostr/session.svelte';
+	import { IDENTITY_LIST_KIND, identitiesOf } from '../nostr/profileExtras';
+	import { newestProfileBadges, profileBadgeRefs } from '../nostr/badges';
+	import { ensureMyBadges, loadProfileBadges, myBadges, requestBadge, shownBadges } from '../nostr/badges.svelte';
+	import ProfileDetails from '../components/ProfileDetails.svelte';
+	import BadgeManager from '../components/BadgeManager.svelte';
 
 	let {
 		pubkey,
@@ -320,6 +329,69 @@
 		if (!sameSet(before, theirFollows)) reloadFeeds([userTl]);
 	}
 
+	// ---- 「もっと見る」：ほかのサービスのアカウント（NIP-39 kind:10011）とバッジ（NIP-58 kind:10008） ----
+	let identityEvent = $state.raw<NostrEvent | undefined>();
+	const identities = $derived(identitiesOf(identityEvent));
+	let theirBadgeList = $state.raw<NostrEvent | undefined>();
+	// 自分のページは、「バッジを管理」・通知の「受け取る」で変えたものもすぐ出す（新しい方を使う）
+	const badgeList = $derived(
+		isMe && myBadges.pubkey === pubkey ? newestProfileBadges([theirBadgeList, myBadges.list]) : theirBadgeList
+	);
+	const badges = $derived(shownBadges(badgeList, pubkey));
+	let detailsOpen = $state(false);
+	let manageOpen = $state(false);
+	// バッジの定義と贈られたバッジは「もっと見る」を開いたときに取りに行く
+	$effect(() => {
+		if (!detailsOpen) return;
+		for (const r of profileBadgeRefs(badgeList)) requestBadge(r);
+	});
+	$effect(() => {
+		if (isMe) void ensureMyBadges(pubkey);
+	});
+
+	/** アカウントとバッジの一覧を読む（書き込みリレーが分かってから。見つからなければ前の値のまま） */
+	async function loadExtras() {
+		const [ids, list] = await Promise.all([
+			fetchLatest(
+				{ kinds: [IDENTITY_LIST_KIND], authors: [pubkey] },
+				{ relays: [...new Set([...writeRelays, ...settings.indexRelays])], withDefault: true, timeout: 5000 }
+			),
+			loadProfileBadges(pubkey, writeRelays)
+		]);
+		if (closed) return;
+		if (ids && (!identityEvent || identityEvent.created_at < ids.created_at)) identityEvent = ids;
+		if (list && (!theirBadgeList || theirBadgeList.created_at < list.created_at)) theirBadgeList = list;
+	}
+
+	// ---- 名前の段 ----
+	// NIP-05：nostr.json の公開鍵と一致したら印を付ける（確かめるのはプロフィール画面だけ。2026-11-30 にユーザーと決めた）
+	const nip05Id = $derived(parseNip05(profile?.nip05));
+	const nip05Check = $derived(profile?.nip05 ? nip05State(pubkey, profile.nip05) : undefined);
+	const NIP05_TITLE = {
+		pending: 'NIP-05：確認中',
+		ok: 'NIP-05：このドメインの登録と公開鍵が一致しました',
+		ng: 'NIP-05：このドメインの登録と公開鍵が一致しません',
+		unknown: 'NIP-05：確認できませんでした（サーバーに接続できない、CORS で読めないなど）'
+	} as const;
+	// 自分がこの人に付けた呼び名（NIP-02 の petname）。今は「もっと見る」に出すだけ
+	const petname = $derived.by(() => {
+		void session.followsVersion;
+		return isMe ? undefined : petnameOf(ownContactsInfo().event, pubkey);
+	});
+	// 表示名がアイコンの横で2行を超えるときだけ、名前の列をアイコンの下に回す（名前は省略しない）。
+	// アイコンの横に置いたときの幅で、見えない複製の高さを測る（回したあとの幅で測ると行き来するため）
+	let bandWidth = $state(0);
+	let measureHeight = $state(0);
+	let measureEl = $state<HTMLElement>();
+	const AVATAR = 72;
+	const stacked = $derived.by(() => {
+		if (!measureEl || !measureHeight) return false;
+		const line = parseFloat(getComputedStyle(measureEl).lineHeight);
+		return Number.isFinite(line) && measureHeight > line * 2 + 1;
+	});
+
+	let frame = $state<ViewFrame>();
+
 	$effect(() => {
 		let alive = true;
 		void loadWriteRelays().finally(() => {
@@ -328,6 +400,7 @@
 			void feed.start();
 			void loadContacts();
 			void loadPins();
+			void loadExtras();
 		});
 		return () => {
 			alive = false;
@@ -342,12 +415,15 @@
 	 */
 	async function refresh() {
 		const status = refreshStatus(pubkey);
+		if (profile?.nip05) forgetNip05(pubkey, profile.nip05);
 		await loadWriteRelays();
 		if (closed) return;
 		relaysReady = true;
 		for (const t of TABS) t.feed.stop();
 		const contactsLoaded = loadContacts();
 		void loadPins();
+		void loadExtras();
+		if (isMe) void ensureMyBadges(pubkey, true);
 		// 「TL」はフォロー一覧を読み直してから（フォローが変わっていれば新しい一覧で読む）
 		if (current.id === 'tl') await contactsLoaded;
 		if (closed) return;
@@ -428,56 +504,58 @@
 	}
 </script>
 
-<ViewFrame title={displayName(pubkey)} onrefresh={refresh}>
+<ViewFrame bind:this={frame} title={displayName(pubkey)} onrefresh={refresh}>
+	{#snippet actions()}
+		<!-- フォローはヘッダーの右端（2026-11-30 にユーザーと決めた） -->
+		{#if auth.pubkey && !isMe}
+			<button
+				type="button"
+				class="follow"
+				class:on={following}
+				disabled={followState.busy || !session.ready}
+				onclick={() => (following ? unfollowUser(pubkey) : followUser(pubkey))}
+				>{following ? 'フォロー中' : 'フォロー'}</button
+			>
+		{/if}
+	{/snippet}
 	<div>
 		{#if profile?.banner && !settings.dataSaver}
 			<img class="banner" src={profile.banner} alt="" referrerpolicy="no-referrer" />
 		{/if}
-		<div class="profile">
-			<Avatar {pubkey} size={72} />
+		<!-- 名前の段：アイコン・名前・@name・nip05・「フォローされています」 -->
+		<div class="profile" class:stacked bind:clientWidth={bandWidth}>
+			<Avatar {pubkey} size={AVATAR} />
 			<div class="names">
 				<strong><EmojiText text={displayName(pubkey)} emojis={profile?.emojis} sets={profile?.emojiSets} tappable /></strong>
 				{#if handle}<span class="sub">@<EmojiText text={handle} emojis={profile?.emojis} sets={profile?.emojiSets} tappable /></span>{/if}
-				{#if profile?.nip05}<span class="sub">{profile.nip05}</span>{/if}
-				<button type="button" class="npub" onclick={copyNpub} title="コピー">{npub.slice(0, 16)}…</button>
+				{#if profile?.nip05}
+					<span class="nip05 {nip05Check}" title={nip05Check ? NIP05_TITLE[nip05Check] : undefined}>
+						{#if nip05Check === 'ok'}<Icon name="check" size="1em" />{:else if nip05Check === 'ng'}<Icon
+								name="close"
+								size="1em"
+							/>{:else if nip05Check === 'unknown'}<Icon name="help" size="1em" />{/if}
+						<span class="visually-hidden">{nip05Check ? NIP05_TITLE[nip05Check] : ''}</span>
+						<span class="id">{nip05Id?.display ?? profile.nip05}</span>
+					</span>
+				{/if}
 				{#if followsMe}<span class="follows-you">フォローされています</span>{/if}
 			</div>
-			<div class="actions">
-				{#if auth.pubkey && !isMe}
-					<button
-						type="button"
-						class="follow"
-						class:on={following}
-						disabled={followState.busy || !session.ready}
-						onclick={() => (following ? unfollowUser(pubkey) : followUser(pubkey))}
-						>{following ? 'フォロー中' : 'フォロー'}</button
-					>
-					<ZapButton {pubkey} variant="pill" />
-					<button
-						type="button"
-						class="mute"
-						class:on={muted}
-						disabled={muteState.busy}
-						onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}
-						>{muted ? 'ミュート解除' : 'ミュート'}</button
-					>
-				{/if}
-				<button
-					bind:this={moreButton}
-					type="button"
-					class="more"
-					aria-label="その他"
-					title="その他"
-					aria-expanded={moreOpen}
-					popovertarget="{uid}-more"><Icon name="more" /></button
-				>
-				<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
-					<MenuItem icon="relay" onclick={() => (relaysOpen = true)}>リレー</MenuItem>
-					<MenuItem icon="code" onclick={showProfileJson}>JSON・リレー（kind:0）</MenuItem>
-					<MenuItem icon="copy" onclick={copyNpub}>npub をコピー</MenuItem>
-				</PopupMenu>
-			</div>
+			<!-- 表示名をアイコンの横に置いたときに何行になるかを測る（見えない） -->
+			<strong
+				class="measure"
+				aria-hidden="true"
+				bind:this={measureEl}
+				bind:clientHeight={measureHeight}
+				style:width="{Math.max(0, bandWidth - AVATAR - 32 - 13)}px"
+				><EmojiText text={displayName(pubkey)} emojis={profile?.emojis} sets={profile?.emojiSets} /></strong
+			>
 		</div>
+		{#if muted && auth.pubkey && !isMe}
+			<div class="mute-band">
+				<Icon name="mute" size="1.05em" /><span>ミュート中</span>
+				<button type="button" disabled={muteState.busy} onclick={() => unmuteUser(pubkey)}>ミュート解除</button>
+			</div>
+		{/if}
 		<div class="status-row">
 			<UserStatus {pubkey} always wrap />
 			{#if isMe}
@@ -486,12 +564,50 @@
 				</button>
 			{/if}
 		</div>
-		{#if muted}
-			<p class="muted-note">ミュート中</p>
-		{/if}
 		{#if profile?.about || profile?.website}
 			<ProfileAbout {profile} />
 		{/if}
+		{#if detailsOpen}
+			<ProfileDetails
+				{profile}
+				{npub}
+				{petname}
+				{identities}
+				{badges}
+				onmanage={isMe ? () => (manageOpen = true) : undefined}
+			/>
+		{/if}
+		<!-- 本文の下の1行：左に「もっと見る」、右に zap と「その他」（枠なし。タイムラインの投稿のボタンと同じ） -->
+		<div class="more-row">
+			<button type="button" class="details-toggle" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}
+				>{detailsOpen ? '閉じる' : 'もっと見る'}<Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} size="1em" /></button
+			>
+			<ZapButton {pubkey} />
+			<button
+				bind:this={moreButton}
+				type="button"
+				class="more"
+				aria-label="その他"
+				title="その他"
+				aria-expanded={moreOpen}
+				popovertarget="{uid}-more"><Icon name="more" /></button
+			>
+			<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
+				<MenuItem icon="relay" onclick={() => (relaysOpen = true)}>リレー</MenuItem>
+				<MenuItem icon="code" onclick={showProfileJson}>JSON・リレー（kind:0）</MenuItem>
+				<MenuItem icon="copy" onclick={copyNpub}>npub をコピー</MenuItem>
+				{#if auth.pubkey && !isMe}
+					<MenuItem
+						icon="mute"
+						danger={!muted}
+						disabled={muteState.busy}
+						onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}>{muted ? 'ミュート解除' : 'ミュート'}</MenuItem
+					>
+				{/if}
+				<!-- 再読み込みはいつも一番下（PC は引っ張って更新ができないため。2026-11-30 にユーザーと決めた） -->
+				<MenuItem icon="refresh" onclick={() => void frame?.refresh()}>再読み込み</MenuItem>
+			</PopupMenu>
+		</div>
 
 		<form class="search" onsubmit={search}>
 			<input
@@ -584,6 +700,7 @@
 
 {#if isMe}
 	<StatusEditor bind:open={statusEditorOpen} />
+	<BadgeManager bind:open={manageOpen} me={pubkey} />
 {/if}
 
 <!-- プロフィール画面でも（どのタブでも）投稿ボタンを出す。押したときはホームと同じふつうの新規投稿
@@ -634,44 +751,83 @@
 		max-height: 160px;
 		object-fit: cover;
 	}
-	/* 名前の列が狭くなりすぎるときは、ボタン（フォロー・zap・ミュート）を次の行の右端に回す。
-	   アイコンは上端に置く（名前が長くて何行にもなっても、アイコンは名前の横） */
+	/* 名前の段：アイコンの横に名前の列。アイコンは上端に置く */
 	.profile {
+		position: relative;
 		display: flex;
-		flex-wrap: wrap;
 		gap: 0.8rem;
 		align-items: flex-start;
 		padding: 0.8rem 1rem 0.4rem;
+	}
+	/* 表示名がアイコンの横で2行を超えるときは、名前の列をアイコンの下に回して横幅いっぱいに使う */
+	.profile.stacked {
+		flex-direction: column;
+		gap: 0.5rem;
 	}
 	/* 名前の列がアイコン（72px）より低いときは、アイコンの高さの中で上下の真ん中に置く */
 	.names {
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
-		flex: 1 1 7rem;
+		flex: 1 1 auto;
 		min-width: 0;
 		min-height: 72px;
 		gap: 0.1rem;
 	}
-	.actions {
-		margin-left: auto;
-		align-self: flex-start;
-		flex: none;
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 0.4rem;
+	.stacked .names {
+		min-height: 0;
+		width: 100%;
 	}
+	.names strong,
+	.measure {
+		font-size: 1.1rem;
+		font-weight: 700;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+	.measure {
+		position: absolute;
+		top: 0;
+		left: 0;
+		visibility: hidden;
+		pointer-events: none;
+	}
+	/* NIP-05：印は1行目の頭にそろえる（折り返しても上下の真ん中にしない） */
+	.nip05 {
+		display: inline-flex;
+		align-items: flex-start;
+		gap: 0.25em;
+		max-width: 100%;
+		font-size: 0.85rem;
+		color: var(--muted);
+		overflow-wrap: anywhere;
+	}
+	.nip05 > :global(svg) {
+		margin-top: calc((1lh - 1em) / 2);
+	}
+	.nip05.ok {
+		color: var(--accent);
+	}
+	.nip05.ng {
+		color: var(--danger);
+	}
+	.nip05.ng .id {
+		text-decoration: line-through;
+	}
+	.nip05 .id {
+		min-width: 0;
+	}
+	/* ヘッダーのフォローボタン（小さめ） */
 	.follow {
 		font: inherit;
-		font-size: 0.85rem;
-		padding: 0.3rem 0.9rem;
+		font-size: 0.82rem;
+		padding: 0.2rem 0.85rem;
 		border-radius: 999px;
 		border: 1px solid var(--accent);
 		background: var(--accent);
 		color: var(--on-accent);
 		cursor: pointer;
-		min-height: 34px;
+		min-height: 32px;
 	}
 	.follow.on {
 		border-color: var(--border-strong);
@@ -689,6 +845,58 @@
 		border-radius: 999px;
 		background: var(--surface-2);
 		color: var(--muted);
+	}
+	/* ミュート中の帯（名前の段の下） */
+	.mute-band {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin: 0 1rem 0.5rem;
+		padding: 0.3rem 0.4rem 0.3rem 0.7rem;
+		border-radius: 10px;
+		background: var(--surface-2);
+		color: var(--muted);
+		font-size: 0.85rem;
+	}
+	.mute-band span {
+		flex: 1;
+	}
+	.mute-band button {
+		font: inherit;
+		font-size: 0.8rem;
+		padding: 0.15rem 0.75rem;
+		min-height: 30px;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+	}
+	/* 本文の下の1行：「もっと見る」と zap・その他 */
+	.more-row {
+		display: flex;
+		align-items: center;
+		gap: 0.1rem;
+		padding: 0 0.6rem 0.4rem 0.5rem;
+	}
+	.details-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		margin-right: auto;
+		font: inherit;
+		font-size: 0.85rem;
+		font-weight: 600;
+		padding: 0.15rem 0.5rem;
+		min-height: 32px;
+		border: none;
+		border-radius: 999px;
+		background: none;
+		color: var(--accent);
+		cursor: pointer;
+	}
+	.details-toggle:hover {
+		background: var(--surface-2);
 	}
 	/* ピン留め：「投稿」タブの一番上。下の投稿との間に区切りを入れる */
 	.pinned {
@@ -722,24 +930,6 @@
 		font-size: 0.8rem;
 		border-bottom: 1px solid var(--border);
 	}
-	.mute {
-		font: inherit;
-		font-size: 0.85rem;
-		padding: 0.3rem 0.9rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-strong);
-		background: var(--surface);
-		color: var(--text);
-		cursor: pointer;
-		min-height: 34px;
-	}
-	.mute.on {
-		border-color: var(--danger);
-		color: var(--danger);
-	}
-	.mute:disabled {
-		opacity: 0.5;
-	}
 	.status-row {
 		display: flex;
 		flex-direction: column;
@@ -765,40 +955,25 @@
 		cursor: pointer;
 		min-height: 30px;
 	}
-	.muted-note {
-		margin: 0;
-		padding: 0.2rem 1rem 0.6rem;
-		color: var(--muted);
-		font-size: 0.85rem;
-	}
-	.names strong {
-		font-size: 1.1rem;
-		overflow-wrap: anywhere;
-	}
 	.sub {
 		color: var(--muted);
 		font-size: 0.85rem;
 		overflow-wrap: anywhere;
 	}
-	.npub {
-		all: unset;
-		cursor: pointer;
-		color: var(--muted);
-		font-size: 0.8rem;
-		font-family: ui-monospace, monospace;
-	}
+	/* その他（枠なし。タイムラインの投稿のボタンと同じ大きさ） */
 	.more {
 		display: inline-grid;
 		place-items: center;
 		font: inherit;
-		min-width: 34px;
-		min-height: 34px;
+		padding: 0.15rem 0.55rem;
+		min-height: 32px;
 		border-radius: 999px;
-		border: 1px solid var(--border-strong);
-		background: var(--surface);
-		color: var(--text);
+		border: 1px solid transparent;
+		background: none;
+		color: var(--muted);
 		cursor: pointer;
 	}
+	.more:hover,
 	.more[aria-expanded='true'] {
 		background: var(--surface-2);
 	}

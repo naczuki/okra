@@ -30,6 +30,21 @@ export function isFollowing(event: NostrEvent | undefined, pubkey: string): bool
 }
 
 /**
+ * 呼び名（NIP-02 の petname。p タグの4つ目の値）。フォローしていない・付けていなければ undefined。
+ * 同じ人の p タグが何個かあれば、最初に呼び名のあるもの
+ */
+export function petnameOf(event: NostrEvent | undefined, pubkey: string): string | undefined {
+	if (!event) return undefined;
+	const v = pubkey.toLowerCase();
+	for (const t of event.tags) {
+		if (!isFollowTag(t, v)) continue;
+		const name = typeof t[3] === 'string' ? t[3].trim() : '';
+		if (name) return name;
+	}
+	return undefined;
+}
+
+/**
  * フォローを足す・外したタグの並びを返す（元の配列は変えない）。
  * 足すときは末尾に（NIP-02：新しいフォローは末尾に足して、古い順に並べる）。
  * もうフォローしている・もともとフォローしていないときは changed が false

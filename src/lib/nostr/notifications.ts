@@ -1,8 +1,9 @@
+import { awardAddress } from './badges';
 import { decodePointer } from './nip19';
 import { commentInfo, reactionTarget, replyInfo, tagValues } from './tags';
 import type { NostrEvent } from './types';
 
-export type NotificationType = 'reaction' | 'reply' | 'mention' | 'repost' | 'quote' | 'zap';
+export type NotificationType = 'reaction' | 'reply' | 'mention' | 'repost' | 'quote' | 'zap' | 'badge';
 
 export interface NotificationInfo {
 	type: NotificationType;
@@ -21,8 +22,8 @@ export interface NotificationInfo {
 	comment?: string;
 }
 
-/** 通知タブ・ホームTLに出す通知の種類 */
-export const NOTIFICATION_KINDS = [1, 6, 7, 16, 42, 1111, 9735];
+/** 通知タブ・ホームTLに出す通知の種類（8 はバッジ。NIP-58） */
+export const NOTIFICATION_KINDS = [1, 6, 7, 8, 16, 42, 1111, 9735];
 
 export function quotedIds(event: NostrEvent): string[] {
 	const ids = new Set(tagValues(event, 'q').filter((v) => /^[0-9a-f]{64}$/.test(v)));
@@ -96,6 +97,11 @@ function classifyKind(event: NostrEvent, me: string): NotificationInfo | undefin
 	}
 	if (event.pubkey === me) return undefined;
 	switch (event.kind) {
+		case 8:
+			// バッジ（NIP-58）：定義を作った人が贈ったもので、自分宛てのものだけ
+			return awardAddress(event) && event.tags.some((t) => t[0] === 'p' && t[1] === me)
+				? { type: 'badge', actor: event.pubkey }
+				: undefined;
 		case 7:
 			return { type: 'reaction', actor: event.pubkey, targetId: reactionTarget(event) };
 		case 6:
@@ -143,11 +149,12 @@ export const NOTIFICATION_LABEL: Record<NotificationType, string> = {
 	mention: 'メンション',
 	repost: 'リポスト',
 	quote: '引用',
-	zap: 'zap'
+	zap: 'zap',
+	badge: 'バッジ'
 };
 
-/** 通知タブの絞り込み。リプライとメンションは1つにまとめる（「reply」で両方を出す） */
-export type NotificationFilter = 'all' | Exclude<NotificationType, 'mention'>;
+/** 通知タブの絞り込み。リプライとメンションは1つにまとめる（「reply」で両方を出す）。バッジは「すべて」だけに出す */
+export type NotificationFilter = 'all' | Exclude<NotificationType, 'mention' | 'badge'>;
 
 export const NOTIFICATION_FILTERS: NotificationFilter[] = ['all', 'reaction', 'reply', 'repost', 'quote', 'zap'];
 

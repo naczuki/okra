@@ -103,6 +103,13 @@ describe('classify', () => {
 		const info = classify(ev(1, [['q', MY_NOTE, 'wss://q.example'], ['p', ME]], `nostr:${nevent}`), ME);
 		expect(info?.targetRelays).toEqual(['wss://q.example', 'wss://nevent.example']);
 	});
+
+	it('バッジ（kind:8）は、定義を作った人が贈った自分宛てのものだけ', () => {
+		const a = `30009:${YOU}:okra`;
+		expect(classify(ev(8, [['a', a], ['p', ME]]), ME)).toEqual({ type: 'badge', actor: YOU });
+		expect(classify(ev(8, [['a', a], ['p', 'c'.repeat(64)]]), ME)).toBeUndefined();
+		expect(classify(ev(8, [['a', `30009:${'c'.repeat(64)}:okra`], ['p', ME]]), ME)).toBeUndefined();
+	});
 });
 
 describe('matchesFilter', () => {

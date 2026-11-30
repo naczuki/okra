@@ -27,11 +27,20 @@ export interface Profile {
 	nip05?: string;
 	lud16?: string;
 	lud06?: string;
+	/** 誕生日（NIP-24。年・月・日のどれも無いことがある） */
+	birthday?: Birthday;
 	/** kind:0 の emoji タグ（shortcode -> url） */
 	emojis: Record<string, string>;
 	/** kind:0 の emoji タグの絵文字セット（shortcode -> kind:30030 のアドレス。NIP-30 の4つ目の値があるものだけ） */
 	emojiSets?: Record<string, string>;
 	created_at: number;
+}
+
+/** NIP-24 の birthday（{ year, month, day }。どれも省けるが、全部無いものは持たない） */
+export interface Birthday {
+	year?: number;
+	month?: number;
+	day?: number;
 }
 
 export interface CustomEmoji {
