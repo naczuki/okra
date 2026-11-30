@@ -39,7 +39,7 @@ vi.mock('./session.svelte', () => ({
 }));
 
 vi.mock('../stores/settings.svelte', () => ({
-	settings: { indexRelays: ['wss://index.example'] }
+	settings: { indexRelays: ['wss://index.example'], searchRelays: [] }
 }));
 
 const { setFollowing, followState } = await import('./follows.svelte');

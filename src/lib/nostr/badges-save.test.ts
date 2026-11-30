@@ -44,7 +44,7 @@ vi.mock('./cache.svelte', () => ({
 }));
 
 vi.mock('./mutes.svelte', () => ({ mutedPubkeys: new Set() }));
-vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: [] } }));
+vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: [], searchRelays: [] } }));
 
 const { ensureMyBadges, moveMyBadge, myBadges, setBadgeShown } = await import('./badges.svelte');
 
