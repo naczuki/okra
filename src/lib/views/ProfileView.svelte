@@ -568,7 +568,7 @@
 		</div>
 		{#if muted && auth.pubkey && !isMe}
 			<div class="mute-band">
-				<Icon name="mute" size="1.05em" /><span>ミュート中</span>
+				<Icon name="user-mute" size="1.05em" /><span>ミュート中</span>
 				<button type="button" disabled={muteState.busy} onclick={() => unmuteUser(pubkey)}>ミュート解除</button>
 			</div>
 		{/if}
@@ -616,19 +616,19 @@
 					<MenuItem icon="plus" onclick={() => (listsOpen = true)}>リストに追加</MenuItem>
 					<!-- ミュート→リポストをミュート→リアクションをミュートの順（2026-12-01 にユーザーと決めた） -->
 					<MenuItem
-						icon="mute"
+						icon="user-mute"
 						danger={!muted}
 						disabled={muteState.busy}
 						onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}>{muted ? 'ミュート解除' : 'ミュート'}</MenuItem
 					>
 					<MenuItem
-						icon="repost"
+						icon="repost-mute"
 						disabled={kindMuteState.busy}
 						onclick={() => toggleKindMute('repost', !repostsMuted)}
 						>{repostsMuted ? 'リポストのミュートを解除' : 'リポストをミュート'}</MenuItem
 					>
 					<MenuItem
-						icon="okra"
+						icon="okra-mute"
 						disabled={kindMuteState.busy}
 						onclick={() => toggleKindMute('reaction', !reactionsMuted)}
 						>{reactionsMuted ? 'リアクションのミュートを解除' : 'リアクションをミュート'}</MenuItem
