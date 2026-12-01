@@ -6,6 +6,8 @@
 	import Header from '#lib/components/Header.svelte';
 	import OkraStar from '#lib/components/OkraStar.svelte';
 	import PostButton from '#lib/components/PostButton.svelte';
+	import SideMenu from '#lib/components/SideMenu.svelte';
+	import { layout } from '#lib/stores/layout.svelte.js';
 	import SwipeTabs from '#lib/components/SwipeTabs.svelte';
 	import { channels, loadChannels } from '#lib/nostr/channels.svelte.js';
 	import { session } from '#lib/nostr/session.svelte.js';
@@ -104,6 +106,8 @@
 		if (home) swipe?.show(home.key);
 	}
 
+	const postLabel = $derived(current?.key.startsWith('channel:') ? `${current.label} に投稿` : '投稿');
+
 	function newPost() {
 		const key = current?.key ?? '';
 		if (key.startsWith('channel:')) {
@@ -137,9 +141,26 @@
 			<p>読み込み中…</p>
 		</main>
 	{:else}
-		<SwipeTabs bind:this={swipe} {tabs} bind:active {covered}>
+		{#if layout.wide}
+			<!-- 広い画面：ヘッダー・タブの見出し・投稿ボタンは左のメニューにまとめる -->
+			<SideMenu
+				{tabs}
+				active={current?.key ?? ''}
+				onselect={(key) => swipe?.show(key)}
+				onhome={goHome}
+				{postLabel}
+				onpost={newPost}
+				postHidden={composer.open}
+			/>
+		{/if}
+		<SwipeTabs bind:this={swipe} {tabs} bind:active {covered} wide={layout.wide}>
 			{#snippet header()}
-				<Header onhome={goHome} />
+				{#if layout.wide}
+					<!-- 広い画面：列の上には今のタブの名前だけを出す -->
+					<div class="col-title"><h2>{current?.label}</h2></div>
+				{:else}
+					<Header onhome={goHome} />
+				{/if}
 			{/snippet}
 			{#snippet panel(tab: TabDef, visited: boolean)}
 				{#if visited}
@@ -161,11 +182,9 @@
 			{/snippet}
 		</SwipeTabs>
 
-		<PostButton
-			hidden={composer.open || covered}
-			label={current?.key.startsWith('channel:') ? `${current.label} に投稿` : '投稿'}
-			onclick={newPost}
-		/>
+		{#if !layout.wide}
+			<PostButton hidden={composer.open || covered} label={postLabel} onclick={newPost} />
+		{/if}
 	{/if}
 </div>
 
@@ -178,6 +197,26 @@
 		background: var(--surface);
 		border-inline: 1px solid var(--border);
 		overflow-x: clip;
+	}
+	/* 広い画面：左のメニューの右に置く（位置と幅は app.css の --col-left・--col-w） */
+	:global(html.wide) .app {
+		max-width: none;
+		width: var(--col-w);
+		margin: 0 0 0 var(--col-left);
+	}
+	.col-title {
+		display: flex;
+		align-items: center;
+		min-height: 3rem;
+		padding: 0.4rem 1rem;
+		font-feature-settings: 'palt';
+	}
+	.col-title h2 {
+		margin: 0;
+		font-size: var(--fs-l);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	/* 横にはみ出す分は .app が切る。縦は切らず、星は下へそのまま続ける */
 	.welcome {

@@ -116,6 +116,16 @@ html {
 	overscroll-behavior-x: none;
 }
 
+/*
+ * 広い画面（src/lib/stores/layout.svelte.ts が <html> に wide を付ける）：左にメニュー、その右に真ん中の列。
+ * メニューと列をひとまとまりにして画面の真ん中に置く。--page-w はスクロールバーを除いた画面の幅、
+ * --nav-w は左のメニューの幅（SideMenu.svelte が入れる）。重ねて開く画面・投稿ボタンなども --col-left・--col-w で列に合わせる
+ */
+html.wide {
+	--col-w: min(680px, var(--page-w, 100vw) - var(--nav-w, 0px));
+	--col-left: calc(max(0px, (var(--page-w, 100vw) - var(--nav-w, 0px) - var(--col-w)) / 2) + var(--nav-w, 0px));
+}
+
 /* ボタンや入力欄も、文字の設定で選んだ書体にする（ブラウザの既定ではアプリの書体を受け継がない） */
 button,
 input,

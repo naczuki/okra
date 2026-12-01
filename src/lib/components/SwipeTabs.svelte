@@ -10,7 +10,8 @@
 		active = $bindable(''),
 		panel,
 		header,
-		covered = false
+		covered = false,
+		wide = false
 	}: {
 		tabs: TabDef[];
 		/** 表示中のタブの key */
@@ -20,6 +21,8 @@
 		header?: Snippet;
 		/** 上に画面を重ねて開いている。隠れたタイムラインは読み上げ・Tab で入れないようにする（ヘッダーと下のタブは使えるまま） */
 		covered?: boolean;
+		/** 広い画面。タブの見出しは左のメニュー（SideMenu.svelte）に出すので、下には出さない */
+		wide?: boolean;
 	} = $props();
 
 	// 表示中のタブ。見つからない（設定で隠した・ピン留めを外した・まだ読み込み中）ときは先頭のタブを出す。
@@ -34,7 +37,7 @@
 	// 下に固定したタブの見出しの高さ（下端の余白を含む）を、投稿ボタン・↑・通知・中身の下の余白に知らせる
 	$effect(() => {
 		const root = document.documentElement;
-		root.style.setProperty('--bottom-bar', `${bottomHeight}px`);
+		root.style.setProperty('--bottom-bar', `${wide ? 0 : bottomHeight}px`);
 		return () => root.style.removeProperty('--bottom-bar');
 	});
 	/** 一度でも表示したタブ（表示したときに読み込みを始める） */
@@ -192,7 +195,8 @@
 		{/each}
 	</main>
 
-	<!-- タブの見出しは画面の下に固定する -->
+	<!-- タブの見出しは画面の下に固定する（広い画面では左のメニューに出す） -->
+	{#if !wide}
 	<nav class="tabbar" bind:this={tabbar} bind:offsetHeight={bottomHeight} aria-label="タブ">
 		{#each tabs as tab, i (tab.key)}
 			<button
@@ -203,6 +207,7 @@
 			>
 		{/each}
 	</nav>
+	{/if}
 </div>
 
 {#if (showTop || trimmed) && !covered}

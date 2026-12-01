@@ -36,6 +36,9 @@
 		color: var(--muted);
 		cursor: pointer;
 	}
+	:global(html.wide) .to-top {
+		left: calc(var(--col-left) + 1rem);
+	}
 	.to-top:hover {
 		background: var(--surface-2);
 		color: var(--text);

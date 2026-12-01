@@ -20,6 +20,10 @@
 		width: min(92vw, 420px);
 		pointer-events: none;
 	}
+	/* 広い画面：真ん中の列の真ん中に出す */
+	:global(html.wide) .toasts {
+		left: calc(var(--col-left) + var(--col-w) / 2);
+	}
 	.toast {
 		padding: 0.6rem 0.9rem;
 		border-radius: 10px;

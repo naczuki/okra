@@ -42,6 +42,10 @@
 		box-shadow: 0 2px 8px rgb(var(--float-shadow) / 0.25);
 		cursor: pointer;
 	}
+	/* 広い画面：真ん中の列の真ん中に置く（重ねて開いたプロフィール・チャンネルの画面） */
+	:global(html.wide) .fab {
+		left: calc(var(--col-left) + var(--col-w) / 2);
+	}
 	.hidden {
 		visibility: hidden;
 	}
