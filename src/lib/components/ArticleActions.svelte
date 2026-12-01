@@ -120,7 +120,8 @@
 			<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
 			<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
 		</PopupMenu>
-		<ReactionSummary {event} zap {open} />
+		<!-- 記事では、ほかのリアクションを付けていても1タップのボタンはデフォルトのまま -->
+		<ReactionSummary {event} zap {open} alwaysDefault />
 	{/if}
 	<button
 		bind:this={moreButton}
