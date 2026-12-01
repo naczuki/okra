@@ -169,7 +169,7 @@
 						>
 					{/if}
 				</div>
-				<ul class="grid" class:codes={!emojiImages}>
+				<ul class="grid">
 					{#each filtered as e (e.shortcode + e.url)}
 						<li>
 							<button
@@ -231,9 +231,12 @@
 		margin: 0;
 		padding: 0;
 	}
+	/* カスタム絵文字は高さをそろえ、横長は幅のまま並べる（一覧の幅より長いものは縮める） */
 	.emoji-btn :global(.custom-emoji) {
-		max-width: 32px;
-		max-height: 32px;
+		height: 28px;
+		width: auto;
+		max-width: 100%;
+		object-fit: contain;
 	}
 	.code-btn :global(.reaction-text) {
 		max-width: 10em;
@@ -272,32 +275,36 @@
 		gap: 0.2rem;
 	}
 	.emoji-btn {
-		width: 44px;
+		min-width: 44px;
+		max-width: 100%;
 		height: 44px;
-		padding: 0;
+		padding: 0 6px;
 		display: grid;
 		place-items: center;
 		font-size: 1.3rem;
 		border-color: var(--border);
 	}
 	.emoji-btn img {
-		max-width: 32px;
-		max-height: 32px;
+		height: 28px;
+		width: auto;
+		max-width: 100%;
+		object-fit: contain;
 	}
 	.grid {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+		display: flex;
+		flex-wrap: wrap;
+		align-content: flex-start;
 		gap: 0.3rem;
 		max-height: 240px;
 		overflow-y: auto;
 	}
-	.grid.codes {
-		display: flex;
-		flex-wrap: wrap;
-		align-content: flex-start;
+	.grid > li,
+	.quick > li {
+		max-width: 100%;
+		min-width: 0;
 	}
 	.code-btn {
 		font-size: 0.82rem;
@@ -318,7 +325,7 @@
 		gap: 0.3rem;
 	}
 	.muted {
-		grid-column: 1 / -1;
+		flex-basis: 100%;
 		color: var(--muted);
 		font-size: 0.85rem;
 		margin: 0.25rem 0;
