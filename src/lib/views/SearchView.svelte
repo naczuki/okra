@@ -118,7 +118,8 @@
 	});
 </script>
 
-<ViewFrame title="検索">
+<!-- 検索したあとは、引っ張って更新で同じ検索をやり直す（「検索」を押したのと同じ） -->
+<ViewFrame title="検索" onrefresh={searched ? () => run() : undefined}>
 	<div>
 		<!-- 期間の前後などは run() で確かめて文字で知らせる（折りたたんだ欄はブラウザの吹き出しが出せないため） -->
 		<form onsubmit={run} novalidate>

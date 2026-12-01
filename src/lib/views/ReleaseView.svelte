@@ -6,7 +6,7 @@
 	import MarkdownBody from '../components/MarkdownBody.svelte';
 	import UserName from '../components/UserName.svelte';
 	import { parseAddress } from '../nostr/article';
-	import { addressCache, missingAddresses, requestAddress } from '../nostr/cache.svelte';
+	import { addressCache, missingAddresses, refreshAddress, requestAddress } from '../nostr/cache.svelte';
 	import { seenRelays } from '../nostr/client';
 	import { isDeleted } from '../nostr/deletions.svelte';
 	import { appMeta, isEncryptedContent, releaseInfo, releaseTitle } from '../nostr/release';
@@ -33,9 +33,20 @@
 	const app = $derived(info?.appAddress ? addressCache.get(info.appAddress) : undefined);
 	const title = $derived(event ? releaseTitle(event, app) : undefined);
 	const icon = $derived(settings.dataSaver ? undefined : appMeta(app).icon);
+
+	/** 読み直す（引っ張って更新）。リリースと、アプリの名前・アイコンを取り直す */
+	async function refresh() {
+		if (!parsed) return;
+		const app = appParsed;
+		const hints = event ? [...new Set([...relays, ...seenRelays(event.id)])] : relays;
+		await Promise.all([
+			refreshAddress(parsed.kind, parsed.pubkey, parsed.identifier, relays),
+			app && refreshAddress(app.kind, app.pubkey, app.identifier, hints)
+		]);
+	}
 </script>
 
-<ViewFrame title={title ?? 'リリース'}>
+<ViewFrame title={title ?? 'リリース'} onrefresh={refresh}>
 	<div class="release">
 		{#if event && isDeleted(event)}
 			<p class="msg">このリリースは削除されました</p>

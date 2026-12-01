@@ -52,6 +52,14 @@
 		if (active && (session.ready || (auth.initialized && !auth.pubkey)) && info) void feed.start();
 	});
 	$effect(() => () => feed.stop());
+
+	/** 読み直す（チャンネルの画面の引っ張って更新）。チャンネルの名前・説明と書き込みを取り直す */
+	export async function refresh() {
+		const loaded = loadChannel(id, relays, true).then((c) => {
+			if (c) notFound = false;
+		});
+		await Promise.all([loaded, feed.started ? feed.restart() : undefined]);
+	}
 </script>
 
 {#if notFound}
