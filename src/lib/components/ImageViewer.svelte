@@ -4,12 +4,20 @@
 	// 閉じるのはボタン・画像の外を押す・Esc・戻る操作
 	import Icon from './Icon.svelte';
 	import { imageViewer } from '../stores/imageViewer.svelte';
+	import { mediaName } from '../nostr/content';
 
 	let dialog = $state<HTMLDialogElement>();
 	const count = $derived(imageViewer.urls.length);
 	const url = $derived(imageViewer.urls[imageViewer.index]);
 	const video = $derived(!!imageViewer.videos[imageViewer.index]);
 	const hasVideo = $derived(imageViewer.videos.some(Boolean));
+	// 読み上げ名：説明（imeta の alt）か「画像 2枚目（全3枚）」。画像と動画が混ざるときは、それぞれの中で数える
+	const name = $derived.by(() => {
+		const same = imageViewer.urls.map((_, i) => !!imageViewer.videos[i] === video);
+		const n = same.slice(0, imageViewer.index + 1).filter(Boolean).length;
+		const total = same.filter(Boolean).length;
+		return mediaName(video ? 'video' : 'image', n, total, imageViewer.alts[imageViewer.index]);
+	});
 
 	$effect(() => {
 		if (!dialog) return;
@@ -75,9 +83,9 @@
 			{#key url}
 				{#if video}
 					<!-- svelte-ignore a11y_media_has_caption -->
-					<video src={url} controls autoplay playsinline></video>
+					<video src={url} controls autoplay playsinline aria-label={name}></video>
 				{:else}
-					<img src={url} alt="" decoding="async" referrerpolicy="no-referrer" />
+					<img src={url} alt={name} decoding="async" referrerpolicy="no-referrer" />
 				{/if}
 			{/key}
 		</div>

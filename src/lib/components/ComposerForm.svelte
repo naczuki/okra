@@ -35,6 +35,7 @@
 		mentionCandidates,
 		requestFollowProfiles,
 		removeAttachment,
+		setAttachmentAlt,
 		moveQuote,
 		quoteEvent,
 		removeQuote,
@@ -56,6 +57,7 @@
 	import LinkPreview from './LinkPreview.svelte';
 	import Tweet from './Tweet.svelte';
 	import YouTube from './YouTube.svelte';
+	import Sheet from './Sheet.svelte';
 	import { tokenize } from '../nostr/content';
 	import { tweetPost } from '../nostr/twitter';
 	import { youtubeVideo } from '../nostr/youtube';
@@ -129,13 +131,41 @@
 	/** 本文の絵文字（選んだもの・自分の絵文字のショートコード）と、入力欄の下のプレビュー */
 	const resolved = $derived(resolveEmojis(draft.text, draft.emojis, catalog));
 	/** プレビュー：本文に絵文字（画像で出すとき）かメンションがあるときだけ出す */
+	// ---- 添付の説明（alt、NIP-92）。サムネイルの「ALT」から書く ----
+	const ALT_MAX = 1000;
+	let altOpen = $state(false);
+	let altId = $state<number | null>(null);
+	let altText = $state('');
+	const altTarget = $derived(draft.media.find((m) => m.id === altId));
+	/** 書いてある説明（自分で書いたもの。無ければアップロード先が返したもの） */
+	const altOf = (a: (typeof draft.media)[number]) => (a.alt !== undefined ? a.alt : (a.media?.alt ?? ''));
+
+	function openAlt(id: number) {
+		const a = draft.media.find((m) => m.id === id);
+		if (!a) return;
+		altId = id;
+		altText = altOf(a);
+		altOpen = true;
+	}
+
+	function saveAlt() {
+		if (altId !== null) setAttachmentAlt(altId, altText);
+		altOpen = false;
+	}
+
+	// 説明を書いている添付が消えたら閉じる
+	$effect(() => {
+		if (altOpen && !altTarget) altOpen = false;
+	});
+
 	/** 添付した画像・動画を大きく出す（添付したもの全部を前後に送れる） */
 	function viewAttachment(id: number) {
 		const list = draft.media;
 		openImageViewer(
 			list.map((a) => a.preview),
 			list.findIndex((a) => a.id === id),
-			list.map((a) => a.kind === 'video')
+			list.map((a) => a.kind === 'video'),
+			list.map((a) => altOf(a) || undefined)
 		);
 	}
 
@@ -630,6 +660,7 @@
 			<ul class="media" aria-label="添付した画像・動画">
 				{#each draft.media as a (a.id)}
 					{@const size = sizeChange(a.originalSize, a.processedSize)}
+					{@const hasAlt = altOf(a) !== ''}
 					<li
 						class:error={a.status === 'error'}
 						title={a.error ??
@@ -662,6 +693,15 @@
 							<!-- 元の大きさ → 縮めたあとの大きさ（縮めなかったときは元の大きさだけ） -->
 							<span class="status size" aria-label={size.long}>{size.short}</span>
 						{/if}
+						<!-- 説明（alt）を書く。書いたら「ALT✓」（色だけでなく ✓ でも分かるように） -->
+						<button
+							type="button"
+							class="alt"
+							class:on={hasAlt}
+							aria-label={hasAlt ? `${a.name} の説明を直す（書いてあります）` : `${a.name} の説明を書く`}
+							title={hasAlt ? altOf(a) : '説明を書く'}
+							onclick={() => openAlt(a.id)}>{hasAlt ? 'ALT✓' : 'ALT'}</button
+						>
 						<button type="button" class="remove" aria-label="{a.name} を削除" onclick={() => removeAttachment(a.id)}
 							><Icon name="close" size={14} /></button
 						>
@@ -758,6 +798,43 @@
 
 	<input bind:this={fileInput} type="file" accept="image/*,video/*" multiple hidden onchange={onFiles} />
 </form>
+
+<Sheet bind:open={altOpen} title={altTarget?.kind === 'video' ? '動画の説明' : '画像の説明'}>
+	{#if altTarget}
+		<div class="alt-edit">
+			<div class="alt-row">
+				{#if altTarget.kind === 'video'}
+					<video class="alt-preview" src={altTarget.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
+				{:else}
+					<img class="alt-preview" src={altTarget.preview} alt="" />
+				{/if}
+				<!-- svelte-ignore a11y_autofocus (開いたらすぐ書けるように) -->
+				<textarea
+					id="alt-text"
+					aria-label="{altTarget.name} の説明"
+					aria-describedby="alt-hint"
+					maxlength={ALT_MAX}
+					placeholder={altTarget.kind === 'video' ? '例：川沿いを走る電車を橋の下から撮った動画' : '例：夕日で橙色に染まった川沿いの道'}
+					autofocus
+					bind:value={altText}
+					onkeydown={(e) => {
+						// Ctrl＋Enter（Mac は ⌘＋Enter）で決定
+						if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+							e.preventDefault();
+							saveAlt();
+						}
+					}}
+				></textarea>
+			</div>
+			<p class="alt-hint" id="alt-hint">
+				目が見えにくい人の読み上げで使われます。<span class="alt-count">{altText.length} / {ALT_MAX}</span>
+			</p>
+			<div class="alt-buttons">
+				<button type="button" class="alt-save" onclick={saveAlt}>決定</button>
+			</div>
+		</div>
+	{/if}
+</Sheet>
 
 <style>
 	.form {
@@ -997,7 +1074,8 @@
 	}
 	.media .kind {
 		position: absolute;
-		top: 2px;
+		/* 左上は「ALT」なので、動画の印は左下（大きさの帯の上） */
+		bottom: 16px;
 		left: 2px;
 		display: inline-grid;
 		place-items: center;
@@ -1005,6 +1083,89 @@
 		border-radius: 4px;
 		color: #fff;
 		background: rgb(0 0 0 / 0.55);
+	}
+	.media .alt {
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		padding: 3px;
+		border: 0;
+		border-radius: 4px;
+		font: 700 0.6rem/1 var(--app-font);
+		color: #fff;
+		background: rgb(0 0 0 / 0.62);
+		cursor: pointer;
+	}
+	.media .alt.on {
+		color: var(--on-accent);
+		background: var(--accent);
+	}
+	.media .alt:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
+	.alt-edit {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+	.alt-row {
+		display: flex;
+		gap: 0.6rem;
+		align-items: flex-start;
+	}
+	.alt-preview {
+		width: 84px;
+		height: 84px;
+		object-fit: cover;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		flex: none;
+	}
+	.alt-row textarea {
+		flex: 1;
+		min-width: 0;
+		min-height: 5.5em;
+		font: inherit;
+		font-size: 0.95rem;
+		color: var(--text);
+		background: var(--bg);
+		border: 1px solid var(--border-strong);
+		border-radius: 8px;
+		padding: 0.4rem 0.5rem;
+		resize: vertical;
+	}
+	.alt-hint {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.5rem;
+		margin: 0;
+		font-size: var(--fs-xs);
+		color: var(--muted);
+	}
+	.alt-count {
+		margin-left: auto;
+		font-variant-numeric: tabular-nums;
+	}
+	.alt-buttons {
+		display: flex;
+		justify-content: flex-end;
+	}
+	.alt-save {
+		font: inherit;
+		font-size: 0.9rem;
+		font-weight: 600;
+		min-height: 34px;
+		padding: 0.3rem 1.1rem;
+		border: 0;
+		border-radius: 999px;
+		color: var(--on-accent);
+		background: var(--accent);
+		cursor: pointer;
+	}
+	.alt-save:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	.media .status {
 		position: absolute;

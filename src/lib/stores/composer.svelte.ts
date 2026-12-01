@@ -83,6 +83,11 @@ export interface Attachment {
 	error?: string;
 	/** アップロードが済んだら、imeta に入れる値 */
 	media?: UploadedMedia;
+	/**
+	 * 自分で書いた説明（imeta の alt、NIP-92）。読み上げで使われる。アップロードの前後どちらでも書ける。
+	 * undefined のときは、アップロード先が返した alt があればそれを使う
+	 */
+	alt?: string;
 }
 
 /** 投稿画面の入力。閉じても残し、投稿できたら消す（前に使っていた eHagaki も、閉じても入力が残っていた） */
@@ -385,6 +390,19 @@ export function addFiles(files: Iterable<File>) {
 }
 
 /** 添付をやめる（縮めている・アップロードしている途中なら止める） */
+/** 添付の説明（alt）を書く。空にすると説明なし */
+export function setAttachmentAlt(id: number, alt: string) {
+	const a = draft.media.find((m) => m.id === id);
+	if (a) a.alt = alt.trim();
+}
+
+/** imeta に入れる値。自分で書いた説明があれば、それを alt にする */
+export function attachmentMedia(a: Attachment): UploadedMedia | undefined {
+	if (!a.media) return undefined;
+	if (a.alt === undefined) return a.media;
+	return { ...a.media, alt: a.alt || undefined };
+}
+
 export function removeAttachment(id: number) {
 	attachmentControllers.get(id)?.abort();
 	attachmentControllers.delete(id);
@@ -427,7 +445,7 @@ export async function submitDraft(): Promise<void> {
 	try {
 		const output = composeOutput({
 			text: draft.text,
-			media: draft.media.map((m) => m.media!),
+			media: draft.media.map((m) => attachmentMedia(m)!),
 			contentWarning: { enabled: draft.contentWarning, reason: draft.contentWarningReason },
 			emojis: draft.emojis,
 			mentions: draft.mentions,
