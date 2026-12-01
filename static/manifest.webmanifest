@@ -1,7 +1,7 @@
 {
 	"name": "okra",
 	"short_name": "okra",
-	"description": "オレオレNostrクライアント",
+	"description": "機能寄せあつめ系Nostrクライアント",
 	"lang": "ja",
 	"start_url": "/",
 	"scope": "/",
