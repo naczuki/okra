@@ -177,31 +177,32 @@ async function flushProfiles() {
 }
 
 /**
- * インデックスリレーと既定の読み込みリレーに無かった人を、その人の書き込みリレー（NIP-65）と検索リレーで探す。
+ * インデックスリレーと既定の読み込みリレーに無かった人を、その人の書き込みリレー（NIP-65）と、広く探すリレー（wideRelays）で探す。
  * 前はそこで探すのをやめていたので、プロフィールをそれ以外のリレーにしか置いていない人は、
  * タイムラインに投稿が出ていても名前もアイコンも出ず、プロフィール画面を何度読み込んでも取れなかった。
- * 名前で検索すると出たのは、検索リレーに有ったため（2026-11-30）
+ * 名前で検索すると出たのは、検索リレーに有ったため（2026-11-30）。
+ * 書き込みリレーは kind:10002 から知るので、kind:10002 もインデックスリレー・読み込みリレーに無い人は、
+ * kind:0 もリレーリストも取れなかった。そこで大きなリレーにも聞く（wideRelays。2026-12-01）
  */
 async function findProfilesFurther(pubkeys: string[]) {
 	if (pubkeys.length === 0) return;
 	const asked = new Set([...settings.indexRelays, ...readRelays()].map(relayKey));
-	const search = settings.searchRelays.filter((r) => !asked.has(relayKey(r)));
-	for (const r of search) asked.add(relayKey(r));
+	const wide = wideRelays().filter((r) => !asked.has(relayKey(r)));
+	for (const r of wide) asked.add(relayKey(r));
+	const ask = (relays: string[], authors: string[]) =>
+		streamEvents({ kinds: [0], authors }, putProfileEvents, { relays, timeout: 8000 });
+	// 広く探すリレーには、書き込みリレーを調べるのと同時に聞く
+	const wideDone = wide.length > 0 ? ask(wide, pubkeys) : undefined;
 	const writeRelaysOf = await authorWriteRelays(pubkeys);
-	// 同じリレーに聞く人はまとめて1回で聞く
+	// 同じリレーに聞く人はまとめて1回で聞く（広く探すリレーで先に見つかった人は聞かない）
 	const byRelay = new Map<string, string[]>();
 	for (const pk of pubkeys) {
+		if (profiles.has(pk)) continue;
 		for (const r of unaskedRelays(writeRelaysOf.get(pk), asked).slice(0, 3)) {
 			byRelay.set(r, [...(byRelay.get(r) ?? []), pk]);
 		}
 	}
-	const queries = [...byRelay].map(([relay, authors]) => ({ relays: [relay], authors }));
-	if (search.length > 0) queries.push({ relays: search, authors: pubkeys });
-	await Promise.all(
-		queries.map(({ relays, authors }) =>
-			streamEvents({ kinds: [0], authors }, putProfileEvents, { relays, timeout: 8000 })
-		)
-	);
+	await Promise.all([wideDone, ...[...byRelay].map(([relay, authors]) => ask([relay], authors))]);
 }
 
 /** 返事の無いリレーがあって見つからなかった人を、間をおいて取り直す（PROFILE_RETRY_DELAYS） */
@@ -269,7 +270,7 @@ function addMissingProfile(pubkey: string) {
 /**
  * この人のプロフィールを今すぐ取り直す（画面の再読み込み用）。
  * requestProfile と違い、前に問い合わせた人・見つからなかった人でももう一度探しに行く。
- * インデックスリレー・既定の読み込みリレー・検索リレーで探す。
+ * インデックスリレー・既定の読み込みリレー・広く探すリレー（wideRelays）で探す。
  * relays を渡すと、そこも探す（その人の書き込みリレー・投稿を受け取ったリレーなど）
  */
 export async function refreshProfile(pubkey: string, relays: string[] = []): Promise<void> {
@@ -277,7 +278,7 @@ export async function refreshProfile(pubkey: string, relays: string[] = []): Pro
 	rememberProfile(pubkey);
 	updateLiveProfiles();
 	await streamEvents({ kinds: [0], authors: [pubkey] }, putProfileEvents, {
-		relays: [...new Set([...settings.indexRelays, ...relays, ...settings.searchRelays])],
+		relays: [...new Set([...settings.indexRelays, ...relays, ...wideRelays()])],
 		withDefault: true,
 		timeout: 8000
 	});
@@ -479,19 +480,60 @@ async function loadEvents(queue: { id: string; relays: string[]; author?: string
 /** 人ごとのリレーリストの最新版。一度調べた人は覚えておく（見つからなかった人は次にまた調べる） */
 const relayLists = new Map<string, NostrEvent>();
 
-async function relayListsOf(pubkeys: string[], timeout: number): Promise<Map<string, NostrEvent>> {
+const WIDE_EXTRA_RELAY = 'wss://relay.damus.io';
+
+/**
+ * インデックスリレー・読み込みリレーに無かったプロフィール（kind:0）・リレーリスト（kind:10002）を広く探すリレー：
+ * 検索リレーと、リレーリストが無いときに使うリレー（設定）と、利用者の多い relay.damus.io。
+ * プロフィールやリレーリストをインデックスリレーに送らないクライアントもあるので、そこに無い人もいる
+ */
+export function wideRelays(): string[] {
+	const all = [...settings.searchRelays, ...settings.fallbackRelays, WIDE_EXTRA_RELAY];
+	return [...new Map(all.map((r) => [relayKey(r), r])).values()];
+}
+
+/** 広く探しても kind:10002 が無かった人と、その時刻（しばらくは広く探し直さない） */
+const noRelayList = new Map<string, number>();
+/** 広く探しても無かった人を、もう一度広く探すまでの間 */
+const NO_RELAY_LIST_TTL = 10 * 60_000;
+
+function putRelayLists(lists: NostrEvent[], wanted: string[]) {
+	for (const list of lists) {
+		if (list.kind !== 10002 || !wanted.includes(list.pubkey)) continue;
+		const cur = relayLists.get(list.pubkey);
+		if (!cur || cur.created_at < list.created_at) relayLists.set(list.pubkey, list);
+		noRelayList.delete(list.pubkey);
+	}
+	trimOldest(relayLists, RELAY_LIST_MAX);
+}
+
+/**
+ * 人ごとの kind:10002 を探す。インデックスリレーと既定の読み込みリレーで探し、wide なら、そこに無かった人を
+ * 広く探すリレー（wideRelays）でも探す。
+ * 前はインデックスリレーと読み込みリレーだけだったので、kind:10002 をそこに置いていない人は書き込みリレーが分からず、
+ * プロフィール（kind:0）も投稿も、その人の書き込みリレーに探しに行けなかった（2026-12-01）
+ */
+async function relayListsOf(pubkeys: string[], timeout: number, wide = false): Promise<Map<string, NostrEvent>> {
 	const unknown = pubkeys.filter((pk) => !relayLists.has(pk));
 	if (unknown.length > 0) {
 		const lists = await fetchEvents(
 			{ kinds: [10002], authors: unknown },
 			{ relays: settings.indexRelays, withDefault: true, timeout }
 		);
-		for (const list of lists) {
-			if (list.kind !== 10002 || !unknown.includes(list.pubkey)) continue;
-			const cur = relayLists.get(list.pubkey);
-			if (!cur || cur.created_at < list.created_at) relayLists.set(list.pubkey, list);
+		putRelayLists(lists, unknown);
+	}
+	const now = Date.now();
+	const rest = wide
+		? unknown.filter((pk) => !relayLists.has(pk) && now - (noRelayList.get(pk) ?? -Infinity) >= NO_RELAY_LIST_TTL)
+		: [];
+	if (rest.length > 0) {
+		const asked = new Set([...settings.indexRelays, ...readRelays()].map(relayKey));
+		const relays = wideRelays().filter((r) => !asked.has(relayKey(r)));
+		if (relays.length > 0) {
+			putRelayLists(await fetchEvents({ kinds: [10002], authors: rest }, { relays, timeout }), rest);
 		}
-		trimOldest(relayLists, RELAY_LIST_MAX);
+		for (const pk of rest) if (!relayLists.has(pk)) noRelayList.set(pk, now);
+		trimOldest(noRelayList, MISSING_MAX);
 	}
 	const out = new Map<string, NostrEvent>();
 	for (const pk of pubkeys) {
@@ -503,12 +545,13 @@ async function relayListsOf(pubkeys: string[], timeout: number): Promise<Map<str
 
 /**
  * 人ごとの書き込みリレー（NIP-65 kind:10002 の write。wss:// のもの、書かれている順）。
+ * インデックスリレー・読み込みリレーに kind:10002 が無い人は、広く探すリレーでも探す。
  * 一度調べた人は覚えておくので、同じ人について何度も問い合わせない
  */
 export async function authorWriteRelays(authors: string[], timeout = 6000): Promise<Map<string, string[]>> {
 	const out = new Map<string, string[]>();
 	if (authors.length === 0) return out;
-	for (const [pk, list] of await relayListsOf(authors, timeout)) {
+	for (const [pk, list] of await relayListsOf(authors, timeout, true)) {
 		out.set(pk, wsOnly(parseRelayList(list).filter((r) => r.write).map((r) => r.url)));
 	}
 	return out;

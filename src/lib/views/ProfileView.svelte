@@ -12,7 +12,8 @@
 		profiles,
 		refreshProfile,
 		requestEvent,
-		requestProfile
+		requestProfile,
+		wideRelays
 	} from '../nostr/cache.svelte';
 	import { isDeleted } from '../nostr/deletions.svelte';
 	import { PIN_LIST_KIND, pinnedIdsOf, pinTagOf } from '../nostr/pinlist';
@@ -28,7 +29,7 @@
 	} from '../nostr/feeds.svelte';
 	import { followState, loadFollowList } from '../nostr/follows.svelte';
 	import { followsOf, isFollowing } from '../nostr/followlist';
-	import { parseRelayList } from '../nostr/relays';
+	import { parseRelayList, relayKey } from '../nostr/relays';
 	import { session } from '../nostr/session.svelte';
 	import { followUser, unfollowUser } from '../stores/follow';
 	import { hasMedia } from '../nostr/content';
@@ -238,8 +239,15 @@
 				}
 			}
 		);
-		const ev = await first;
+		let ev = await first;
 		if (closed) return;
+		// インデックスリレー・読み込みリレーに無ければ、広く探すリレーでも探す（kind:10002 をそこに置いていない人もいる）
+		if (!ev) {
+			const asked = new Set([...settings.indexRelays, ...extraRelays, ...readRelays()].map(relayKey));
+			const wide = wideRelays().filter((r) => !asked.has(relayKey(r)));
+			if (wide.length > 0) ev = await fetchLatest({ kinds: [10002], authors: [pubkey] }, { relays: wide, timeout: 5000 });
+			if (closed) return;
+		}
 		relayListChecked = true;
 		// 見つからないときは前の値のまま。探す先は、そのときのものを出す
 		if (!ev) {

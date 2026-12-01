@@ -14,6 +14,7 @@ const subs: FakeSub[] = [];
 const fake = vi.hoisted(() => ({
 	indexRelays: ['wss://index.example'],
 	searchRelays: ['wss://search.example'],
+	fallbackRelays: ['wss://fallback.example'],
 	/** プロフィールの問い合わせ（authors）を順に */
 	asked: [] as string[][],
 	/** リレーが持っているプロフィール */
@@ -26,12 +27,25 @@ const fake = vi.hoisted(() => ({
 	elsewhere: new Map<string, NostrEvent[]>(),
 	/** その先で探した問い合わせ（リレーと authors） */
 	further: [] as { relays: string[]; authors: string[] }[],
-	/** kind:10002 の返事 */
-	relayLists: [] as NostrEvent[]
+	/** kind:10002 の返事（インデックスリレー・既定の読み込みリレー） */
+	relayLists: [] as NostrEvent[],
+	/** それ以外のリレーが持っている kind:10002（リレー → イベント） */
+	relayListsElsewhere: new Map<string, NostrEvent[]>(),
+	/** kind:10002 の問い合わせ（リレーと authors） */
+	relayListAsks: [] as { relays: string[]; authors: string[] }[]
 }));
 
 vi.mock('./client', () => ({
-	fetchEvents: async (filter: { kinds?: number[] }) => (filter.kinds?.includes(10002) ? fake.relayLists : []),
+	fetchEvents: async (filter: { kinds?: number[]; authors?: string[] }, opts: { relays?: string[]; withDefault?: boolean } = {}) => {
+		if (!filter.kinds?.includes(10002)) return [];
+		const relays = opts.relays ?? [];
+		const authors = filter.authors ?? [];
+		fake.relayListAsks.push({ relays, authors });
+		const atIndex = opts.withDefault || relays.some((r) => fake.indexRelays.includes(r));
+		return [...(atIndex ? fake.relayLists : []), ...relays.flatMap((r) => fake.relayListsElsewhere.get(r) ?? [])].filter(
+			(e) => authors.includes(e.pubkey)
+		);
+	},
 	streamEvents: async (
 		filter: { authors?: string[] },
 		onBatch: (events: NostrEvent[]) => void,
@@ -100,6 +114,9 @@ beforeEach(async () => {
 	fake.elsewhere.clear();
 	fake.further = [];
 	fake.relayLists = [];
+	fake.relayListsElsewhere.clear();
+	fake.relayListAsks = [];
+	fake.fallbackRelays = ['wss://fallback.example'];
 	cache = await import('./cache.svelte');
 });
 afterEach(() => {
@@ -346,12 +363,68 @@ describe('インデックスリレー・既定の読み込みリレーに無か�
 	it('どこにも無ければ、見つからなかった扱いにする', async () => {
 		cache.requestProfile(pk(1));
 		await vi.advanceTimersByTimeAsync(200);
-		expect(fake.further).toEqual([{ relays: ['wss://search.example'], authors: [pk(1)] }]);
+		expect(fake.further).toEqual([
+			{ relays: ['wss://search.example', 'wss://fallback.example', 'wss://relay.damus.io'], authors: [pk(1)] }
+		]);
 		expect(cache.missingProfiles.has(pk(1))).toBe(true);
+	});
+
+	it('kind:10002 がインデックスリレー・読み込みリレーに無い人は、広く探すリレーで見つけて、その書き込みリレーから kind:0 を取る', async () => {
+		// 同じリレーが末尾の「/」の有無違いで2回書かれているリストでも読める
+		const list = {
+			...relayList(pk(1), []),
+			tags: [
+				['r', 'wss://w.example/'],
+				['r', 'wss://relay.damus.io/'],
+				['r', 'wss://relay.damus.io']
+			]
+		};
+		fake.relayListsElsewhere.set('wss://relay.damus.io', [list]);
+		fake.elsewhere.set('wss://w.example/', [profileEvent(pk(1), 100, 'しゅうすい')]);
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(cache.displayName(pk(1))).toBe('しゅうすい');
+		expect(cache.missingProfiles.has(pk(1))).toBe(false);
+		expect(fake.relayListAsks.map((q) => q.relays)).toEqual([
+			['wss://index.example'],
+			['wss://search.example', 'wss://fallback.example', 'wss://relay.damus.io']
+		]);
+		// 広く探すリレー（relay.damus.io）にはもう聞いているので、書き込みリレーとしては聞き直さない
+		expect(fake.further.map((q) => q.relays)).toEqual([
+			['wss://search.example', 'wss://fallback.example', 'wss://relay.damus.io'],
+			['wss://w.example/']
+		]);
+	});
+
+	it('広く探すリレーにある kind:0 も取る', async () => {
+		fake.elsewhere.set('wss://fallback.example', [profileEvent(pk(1), 100, 'オクラ')]);
+		cache.requestProfile(pk(1));
+		await vi.advanceTimersByTimeAsync(200);
+		expect(cache.displayName(pk(1))).toBe('オクラ');
+	});
+
+	it('広く探しても kind:10002 が無かった人は、10分は広く探し直さない', async () => {
+		await cache.authorWriteRelays([pk(1)]);
+		await cache.authorWriteRelays([pk(1)]);
+		expect(fake.relayListAsks.filter((q) => q.relays.includes('wss://relay.damus.io'))).toHaveLength(1);
+		vi.setSystemTime(Date.now() + 10 * 60_000);
+		await cache.authorWriteRelays([pk(1)]);
+		expect(fake.relayListAsks.filter((q) => q.relays.includes('wss://relay.damus.io'))).toHaveLength(2);
+	});
+
+	it('返信の宛先の読み込みリレーを調べるとき（inboxRelays）は、広く探さない（投稿を待たせない）', async () => {
+		await cache.inboxRelays([pk(1)]);
+		expect(fake.relayListAsks.map((q) => q.relays)).toEqual([['wss://index.example']]);
 	});
 
 	it('再読み込みでは検索リレーにも聞く', async () => {
 		fake.elsewhere.set('wss://search.example', [profileEvent(pk(1), 100, 'オクラ')]);
+		await cache.refreshProfile(pk(1));
+		expect(cache.displayName(pk(1))).toBe('オクラ');
+	});
+
+	it('再読み込みでは広く探すリレーにも聞く', async () => {
+		fake.elsewhere.set('wss://relay.damus.io', [profileEvent(pk(1), 100, 'オクラ')]);
 		await cache.refreshProfile(pk(1));
 		expect(cache.displayName(pk(1))).toBe('オクラ');
 	});
