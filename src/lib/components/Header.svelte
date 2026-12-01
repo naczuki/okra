@@ -18,25 +18,48 @@
 		onhome?.();
 	}
 
-	// 幅が狭く文字が大きいと、右端のボタン（自分のアイコン）が画面の外に押し出される。
-	// 入りきらないときだけ「okra」の文字を隠して星のアイコンだけにする（読み上げでは「okra」のまま）。
-	// 中身の幅は「okra」を出したときの幅で比べる（隠したり出したりを繰り返さないように）
+	// 幅が狭く文字が大きいと（ブラウザで大きく拡大したときも）、右端のボタン（自分のアイコン）が画面の外に押し出される。
+	// 入りきらないときだけ、まず「okra」の文字を隠して星のアイコンだけにし、それでも入らなければ
+	// 「FULL」「モバイル用」の文字も隠してアイコンだけにする（読み上げではどちらも文字のまま。モバイル用は黄色の面で分かる）。
+	// 隠した文字（visually-hidden）は場所を取らないので、文字を出したときの幅（scrollWidth）を足して比べる
+	// （隠したり出したりを繰り返さないように）
 	let headerEl = $state<HTMLElement>();
 	let wordEl = $state<HTMLElement>();
-	let compact = $state(false);
-	let wordWidth = 0;
+	let labelEl = $state<HTMLElement>();
+	/** 0：全部出す　1：「okra」を隠す　2：切り替えの文字も隠し、ボタンとすき間も詰める */
+	let squeeze = $state(0);
+	/** 隠したときに減る幅（文字と、その前のすき間） */
+	function hiddenWidth(el: HTMLElement | undefined): number {
+		if (!el?.parentElement) return 0;
+		return el.scrollWidth + (parseFloat(getComputedStyle(el.parentElement).columnGap) || 0);
+	}
 	function fit() {
 		const header = headerEl;
 		if (!header) return;
-		if (!compact && wordEl) wordWidth = wordEl.offsetWidth;
 		const cs = getComputedStyle(header);
 		const gap = parseFloat(cs.columnGap) || 0;
 		const kids = [...header.children] as HTMLElement[];
-		let need = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + gap * Math.max(0, kids.length - 1);
-		for (const k of kids) need += k.offsetWidth;
-		if (compact) need += wordWidth;
-		compact = need > header.clientWidth + 0.5;
+		let now = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + gap * Math.max(0, kids.length - 1);
+		for (const k of kids) now += k.offsetWidth;
+		const word = hiddenWidth(wordEl);
+		// 2 で詰める分（下の .tight の CSS と合わせる）：切り替えの左右の余白 0.45rem、
+		// アイコンのボタン 1つにつき 6px、すき間 1つにつき 0.15rem
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		const tight =
+			hiddenWidth(labelEl) +
+			rem * 0.45 +
+			6 * header.querySelectorAll('.icon').length +
+			(squeeze >= 2 ? (rem * 0.15 * Math.max(0, kids.length - 1)) : 0);
+		// 全部出したときの幅
+		const full = now + (squeeze >= 1 ? word : 0) + (squeeze >= 2 ? tight : 0);
+		const room = header.clientWidth + 0.5;
+		squeeze = full <= room ? 0 : full - word <= room ? 1 : 2;
 	}
+	// 切り替えの文字（FULL ⇔ モバイル用）が変わったら測り直す（隠しているとボタンの幅が変わらず、大きさの変化で気づけないため）
+	$effect(() => {
+		void settings.dataSaver;
+		requestAnimationFrame(fit);
+	});
 	$effect(() => {
 		const header = headerEl;
 		if (!header) return;
@@ -55,14 +78,14 @@
 	});
 </script>
 
-<header class="header" bind:this={headerEl} bind:offsetHeight={height}>
+<header class="header" class:tight={squeeze >= 2} bind:this={headerEl} bind:offsetHeight={height}>
 	<!-- アプリ名の前にアプリのアイコン（オクラの輪切り・背景透過版）。名前を書いてあるので画像の説明は空にする。
 	     押すとホームに戻る（重ねた画面を閉じてホームのタブへ。ホームを出していれば一番上へ） -->
 	<h1>
 		<button type="button" class="home" title="ホームへ" onclick={home}
 			><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="24" height="24" /><span
 				bind:this={wordEl}
-				class:visually-hidden={compact}>okra</span
+				class:visually-hidden={squeeze >= 1}>okra</span
 			></button
 		>
 	</h1>
@@ -78,7 +101,9 @@
 			: 'FULL：すべて表示しています（クリックでモバイル用に切替）'}
 		onclick={toggleDataSaver}
 	>
-		<Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.15em" />{settings.dataSaver ? 'モバイル用' : 'FULL'}
+		<Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.15em" /><span bind:this={labelEl} class:visually-hidden={squeeze >= 2}
+			>{settings.dataSaver ? 'モバイル用' : 'FULL'}</span
+		>
 	</button>
 
 	<button type="button" class="icon" aria-label="検索" onclick={() => openView({ type: 'search' })}>
@@ -196,6 +221,16 @@
 		background: var(--warn-soft);
 		border-color: var(--warn);
 		color: var(--warn-text);
+	}
+	/* 狭い画面で大きく拡大したとき：切り替えはアイコンだけにして、ボタンとすき間を詰める */
+	.header.tight {
+		gap: 0.2rem;
+	}
+	.tight .saver {
+		padding-inline: 0.45rem;
+	}
+	.tight .icon {
+		width: 34px;
 	}
 	.login {
 		padding: 0.35rem 0.9rem;
