@@ -22,7 +22,8 @@ export type View =
 	| { type: 'around'; id: string; at: number; source: TimelineSource }
 	/** 1つのリレーのタイムライン */
 	| { type: 'relay'; url: string }
-	| { type: 'settings' };
+	/** section は開いてそこまで送る設定の項目（自分のリレー一覧の「リレーを設定」から） */
+	| { type: 'settings'; section?: 'relays' };
 
 /**
  * 重ねて開いている画面。履歴の状態（page.state）に積んである。
