@@ -9,7 +9,8 @@
 		tabs,
 		active = $bindable(''),
 		panel,
-		header
+		header,
+		covered = false
 	}: {
 		tabs: TabDef[];
 		/** 表示中のタブの key */
@@ -17,6 +18,8 @@
 		panel: Snippet<[TabDef, boolean]>;
 		/** タブの上に固定して出すもの（ヘッダー）。タブの見出しは画面の下に固定する */
 		header?: Snippet;
+		/** 上に画面を重ねて開いている。隠れたタイムラインは読み上げ・Tab で入れないようにする（ヘッダーと下のタブは使えるまま） */
+		covered?: boolean;
 	} = $props();
 
 	// 表示中のタブ。見つからない（設定で隠した・ピン留めを外した・まだ読み込み中）ときは先頭のタブを出す。
@@ -176,6 +179,7 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<main
 		class="panels"
+		inert={covered}
 		{ontouchstart}
 		{ontouchmove}
 		{ontouchend}
@@ -201,7 +205,7 @@
 	</nav>
 </div>
 
-{#if showTop || trimmed}
+{#if (showTop || trimmed) && !covered}
 	<ToTopButton onclick={toTop} />
 {/if}
 

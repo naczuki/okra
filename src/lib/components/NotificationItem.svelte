@@ -63,7 +63,8 @@
 			<Note {event} highlight={inline} />
 		</div>
 	{:else}
-		<div class="row" class:inline class:hang={info.type === 'reaction' || info.type === 'zap'}>
+		<!-- 1件ずつのまとまりにする（読み上げで件の切れ目が分かるように。ふつうの投稿と同じ article） -->
+		<article class="row" class:inline class:hang={info.type === 'reaction' || info.type === 'zap'}>
 			{#if info.type === 'repost' || info.type === 'badge' || info.type === 'vote'}
 				<span class="icon" aria-hidden="true"
 					><Icon name={icon[info.type]} size="1.1em" /></span
@@ -135,7 +136,7 @@
 					</div>
 				{/if}
 			</div>
-		</div>
+		</article>
 	{/if}
 {/if}
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Icon from '../components/Icon.svelte';
 	import ToTopButton from '../components/ToTopButton.svelte';
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { closeView } from '../stores/nav.svelte';
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
@@ -35,6 +35,27 @@
 	const MIN_SPIN = 400;
 
 	let body: HTMLDivElement | undefined = $state();
+	let heading: HTMLHeadingElement | undefined = $state();
+
+	// 開いたら見出しにフォーカスを移す（読み上げで画面の名前が読まれ、次の Tab で画面の中に入る）。
+	// 閉じたら、開いたときに押したボタンへ戻す（ほかの場所へ移っていたらそのまま）
+	onMount(() => {
+		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		heading?.focus({ preventScroll: true });
+		return () => {
+			requestAnimationFrame(() => {
+				const now = document.activeElement;
+				if (now && now !== document.body && now.isConnected) return;
+				if (opener?.isConnected && !opener.closest('[inert]')) {
+					opener.focus({ preventScroll: true });
+					return;
+				}
+				// 押したボタンが無くなっていたら、残っている一番上の画面の見出しへ
+				const frames = [...document.querySelectorAll<HTMLElement>('.frame h2')].filter((h) => !h.closest('[inert]'));
+				frames.at(-1)?.focus({ preventScroll: true });
+			});
+		};
+	});
 	let pull = $state(0);
 	let dragging = $state(false);
 	let refreshing = $state(false);
@@ -138,7 +159,7 @@
 <section class="frame" aria-label={title}>
 	<header>
 		<button type="button" aria-label="戻る" onclick={() => (onback ? onback() : closeView())}><Icon name="arrow-left" size={22} /></button>
-		<h2>{title}</h2>
+		<h2 tabindex="-1" bind:this={heading}>{title}</h2>
 		{#if actions}
 			<div class="actions">{@render actions()}</div>
 		{/if}
@@ -225,6 +246,10 @@
 	}
 	header > button:hover {
 		background: var(--surface-2);
+	}
+	/* 開いたときにフォーカスを移すだけで、押せるものではないので枠は出さない */
+	h2:focus {
+		outline: none;
 	}
 	h2 {
 		flex: 1;
