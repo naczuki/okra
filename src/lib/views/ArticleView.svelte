@@ -24,7 +24,7 @@
 	});
 	const event = $derived(addressCache.get(address));
 	const meta = $derived(event ? articleMeta(event) : undefined);
-	// まとめたー・nosli のまとめ（t タグ）なら、ヘッダーの右に「まとめたーで開く」を出す
+	// まとめたー・nosli のまとめ（t タグ）なら、名前の行の右端に「まとめたーで開く」を出す
 	const matometr = $derived(event && !isDeleted(event) ? matometrUrl(event) : undefined);
 	const updated = $derived(!!event && !!meta && event.created_at - meta.publishedAt > 60);
 
@@ -44,13 +44,7 @@
 	);
 </script>
 
-{#snippet openMatometr()}
-	<a class="matometr" href={matometr} target="_blank" rel="noopener noreferrer"
-		>まとめたーで開く<Icon name="external" size={14} /></a
-	>
-{/snippet}
-
-<ViewFrame title={meta?.title ?? '記事'} actions={matometr ? openMatometr : undefined}>
+<ViewFrame title={meta?.title ?? '記事'}>
 	<div class="article">
 		{#if event && isDeleted(event)}
 			<p class="msg">この記事は削除されました</p>
@@ -64,6 +58,12 @@
 						{fullTime(meta.publishedAt)}{#if updated}（更新 {fullTime(event.created_at)}）{/if}
 					</span>
 				</div>
+				<!-- 目立たせない：名前の行の右端に小さく置く -->
+				{#if matometr}
+					<a class="matometr" href={matometr} target="_blank" rel="noopener noreferrer"
+						>まとめたーで開く<Icon name="external" size={14} /></a
+					>
+				{/if}
 			</div>
 			{#if meta.topics.length > 0}
 				<p class="topics">
@@ -96,8 +96,9 @@
 </ViewFrame>
 
 <style>
-	/* 目立たせない：小さめの文字で、ヘッダーの右端に置く */
 	.matometr {
+		margin-left: auto;
+		align-self: flex-start;
 		display: inline-flex;
 		align-items: center;
 		gap: 0.2rem;
