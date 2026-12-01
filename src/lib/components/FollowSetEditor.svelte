@@ -101,7 +101,8 @@
 		};
 		for (const pk of session.follows) push(pk, 0);
 		for (const pk of profiles.keys()) push(pk, 1);
-		return searchMentions(out, q, 8);
+		// 候補に「@名前」と出るので、@ を付けて打っても名前で探す（全角の ＠ も）
+		return searchMentions(out, q.replace(/^[@＠]+/, ''), 8);
 	});
 	const nip05Query = $derived(query.includes('@') || query.includes('.') ? parseNip05(query) : undefined);
 
