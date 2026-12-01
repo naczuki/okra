@@ -334,6 +334,26 @@ export function applyMentions(text: string, chosen: Readonly<Record<string, stri
 	return out + text.slice(last);
 }
 
+/**
+ * 検索欄の @label（選んで入れたユーザー）を取り出す。返す text は @label を除いて空白を詰めたもの、
+ * pubkeys は出てきた順（重ならない）
+ */
+export function extractMentions(
+	text: string,
+	chosen: Readonly<Record<string, string>>
+): { text: string; pubkeys: string[] } {
+	let out = '';
+	let last = 0;
+	const pubkeys: string[] = [];
+	for (const m of findMentions(text, chosen)) {
+		out += text.slice(last, m.index) + ' ';
+		last = m.index + m.label.length + 1;
+		if (!pubkeys.includes(m.pubkey)) pubkeys.push(m.pubkey);
+	}
+	out += text.slice(last);
+	return { text: out.replace(/[\s\u3000]+/g, ' ').trim(), pubkeys };
+}
+
 /** 候補を探す（表示名・名前の前方一致 → 部分一致 → nip05 → npub の順、同じなら rank の順）。query が空なら rank の順 */
 export function searchMentions(candidates: readonly MentionCandidate[], query: string, limit = 20): MentionCandidate[] {
 	const q = query.toLowerCase();

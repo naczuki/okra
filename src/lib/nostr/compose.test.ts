@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	extractMentions,
 	composeContent,
 	composeOutput,
 	contentWarningTags,
@@ -333,5 +334,22 @@ describe('extractQuoteRefs（貼り付けた投稿の ID を引用欄へ）', ()
 		const url = `https://njump.me/${nevent}`;
 		expect(extractQuoteRefs(url)).toEqual({ text: url, refs: [] });
 		expect(extractQuoteRefs('nostr:nevent1zzzz')).toEqual({ text: 'nostr:nevent1zzzz', refs: [] });
+	});
+});
+
+describe('extractMentions（検索欄の @ユーザー）', () => {
+	const a = 'a'.repeat(64);
+	const b = 'b'.repeat(64);
+	it('選んだ @名前 を除いて、そのユーザーを返す', () => {
+		expect(extractMentions('オクラ @なつき 花', { なつき: a })).toEqual({ text: 'オクラ 花', pubkeys: [a] });
+	});
+	it('複数のユーザー・同じユーザーの重なり', () => {
+		expect(extractMentions('@なつき @ゆず @なつき 夏', { なつき: a, ゆず: b })).toEqual({ text: '夏', pubkeys: [a, b] });
+	});
+	it('選んでいない @ やメールアドレスの @ はそのまま', () => {
+		expect(extractMentions('x@なつき @だれか', { なつき: a })).toEqual({ text: 'x@なつき @だれか', pubkeys: [] });
+	});
+	it('消した @名前 は使わない', () => {
+		expect(extractMentions('オクラ', { なつき: a })).toEqual({ text: 'オクラ', pubkeys: [] });
 	});
 });
