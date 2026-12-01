@@ -23,6 +23,7 @@
 	import { session } from '../nostr/session.svelte';
 	import { dTag, eventTitle } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
+	import { requestFollowProfiles } from '../stores/composer.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
@@ -79,7 +80,10 @@
 	const count = $derived(members.filter((pk) => !removed.includes(pk)).length + added.length);
 	const present = $derived(new Set([...members, ...added]));
 
-	/** 探す欄の候補：フォロー中の人を先に、ほかに手元にプロフィールがある人。自分・ミュート中・もう入っている人は除く */
+	/**
+	 * 探す欄の候補：フォロー中の人を先に、ほかに手元にプロフィールがある人。自分・ミュート中・もう入っている人は除く。
+	 * 表示名で探せるよう、欄に入ったときフォロー中の人のプロフィールを取りに行く（リプライのメンション候補と同じ）
+	 */
 	const candidates = $derived.by((): MentionCandidate[] => {
 		const q = query.trim();
 		if (!q) return [];
@@ -266,6 +270,7 @@
 						bind:value={query}
 						placeholder="名前・npub・NIP-05 で探す"
 						autocomplete="off"
+						onfocus={requestFollowProfiles}
 						onkeydown={(e) => {
 							if (e.key !== 'Enter' || e.isComposing) return;
 							e.preventDefault();
