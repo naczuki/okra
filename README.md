@@ -134,3 +134,5 @@ src/
 ## ライセンス
 
 [MIT](LICENSE)。ただし、使っているライブラリや素材はそれぞれのライセンスに従います（例：Mediabunny は MPL-2.0、DiceBear の Gaze の絵は CC0 1.0）。
+
+アプリに含まれているライブラリのライセンスは、ビルドのときに [/licenses.txt](https://okra.naczuki.workers.dev/licenses.txt) にまとめて一緒に配っています（`licenses.vite.ts`）。

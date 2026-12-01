@@ -1,6 +1,10 @@
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
+import { licenses } from './licenses.vite';
+
+// ライブラリのライセンスを /licenses.txt にまとめる（画面と Web Worker の両方から集める）
+const lic = licenses();
 
 export default defineConfig({
 	plugins: [
@@ -12,10 +16,11 @@ export default defineConfig({
 			},
 			// Cloudflare Workers ＋ Static Assets（設定は wrangler.jsonc）
 			adapter: adapter()
-		})
+		}),
+		lic.plugin
 	],
 	// 画像の WebP 書き出し（@jsquash/webp）の Worker。中で wasm を動的に読み込むので ES モジュールで出す
-	worker: { format: 'es' },
+	worker: { format: 'es', plugins: () => [lic.worker()] },
 	// @jsquash/webp は new URL('….wasm', import.meta.url) で wasm を読むので、開発時の事前バンドルから外す
 	optimizeDeps: { exclude: ['@jsquash/webp'] },
 	test: {
