@@ -121,7 +121,7 @@
 		else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = right - bar.clientWidth;
 	});
 
-	// ---- 左右スワイプでタブを切り替える（指を離したときにパッと切り替える） ----
+	// ---- 左右スワイプでタブを切り替える（指を離したときにパッと切り替える。端では反対の端へ回る） ----
 	const SWIPE_MIN = 60;
 	let touch: { x: number; y: number; t: number } | null = null;
 
@@ -163,8 +163,10 @@
 		if (e.timeStamp - start.t > 800) return;
 		// 文字を選んでいる途中は切り替えない
 		if (window.getSelection()?.toString()) return;
-		const next = tabs[index + (dx < 0 ? 1 : -1)];
-		if (next) select(next.key);
+		// 端のタブからさらに進むと反対の端へ回る（最後→最初、最初→最後）
+		if (tabs.length < 2) return;
+		const next = tabs[(index + (dx < 0 ? 1 : -1) + tabs.length) % tabs.length];
+		select(next.key);
 	}
 </script>
 
