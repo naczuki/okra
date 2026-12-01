@@ -111,19 +111,30 @@ function outlineOf(src: HTMLCanvasElement, r: number, color: string): HTMLCanvas
  * scale は小さいプレビュー用（1 で高さ 128px）。
  */
 export function drawTextEmoji(spec: EmojiSpec, scale = 1): HTMLCanvasElement {
-	const width = Math.round(widthOf(spec.lines, spec.shape) * scale);
 	const height = Math.round(EMOJI_HEIGHT * scale);
-	const text = makeCanvas(width, height);
-	const ctx = context(text);
-	ctx.font = fontString(spec.font, MEASURE_PX);
-	ctx.textAlign = 'left';
-	ctx.textBaseline = 'alphabetic';
-	const metrics = spec.lines.map((l) => ctx.measureText(l));
-	const inks = metrics.map((m) => ({
-		w: m.actualBoundingBoxLeft + m.actualBoundingBoxRight,
+	// 字の大きさを測る（幅は字で決まることがあるので、先に測る）
+	const measure = context(makeCanvas(1, 1));
+	measure.font = fontString(spec.font, MEASURE_PX);
+		const metrics = spec.lines.map((l) => measure.measureText(l));
+	// 行の頭や終わりの空白も1字分の幅として数える（空白は塗られないので、インクの外まで広げる）
+	const lefts = spec.lines.map((l, i) =>
+		/^\s/.test(l) ? Math.max(0, metrics[i].actualBoundingBoxLeft) : metrics[i].actualBoundingBoxLeft
+	);
+	const rights = spec.lines.map((l, i) =>
+		/\s$/.test(l) ? Math.max(metrics[i].width, metrics[i].actualBoundingBoxRight) : metrics[i].actualBoundingBoxRight
+	);
+	const inks = metrics.map((m, i) => ({
+		w: lefts[i] + rights[i],
 		h: m.actualBoundingBoxAscent + m.actualBoundingBoxDescent
 	}));
-	const places = placeRows(inks, spec, widthOf(spec.lines, spec.shape), EMOJI_HEIGHT);
+	const fullWidth = widthOf(spec.lines, spec.shape, inks, spec);
+	const width = Math.round(fullWidth * scale);
+	const text = makeCanvas(width, height);
+	const ctx = context(text);
+	const places = placeRows(inks, spec, fullWidth, EMOJI_HEIGHT);
+	ctx.font = measure.font;
+	ctx.textAlign = 'left';
+	ctx.textBaseline = 'alphabetic';
 	ctx.fillStyle = spec.color;
 	places.forEach((p, i) => {
 		if (!p) return;
@@ -132,8 +143,8 @@ export function drawTextEmoji(spec: EmojiSpec, scale = 1): HTMLCanvasElement {
 		ctx.scale(scale, scale);
 		ctx.translate(p.x, p.y);
 		ctx.scale(p.sx, p.sy);
-		// インクの左上が (0, 0) に来るように置く
-		ctx.fillText(spec.lines[i], m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
+		// インク（空白を含めた幅）の左上が (0, 0) に来るように置く
+		ctx.fillText(spec.lines[i], lefts[i], m.actualBoundingBoxAscent);
 		ctx.restore();
 	});
 

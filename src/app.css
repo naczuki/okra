@@ -132,7 +132,8 @@ html.composer-open {
 .custom-emoji {
 	height: 1.5em;
 	width: auto;
-	max-width: 6em;
+	/* 長い横長の絵文字も高さをそろえて出す（入れ物より広いときだけ縮める） */
+	max-width: 100%;
 	vertical-align: middle;
 	object-fit: contain;
 }
