@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { confirmNsec } from '../stores/nsecGuard';
 	import Icon from '../components/Icon.svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { channels, loadChannel } from '../nostr/channels.svelte';
 	import { restartStartedFeeds } from '../nostr/feeds.svelte';
 	import { decodePointer, npubOf } from '../nostr/nip19';
@@ -34,6 +34,17 @@
 	import { unmuteThread, unmuteUser } from '../stores/mute';
 	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
 	import FontSettings from '../components/FontSettings.svelte';
+
+	let { section }: { section?: 'relays' } = $props();
+	let relaysSection = $state<HTMLDetailsElement>();
+	// 項目を指定して開かれたら（自分のリレー一覧の「リレーを設定」）、その項目を開いてそこまで送る
+	$effect(() => {
+		if (section !== 'relays' || !relaysSection) return;
+		const el = relaysSection;
+		untrack(() => setSectionOpen('relays', true));
+		// 開いて中身が出てから送る（閉じたままだと下に余白が足りず、そこまで送れない）
+		void tick().then(() => el.scrollIntoView({ block: 'start' }));
+	});
 
 	// ---- 画像・動画の圧縮（前に使っていた eHagaki の画面と同じ4段階・同じ名前） ----
 	const qualityOptions: { value: QualityLevel; label: string }[] = [
@@ -579,6 +590,7 @@
 
 		<details
 			class="disclosure section"
+			bind:this={relaysSection}
 			open={openSections.has('relays')}
 			ontoggle={(e) => setSectionOpen('relays', e.currentTarget.open)}
 		>

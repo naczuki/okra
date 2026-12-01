@@ -93,7 +93,7 @@
 		{:else if view.type === 'search'}
 			<SearchView query={view.query} />
 		{:else if view.type === 'settings'}
-			<SettingsView />
+			<SettingsView section={view.section} />
 		{:else if view.type === 'article'}
 			<ArticleView address={view.address} relays={view.relays} />
 		{:else if view.type === 'release'}

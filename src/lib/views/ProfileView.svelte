@@ -776,6 +776,17 @@
 			}}><Icon name="code" size="1em" />JSON・リレー（kind:10002）</button
 		>
 	{/if}
+	{#if isMe}
+		<!-- 自分のリレーは、設定の「リレー」で変える（リレーリストが無いときもここから作れる） -->
+		<button
+			type="button"
+			class="sheet-link"
+			onclick={() => {
+				relaysOpen = false;
+				openView({ type: 'settings', section: 'relays' });
+			}}><Icon name="relay" size="1em" />リレーを設定</button
+		>
+	{/if}
 </Sheet>
 
 <style>
