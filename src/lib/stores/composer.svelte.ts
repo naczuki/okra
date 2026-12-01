@@ -6,7 +6,7 @@
 import type { NostrEvent } from '../nostr/types';
 import { customEmojis, session } from '../nostr/session.svelte';
 import type { ChannelInfo } from '../nostr/channels.svelte';
-import { displayName, eventCache, inboxRelays, profiles, putEvent, requestProfile } from '../nostr/cache.svelte';
+import { displayName, eventCache, inboxRelays, profiles, putEvent, requestEvent, requestProfile } from '../nostr/cache.svelte';
 import { fetchEvents, publish, relayHint, withClientTag, writeRelays } from '../nostr/client';
 import { pollTags, POLL_KIND } from '../nostr/poll';
 import { addMyPoll } from '../nostr/polls.svelte';
@@ -17,6 +17,7 @@ import {
 	usableEmojis,
 	type ComposerEmoji,
 	type MentionCandidate,
+	type QuoteRef,
 	type UploadedMedia
 } from '../nostr/compose';
 import { mutedPubkeys } from '../nostr/mutes.svelte';
@@ -33,13 +34,30 @@ export const composer = $state({
 	label: ''
 });
 
+/**
+ * 引用欄の1件。投稿の「引用」から入れたものは event を持つ。
+ * 本文に貼った nevent / note から入れたものは、ID・リレーヒント・作者だけで、中身は eventCache に届くのを待つ
+ */
+export interface QuoteItem {
+	readonly id: string;
+	readonly relays: readonly string[];
+	readonly author?: string;
+	readonly event?: NostrEvent;
+}
+
+/** 引用欄の投稿（手元に無ければ undefined。取りに行っている途中か、見つからなかった） */
+export function quoteEvent(q: QuoteItem): NostrEvent | undefined {
+	return q.event ?? eventCache.get(q.id);
+}
+
 /** 今の文脈（返信先・引用元・チャンネル）。投稿画面が表示と投稿の組み立てに使う */
 class ComposerTarget {
 	reply = $state.raw<NostrEvent | null>(null);
-	quotes = $state.raw<NostrEvent[]>([]);
+	/** 引用（並べた順に本文の末尾に nostr:nevent… を足し、q タグを付ける） */
+	quotes = $state.raw<QuoteItem[]>([]);
 	channel = $state.raw<ChannelInfo | null>(null);
 
-	setAll(next: { reply: NostrEvent | null; quotes: NostrEvent[]; channel: ChannelInfo | null }) {
+	setAll(next: { reply: NostrEvent | null; quotes: QuoteItem[]; channel: ChannelInfo | null }) {
 		this.reply = next.reply;
 		this.quotes = next.quotes;
 		this.channel = next.channel;
@@ -109,7 +127,7 @@ export function togglePoll() {
 /** 返信先・引用元として渡した投稿（投稿を組み立てるときに返信先の kind・スレッドを見るため） */
 const contextEvents = new Map<string, NostrEvent>();
 
-function apply(label: string, next: { reply: NostrEvent | null; quotes: NostrEvent[]; channel: ChannelInfo | null }) {
+function apply(label: string, next: { reply: NostrEvent | null; quotes: QuoteItem[]; channel: ChannelInfo | null }) {
 	target.setAll(next);
 	composer.open = true;
 	composer.label = label;
@@ -133,8 +151,54 @@ export function openReply(event: NostrEvent, channel?: ChannelInfo) {
 	apply(`${displayName(event.pubkey)} へのリプライ`, { reply: event, quotes: [], channel: channel ?? null });
 }
 
+/**
+ * 投稿を引用する。引用で書いている途中（リプライ・チャンネルでない）なら、今の引用を置き換えずに引用欄の最後に足す
+ */
 export function openQuote(event: NostrEvent) {
-	apply(`${displayName(event.pubkey)} の投稿を引用`, { reply: null, quotes: [event], channel: null });
+	const hint = relayHint(event.id);
+	const item: QuoteItem = { id: event.id, relays: hint ? [hint] : [], author: event.pubkey, event };
+	if (isQuoteMode()) {
+		if (!target.quotes.some((q) => q.id === event.id)) target.quotes = [...target.quotes, item];
+		composer.open = true;
+		draft.focusRequest++;
+		return;
+	}
+	apply('', { reply: null, quotes: [item], channel: null });
+}
+
+/** 引用だけの投稿（リプライ・チャンネルでなく、引用が1件以上） */
+function isQuoteMode(): boolean {
+	return !target.reply && !target.channel && target.quotes.length > 0;
+}
+
+/** 投稿画面の上の見出し。引用だけの投稿なら引用の件数・引用元から決める（外したり足したりで変わる） */
+export function composerLabel(): string {
+	if (!isQuoteMode()) return composer.label;
+	if (target.quotes.length > 1) return `${target.quotes.length}件の投稿を引用`;
+	const event = quoteEvent(target.quotes[0]);
+	const author = event?.pubkey ?? target.quotes[0].author;
+	return author ? `${displayName(author)} の投稿を引用` : '投稿を引用';
+}
+
+/** 本文に貼った投稿の ID を引用欄の最後に足し、中身を取りに行く（もう引用欄にあるものは足さない） */
+export function addQuoteRefs(refs: readonly QuoteRef[]) {
+	const next = [...target.quotes];
+	for (const ref of refs) {
+		if (next.some((q) => q.id === ref.id)) continue;
+		next.push({ id: ref.id, relays: ref.relays, author: ref.author });
+		requestEvent(ref.id, [...ref.relays], ref.author);
+		if (ref.author) requestProfile(ref.author);
+	}
+	target.quotes = next;
+}
+
+/** 引用欄の from 番目を to 番目に動かす */
+export function moveQuote(from: number, to: number) {
+	const list = [...target.quotes];
+	if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) return;
+	const [item] = list.splice(from, 1);
+	list.splice(to, 0, item);
+	target.quotes = list;
 }
 
 export function closeComposer() {
@@ -217,6 +281,16 @@ function postRefOf(event: NostrEvent): PostRef {
 	contextEvents.set(event.id, event);
 	const hint = relayHint(event.id);
 	return { eventId: event.id, relayHints: hint ? [hint] : [], authorPubkey: event.pubkey };
+}
+
+/** 引用欄の1件の参照。中身が手元に無ければ（取りに行っている途中・見つからない）、貼った ID のリレーヒント・作者で */
+function quoteRefOf(q: QuoteItem): PostRef {
+	const event = quoteEvent(q);
+	if (event) {
+		const ref = postRefOf(event);
+		return ref.relayHints.length > 0 ? ref : { ...ref, relayHints: q.relays.slice(0, 3) };
+	}
+	return { eventId: q.id, relayHints: q.relays.slice(0, 3), ...(q.author ? { authorPubkey: q.author } : {}) };
 }
 
 /** チャンネルの参照（eHagaki に渡していたものと同じ：kind:40 の ID・そのヒント・チャンネルのリレー） */
@@ -348,7 +422,7 @@ export async function submitDraft(): Promise<void> {
 			catalog: composerEmojis(),
 			context: {
 				reply: target.reply ? postRefOf(target.reply) : null,
-				quotes: target.quotes.map(postRefOf),
+				quotes: target.quotes.map(quoteRefOf),
 				channel: target.channel ? channelRefOf(target.channel) : null
 			}
 		});
@@ -395,7 +469,10 @@ export function mentionCandidates(): MentionCandidate[] {
 		push(target.reply.pubkey, 0);
 		for (const t of target.reply.tags) if (t[0] === 'p' && /^[0-9a-f]{64}$/.test(t[1] ?? '')) push(t[1], 0);
 	}
-	for (const q of target.quotes) push(q.pubkey, 0);
+	for (const q of target.quotes) {
+		const author = quoteEvent(q)?.pubkey ?? q.author;
+		if (author) push(author, 0);
+	}
 	for (const pk of session.follows) push(pk, 1);
 	for (const pk of profiles.keys()) push(pk, 2);
 	return out;

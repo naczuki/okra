@@ -4,7 +4,7 @@
 	 * 前は eHagaki（Host-owned Composer Lite）を埋め込んでいたが、2026-11-23 に外した
 	 */
 	import { auth } from '../stores/auth.svelte';
-	import { closeComposer, composer, resetDraft } from '../stores/composer.svelte';
+	import { closeComposer, composer, composerLabel, resetDraft } from '../stores/composer.svelte';
 	import ComposerForm from './ComposerForm.svelte';
 
 	// ログアウトしたら閉じて、書きかけを消す（ほかのアカウントでログインし直したときに残らないように）
@@ -168,7 +168,7 @@
 >
 	<div class="card">
 		<div class="head">
-			<span class="label">{composer.label || '投稿'}</span>
+			<span class="label">{composerLabel() || '投稿'}</span>
 			<button type="button" onclick={closeComposer}>閉じる</button>
 		</div>
 		<div class="form-host"><ComposerForm /></div>

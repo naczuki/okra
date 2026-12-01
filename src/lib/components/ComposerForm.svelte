@@ -7,10 +7,11 @@
 	 * 組み立て・署名・送信は submitComposerPost（eHagaki を使っていたころからのもの）
 	 */
 	import { tick, untrack } from 'svelte';
-	import { displayName, profiles } from '../nostr/cache.svelte';
+	import { displayName, missingEvents, profiles } from '../nostr/cache.svelte';
 	import {
 		emojiAlias,
 		emojiQueryAt,
+		extractQuoteRefs,
 		hasMentions,
 		insertEmojiText,
 		insertMentionText,
@@ -28,11 +29,14 @@
 	import type { NostrEvent } from '../nostr/types';
 	import {
 		addFiles,
+		addQuoteRefs,
 		composerEmojis,
 		draft,
 		mentionCandidates,
 		requestFollowProfiles,
 		removeAttachment,
+		moveQuote,
+		quoteEvent,
 		removeQuote,
 		submitDraft,
 		target,
@@ -370,13 +374,89 @@
 		if (!e.isComposing && e.keyCode !== 229) next?.();
 	}
 
-	/** クリップボードの画像・動画を貼り付けたら添付する（文字も入っているときは、ふつうに文字を貼る） */
+	/**
+	 * クリップボードの画像・動画を貼り付けたら添付する（文字も入っているときは、ふつうに文字を貼る）。
+	 * 文に投稿の ID（nostr:nevent1… / nostr:note1…）があれば、本文からは除いて引用欄に足す
+	 */
 	function onPaste(e: ClipboardEvent) {
 		const files = pastedMedia(e.clipboardData);
-		// 投票には画像・動画を付けない（文字はふつうに貼る）
-		if (files.length === 0 || draft.poll) return;
+		// 投票には画像・動画・引用を付けない（文字はふつうに貼る）
+		if (draft.poll) return;
+		if (files.length > 0) {
+			e.preventDefault();
+			addFiles(files);
+			return;
+		}
+		const pasted = e.clipboardData?.getData('text/plain') ?? '';
+		const { text, refs } = extractQuoteRefs(pasted);
+		if (refs.length === 0 || !textarea) return;
 		e.preventDefault();
-		addFiles(files);
+		const start = textarea.selectionStart;
+		const end = textarea.selectionEnd;
+		draft.text = draft.text.slice(0, start) + text + draft.text.slice(end);
+		addQuoteRefs(refs);
+		const pos = start + text.length;
+		void tick().then(() => {
+			textarea?.setSelectionRange(pos, pos);
+			updateSuggest();
+		});
+	}
+
+	// ---- 引用の並べ替え（つまみをドラッグ。つまみにフォーカスして ↑↓ でも） ----
+
+	let quoteList = $state<HTMLElement>();
+	/** ドラッグしている引用（何番目から）と、指の動いた量 */
+	let drag = $state<{ from: number; to: number; dy: number; step: number } | null>(null);
+
+	function startQuoteDrag(e: PointerEvent, from: number) {
+		if (!quoteList || e.button !== 0) return;
+		e.preventDefault();
+		const rows = [...quoteList.querySelectorAll<HTMLElement>(':scope > .context')];
+		const rects = rows.map((r) => r.getBoundingClientRect());
+		if (!rects[from]) return;
+		const gap = rects.length > 1 ? Math.abs(rects[1].top - rects[0].bottom) : 0;
+		const startY = e.clientY;
+		drag = { from, to: from, dy: 0, step: rects[from].height + gap };
+		const move = (ev: PointerEvent) => {
+			if (!drag) return;
+			const dy = ev.clientY - startY;
+			const mid = rects[from].top + rects[from].height / 2 + dy;
+			let to = 0;
+			rects.forEach((r, k) => {
+				if (k !== from && mid > r.top + r.height / 2) to++;
+			});
+			drag = { ...drag, dy, to };
+		};
+		const end = () => {
+			removeEventListener('pointermove', move);
+			removeEventListener('pointerup', end);
+			removeEventListener('pointercancel', end);
+			if (drag) moveQuote(drag.from, drag.to);
+			drag = null;
+		};
+		addEventListener('pointermove', move);
+		addEventListener('pointerup', end);
+		addEventListener('pointercancel', end);
+	}
+
+	/** ドラッグ中、ほかの行をよける量 */
+	function quoteShift(i: number): number {
+		if (!drag) return 0;
+		if (i === drag.from) return drag.dy;
+		if (drag.from < drag.to && i > drag.from && i <= drag.to) return -drag.step;
+		if (drag.from > drag.to && i < drag.from && i >= drag.to) return drag.step;
+		return 0;
+	}
+
+	async function onGripKey(e: KeyboardEvent, i: number) {
+		const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+		if (!d) return;
+		e.preventDefault();
+		const to = i + d;
+		if (to < 0 || to >= target.quotes.length) return;
+		moveQuote(i, to);
+		await tick();
+		quoteList?.querySelectorAll<HTMLElement>(':scope > .context .grip')[to]?.focus();
 	}
 
 	function onFiles(e: Event & { currentTarget: HTMLInputElement }) {
@@ -405,17 +485,45 @@
 				<span class="text"><EmojiText text={summary(target.reply)} emojis={emojiMap(target.reply)} /></span>
 			</div>
 		{/if}
-		{#each target.quotes as q (q.id)}
-			<div class="context">
-				<Icon name="quote" size={16} />
-				<Avatar pubkey={q.pubkey} size={18} />
-				<span class="who">{displayName(q.pubkey)}</span>
-				<span class="text"><EmojiText text={summary(q)} emojis={emojiMap(q)} /></span>
-				<button type="button" class="remove" aria-label="引用を削除" title="引用を削除" onclick={() => removeQuote(q.id)}
-					><Icon name="close" size={16} /></button
-				>
+		{#if target.quotes.length > 0}
+			<div class="quotes" bind:this={quoteList}>
+				{#each target.quotes as q, i (q.id)}
+					{@const event = quoteEvent(q)}
+					{@const missing = !event && missingEvents.has(q.id)}
+					<div
+						class="context"
+						class:missing
+						class:dragging={drag?.from === i}
+						class:shifting={drag !== null}
+						style:transform={quoteShift(i) ? `translateY(${quoteShift(i)}px)` : null}
+					>
+						{#if target.quotes.length > 1}
+							<button
+								type="button"
+								class="grip"
+								aria-label="引用の並べ替え（↑↓で動かす）"
+								title="ドラッグで並べ替え"
+								onpointerdown={(e) => startQuoteDrag(e, i)}
+								onkeydown={(e) => onGripKey(e, i)}><Icon name="grip" size={16} /></button
+							>
+						{/if}
+						<Icon name="quote" size={16} />
+						{#if event}
+							<Avatar pubkey={event.pubkey} size={18} />
+							<span class="who">{displayName(event.pubkey)}</span>
+							<span class="text"><EmojiText text={summary(event)} emojis={emojiMap(event)} /></span>
+						{:else if missing}
+							<span class="text">投稿が見つかりませんでした</span>
+						{:else}
+							<span class="text">読み込み中…</span>
+						{/if}
+						<button type="button" class="remove" aria-label="引用を外す" title="引用を外す" onclick={() => removeQuote(q.id)}
+							><Icon name="close" size={16} /></button
+						>
+					</div>
+				{/each}
 			</div>
-		{/each}
+		{/if}
 
 		{#if draft.contentWarning}
 			<input
@@ -732,6 +840,49 @@
 		color: var(--muted);
 		font-size: 0.85rem;
 		flex: none;
+	}
+	.quotes {
+		display: flex;
+		flex-direction: column;
+		gap: inherit;
+		flex: none;
+	}
+	.context.shifting {
+		transition: transform 0.15s ease;
+	}
+	.context.dragging {
+		position: relative;
+		z-index: 1;
+		transition: none;
+		background: var(--surface);
+		box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.context.shifting {
+			transition: none;
+		}
+	}
+	.context.missing {
+		background: var(--warn-soft);
+		color: var(--warn-text);
+		border-color: transparent;
+	}
+	.grip {
+		display: inline-grid;
+		place-items: center;
+		padding: 0.15rem 0;
+		margin-left: -0.25rem;
+		border: none;
+		border-radius: 6px;
+		background: none;
+		color: var(--muted);
+		cursor: grab;
+		/* 指でドラッグしたときにシートがスクロールしないように */
+		touch-action: none;
+		flex: none;
+	}
+	.context.dragging .grip {
+		cursor: grabbing;
 	}
 	.context .who {
 		flex: none;
