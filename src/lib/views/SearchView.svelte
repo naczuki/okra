@@ -28,10 +28,11 @@
 	let { query: initial = '' }: { query?: string } = $props();
 
 	// 開いたときの値だけを使う。検索語を渡されて開いた（ハッシュタグを押したなど）ときは、前の検索を消してそれで探す。
-	// 何も渡されずに開いたときは、前の検索（入力・絞り込み・結果）をそのまま出す
+	// 何も渡されずに開いたときは、設定「直近の検索結果を保持」がオンなら前の検索（入力・絞り込み・結果）をそのまま出し、
+	// オフなら空から始める（重ねた画面を閉じて戻ってきたときは、画面が残っているのでそのまま）
 	const start = untrack(() => initial);
+	if (start || !settings.keepSearch) s.reset();
 	if (start) {
-		s.reset();
 		s.query = start;
 		if (start.startsWith('#')) s.scope = 'all';
 	}
