@@ -13,6 +13,7 @@
 	import { composer, openNewPost, openShared } from '#lib/stores/composer.svelte.js';
 	import { SHARE_LOST, sharedText, takeSharedFiles } from '#lib/stores/share.js';
 	import { toast } from '#lib/stores/ui.svelte.js';
+	import { viewStack } from '#lib/stores/nav.svelte.js';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -93,6 +94,9 @@
 		});
 	});
 
+	// 上に画面を重ねて開いている間は、下のタイムラインと投稿ボタンを読み上げ・Tab の対象から外す
+	const covered = $derived(viewStack().length > 0);
+
 	let swipe = $state<SwipeTabs>();
 	/** ヘッダーのアプリ名：ホームのタブ（隠していれば先頭のタブ）へ */
 	function goHome() {
@@ -133,7 +137,7 @@
 			<p>読み込み中…</p>
 		</main>
 	{:else}
-		<SwipeTabs bind:this={swipe} {tabs} bind:active>
+		<SwipeTabs bind:this={swipe} {tabs} bind:active {covered}>
 			{#snippet header()}
 				<Header onhome={goHome} />
 			{/snippet}
@@ -158,7 +162,7 @@
 		</SwipeTabs>
 
 		<PostButton
-			hidden={composer.open}
+			hidden={composer.open || covered}
 			label={current?.key.startsWith('channel:') ? `${current.label} に投稿` : '投稿'}
 			onclick={newPost}
 		/>
