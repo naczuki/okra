@@ -98,7 +98,7 @@ export async function initAuth() {
 		if (auth.pubkey || !hasStoredLogin()) auth.restoring = false;
 	}
 	// nostr-login は明暗を端末に覚えていて（nl-dark-mode）、init の darkMode よりそちらを使う。okra の色はテーマの設定
-	// （端末に合わせるなら端末の明暗）で決まるので、okra を閉じている間に変わると食い違う（「Nostr ログイン」の見出しが
+	// （端末の設定なら端末の明暗）で決まるので、okra を閉じている間に変わると食い違う（「Nostr ログイン」の見出しが
 	// 背景と同じ色になって見えなくなる）。起動するたびと、テーマか端末の明暗が変わるたびに合わせ直す
 	setDarkMode(isDarkTheme());
 	onThemeChange(() => setDarkMode(isDarkTheme()));

@@ -1,4 +1,4 @@
-// テーマ（ライト・ダーク・端末に合わせる）。色そのものは app.css の :root[data-theme] にある。
+// テーマ（ライト・ダーク・端末の設定）。色そのものは app.css の :root[data-theme] にある。
 // 開いた瞬間のちらつきを防ぐため、app.html の先頭のスクリプトでも同じことをしている（そちらも合わせて直す）
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -11,7 +11,7 @@ export function validTheme(t: unknown): Theme {
 	return THEMES.includes(t as Theme) ? (t as Theme) : 'system';
 }
 
-/** いま画面がダークで出ているか（「端末に合わせる」なら端末の設定で決まる） */
+/** いま画面がダークで出ているか（「端末の設定」なら端末の設定で決まる） */
 export function isDarkTheme(): boolean {
 	const t = document.documentElement.dataset.theme;
 	if (t === 'dark') return true;
@@ -19,7 +19,7 @@ export function isDarkTheme(): boolean {
 	return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-/** テーマを画面に効かせる。「端末に合わせる」は data-theme を外して prefers-color-scheme に任せる */
+/** テーマを画面に効かせる。「端末の設定」は data-theme を外して prefers-color-scheme に任せる */
 export function applyTheme(theme: Theme) {
 	const root = document.documentElement;
 	if (theme === 'system') delete root.dataset.theme;

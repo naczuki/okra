@@ -56,10 +56,10 @@
 	];
 
 	// ---- テーマ ----
-	const themeOptions: { value: Theme; label: string }[] = [
-		{ value: 'system', label: '端末に合わせる' },
-		{ value: 'light', label: 'ライト' },
-		{ value: 'dark', label: 'ダーク' }
+	const themeOptions: { value: Theme; label: string; icon: 'monitor' | 'sun' | 'moon' }[] = [
+		{ value: 'system', label: '端末の設定', icon: 'monitor' },
+		{ value: 'light', label: 'ライト', icon: 'sun' },
+		{ value: 'dark', label: 'ダーク', icon: 'moon' }
 	];
 
 	// ---- 画像・動画のアップロード先 ----
@@ -310,11 +310,11 @@
 				{#each themeOptions as o (o.value)}
 					<label class="radio"
 						><input type="radio" name="theme" value={o.value} bind:group={settings.theme} />
-						{o.label}</label
+						<Icon name={o.icon} size="1.1em" />{o.label}</label
 					>
 				{/each}
 			</fieldset>
-			<p id="theme-hint" class="muted small">「端末に合わせる」は、端末のダークモードの設定に合わせて切り替わります。この端末のみの設定です。</p>
+			<p id="theme-hint" class="muted small">「端末の設定」は、端末のダークモードの設定に合わせて切り替わります。この端末のみの設定です。</p>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
