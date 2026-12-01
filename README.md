@@ -42,47 +42,6 @@
 - 通信量を抑えるモード、文字の大きさ・書体の設定
 - ブリッジ経由の投稿の印、via（クライアント名）の表示
 
-## 対応している NIP
-
-| NIP | 内容 |
-| --- | --- |
-| [01](https://github.com/nostr-protocol/nips/blob/master/01.md) | 基本のプロトコル |
-| [02](https://github.com/nostr-protocol/nips/blob/master/02.md) | フォローリスト |
-| [04](https://github.com/nostr-protocol/nips/blob/master/04.md) | 古い形式の暗号文の復号（読むだけ） |
-| [05](https://github.com/nostr-protocol/nips/blob/master/05.md) | ドメインの確認 |
-| [07](https://github.com/nostr-protocol/nips/blob/master/07.md) | ブラウザ拡張機能でのログイン |
-| [09](https://github.com/nostr-protocol/nips/blob/master/09.md) | 削除 |
-| [10](https://github.com/nostr-protocol/nips/blob/master/10.md) | リプライのタグ |
-| [11](https://github.com/nostr-protocol/nips/blob/master/11.md) | リレーの情報 |
-| [18](https://github.com/nostr-protocol/nips/blob/master/18.md) | リポスト |
-| [19](https://github.com/nostr-protocol/nips/blob/master/19.md) / [21](https://github.com/nostr-protocol/nips/blob/master/21.md) | `npub`・`nevent` などの ID と `nostr:` リンク |
-| [22](https://github.com/nostr-protocol/nips/blob/master/22.md) | コメント（kind:1111） |
-| [23](https://github.com/nostr-protocol/nips/blob/master/23.md) | 長文記事（読む） |
-| [24](https://github.com/nostr-protocol/nips/blob/master/24.md) | プロフィールの追加項目 |
-| [25](https://github.com/nostr-protocol/nips/blob/master/25.md) | リアクション |
-| [27](https://github.com/nostr-protocol/nips/blob/master/27.md) | 本文中のメンション |
-| [28](https://github.com/nostr-protocol/nips/blob/master/28.md) | パブリックチャット（チャンネル） |
-| [30](https://github.com/nostr-protocol/nips/blob/master/30.md) | カスタム絵文字 |
-| [36](https://github.com/nostr-protocol/nips/blob/master/36.md) | CW（注意書き） |
-| [38](https://github.com/nostr-protocol/nips/blob/master/38.md) | ステータス |
-| [39](https://github.com/nostr-protocol/nips/blob/master/39.md) | 外部アカウント（表示） |
-| [40](https://github.com/nostr-protocol/nips/blob/master/40.md) | 期限つきイベント |
-| [44](https://github.com/nostr-protocol/nips/blob/master/44.md) | 暗号化（非公開のリスト） |
-| [46](https://github.com/nostr-protocol/nips/blob/master/46.md) | リモート署名（Amber など） |
-| [48](https://github.com/nostr-protocol/nips/blob/master/48.md) | ブリッジ経由の投稿の印 |
-| [50](https://github.com/nostr-protocol/nips/blob/master/50.md) | 検索 |
-| [51](https://github.com/nostr-protocol/nips/blob/master/51.md) | ミュート・ブックマーク・リストなど |
-| [57](https://github.com/nostr-protocol/nips/blob/master/57.md) | zap |
-| [58](https://github.com/nostr-protocol/nips/blob/master/58.md) | バッジ（表示） |
-| [65](https://github.com/nostr-protocol/nips/blob/master/65.md) | リレーリスト |
-| [78](https://github.com/nostr-protocol/nips/blob/master/78.md) | アプリの設定の同期 |
-| [88](https://github.com/nostr-protocol/nips/blob/master/88.md) | 投票 |
-| [89](https://github.com/nostr-protocol/nips/blob/master/89.md) | client タグ（via の表示） |
-| [92](https://github.com/nostr-protocol/nips/blob/master/92.md) | メディアの情報（imeta） |
-| [96](https://github.com/nostr-protocol/nips/blob/master/96.md) / [98](https://github.com/nostr-protocol/nips/blob/master/98.md) | 画像・動画のアップロードと認証 |
-
-まだ対応していないもの：NIP-42（AUTH）、NIP-47（NWC）、NIP-55（Android の署名アプリ）。
-
 ## 動作環境
 
 モダンブラウザ（Popover API が使えるもの）。主に Android の Chrome、iPad の Safari、Windows の Chrome で使っています。
