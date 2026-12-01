@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
 import { decodePointer, hasNsec, parseInput, pathOfPointer, pointerFromPath, shortNpub } from './links';
 
-// 例に挙がった人（npub1nlnjcak）
-const NPUB = 'npub1nlnjcakw6xfkpuhx9kym3d20sr774pm6rue5kk93uj7lrca9lypqgqj7fd';
-const PK = '9fe72c76ced19360f2e62d89b8b54f80fdea877a1f334b58b1e4bdf1e3a5f902';
+// NIP-19 の例に挙がっている公開鍵
+const NPUB = 'npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg';
+const PK = '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e';
 const ID = 'e'.repeat(64);
 
 describe('shortNpub', () => {
 	it('npub の先頭12文字だけ（末尾は付けない）', () => {
-		expect(shortNpub(PK)).toBe('npub1nlnjcak');
+		expect(shortNpub(PK)).toBe('npub10elfcs4');
 		expect(NPUB.startsWith(shortNpub(PK))).toBe(true);
 	});
 });
