@@ -14,7 +14,7 @@
 	import Note from '../components/Note.svelte';
 	import { Feed } from '../nostr/feed.svelte';
 	import { isDeleted } from '../nostr/deletions.svelte';
-	import { mutedPubkeys } from '../nostr/mutes.svelte';
+	import { isTextMuted, mutedPubkeys } from '../nostr/mutes.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { NostrEvent } from '../nostr/types';
 
@@ -47,7 +47,7 @@
 		const all = new Map(kept);
 		for (const c of comments.items) all.set(c.id, c);
 		return [...all.values()]
-			.filter((c) => !isDeleted(c) && !mutedPubkeys.has(c.pubkey))
+			.filter((c) => !isDeleted(c) && !mutedPubkeys.has(c.pubkey) && !isTextMuted(c))
 			.sort((a, b) => a.created_at - b.created_at || a.id.localeCompare(b.id));
 	});
 

@@ -31,17 +31,29 @@ function ev(partial: Partial<NostrEvent>): NostrEvent {
 }
 
 describe('ミュートリスト（NIP-51 kind:10000）', () => {
-	it('p と e を取り出し、ほかの項目や壊れたものは無視する', () => {
+	it('p・e・t・word を取り出し、ほかの項目や壊れたものは無視する', () => {
 		expect(
 			muteItemsOf([
 				['p', A],
 				['e', ROOT],
 				['t', 'nostr'],
-				['word', 'spam'],
+				['t', '#Nostr'],
+				['word', ' SPAM '],
+				['word', ''],
+				['emoji', 'x'],
 				['p', 'xyz'],
 				['p', A]
 			])
-		).toEqual({ pubkeys: [A], threads: [ROOT] });
+		).toEqual({ pubkeys: [A], threads: [ROOT], hashtags: ['nostr'], words: ['spam'] });
+	});
+
+	it('ハッシュタグ・単語の追加と解除は、# や大文字・小文字の違いを同じものとみなす', () => {
+		expect(addMuteItem([['t', 'Nostr']], [], 't', '#nostr').changed).toBe(false);
+		expect(addMuteItem([], [], 'word', '  ').changed).toBe(false);
+		expect(addMuteItem([], [], 'word', 'Spam').privateTags).toEqual([['word', 'spam']]);
+		expect(addMuteItem([], [], 't', '#ネタバレ').privateTags).toEqual([['t', 'ネタバレ']]);
+		const r = removeMuteItem([['word', 'SPAM'], ['t', 'x']], [['word', 'spam']], 'word', 'Spam');
+		expect(r).toEqual({ publicTags: [['t', 'x']], privateTags: [], changed: true });
 	});
 
 	it('NIP-04 の暗号文は ?iv= で見分ける', () => {
@@ -75,6 +87,38 @@ describe('ミュートリスト（NIP-51 kind:10000）', () => {
 		expect(threadRootOf(ev({ id: C }))).toBe(C);
 		expect(threadRootOf(ev({ tags: [['e', ROOT, '', 'root'], ['e', PARENT, '', 'reply']] }))).toBe(ROOT);
 		expect(threadRootOf(ev({ kind: 1111, tags: [['E', ROOT], ['e', PARENT]] }))).toBe(ROOT);
+	});
+
+	describe('ハッシュタグ・単語', () => {
+		const m = { pubkeys: new Set<string>(), threads: new Set<string>(), hashtags: new Set(['nostr']), words: new Set(['ネタバレ', 'spam']) };
+		it('ハッシュタグが付いた投稿を隠す（大文字・小文字は区別しない）', () => {
+			expect(isMutedBy(ev({ tags: [['t', 'Nostr']] }), m)).toBe(true);
+			expect(isMutedBy(ev({ tags: [['t', 'other']] }), m)).toBe(false);
+		});
+		it('本文に単語を含む投稿を隠す', () => {
+			expect(isMutedBy(ev({ content: '映画のネタバレあり' }), m)).toBe(true);
+			expect(isMutedBy(ev({ content: 'This is SPAM' }), m)).toBe(true);
+			expect(isMutedBy(ev({ content: 'こんにちは' }), m)).toBe(false);
+			expect(isMutedBy(ev({ kind: 1111, content: 'spam' }), m)).toBe(true);
+		});
+		it('記事はタイトルと要約も見る', () => {
+			expect(isMutedBy(ev({ kind: 30023, tags: [['title', '最終回のネタバレ']] }), m)).toBe(true);
+		});
+		it('カスタム絵文字のショートコード・URL も見る（リアクションも）', () => {
+			const e = { hashtags: new Set<string>(), words: new Set(['kusa']), pubkeys: new Set<string>(), threads: new Set<string>() };
+			expect(isMutedBy(ev({ kind: 7, content: ':kusa:', tags: [['emoji', 'kusa', 'https://x/a.png']] }), e)).toBe(true);
+			const u = { ...e, words: new Set(['https://x/a.png']) };
+			expect(isMutedBy(ev({ kind: 7, content: ':w:', tags: [['emoji', 'w', 'https://x/a.png']] }), u)).toBe(true);
+			expect(isMutedBy(ev({ kind: 7, content: '+' }), e)).toBe(false);
+			expect(isMutedBy(ev({ kind: 1, content: ':ok:', tags: [['emoji', 'ok', 'https://x/b.png'], ['p', 'kusa']] }), e)).toBe(false);
+		});
+		it('リポストは元の投稿の本文・タグで判断する', () => {
+			const inner = ev({ id: C, pubkey: B, content: 'ネタバレ注意' });
+			expect(isMutedBy(ev({ kind: 6, tags: [['e', C]], content: JSON.stringify(inner) }), m)).toBe(true);
+			const tagged = ev({ id: C, pubkey: B, tags: [['t', 'nostr']] });
+			expect(isMutedBy(ev({ kind: 6, tags: [['e', C]], content: JSON.stringify(tagged) }), m)).toBe(true);
+			expect(isMutedBy(ev({ kind: 6, tags: [['e', C]], content: JSON.stringify(ev({ id: C })) }), m)).toBe(false);
+		});
 	});
 
 	describe('isMutedBy', () => {

@@ -9,7 +9,7 @@
 	import { replaceView, viewOfAddress } from '../stores/nav.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import ViewFrame from './ViewFrame.svelte';
-	import { mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
+	import { isTextMuted, mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
 	import { threadRootOf } from '../nostr/mutelist';
 	import { unmuteThread } from '../stores/mute';
 	import { provideThreadView } from '../stores/threadView';
@@ -121,7 +121,7 @@
 		for (const e of deeper.values()) all.set(e.id, e);
 		const map = new Map<string, NostrEvent[]>();
 		for (const e of all.values()) {
-			if (mutedPubkeys.has(e.pubkey)) continue;
+			if (mutedPubkeys.has(e.pubkey) || isTextMuted(e)) continue;
 			const p = parentOf(e);
 			if (!p) continue;
 			const list = map.get(p);

@@ -21,7 +21,7 @@
 		trackReactions
 	} from '../nostr/reactions.svelte';
 	import { session } from '../nostr/session.svelte';
-	import { mutedPubkeys } from '../nostr/mutes.svelte';
+	import { isTextMuted, mutedPubkeys } from '../nostr/mutes.svelte';
 	import { emojiTags, reactionEmojiUrl, reactionEmoji as reactionEmojiOf } from '../nostr/tags';
 	import { putEvent } from '../nostr/cache.svelte';
 	import { previewText } from '../nostr/content';
@@ -73,7 +73,8 @@
 
 	const list = $derived((reactions.get(key) ?? []).filter((e) => !isDeleted(e)));
 	// 一覧と件数には、ミュートしているユーザーのものを出さない（自分のは 1 タップのボタン用に list に残す）
-	const shownList = $derived(list.filter((e) => !mutedPubkeys.has(e.pubkey)));
+	// ミュートした単語（絵文字のショートコード・URL など）に当たるリアクションも出さない
+	const shownList = $derived(list.filter((e) => !mutedPubkeys.has(e.pubkey) && !isTextMuted(e)));
 	const groups = $derived(groupReactions(shownList));
 	const repostList = $derived(
 		(reposts.get(key) ?? []).filter((e) => !isDeleted(e) && !mutedPubkeys.has(e.pubkey))

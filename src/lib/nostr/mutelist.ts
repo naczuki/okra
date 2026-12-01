@@ -1,32 +1,58 @@
 // NIP-51 のミュートリスト（kind:10000）の中身を扱う、状態を持たない関数。
 // 公開の項目はタグ、非公開の項目はタグと同じ形の配列を JSON にして暗号化し content に入れる。
-// このアプリが使うのはユーザー（p）とスレッド（e）。ほかの項目（t・word など）は触らずに残す。
+// このアプリが使うのはユーザー（p）・スレッド（e）・ハッシュタグ（t）・単語（word）。ほかの項目は触らずに残す。
 import { commentInfo, reactionTarget, replyInfo } from './tags';
 import type { NostrEvent } from './types';
 
 export const MUTE_LIST_KIND = 10000;
 
-export type MuteType = 'p' | 'e';
+export type MuteType = 'p' | 'e' | 't' | 'word';
 
 export interface MuteSets {
 	pubkeys: ReadonlySet<string>;
 	threads: ReadonlySet<string>;
+	/** ハッシュタグ（# なし・小文字） */
+	hashtags?: ReadonlySet<string>;
+	/** 単語（小文字） */
+	words?: ReadonlySet<string>;
 }
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
-/** タグの並びから、ミュートしているユーザーとスレッドを取り出す */
-export function muteItemsOf(tags: string[][]): { pubkeys: string[]; threads: string[] } {
+/** ハッシュタグ・単語を比べる形にする（前後の空白を取って小文字に。ハッシュタグは先頭の # も取る） */
+export function normalizeMuteValue(type: MuteType, value: string): string {
+	const v = value.trim().toLowerCase();
+	if (type === 't') return v.replace(/^#+/, '').trim();
+	return v;
+}
+
+/** このアプリで使える項目か（ユーザー・スレッドは 64 桁の ID、ハッシュタグ・単語は空でないもの） */
+export function isUsableMuteTag(t: string[]): boolean {
+	if (!Array.isArray(t) || typeof t[1] !== 'string') return false;
+	if (t[0] === 'p' || t[0] === 'e') return HEX64.test(t[1].toLowerCase());
+	if (t[0] === 't' || t[0] === 'word') return normalizeMuteValue(t[0], t[1]) !== '';
+	return false;
+}
+
+/** タグの並びから、ミュートしているユーザー・スレッド・ハッシュタグ・単語を取り出す */
+export function muteItemsOf(tags: string[][]): {
+	pubkeys: string[];
+	threads: string[];
+	hashtags: string[];
+	words: string[];
+} {
 	const pubkeys = new Set<string>();
 	const threads = new Set<string>();
+	const hashtags = new Set<string>();
+	const words = new Set<string>();
 	for (const t of tags) {
-		if (!Array.isArray(t) || typeof t[1] !== 'string') continue;
-		const v = t[1].toLowerCase();
-		if (!HEX64.test(v)) continue;
-		if (t[0] === 'p') pubkeys.add(v);
-		else if (t[0] === 'e') threads.add(v);
+		if (!isUsableMuteTag(t)) continue;
+		if (t[0] === 'p') pubkeys.add(t[1].toLowerCase());
+		else if (t[0] === 'e') threads.add(t[1].toLowerCase());
+		else if (t[0] === 't') hashtags.add(normalizeMuteValue('t', t[1]));
+		else if (t[0] === 'word') words.add(normalizeMuteValue('word', t[1]));
 	}
-	return { pubkeys: [...pubkeys], threads: [...threads] };
+	return { pubkeys: [...pubkeys], threads: [...threads], hashtags: [...hashtags], words: [...words] };
 }
 
 /** NIP-04 の暗号文（"…?iv=…"）か。NIP-51：iv があれば NIP-04、なければ NIP-44 とみなす */
@@ -61,7 +87,7 @@ export function parsePrivateTags(plain: string): string[][] {
 }
 
 const matches = (t: string[], type: MuteType, value: string) =>
-	t[0] === type && typeof t[1] === 'string' && t[1].toLowerCase() === value;
+	t[0] === type && typeof t[1] === 'string' && normalizeMuteValue(type, t[1]) === value;
 
 /**
  * 項目を足す。公開・非公開のどちらかにもうあれば何もしない。
@@ -73,7 +99,8 @@ export function addMuteItem(
 	type: MuteType,
 	value: string
 ): { publicTags: string[][]; privateTags: string[][]; changed: boolean } {
-	const v = value.toLowerCase();
+	const v = normalizeMuteValue(type, value);
+	if (!v) return { publicTags, privateTags, changed: false };
 	if ([...publicTags, ...privateTags].some((t) => matches(t, type, v))) {
 		return { publicTags, privateTags, changed: false };
 	}
@@ -87,7 +114,7 @@ export function removeMuteItem(
 	type: MuteType,
 	value: string
 ): { publicTags: string[][]; privateTags: string[][]; changed: boolean } {
-	const v = value.toLowerCase();
+	const v = normalizeMuteValue(type, value);
 	const pub = publicTags.filter((t) => !matches(t, type, v));
 	const priv = privateTags.filter((t) => !matches(t, type, v));
 	return {
@@ -146,15 +173,56 @@ function zapSender(event: NostrEvent): string | undefined {
 	}
 }
 
+// 本文を照らし合わせない種類（本文が文章でないもの）。リポストは中身で見る。
+// リアクション（kind:7）は絵文字ミュートに使われるので見る
+const NON_TEXT_KINDS = new Set([0, 3, 5, 6, 16, 9734, 9735]);
+
+/** ミュートしたハッシュタグ・単語を含むか（作者やスレッドは見ない） */
+export function hasMutedText(event: NostrEvent, m: Pick<MuteSets, 'hashtags' | 'words'>): boolean {
+	const hashtags = m.hashtags;
+	const words = m.words;
+	if (!hashtags?.size && !words?.size) return false;
+	if (NON_TEXT_KINDS.has(event.kind)) return false;
+	if (hashtags?.size) {
+		for (const t of event.tags) {
+			if (t[0] === 't' && typeof t[1] === 'string' && hashtags.has(normalizeMuteValue('t', t[1]))) return true;
+		}
+	}
+	if (words?.size) {
+		const parts = [event.content];
+		for (const t of event.tags) {
+			// カスタム絵文字（NIP-30）のショートコードと画像の URL
+			if (t[0] === 'emoji') parts.push(...t.slice(1, 3).filter((x) => typeof x === 'string'));
+			else if (event.kind === 30023 && (t[0] === 'title' || t[0] === 'summary') && t[1]) parts.push(t[1]);
+		}
+		const text = parts.join('\n').toLowerCase();
+		for (const w of words) if (text.includes(w)) return true;
+	}
+	return false;
+}
+
+/** リポストの中身（content の JSON）。読めなければ undefined */
+function repostedEvent(event: NostrEvent): NostrEvent | undefined {
+	if (!event.content) return undefined;
+	try {
+		const inner = JSON.parse(event.content) as NostrEvent;
+		return inner && typeof inner.pubkey === 'string' && Array.isArray(inner.tags) ? inner : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /**
  * ミュートしているものか。
  * - 作者（ザップは送り主）がミュートしているユーザー
  * - ミュートしているスレッドの投稿・返信・コメント・そこへのリアクション
- * - リポストは、リポストした人に加えて、元の投稿の作者とスレッドも見る
+ * - ミュートしているハッシュタグが付いた投稿・ミュートしている単語を本文に含む投稿
+ * - リポストは、リポストした人に加えて、元の投稿の作者・スレッド・ハッシュタグ・単語も見る
  * except に入れた人はユーザーのミュートを無視する（その人のプロフィール画面など）
  */
 export function isMutedBy(event: NostrEvent, m: MuteSets, except?: string): boolean {
-	if (m.pubkeys.size === 0 && m.threads.size === 0) return false;
+	if (m.pubkeys.size === 0 && m.threads.size === 0 && !m.hashtags?.size && !m.words?.size) return false;
+	if (hasMutedText(event, m)) return true;
 	const mutedUser = (pk: string | undefined) => !!pk && pk !== except && m.pubkeys.has(pk);
 	if (event.kind === 9735) {
 		if (mutedUser(zapSender(event))) return true;
@@ -167,17 +235,13 @@ export function isMutedBy(event: NostrEvent, m: MuteSets, except?: string): bool
 		if (mutedUser(author)) return true;
 		const id = event.tags.find((t) => t[0] === 'e')?.[1];
 		if (id && m.threads.has(id)) return true;
-		// 中身（content の JSON）があれば、その作者とスレッドも見る（隠すだけなので署名は確かめない）
-		if (event.content) {
-			try {
-				const inner = JSON.parse(event.content) as NostrEvent;
-				if (inner && typeof inner.pubkey === 'string' && Array.isArray(inner.tags)) {
-					if (mutedUser(inner.pubkey)) return true;
-					if (threadIdsOf(inner).some((x) => m.threads.has(x))) return true;
-				}
-			} catch {
-				// 読めなければタグだけで判断する
-			}
+		// 中身（content の JSON）があれば、その作者・スレッド・ハッシュタグ・単語も見る（隠すだけなので署名は確かめない）
+		// 読めなければタグだけで判断する
+		const inner = repostedEvent(event);
+		if (inner) {
+			if (mutedUser(inner.pubkey)) return true;
+			if (threadIdsOf(inner).some((x) => m.threads.has(x))) return true;
+			if (typeof inner.content === 'string' && typeof inner.kind === 'number' && hasMutedText(inner, m)) return true;
 		}
 	}
 	return false;
