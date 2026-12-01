@@ -4,7 +4,7 @@
 	 * 上に「常に手前」「起動時に開く」のチェック（左）と「ページに戻す」（右）。その下に、ページの投稿欄と同じ投稿画面（ComposerForm）
 	 */
 	import { composerLabel } from '../stores/composer.svelte';
-	import { composerWindow, dock, pipSupported, setOnTop, setStartup } from '../stores/composerWindow.svelte';
+	import { composerWindow, dock, focusPage, pipSupported, setOnTop, setStartup } from '../stores/composerWindow.svelte';
 	import ComposerForm from './ComposerForm.svelte';
 	import Icon from './Icon.svelte';
 	import ReactionPicker from './ReactionPicker.svelte';
@@ -13,6 +13,21 @@
 
 	const label = $derived(composerLabel());
 	const showOnTop = pipSupported();
+
+	// Esc で okra の本体へ戻る（2026-12-02 にユーザーから）。変換中の Esc・候補を閉じる Esc・ダイアログ（絵文字のピッカー）の中の Esc では戻らない。
+	// 窓のキー操作なので、窓（win）に付ける（<svelte:window> だと okra の本体の窓になる）
+	$effect(() => {
+		const onKeydown = (e: KeyboardEvent) => {
+			if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+			// 窓の中の要素は okra の本体で作ったものも窓で作ったものもあるので、instanceof ではなく closest があるかで見る
+			if ((e.target as Partial<Element> | null)?.closest?.('dialog')) return;
+			if (win.document.querySelector('dialog[open]')) return;
+			e.preventDefault();
+			focusPage();
+		};
+		win.addEventListener('keydown', onKeydown);
+		return () => win.removeEventListener('keydown', onKeydown);
+	});
 
 	// 窓の名前（タスクバーに出る）。リプライ中などはその説明にする
 	$effect(() => {

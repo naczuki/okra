@@ -329,6 +329,15 @@ export function dock() {
 	draft.focusRequest++;
 }
 
+/** 窓の中の Esc：okra の本体へ戻る（窓は開いたまま。フォーカスは本体で前にあった場所） */
+export function focusPage() {
+	try {
+		window.focus();
+	} catch {
+		// 前に出せなくても続ける
+	}
+}
+
 /** 窓のチェック「常に手前」 */
 export function setOnTop(on: boolean) {
 	composerWindow.ontop = on;

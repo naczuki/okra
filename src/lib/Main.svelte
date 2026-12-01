@@ -117,6 +117,21 @@
 		untrack(() => openAtStartup());
 	});
 
+	/**
+	 * n キーで投稿欄を開く（別ウィンドウに出していれば、その窓の本文の欄へ。2026-12-02 にユーザーから）。
+	 * 文字を打つ欄の中・変換中・修飾キーつき・ダイアログを開いているとき・投稿欄を開いているときは何もしない
+	 */
+	function onShortcut(e: KeyboardEvent) {
+		if (e.key !== 'n' || e.repeat || e.isComposing || e.defaultPrevented) return;
+		if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+		if (!auth.pubkey || !session.ready || composer.open) return;
+		const t = e.target;
+		if (t instanceof Element && t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog')) return;
+		if (document.querySelector('dialog[open]')) return;
+		e.preventDefault();
+		newPost();
+	}
+
 	function newPost() {
 		const key = current?.key ?? '';
 		if (key.startsWith('channel:')) {
@@ -140,6 +155,8 @@
 		postHidden={composer.open}
 	/>
 {/snippet}
+
+<svelte:window onkeydown={onShortcut} />
 
 <div class="app">
 	{#if !auth.pubkey && !auth.restoring}
