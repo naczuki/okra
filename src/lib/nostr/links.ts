@@ -106,7 +106,7 @@ export function pathOfPointer(p: Pointer): string {
 	}
 }
 
-/** npub を短くした形（先頭12文字：npub1nlnjcak）。名前の無い人の表示に使う */
+/** npub を短くした形（先頭12文字：npub10elfcs4）。名前の無い人の表示に使う */
 export function shortNpub(pubkey: string): string {
 	try {
 		return nip19.npubEncode(pubkey).slice(0, 12);

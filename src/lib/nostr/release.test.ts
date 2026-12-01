@@ -5,8 +5,8 @@ import { isNip44Payload } from './mutelist';
 import { appMeta, isEncryptedContent, releaseInfo, releaseTitle } from './release';
 import type { NostrEvent } from './types';
 
-const PK = '28325397535e68d766955819c0916e0ffa520848ad33357e79bc7cee7ff8d47e';
-const OTHER = 'd6dc95542e18b8b7aec2f14610f55c335abebec76f3db9e58c254661d0593a0c';
+const PK = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1';
+const OTHER = 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2';
 
 function ev(kind: number, tags: string[][], pubkey = PK): NostrEvent {
 	return { id: 'e'.repeat(64), pubkey, created_at: 1, kind, tags, content: '', sig: '' };
