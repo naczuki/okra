@@ -2,6 +2,7 @@
 	import Icon from './Icon.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { tweetEmbedUrl, type TweetPost } from '../nostr/twitter';
+	import { isDarkTheme } from '../theme';
 
 	let { post }: { post: TweetPost } = $props();
 
@@ -15,14 +16,7 @@
 	const uid = $props.id();
 	const embedId = `tweet${uid.replace(/[^A-Za-z0-9]/g, '')}`;
 
-	function isDark(): boolean {
-		const t = document.documentElement.dataset.theme;
-		if (t === 'dark') return true;
-		if (t === 'light') return false;
-		return window.matchMedia('(prefers-color-scheme: dark)').matches;
-	}
-
-	const src = $derived(loaded ? tweetEmbedUrl(post, { embedId, dark: isDark() }) : undefined);
+	const src = $derived(loaded ? tweetEmbedUrl(post, { embedId, dark: isDarkTheme() }) : undefined);
 
 	function load(e: MouseEvent) {
 		// 引用カードの中では、外側のタップ（スレッドを開く）は動かさない

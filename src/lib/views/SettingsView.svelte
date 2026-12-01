@@ -35,6 +35,7 @@
 	import { normalizeMuteValue } from '../nostr/mutelist';
 	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
 	import FontSettings from '../components/FontSettings.svelte';
+	import type { Theme } from '../theme';
 
 	let { section }: { section?: 'relays' } = $props();
 	let relaysSection = $state<HTMLDetailsElement>();
@@ -53,6 +54,13 @@
 		{ value: 'high', label: '高' },
 		{ value: 'medium', label: '中' },
 		{ value: 'low', label: '低' }
+	];
+
+	// ---- テーマ ----
+	const themeOptions: { value: Theme; label: string; icon: 'monitor' | 'sun' | 'moon' }[] = [
+		{ value: 'system', label: '端末の設定', icon: 'monitor' },
+		{ value: 'light', label: 'ライト', icon: 'sun' },
+		{ value: 'dark', label: 'ダーク', icon: 'moon' }
 	];
 
 	// ---- 画像・動画のアップロード先 ----
@@ -330,6 +338,15 @@
 			ontoggle={(e) => setSectionOpen('display', e.currentTarget.open)}
 		>
 			<summary>表示</summary>
+			<fieldset class="protocol">
+				<legend>テーマ</legend>
+				{#each themeOptions as o (o.value)}
+					<label class="radio"
+						><input type="radio" name="theme" value={o.value} bind:group={settings.theme} />
+						<Icon name={o.icon} size="1.1em" />{o.label}</label
+					>
+				{/each}
+			</fieldset>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
