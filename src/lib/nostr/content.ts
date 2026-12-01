@@ -7,8 +7,8 @@ import type { NostrEvent } from './types';
 export type Token =
 	| { type: 'text'; text: string }
 	| { type: 'link'; url: string }
-	| { type: 'image'; url: string }
-	| { type: 'video'; url: string }
+	| { type: 'image'; url: string; alt?: string }
+	| { type: 'video'; url: string; alt?: string }
 	| { type: 'nostr'; raw: string; pointer: Pointer }
 	/** address は絵文字セット（kind:30030）のアドレス（NIP-30 の4つ目の値。あれば） */
 	| { type: 'emoji'; shortcode: string; url: string; address?: string }
@@ -23,9 +23,9 @@ const VIDEO_EXT = /\.(?:mp4|webm|mov|m4v|ogv)$/i;
 const PATTERN =
 	/(https?:\/\/[^\s<>"'`\u{E00F0}-\u{E01EF}]+)|(nostr:(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)|(:[a-zA-Z0-9_-]+:)|((?<=^|\s)#[^\s#!"$%&'()*+,./:;<=>?@[\\\]^`{|}~\u{E00F0}-\u{E01EF}]+)/gu;
 
-/** imeta タグの url -> MIME タイプ */
-function imetaTypes(event: NostrEvent): Map<string, string> {
-	const map = new Map<string, string>();
+/** imeta タグ（NIP-92）の url -> MIME タイプ（m）と説明（alt） */
+function imetaFields(event: NostrEvent): Map<string, { m?: string; alt?: string }> {
+	const map = new Map<string, { m?: string; alt?: string }>();
 	for (const t of event.tags) {
 		if (t[0] !== 'imeta') continue;
 		const fields = Object.fromEntries(
@@ -34,7 +34,9 @@ function imetaTypes(event: NostrEvent): Map<string, string> {
 				return [f.slice(0, i), f.slice(i + 1)];
 			})
 		);
-		if (fields.url && fields.m) map.set(fields.url, fields.m);
+		if (!fields.url) continue;
+		const alt = fields.alt?.trim();
+		map.set(fields.url, { m: fields.m || undefined, alt: alt || undefined });
 	}
 	return map;
 }
@@ -44,8 +46,8 @@ function trimUrl(url: string): string {
 	return url.replace(/[)\].,!?、。）」]+$/, '');
 }
 
-function mediaType(url: string, imeta: Map<string, string>): 'image' | 'video' | undefined {
-	const m = imeta.get(url);
+function mediaType(url: string, imeta: Map<string, { m?: string }>): 'image' | 'video' | undefined {
+	const m = imeta.get(url)?.m;
 	if (m?.startsWith('image/')) return 'image';
 	if (m?.startsWith('video/')) return 'video';
 	try {
@@ -103,7 +105,7 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 		if (e.address) sets[e.shortcode] = e.address;
 		else delete sets[e.shortcode];
 	}
-	const imeta = imetaTypes(event);
+	const imeta = imetaFields(event);
 
 	const tokens: Token[] = [];
 	let last = 0;
@@ -126,7 +128,8 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 			consumed = url;
 			const media = mediaType(url, imeta);
 			flushText();
-			tokens.push(media ? { type: media, url } : { type: 'link', url });
+			const alt = imeta.get(url)?.alt;
+			tokens.push(media ? { type: media, url, ...(alt ? { alt } : {}) } : { type: 'link', url });
 		} else if (m[2]) {
 			const pointer = decodePointer(m[2]);
 			if (pointer) {
@@ -176,6 +179,27 @@ export function groupImages(tokens: Token[]): ContentPart[] {
 		}
 	}
 	return out;
+}
+
+/**
+ * カスタム絵文字（NIP-30）の読み上げ名。「:kusa_wa:」はコロンごと読まれて聞き取りにくいので「絵文字 kusa wa」にする。
+ * 画像の alt は「:kusa_wa:」のまま（本文をコピーしたときにショートコードで残るように）にして、aria-label でこれを付ける
+ */
+export function emojiLabel(shortcode: string): string {
+	const words = shortcode.replace(/[_-]+/g, ' ').trim();
+	return `絵文字 ${words || shortcode}`;
+}
+
+/**
+ * 画像・動画の読み上げ名。説明（imeta の alt）があればそれを使い、複数あるときは何枚目かを添える。
+ * 説明が無いときは「画像 2枚目（全3枚）」のように（1つだけなら「画像」「動画」）。n は 1 から
+ */
+export function mediaName(type: 'image' | 'video', n: number, total: number, alt?: string): string {
+	const word = type === 'image' ? '画像' : '動画';
+	const unit = type === 'image' ? '枚' : '本';
+	const pos = total > 1 ? `${word} ${n}${unit}目（全${total}${unit}）` : word;
+	if (!alt) return pos;
+	return total > 1 ? `${alt}（${word} ${n}${unit}目、全${total}${unit}）` : alt;
 }
 
 /** 本文に画像・動画があるか（表示のとき Media で出すものと同じ判定。プロフィールの「メディア」タブで使う） */

@@ -2,17 +2,21 @@
 	import Icon from './Icon.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { openImageViewer } from '../stores/imageViewer.svelte';
+	import { mediaName } from '../nostr/content';
 
 	let {
 		url,
 		type,
 		gallery = [url],
+		alts = {},
 		thumb = false
 	}: {
 		url: string;
 		type: 'image' | 'video';
 		/** 押したときに大きく出す画面で前後に送る画像（その投稿の画像全部） */
 		gallery?: string[];
+		/** URL -> 説明（imeta の alt、NIP-92）。読み上げ名と、大きく出す画面で使う */
+		alts?: Record<string, string | undefined>;
 		/** 小さいサムネイル（高さ 180px まで、切らずに全体）で出す。タイムライン用 */
 		thumb?: boolean;
 	} = $props();
@@ -28,6 +32,13 @@
 		}
 	});
 
+	// 読み上げ名。画像は gallery の何枚目か（動画は1つずつ）
+	const name = $derived(
+		type === 'image'
+			? mediaName('image', Math.max(gallery.indexOf(url), 0) + 1, gallery.includes(url) ? gallery.length : 1, alts[url])
+			: mediaName('video', 1, 1, alts[url])
+	);
+
 	function view(e: MouseEvent) {
 		// 新しいタブで開く操作（Ctrl・⌘・Shift 付き、中ボタン）はブラウザに任せる
 		if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -35,14 +46,14 @@
 		// 引用カードの中では、外側のタップ（スレッドを開く）は動かさない
 		e.stopPropagation();
 		const list = gallery.includes(url) ? gallery : [url];
-		openImageViewer(list, list.indexOf(url));
+		openImageViewer(list, list.indexOf(url), [], list.map((u) => alts[u]));
 	}
 </script>
 
 {#if show}
 	{#if type === 'image'}
 		<a class="media" class:thumb href={url} target="_blank" rel="noopener noreferrer" onclick={view}>
-			<img src={url} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+			<img src={url} alt={name} loading="lazy" decoding="async" referrerpolicy="no-referrer" />
 		</a>
 	{:else}
 		<!-- svelte-ignore a11y_media_has_caption -->
@@ -52,6 +63,7 @@
 			controls
 			playsinline
 			preload="metadata"
+			aria-label={name}
 			{...{ loading: 'lazy' }}
 			width="640"
 			height="360"

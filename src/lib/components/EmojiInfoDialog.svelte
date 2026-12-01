@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { emojiLabel } from '../nostr/content';
 	// ほかの人のカスタム絵文字を押したときの画面。
 	// 上：選んでいる絵文字。自分の絵文字リスト（kind:10030）か自分の絵文字セット（kind:30030）に1つだけ追加できる。
 	// 下：その絵文字が入っている絵文字セット（NIP-30 の4つ目の値で分かるとき）の一覧。セットごと自分の絵文字リストに入れられる（a タグ）
@@ -102,7 +103,7 @@
 <Sheet bind:open={emojiInfo.open} {title}>
 	{#if selected}
 		<div class="picked">
-			<img class="big" src={selected.url} alt=":{selected.shortcode}:" referrerpolicy="no-referrer" />
+			<img class="big" src={selected.url} alt=":{selected.shortcode}:" aria-label={emojiLabel(selected.shortcode)} referrerpolicy="no-referrer" />
 			<code>:{selected.shortcode}:</code>
 		</div>
 		{#if auth.pubkey}
@@ -155,7 +156,7 @@
 						class="cell"
 						class:on={selected?.shortcode === e.shortcode && selected?.url === e.url}
 						title=":{e.shortcode}:"
-						aria-label=":{e.shortcode}:"
+						aria-label={emojiLabel(e.shortcode)}
 						onclick={() => select(e)}
 						><img src={e.url} alt="" loading="lazy" referrerpolicy="no-referrer" /></button
 					>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { emojiLabel } from '../nostr/content';
 	import { confirmNsec } from '../stores/nsecGuard';
 	import { react, reactionGroupKey, type ReactionChoice } from '../nostr/reactions.svelte';
 	import { customEmojis, session, updateAppSettings } from '../nostr/session.svelte';
@@ -180,7 +181,7 @@
 								onclick={() => (isPost ? pickForPost(e) : send({ content: `:${e.shortcode}:`, emoji: e }))}
 							>
 								{#if emojiImages}
-									<img src={e.url} alt=":{e.shortcode}:" loading="lazy" referrerpolicy="no-referrer" />
+									<img src={e.url} alt=":{e.shortcode}:" aria-label={emojiLabel(e.shortcode)} loading="lazy" referrerpolicy="no-referrer" />
 								{:else}
 									:{e.shortcode}:
 								{/if}
