@@ -130,3 +130,7 @@ src/
 
 - [docs/spec.md](docs/spec.md)：仕様メモ（何をどう決めたか）
 - [docs/notes.md](docs/notes.md)：開発メモ（機能ごとの実装メモ、デプロイ設定の注意、未確認のことなど）
+
+## ライセンス
+
+[MIT](LICENSE)。ただし、使っているライブラリや素材はそれぞれのライセンスに従います（例：Mediabunny は MPL-2.0、DiceBear の Gaze の絵は CC0 1.0）。
