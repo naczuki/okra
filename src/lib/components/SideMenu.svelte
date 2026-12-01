@@ -1,10 +1,13 @@
 <script lang="ts">
-	// 広い画面の左のメニュー（2026-12-01 にユーザーと決めた「A 左にメニュー」）。
+	// 広い画面の横のメニュー（2026-12-01〜02 にユーザーと決めた。src/lib/stores/layout.svelte.ts）。
 	// 狭い画面の上のヘッダー（Header.svelte）・下のタブの見出し（SwipeTabs.svelte）・真ん中の投稿ボタン（PostButton.svelte）を、ここにまとめる。
+	// - 真ん中の列にくっつけて置く。一番上の ▷ ◁ で列の左右どちらにも動かせる
+	// - メニューの上でホイールを回すとタブを切り替える（Shift＋ホイールはタブの並びのスクロール）。タブの上では ↑↓ キーでも切り替える
+	// - 画面が低くて入りきらないときは、タブの並びだけをスクロールする（検索〜投稿は下に固定）
 	// 幅が足りないときはアイコンだけにする（文字は見えなくするだけで、読み上げには残す。ポインターを乗せると名前が出る）
 	import { asset } from '$app/paths';
 	import { auth } from '../stores/auth.svelte';
-	import { layout } from '../stores/layout.svelte';
+	import { layout, toggleNavSide } from '../stores/layout.svelte';
 	import { closeAllViews, openView } from '../stores/nav.svelte';
 	import { settings, showCustomEmoji, toggleDataSaver } from '../stores/settings.svelte';
 	import type { TabDef } from '../stores/tabs.svelte';
@@ -50,6 +53,65 @@
 		onhome();
 	}
 
+	// ホイールでタブを切り替える。トラックパッドは細かく何度も届くので、ためてから1つ進め、切り替えたら少し間を置く。
+	// 端のタブでは止まる（ループしない）。Shift を押しているときは、タブの並びをスクロールする
+	let tablist = $state<HTMLElement>();
+	let wheelSum = 0;
+	let lastSwitch = 0;
+	const WHEEL_STEP = 60;
+	const WHEEL_GAP_MS = 180;
+
+	function step(dir: 1 | -1): string | undefined {
+		const i = tabs.findIndex((t) => t.key === active);
+		const next = tabs[i + dir];
+		if (!next) return undefined;
+		onselect(next.key);
+		return next.key;
+	}
+
+	function onWheel(e: WheelEvent) {
+		if (e.ctrlKey) return; // 拡大・縮小はそのまま
+		e.preventDefault();
+		if (e.shiftKey) {
+			if (tablist) tablist.scrollTop += e.deltaY || e.deltaX;
+			return;
+		}
+		const dy = e.deltaMode === 1 ? e.deltaY * 20 : e.deltaY;
+		if (Math.sign(dy) !== Math.sign(wheelSum)) wheelSum = 0;
+		wheelSum += dy;
+		const now = performance.now();
+		if (Math.abs(wheelSum) < WHEEL_STEP || now - lastSwitch < WHEEL_GAP_MS) return;
+		step(wheelSum > 0 ? 1 : -1);
+		wheelSum = 0;
+		lastSwitch = now;
+	}
+
+	// ホイールを止めるには passive でないリスナーが要る（onwheel 属性は passive になることがある）
+	let root = $state<HTMLElement>();
+	$effect(() => {
+		const el = root;
+		if (!el) return;
+		el.addEventListener('wheel', onWheel, { passive: false });
+		return () => el.removeEventListener('wheel', onWheel);
+	});
+
+	/** タブの上の ↑↓：タブを切り替えて、フォーカスもついていく */
+	function onTabKeydown(e: KeyboardEvent) {
+		if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+		e.preventDefault();
+		const key = step(e.key === 'ArrowDown' ? 1 : -1);
+		if (key) tablist?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus();
+	}
+
+	// 切り替えたタブがメニューの中で見えるように、タブの並びをついていかせる
+	$effect(() => {
+		const key = active;
+		const el = tablist?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
+		el?.scrollIntoView({ block: 'nearest' });
+	});
+
+	const sideLabel = $derived(layout.side === 'left' ? 'メニューを右へ動かす' : 'メニューを左へ動かす');
+
 	// 真ん中の列の位置は、このメニューの幅から決める（app.css の --col-left）
 	let width = $state(0);
 	$effect(() => {
@@ -66,31 +128,37 @@
 </script>
 
 <!-- 狭い画面のヘッダーと同じく、ページのヘッダー（banner）にする -->
-<header class="side" class:compact bind:offsetWidth={width}>
-	<h1>
-		<button type="button" class="item home" title="ホームへ" onclick={home}
-			><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="26" height="26" /><span class="label"
-				>okra</span
-			></button
+<header class="side" class:compact class:right={layout.side === 'right'} bind:offsetWidth={width} bind:this={root}>
+	<div class="top">
+		<h1>
+			<button type="button" class="item home" title="ホームへ" onclick={home}
+				><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="26" height="26" /><span class="label"
+					>okra</span
+				></button
+			>
+		</h1>
+		<button type="button" class="side-toggle" aria-label={sideLabel} title={sideLabel} onclick={toggleNavSide}
+			><Icon name={layout.side === 'left' ? 'chevron-right' : 'chevron-left'} size="1.1em" /></button
 		>
-	</h1>
+	</div>
 
-	<nav aria-label="タブ">
+	<nav aria-label="タブ（ホイール・上下キーで切り替え）" bind:this={tablist}>
 		{#each tabs as tab (tab.key)}
 			<button
 				type="button"
 				class="item"
+				data-key={tab.key}
 				class:active={tab.key === active}
 				aria-current={tab.key === active ? 'page' : undefined}
 				title={compact ? tab.label : undefined}
 				onclick={() => onselect(tab.key)}
+				onkeydown={onTabKeydown}
 				><Icon name={tabIcon(tab.key)} size="1.3em" /><span class="label">{tab.label}</span></button
 			>
 		{/each}
 	</nav>
 
-	<hr />
-
+	<div class="foot">
 	<button type="button" class="item" title={compact ? '検索' : undefined} onclick={() => openView({ type: 'search' })}
 		><Icon name="search" size="1.3em" /><span class="label">検索</span></button
 	>
@@ -106,8 +174,6 @@
 			><span class="me"><Avatar pubkey={auth.pubkey} size={26} /></span><span class="label">自分のプロフィール</span></button
 		>
 	{/if}
-
-	<div class="grow"></div>
 
 	<!-- 通信量モード：1クリックで切り替え（狭い画面のヘッダーと同じ） -->
 	<button
@@ -125,10 +191,11 @@
 	<button type="button" class="post" aria-label={postLabel} title={compact ? postLabel : undefined} disabled={postHidden} onclick={onpost}
 		><Icon name="pencil" size="1.25em" /><span class="label" aria-hidden="true">投稿</span></button
 	>
+	</div>
 </header>
 
 <style>
-	/* 真ん中の列の左に固定する。高さは画面いっぱいで、入りきらなければメニューの中だけスクロール */
+	/* 真ん中の列の隣に固定する。高さは画面いっぱいで、入りきらなければタブの並びだけスクロール */
 	.side {
 		position: fixed;
 		top: 0;
@@ -138,13 +205,70 @@
 		width: 15em;
 		display: flex;
 		flex-direction: column;
-		gap: 0.15rem;
 		padding: 0.75rem 0.6rem;
 		padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-		overflow-y: auto;
 		background: var(--surface);
 		border-left: 1px solid var(--border);
 		font-feature-settings: 'palt';
+	}
+	.side.right {
+		left: calc(var(--col-left, 0px) + var(--col-w, 0px));
+		border-left: none;
+		border-right: 1px solid var(--border);
+	}
+	.top {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+		margin-bottom: 0.4rem;
+	}
+	.right .top {
+		flex-direction: row-reverse;
+	}
+	.compact .top,
+	.right.compact .top {
+		flex-direction: column;
+	}
+	.top h1 {
+		flex: 1;
+		min-width: 0;
+	}
+	/* メニューを左右に動かすボタン。目立たせず、枠で押せることが分かるようにする */
+	.side-toggle {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		border: 1px solid var(--border);
+		border-radius: var(--r-s);
+		color: var(--muted);
+	}
+	.side-toggle:hover {
+		background: var(--surface-2);
+		color: var(--text);
+	}
+	/* タブの並び：ここだけスクロールする。スクロールバーは細く、上下の端はぼかして続きがあることを見せる */
+	nav {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		padding-block: 0.35rem;
+		mask-image: linear-gradient(to bottom, transparent 0, #000 0.6rem, #000 calc(100% - 0.6rem), transparent 100%);
+	}
+	.foot {
+		flex: none;
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		padding-top: 0.4rem;
+		border-top: 1px solid var(--border);
+	}
+	.compact .foot {
+		align-items: center;
 	}
 	.side.compact {
 		width: auto;
@@ -152,7 +276,7 @@
 		padding-inline: 0.45rem;
 	}
 	h1 {
-		margin: 0 0 0.5rem;
+		margin: 0;
 		font-size: var(--fs-l);
 		font-weight: 700;
 		letter-spacing: -0.01em;
@@ -219,15 +343,15 @@
 		width: 1.3em;
 		flex: none;
 	}
-	hr {
-		align-self: stretch;
-		border: none;
-		border-top: 1px solid var(--border);
-		margin: 0.4rem 0.3rem;
-	}
-	.grow {
-		flex: 1;
-		min-height: 0.5rem;
+	/* 画面が低いとき：行を詰める（タブの並びのスクロールを減らす） */
+	@media (max-height: 640px) {
+		.item {
+			min-height: 36px;
+			padding-block: 0.2rem;
+		}
+		.post {
+			min-height: 40px;
+		}
 	}
 	/* 通信量モード：FULL は文字色を抑え、モバイル用は警告の黄色の面にする（狭い画面のヘッダーと同じ） */
 	.saver {

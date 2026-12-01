@@ -127,12 +127,25 @@ export function togglePoll() {
 /** 返信先・引用元として渡した投稿（投稿を組み立てるときに返信先の kind・スレッドを見るため） */
 const contextEvents = new Map<string, NostrEvent>();
 
+/**
+ * 投稿欄を別ウィンドウに出しているとき（PC だけ。src/lib/stores/composerWindow.svelte.ts）、ページの投稿欄の代わりにその窓を開く・前に出す。
+ * 窓で開けたら true（ページの投稿欄は開かない）。押したボタンのクリックの中で呼ばれる（窓を開くにはクリックが要る）
+ */
+let windowOpener: (() => boolean) | null = null;
+export function setComposerWindowOpener(f: (() => boolean) | null) {
+	windowOpener = f;
+}
+
+/** 投稿欄を開く（別ウィンドウに出していればその窓、ほかはページの投稿欄）。入力欄にフォーカスを移す */
+function show() {
+	if (!windowOpener?.()) composer.open = true;
+	draft.focusRequest++;
+}
+
 function apply(label: string, next: { reply: NostrEvent | null; quotes: QuoteItem[]; channel: ChannelInfo | null }) {
 	target.setAll(next);
-	composer.open = true;
 	composer.label = label;
-	// 入力欄にフォーカスを移す
-	draft.focusRequest++;
+	show();
 }
 
 /** 新規投稿（チャンネルのタブからならそのチャンネルへ） */
@@ -159,8 +172,7 @@ export function openQuote(event: NostrEvent) {
 	const item: QuoteItem = { id: event.id, relays: hint ? [hint] : [], author: event.pubkey, event };
 	if (isQuoteMode()) {
 		if (!target.quotes.some((q) => q.id === event.id)) target.quotes = [...target.quotes, item];
-		composer.open = true;
-		draft.focusRequest++;
+		show();
 		return;
 	}
 	apply('', { reply: null, quotes: [item], channel: null });

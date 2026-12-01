@@ -13,6 +13,7 @@
 	import { session } from '#lib/nostr/session.svelte.js';
 	import { auth, login } from '#lib/stores/auth.svelte.js';
 	import { composer, openNewPost, openShared } from '#lib/stores/composer.svelte.js';
+	import { openAtStartup } from '#lib/stores/composerWindow.svelte.js';
 	import { SHARE_LOST, sharedText, takeSharedFiles } from '#lib/stores/share.js';
 	import { toast } from '#lib/stores/ui.svelte.js';
 	import { viewStack } from '#lib/stores/nav.svelte.js';
@@ -107,6 +108,14 @@
 	}
 
 	const postLabel = $derived(current?.key.startsWith('channel:') ? `${current.label} に投稿` : '投稿');
+
+	// 「起動時に開く」なら、ログインして読み込みが済んだら投稿欄の窓を開く（PC だけ）
+	let startupDone = false;
+	$effect(() => {
+		if (startupDone || !auth.pubkey || !session.ready) return;
+		startupDone = true;
+		untrack(() => openAtStartup());
+	});
 
 	function newPost() {
 		const key = current?.key ?? '';

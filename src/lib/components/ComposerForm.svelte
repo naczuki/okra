@@ -60,6 +60,13 @@
 	import { tweetPost } from '../nostr/twitter';
 	import { youtubeVideo } from '../nostr/youtube';
 
+	let {
+		fill = false
+	}: {
+		/** 入れ物の高さいっぱいに広げ、本文の欄を伸ばす（別ウィンドウに出した投稿欄。PopoutComposer.svelte） */
+		fill?: boolean;
+	} = $props();
+
 	let textarea = $state<HTMLTextAreaElement>();
 
 	// 本文の URL のカード（投稿したときにタイムラインで出るものと同じ：リンク全部。YouTube・X・ほかはリンクプレビュー）。
@@ -85,7 +92,8 @@
 	$effect(() => {
 		if (draft.focusRequest === 0) return;
 		const el = textarea;
-		requestAnimationFrame(() => {
+		// 別ウィンドウに出した投稿欄では、その窓の描画に合わせる（okra のページが隠れていても動くように）
+		(el?.ownerDocument.defaultView ?? window).requestAnimationFrame(() => {
 			if (!el) return;
 			el.focus({ preventScroll: true });
 			// 書きかけがあれば続きから
@@ -219,7 +227,7 @@
 		suggest = null;
 		if (refocus) {
 			await tick();
-			if (document.activeElement !== textarea) textarea?.focus({ preventScroll: true });
+			if (textarea?.ownerDocument.activeElement !== textarea) textarea?.focus({ preventScroll: true });
 			textarea?.setSelectionRange(r.caret, r.caret);
 		}
 	}
@@ -233,7 +241,7 @@
 		caret = { start: r.caret, end: r.caret };
 		suggest = null;
 		await tick();
-		if (document.activeElement !== textarea) textarea?.focus({ preventScroll: true });
+		if (textarea?.ownerDocument.activeElement !== textarea) textarea?.focus({ preventScroll: true });
 		textarea?.setSelectionRange(r.caret, r.caret);
 	}
 
@@ -311,7 +319,7 @@
 		readCaret();
 		clearTimeout(blurTimer);
 		blurTimer = setTimeout(() => {
-			if (document.activeElement !== textarea && !pressed) suggest = null;
+			if (textarea?.ownerDocument.activeElement !== textarea && !pressed) suggest = null;
 		}, 400);
 	}
 
@@ -321,18 +329,20 @@
 	 */
 	let refocusAfterPicker = false;
 	function openPicker() {
-		if (document.activeElement === textarea) readCaret();
+		if (textarea?.ownerDocument.activeElement === textarea) readCaret();
 		suggest = null;
+		// 別ウィンドウに出した投稿欄の中なら、ピッカーもその窓に出す
+		const where = textarea && textarea.ownerDocument !== document ? 'popout' : 'main';
 		openPostEmojiPicker((emoji) => {
 			void insertEmoji(emoji, caret.start, caret.end, false);
 			refocusAfterPicker = true;
-		});
+		}, where);
 	}
 	$effect(() => {
 		if (picker.open || !refocusAfterPicker) return;
 		refocusAfterPicker = false;
 		// ピッカー（ダイアログ）が閉じて、開いたボタンにフォーカスが戻ったあとで入力欄へ
-		requestAnimationFrame(() => {
+		(textarea?.ownerDocument.defaultView ?? window).requestAnimationFrame(() => {
 			textarea?.focus({ preventScroll: true });
 			textarea?.setSelectionRange(caret.start, caret.end);
 		});
@@ -471,6 +481,7 @@
 
 <form
 	class="form"
+	class:fill
 	onsubmit={(e) => {
 		e.preventDefault();
 		send();
@@ -933,6 +944,14 @@
 	.cw {
 		flex: none;
 		border-color: var(--warn);
+	}
+	/* 別ウィンドウ：窓の高さいっぱいに広げ、余った高さは本文の欄に回す */
+	.form.fill,
+	.fill .body {
+		flex: 1 1 auto;
+	}
+	.fill textarea {
+		flex: 1 0 auto;
 	}
 	.media {
 		display: flex;

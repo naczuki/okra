@@ -5,14 +5,20 @@
 	 */
 	import { auth } from '../stores/auth.svelte';
 	import { closeComposer, composer, composerLabel, resetDraft } from '../stores/composer.svelte';
+	import { canPopout, closeComposerWindow, composerWindow, popOut } from '../stores/composerWindow.svelte';
 	import ComposerForm from './ComposerForm.svelte';
+	import Icon from './Icon.svelte';
 
 	// ログアウトしたら閉じて、書きかけを消す（ほかのアカウントでログインし直したときに残らないように）
 	$effect(() => {
 		if (auth.pubkey) return;
+		closeComposerWindow();
 		resetDraft();
 		composer.open = false;
 	});
+
+	// PC では投稿欄を別ウィンドウに出せる（src/lib/stores/composerWindow.svelte.ts）
+	const popoutable = canPopout();
 
 	// スマホのキーボード対策。Android の Chrome（既定）も iPhone の Safari も、キーボードが出ると
 	// 見えている範囲（visualViewport）だけが縮み、fixed の基準（レイアウトビューポート）は縮まない。
@@ -169,9 +175,15 @@
 	<div class="card">
 		<div class="head">
 			<span class="label">{composerLabel() || '投稿'}</span>
+			{#if popoutable}
+				<button type="button" class="icon" aria-label="別ウィンドウで開く" title="別ウィンドウで開く" onclick={popOut}
+					><Icon name="popout" size="1.2em" /></button
+				>
+			{/if}
 			<button type="button" onclick={closeComposer}>閉じる</button>
 		</div>
-		<div class="form-host"><ComposerForm /></div>
+		<!-- 別ウィンドウに出している間は、その窓の投稿画面だけを動かす -->
+		<div class="form-host">{#if !composerWindow.open}<ComposerForm />{/if}</div>
 	</div>
 </div>
 
@@ -216,6 +228,14 @@
 			transform 0.22s ease,
 			opacity 0.22s ease,
 			visibility 0s linear 0.22s;
+	}
+	/* 広い画面：真ん中の列の上に出す（横のメニューに重ねない） */
+	:global(html.wide) .sheet {
+		--sheet-w: min(calc(var(--col-w) - 2rem), 640px);
+		left: calc(var(--col-left) + (var(--col-w) - var(--sheet-w)) / 2);
+		right: auto;
+		margin: 0;
+		width: var(--sheet-w);
 	}
 	.sheet.keyboard {
 		/* 下端はキーボードの上なので、ホームバーの分の余白はいらない */
@@ -274,6 +294,18 @@
 		padding: 0.25rem 0.8rem;
 		color: var(--text);
 		cursor: pointer;
+	}
+	.head button.icon {
+		display: grid;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		padding: 0;
+		border: none;
+		border-radius: 50%;
+	}
+	.head button.icon:hover {
+		background: var(--surface-2);
 	}
 	.form-host {
 		flex: 0 1 auto;
