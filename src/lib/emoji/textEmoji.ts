@@ -109,17 +109,18 @@ export interface Preset {
 	font: FontId;
 }
 
-/** プリセット。名前は食べ物や物など、色と雰囲気が思い浮かぶものにする */
+/**
+ * プリセット。名前は食べ物や物など、色と雰囲気が思い浮かぶものにする。
+ * 色は原色寄りにし、P型・D型・T型の色覚のシミュレーションでもお互いを見分けられる組み合わせにした
+ * （赤は朱色寄り、緑は青寄りにして、赤と緑が同じに見えないようにする）。書体と縁の色も変えて、色以外でも区別できるようにする
+ */
 export const PRESETS: readonly Preset[] = [
-	{ id: 'gold', label: '金メダル', color: '#ffb703', outline: '#6a3d00', outlineWidth: 7, font: 'rounded' },
-	{ id: 'strawberry', label: 'いちごミルク', color: '#ff6f9c', outline: '#ffffff', outlineWidth: 7, font: 'rounded' },
-	{ id: 'soda', label: 'ソーダ', color: '#2f9bff', outline: '#ffffff', outlineWidth: 6, font: 'rounded' },
-	{ id: 'melon', label: 'メロン', color: '#5fbf3a', outline: '#1d4410', outlineWidth: 6, font: 'gothic' },
-	{ id: 'game', label: 'ゲーム', color: '#ff3d7f', outline: '#14141a', outlineWidth: 8, font: 'gothic' },
-	{ id: 'sunset', label: 'ゆうやけ', color: '#ff7a3d', outline: '#3d0f2b', outlineWidth: 6, font: 'gothic' },
-	{ id: 'night', label: '夜ふかし', color: '#9b87f5', outline: '#1f1450', outlineWidth: 5, font: 'rounded' },
-	{ id: 'choco', label: 'チョコ', color: '#6b3a1f', outline: '#ffc4d6', outlineWidth: 6, font: 'rounded' },
-	{ id: 'extra', label: '号外', color: '#d9480f', outline: '#fff4e0', outlineWidth: 5, font: 'serif' }
+	{ id: 'gold', label: '金メダル', color: '#ffd500', outline: '#5a3a00', outlineWidth: 7, font: 'rounded' },
+	{ id: 'soda', label: 'ソーダ', color: '#1a73ff', outline: '#ffffff', outlineWidth: 6, font: 'rounded' },
+	{ id: 'strawberry', label: 'いちごミルク', color: '#ff8cc6', outline: '#7a1f4a', outlineWidth: 6, font: 'rounded' },
+	{ id: 'extra', label: '号外', color: '#e03c00', outline: '#ffffff', outlineWidth: 6, font: 'serif' },
+	{ id: 'melon', label: 'メロン', color: '#00875f', outline: '#ffffff', outlineWidth: 6, font: 'gothic' },
+	{ id: 'game', label: 'ゲーム', color: '#1b1b1f', outline: '#ffd500', outlineWidth: 7, font: 'gothic' }
 ];
 
 export function styleOfPreset(p: Preset): EmojiStyle {
