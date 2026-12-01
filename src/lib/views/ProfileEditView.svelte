@@ -51,7 +51,6 @@
 			dirty &&
 			!(await confirmAction({
 				title: '変更を破棄しますか？',
-				message: '保存していない変更は消えます。',
 				okLabel: '破棄する',
 				danger: true
 			}))
