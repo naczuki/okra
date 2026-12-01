@@ -21,6 +21,7 @@
 		textProblem,
 		validStyle,
 		visibleChars,
+		withShape,
 		type Align,
 		type EmojiSpec,
 		type EmojiStyle,
@@ -85,7 +86,8 @@
 		const fit = fitSel === 'auto' ? l.fit : fitSel;
 		// 揃えは、自動で決まったものが無い（伸ばす）ときは中央にする
 		const align = alignSel !== 'auto' ? alignSel : fit === 'keep' && l.fit === 'keep' ? l.align : 'center';
-		return { lines: l.lines, shape: shapeSel === 'auto' ? l.shape : shapeSel, fit, align };
+		const shaped = shapeSel === 'auto' ? l : withShape(l, shapeSel);
+		return { lines: shaped.lines, shape: shaped.shape, fit, align };
 	}
 
 	function setOutlineMode(mode: string) {
@@ -309,7 +311,7 @@
 
 	{#if tab === 'text'}
 		<label>
-			<span>文字（{visibleChars(text).length}/12字）</span>
+			<span>文字（{visibleChars(text).length}字）</span>
 			<textarea
 				bind:value={text}
 				oninput={onTextInput}
@@ -399,7 +401,8 @@
 					<select bind:value={shapeSel}>
 						<option value="auto">自動</option>
 						<option value="square">正方形</option>
-						<option value="wide">横長</option>
+						<option value="wide">横長（2〜3倍）</option>
+						<option value="line">横長（1行）</option>
 					</select>
 				</label>
 				<label class="inline">
@@ -641,18 +644,24 @@
 		align-items: center;
 		gap: 0.5rem;
 		flex-wrap: wrap;
+		min-width: 0;
 	}
 	.preview-row.placeholder .tile img,
 	.preview-row.placeholder .actual img {
 		opacity: 0.4;
 	}
+	/* 長い横長は高さを変えずに、枠の中で横にスクロールして見る */
 	.tile {
 		height: 72px;
 		padding: 6px;
 		border-radius: 10px;
 		border: 1px solid var(--border);
-		display: grid;
-		place-items: center;
+		display: flex;
+		align-items: center;
+		max-width: 100%;
+		box-sizing: border-box;
+		overflow-x: auto;
+		overflow-y: hidden;
 	}
 	.tile.light {
 		background: #ffffff;
@@ -663,7 +672,8 @@
 	.tile img {
 		height: 60px;
 		width: auto;
-		max-width: 180px;
+		max-width: none;
+		flex: none;
 	}
 	.actual {
 		display: flex;

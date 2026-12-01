@@ -6,16 +6,18 @@ import { toRomaji } from './romaji';
 
 /** 絵文字の高さ。表示は大きくても 32px なので、高解像度の画面（3倍）でも足りる大きさにする */
 export const EMOJI_HEIGHT = 128;
-/** 横長の幅（高さの2〜3倍） */
+/** 横長（2〜3倍）の幅。1行の横長（line）は字に合わせるので上限なし */
 export const MIN_WIDE = EMOJI_HEIGHT * 2;
 export const MAX_WIDE = EMOJI_HEIGHT * 3;
 
-/** 絵文字にできる字数と行数 */
-export const MAX_CHARS = 12;
+/** これより多い字は、自動では1行の横長（line）にする */
+export const MAX_AUTO_WRAP = 12;
+/** 打った行のとおりに並べるときの行数 */
 export const MAX_LINES = 3;
 
 export type FontId = 'gothic' | 'rounded' | 'serif';
-export type Shape = 'square' | 'wide';
+/** square＝正方形、wide＝横長（高さの2〜3倍）、line＝1行で高さいっぱい（幅は字に合わせる） */
+export type Shape = 'square' | 'wide' | 'line';
 export type Fit = 'stretch' | 'keep';
 export type Align = 'left' | 'center' | 'right';
 
@@ -190,9 +192,13 @@ function halves(chars: string[]): string[] {
 /**
  * 字数だけで並べ方を決める（打った改行は使わない）。リアクションは小さく出るので、
  * 行を増やすより横に伸ばす。3字は「えら／い」の「い」を横に伸ばさないよう、字の形を保って左に寄せる。
+ * 12字より多いときは、1行で高さいっぱいに並べ、幅を字に合わせる。
  */
 export function autoLayout(text: string): TextLayout {
-	const chars = visibleChars(text).slice(0, MAX_CHARS);
+	const chars = visibleChars(text);
+	if (chars.length > MAX_AUTO_WRAP) {
+		return { lines: [chars.join('')], shape: 'line', fit: 'stretch', align: 'center' };
+	}
 	const stretch = { fit: 'stretch', align: 'center' } as const;
 	if (chars.length <= 2) return { ...stretch, lines: [chars.join('')], shape: 'square' };
 	if (chars.length === 3) return { lines: halves(chars), shape: 'square', fit: 'keep', align: 'left' };
@@ -203,14 +209,15 @@ export function autoLayout(text: string): TextLayout {
 
 /**
  * 自動で改行するときは字数で決め、しないときは打った行のとおりに並べる。
- * 打った行のときは、1行の字数が行数より2字以上多ければ横長にする。
+ * 打った行のときは、行の中の空白も1字として残す（「え　／らい」で「え」が横に伸びないように）。
+ * 1行の字数が行数より2字以上多ければ横長にする。
  */
 export function layoutOf(text: string, autoBreak: boolean): TextLayout {
 	if (autoBreak) return autoLayout(text);
 	const lines = text
 		.split('\n')
-		.map((l) => l.replace(/\s/g, ''))
-		.filter((l) => l !== '')
+		.map((l) => l.replace(/[\r\t]/g, ''))
+		.filter((l) => l.trim() !== '')
 		.slice(0, MAX_LINES);
 	const longest = Math.max(1, ...lines.map((l) => graphemes(l).length));
 	return {
@@ -221,11 +228,16 @@ export function layoutOf(text: string, autoBreak: boolean): TextLayout {
 	};
 }
 
+/** 形を選び直す。1行の横長にするときは、行をつなげて1行にする */
+export function withShape(layout: TextLayout, shape: Shape): TextLayout {
+	if (shape !== 'line') return { ...layout, shape };
+	return { ...layout, shape, lines: [layout.lines.join('')] };
+}
+
 /** 絵文字にできない入力なら、その理由。行数は打った行のとおりに並べるときだけ数える */
 export function textProblem(text: string, autoBreak: boolean): string | undefined {
 	const count = visibleChars(text).length;
 	if (count === 0) return '文字を入力してください';
-	if (count > MAX_CHARS) return `${MAX_CHARS}字までです（今は${count}字）`;
 	if (!autoBreak) {
 		const lines = text.split('\n').filter((l) => l.trim() !== '').length;
 		if (lines > MAX_LINES) return `${MAX_LINES}行までです（今は${lines}行）`;
@@ -233,9 +245,25 @@ export function textProblem(text: string, autoBreak: boolean): string | undefine
 	return undefined;
 }
 
-/** 画像の幅。正方形は高さと同じ、横長は1字あたり（高さ÷行数）で、高さの2〜3倍 */
-export function widthOf(lines: string[], shape: Shape): number {
+/**
+ * 画像の幅。正方形は高さと同じ、横長は1字あたり（高さ÷行数）で、高さの2〜3倍。
+ * 1行の横長（line）は、インクの縦横の比を保って高さいっぱいにした幅（正方形より狭くはしない）。
+ * line のときは inks（行ごとのインクの大きさ）と余白に要る spec が要る。
+ */
+export function widthOf(
+	lines: string[],
+	shape: Shape,
+	inks?: InkSize[],
+	spec?: Pick<EmojiSpec, 'outline' | 'outlineWidth'>
+): number {
 	if (shape === 'square') return EMOJI_HEIGHT;
+	if (shape === 'line') {
+		const ink = inks?.find((r) => r.w > 0 && r.h > 0);
+		if (!ink) return EMOJI_HEIGHT;
+		const pad = spec ? paddingOf(spec) : 2;
+		const scale = (EMOJI_HEIGHT - pad * 2) / ink.h;
+		return Math.max(EMOJI_HEIGHT, Math.round(ink.w * scale + pad * 2));
+	}
 	const longest = Math.max(1, ...lines.map((l) => graphemes(l).length));
 	const perChar = EMOJI_HEIGHT / Math.max(1, lines.length);
 	return Math.min(MAX_WIDE, Math.max(MIN_WIDE, Math.round(longest * perChar)));
@@ -330,5 +358,5 @@ async function specHash(spec: EmojiSpec): Promise<string> {
  * 漢字など読みを決められない字が入っていたら、見た目のハッシュ6桁（見た目が同じなら同じ名前）
  */
 export async function defaultShortcode(spec: EmojiSpec): Promise<string> {
-	return toRomaji(spec.lines.join('')) ?? (await specHash(spec));
+	return toRomaji(spec.lines.join('').replace(/\s/g, '')) ?? (await specHash(spec));
 }

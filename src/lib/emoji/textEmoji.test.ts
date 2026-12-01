@@ -15,6 +15,7 @@ import {
 	textProblem,
 	validStyle,
 	widthOf,
+	withShape,
 	type EmojiSpec
 } from './textEmoji';
 import { SHORTCODE_RE } from '../nostr/tags';
@@ -38,9 +39,17 @@ describe('autoLayout', () => {
 		expect(autoLayout('ありがとう')).toMatchObject({ lines: ['ありがとう'], shape: 'wide' });
 		expect(autoLayout('おつかれさまです')).toMatchObject({ lines: ['おつかれ', 'さまです'], shape: 'wide' });
 	});
-	it('空白と改行は無視し、12字で切る', () => {
+	it('空白と改行は無視する', () => {
 		expect(autoLayout(' え ら\nい ')).toMatchObject({ lines: ['えら', 'い'] });
-		expect(autoLayout('あいうえおかきくけこさしすせそ').lines.join('')).toBe('あいうえおかきくけこさし');
+	});
+	it('12字までは今までの並べ方、13字以上は切らずに1行の横長', () => {
+		expect(autoLayout('あいうえおかきくけこさし')).toMatchObject({ shape: 'wide' });
+		expect(autoLayout('あいうえおかきくけこさしすせそ')).toEqual({
+			lines: ['あいうえおかきくけこさしすせそ'],
+			shape: 'line',
+			fit: 'stretch',
+			align: 'center'
+		});
 	});
 });
 
@@ -54,16 +63,32 @@ describe('layoutOf（自動で改行しない）', () => {
 		});
 		expect(layoutOf('なるほどね', false)).toMatchObject({ lines: ['なるほどね'], shape: 'wide' });
 	});
-	it('空の行は捨て、3行までにする', () => {
-		expect(layoutOf('あ\n\nい\nう\nえ', false).lines).toEqual(['あ', 'い', 'う']);
+	it('空の行（空白だけの行も）は捨て、3行までにする', () => {
+		expect(layoutOf('あ\n\nい\n　\nう\nえ', false).lines).toEqual(['あ', 'い', 'う']);
+	});
+	it('行の中の空白は1字として残し、形の字数にも数える', () => {
+		expect(layoutOf('え　\nらい', false)).toEqual({
+			lines: ['え　', 'らい'],
+			shape: 'square',
+			fit: 'stretch',
+			align: 'center'
+		});
+		expect(layoutOf('な　る　ほ\nど', false)).toMatchObject({ shape: 'wide' });
+	});
+});
+
+describe('withShape', () => {
+	it('1行の横長にするときは行をつなげる', () => {
+		const l = autoLayout('おつかれさまです');
+		expect(withShape(l, 'line')).toMatchObject({ lines: ['おつかれさまです'], shape: 'line' });
+		expect(withShape(l, 'square')).toMatchObject({ lines: ['おつかれ', 'さまです'], shape: 'square' });
 	});
 });
 
 describe('textProblem', () => {
-	it('空・字数・行数を確かめる', () => {
+	it('空・行数を確かめる（字数の上限はない）', () => {
 		expect(textProblem('  ', true)).toBeDefined();
-		expect(textProblem('あいうえおかきくけこさし', true)).toBeUndefined();
-		expect(textProblem('あいうえおかきくけこさしす', true)).toContain('12字');
+		expect(textProblem('あいうえおかきくけこさしすせそたちつてと', true)).toBeUndefined();
 		expect(textProblem('あ\nい\nう\nえ', true)).toBeUndefined();
 		expect(textProblem('あ\nい\nう\nえ', false)).toContain('3行');
 	});
@@ -78,6 +103,12 @@ describe('widthOf', () => {
 		expect(widthOf(['あいうえ', 'おかき'], 'wide')).toBe(EMOJI_HEIGHT * 2);
 		expect(widthOf(['あいうえおか', 'きくけこさし'], 'wide')).toBe(6 * 64);
 		expect(widthOf(['あいうえ', 'おかき', 'くけこ'], 'wide')).toBe(EMOJI_HEIGHT * 2);
+	});
+	it('1行の横長は、縦横の比を保って高さいっぱいにした幅（上限なし、正方形より狭くしない）', () => {
+		const spec = { outline: '#000000', outlineWidth: 6 } as const; // 余白 8
+		expect(widthOf(['x'], 'line', [{ w: 1000, h: 100 }], spec)).toBe(Math.round(1000 * 1.12 + 16));
+		expect(widthOf(['x'], 'line', [{ w: 50, h: 100 }], spec)).toBe(EMOJI_HEIGHT);
+		expect(widthOf(['x'], 'line', [{ w: 0, h: 0 }], spec)).toBe(EMOJI_HEIGHT);
 	});
 });
 
