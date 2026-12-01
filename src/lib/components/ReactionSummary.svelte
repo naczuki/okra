@@ -51,19 +51,13 @@
 	let {
 		event,
 		zap = false,
-		open = false,
-		alwaysDefault = false
+		open = false
 	}: {
 		event: NostrEvent;
 		/** リアクションと ▽ の間に zap のボタンを出す（投稿のボタン列で使う） */
 		zap?: boolean;
 		/** 一覧を最初から開いておく（スレッド画面で開いた投稿） */
 		open?: boolean;
-		/**
-		 * デフォルト以外のリアクションだけを付けていても、1タップのボタンにはデフォルトを出す（記事。
-		 * まとめたーで付けた「+」が出てしまうため、2026-12-01 にユーザーから頼まれた）
-		 */
-		alwaysDefault?: boolean;
 	} = $props();
 
 	const key = $derived(reactionKey(event));
@@ -127,7 +121,7 @@
 	// デフォルト以外のリアクションだけを付けているときは、1タップのボタンに付けたもの（一番新しいもの）を出す。
 	// 押すと、それと見た目が同じ自分のリアクションを取り消す
 	const myOther = $derived.by(() => {
-		if (alwaysDefault || myDefault.length > 0 || mine.length === 0) return [];
+		if (myDefault.length > 0 || mine.length === 0) return [];
 		const latest = mine.reduce((a, b) => (b.created_at > a.created_at ? b : a));
 		const k = reactionGroupKey(latest.content === '' ? '+' : latest.content, reactionEmojiUrl(latest));
 		return mine.filter((e) => reactionGroupKey(e.content === '' ? '+' : e.content, reactionEmojiUrl(e)) === k);
