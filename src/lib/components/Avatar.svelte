@@ -14,7 +14,8 @@
 		pubkey,
 		size = 40,
 		link = false,
-		seenIn
+		seenIn,
+		birthdayAlways = false
 	}: {
 		pubkey: string;
 		size?: number;
@@ -25,6 +26,8 @@
 		 * （リレーリストが見つからない人でも投稿を探せるように）
 		 */
 		seenIn?: string;
+		/** 誕生日のケーキを、設定（showBirthday）にかかわらず出す（プロフィール画面の大きいアイコン） */
+		birthdayAlways?: boolean;
 	} = $props();
 
 	$effect(() => requestProfile(pubkey));
@@ -39,10 +42,13 @@
 	});
 
 	// 今日が誕生日（NIP-24）なら右下にケーキを重ねる。小さいアイコン（引用・リアクション一覧など）では邪魔なので出さない。
+	// 設定でオフにしたときは、プロフィール画面の大きいアイコンだけに出す。
 	// 日付は時刻表示の時計で見直すので、開いたまま日付が変わっても切り替わる
 	const BIRTHDAY_MIN_SIZE = 28;
 	const birthday = $derived(
-		size >= BIRTHDAY_MIN_SIZE && isBirthdayOn(profile?.birthday, new Date(clock.now * 1000))
+		(birthdayAlways || settings.showBirthday) &&
+			size >= BIRTHDAY_MIN_SIZE &&
+			isBirthdayOn(profile?.birthday, new Date(clock.now * 1000))
 	);
 	const badgeSize = $derived(Math.max(16, Math.round(size * 0.42)));
 

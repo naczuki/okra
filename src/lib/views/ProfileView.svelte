@@ -540,7 +540,7 @@
 		{/if}
 		<!-- 名前の段：アイコン・名前・@name・nip05・「フォローされています」 -->
 		<div class="profile" class:stacked bind:clientWidth={bandWidth}>
-			<Avatar {pubkey} size={AVATAR} />
+			<Avatar {pubkey} size={AVATAR} birthdayAlways />
 			<div class="names">
 				<strong><EmojiText text={displayName(pubkey)} emojis={profile?.emojis} sets={profile?.emojiSets} tappable /></strong>
 				{#if handle}<span class="sub">@<EmojiText text={handle} emojis={profile?.emojis} sets={profile?.emojiSets} tappable /></span>{/if}
