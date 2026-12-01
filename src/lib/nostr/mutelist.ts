@@ -173,8 +173,9 @@ function zapSender(event: NostrEvent): string | undefined {
 	}
 }
 
-// 本文を照らし合わせない種類（本文が文章でないもの）。リポストは中身で見る
-const NON_TEXT_KINDS = new Set([0, 3, 5, 6, 7, 16, 9734, 9735]);
+// 本文を照らし合わせない種類（本文が文章でないもの）。リポストは中身で見る。
+// リアクション（kind:7）は絵文字ミュートに使われるので見る
+const NON_TEXT_KINDS = new Set([0, 3, 5, 6, 16, 9734, 9735]);
 
 /** ミュートしたハッシュタグ・単語を含むか（作者やスレッドは見ない） */
 export function hasMutedText(event: NostrEvent, m: Pick<MuteSets, 'hashtags' | 'words'>): boolean {
@@ -189,8 +190,10 @@ export function hasMutedText(event: NostrEvent, m: Pick<MuteSets, 'hashtags' | '
 	}
 	if (words?.size) {
 		const parts = [event.content];
-		if (event.kind === 30023) {
-			for (const t of event.tags) if ((t[0] === 'title' || t[0] === 'summary') && t[1]) parts.push(t[1]);
+		for (const t of event.tags) {
+			// カスタム絵文字（NIP-30）のショートコードと画像の URL
+			if (t[0] === 'emoji') parts.push(...t.slice(1, 3).filter((x) => typeof x === 'string'));
+			else if (event.kind === 30023 && (t[0] === 'title' || t[0] === 'summary') && t[1]) parts.push(t[1]);
 		}
 		const text = parts.join('\n').toLowerCase();
 		for (const w of words) if (text.includes(w)) return true;

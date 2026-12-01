@@ -31,7 +31,8 @@
 	import { eventCache, requestEvent } from '../nostr/cache.svelte';
 	import { isPrivateMute, mutedHashtags, mutedPubkeys, mutedThreads, mutedWords, muteState } from '../nostr/mutes.svelte';
 	import { openView } from '../stores/nav.svelte';
-	import { unmuteHashtag, unmuteThread, unmuteUser, unmuteWord } from '../stores/mute';
+	import { muteHashtag, muteWord, unmuteHashtag, unmuteThread, unmuteUser, unmuteWord } from '../stores/mute';
+	import { normalizeMuteValue } from '../nostr/mutelist';
 	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
 	import FontSettings from '../components/FontSettings.svelte';
 
@@ -202,6 +203,26 @@
 	const mutedThreadList = $derived([...mutedThreads]);
 	const mutedHashtagList = $derived([...mutedHashtags]);
 	const mutedWordList = $derived([...mutedWords]);
+	let hashtagInput = $state('');
+	let wordInput = $state('');
+
+	async function addMutedHashtag(e: SubmitEvent) {
+		e.preventDefault();
+		const tag = normalizeMuteValue('t', hashtagInput);
+		if (!tag) return;
+		if (/\s/.test(tag)) {
+			toast('ハッシュタグには空白を入れられません', true);
+			return;
+		}
+		if (await muteHashtag(tag)) hashtagInput = '';
+	}
+
+	async function addMutedWord(e: SubmitEvent) {
+		e.preventDefault();
+		const word = normalizeMuteValue('word', wordInput);
+		if (!word) return;
+		if (await muteWord(word)) wordInput = '';
+	}
 	$effect(() => {
 		for (const id of mutedThreadList) requestEvent(id);
 	});
@@ -541,6 +562,10 @@
 						<li class="muted">ミュートしているハッシュタグはありません</li>
 					{/each}
 				</ul>
+				<form class="row" onsubmit={addMutedHashtag}>
+					<input type="text" bind:value={hashtagInput} placeholder="#なしで入力" aria-label="ミュートするハッシュタグ" autocapitalize="off" />
+					<button type="submit" disabled={muteState.busy || !hashtagInput.trim()}>追加</button>
+				</form>
 				<h4>単語（{mutedWordList.length}）</h4>
 				<ul class="list">
 					{#each mutedWordList as word (word)}
@@ -553,6 +578,11 @@
 						<li class="muted">ミュートしている単語はありません</li>
 					{/each}
 				</ul>
+				<form class="row" onsubmit={addMutedWord}>
+					<input type="text" bind:value={wordInput} placeholder="単語を入力" aria-label="ミュートする単語" autocapitalize="off" />
+					<button type="submit" disabled={muteState.busy || !wordInput.trim()}>追加</button>
+				</form>
+				<p class="muted small">単語は、本文とカスタム絵文字（ショートコード・画像の URL）に含まれていれば隠します。リアクションにも効きます。</p>
 				{#if muteState.otherCount > 0}
 					<p class="muted small">
 						ほかのクライアントで登録した項目のうち {muteState.otherCount} 件は、このアプリでは使いません。保存しても消えずに残ります。

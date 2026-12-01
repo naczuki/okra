@@ -104,8 +104,13 @@ describe('ミュートリスト（NIP-51 kind:10000）', () => {
 		it('記事はタイトルと要約も見る', () => {
 			expect(isMutedBy(ev({ kind: 30023, tags: [['title', '最終回のネタバレ']] }), m)).toBe(true);
 		});
-		it('リアクションの絵文字やザップは本文で判断しない', () => {
-			expect(isMutedBy(ev({ kind: 7, content: 'spam' }), m)).toBe(false);
+		it('カスタム絵文字のショートコード・URL も見る（リアクションも）', () => {
+			const e = { hashtags: new Set<string>(), words: new Set(['kusa']), pubkeys: new Set<string>(), threads: new Set<string>() };
+			expect(isMutedBy(ev({ kind: 7, content: ':kusa:', tags: [['emoji', 'kusa', 'https://x/a.png']] }), e)).toBe(true);
+			const u = { ...e, words: new Set(['https://x/a.png']) };
+			expect(isMutedBy(ev({ kind: 7, content: ':w:', tags: [['emoji', 'w', 'https://x/a.png']] }), u)).toBe(true);
+			expect(isMutedBy(ev({ kind: 7, content: '+' }), e)).toBe(false);
+			expect(isMutedBy(ev({ kind: 1, content: ':ok:', tags: [['emoji', 'ok', 'https://x/b.png'], ['p', 'kusa']] }), e)).toBe(false);
 		});
 		it('リポストは元の投稿の本文・タグで判断する', () => {
 			const inner = ev({ id: C, pubkey: B, content: 'ネタバレ注意' });

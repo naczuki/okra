@@ -51,3 +51,23 @@ export async function unmuteHashtag(tag: string) {
 export async function unmuteWord(word: string) {
 	await save('word', word, false, `「${word}」のミュートを解除しました`);
 }
+
+/** 設定画面から足す。保存できたら true（入力欄を空にするため） */
+export async function muteHashtag(tag: string): Promise<boolean> {
+	return saveOk('t', tag, `#${tag} をミュートしました`);
+}
+
+export async function muteWord(word: string): Promise<boolean> {
+	return saveOk('word', word, `「${word}」をミュートしました`);
+}
+
+async function saveOk(type: MuteType, value: string, done: string): Promise<boolean> {
+	try {
+		await setMuted(type, value, true);
+		toast(done);
+		return true;
+	} catch (e) {
+		toast(errorText(e), true);
+		return false;
+	}
+}
