@@ -287,9 +287,19 @@
 			savingRelays = false;
 		}
 	}
+
+	/**
+	 * 引っ張って更新：設定の画面には読み直すものが無いので、ページごと読み直す（ホームでブラウザの
+	 * 「引っ張って更新」をしたのと同じ。PWA でアプリの新しい版を取り込むのに使う）。ホームに戻って開き直す
+	 */
+	function reloadApp(): Promise<never> {
+		location.reload();
+		// 読み直しが始まるまで丸を回しておく
+		return new Promise(() => {});
+	}
 </script>
 
-<ViewFrame title="設定">
+<ViewFrame title="設定" onrefresh={reloadApp}>
 	<div class="settings">
 		<details
 			class="disclosure section"
