@@ -20,7 +20,7 @@
 	});
 </script>
 
-<div class="pop">
+<main class="pop" aria-label="投稿">
 	<div class="bar" role="group" aria-label="投稿欄の窓の設定">
 		{#if showOnTop}
 			<label
@@ -49,7 +49,7 @@
 		<div class="label">{label}</div>
 	{/if}
 	<div class="form"><ComposerForm fill /></div>
-</div>
+</main>
 
 <ReactionPicker where="popout" />
 

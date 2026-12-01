@@ -128,6 +128,19 @@
 	}
 </script>
 
+{#snippet sideMenu()}
+	<!-- 広い画面：ヘッダー・タブの見出し・投稿ボタンは横のメニューにまとめる -->
+	<SideMenu
+		{tabs}
+		active={current?.key ?? ''}
+		onselect={(key) => swipe?.show(key)}
+		onhome={goHome}
+		{postLabel}
+		onpost={newPost}
+		postHidden={composer.open}
+	/>
+{/snippet}
+
 <div class="app">
 	{#if !auth.pubkey && !auth.restoring}
 		<Header />
@@ -150,18 +163,7 @@
 			<p>読み込み中…</p>
 		</main>
 	{:else}
-		{#if layout.wide}
-			<!-- 広い画面：ヘッダー・タブの見出し・投稿ボタンは左のメニューにまとめる -->
-			<SideMenu
-				{tabs}
-				active={current?.key ?? ''}
-				onselect={(key) => swipe?.show(key)}
-				onhome={goHome}
-				{postLabel}
-				onpost={newPost}
-				postHidden={composer.open}
-			/>
-		{/if}
+		{#if layout.wide && layout.side === 'left'}{@render sideMenu()}{/if}
 		<SwipeTabs bind:this={swipe} {tabs} bind:active {covered} wide={layout.wide}>
 			{#snippet header()}
 				{#if layout.wide}
@@ -190,6 +192,9 @@
 				{/if}
 			{/snippet}
 		</SwipeTabs>
+
+		<!-- メニューを右に置いたときは、タイムラインの後ろに置く（Tab・読み上げの順を見た目の並びに合わせる） -->
+		{#if layout.wide && layout.side === 'right'}{@render sideMenu()}{/if}
 
 		{#if !layout.wide}
 			<PostButton hidden={composer.open || covered} label={postLabel} onclick={newPost} />

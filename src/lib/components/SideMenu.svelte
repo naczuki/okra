@@ -6,6 +6,7 @@
 	// - 画面が低くて入りきらないときは、タブの並びだけをスクロールする（検索〜投稿は下に固定）
 	// 幅が足りないときはアイコンだけにする（文字は見えなくするだけで、読み上げには残す。ポインターを乗せると名前が出る）
 	import { asset } from '$app/paths';
+	import { tick } from 'svelte';
 	import { auth } from '../stores/auth.svelte';
 	import { layout, toggleNavSide } from '../stores/layout.svelte';
 	import { closeAllViews, openView } from '../stores/nav.svelte';
@@ -110,6 +111,14 @@
 		el?.scrollIntoView({ block: 'nearest' });
 	});
 
+	// 左右を入れ替えるとメニューを置き直す（Tab・読み上げの順を見た目に合わせるため、Main.svelte でタイムラインの前か後ろに置く）。
+	// フォーカスは置き直したメニューの同じボタンへ戻す
+	async function moveSide() {
+		toggleNavSide();
+		await tick();
+		document.querySelector<HTMLElement>('header.side .side-toggle')?.focus();
+	}
+
 	const sideLabel = $derived(layout.side === 'left' ? 'メニューを右へ動かす' : 'メニューを左へ動かす');
 
 	// 真ん中の列の位置は、このメニューの幅から決める（app.css の --col-left）
@@ -137,7 +146,7 @@
 				></button
 			>
 		</h1>
-		<button type="button" class="side-toggle" aria-label={sideLabel} title={sideLabel} onclick={toggleNavSide}
+		<button type="button" class="side-toggle" aria-label={sideLabel} title={sideLabel} onclick={moveSide}
 			><Icon name={layout.side === 'left' ? 'chevron-right' : 'chevron-left'} size="1.1em" /></button
 		>
 	</div>
