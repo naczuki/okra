@@ -14,7 +14,7 @@
 	import Note from '../components/Note.svelte';
 	import { Feed } from '../nostr/feed.svelte';
 	import { isDeleted } from '../nostr/deletions.svelte';
-	import { mutedPubkeys } from '../nostr/mutes.svelte';
+	import { isTextMuted, mutedPubkeys } from '../nostr/mutes.svelte';
 
 	let { address, relays = [] }: { address: string; relays?: string[] } = $props();
 
@@ -40,7 +40,7 @@
 		return () => comments.stop();
 	});
 	const commentList = $derived(
-		comments.items.filter((c) => !isDeleted(c) && !mutedPubkeys.has(c.pubkey)).toReversed()
+		comments.items.filter((c) => !isDeleted(c) && !mutedPubkeys.has(c.pubkey) && !isTextMuted(c)).toReversed()
 	);
 </script>
 

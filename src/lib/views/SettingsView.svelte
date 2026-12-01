@@ -29,9 +29,9 @@
 	import Avatar from '../components/Avatar.svelte';
 	import UserName from '../components/UserName.svelte';
 	import { eventCache, requestEvent } from '../nostr/cache.svelte';
-	import { isPrivateMute, mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
+	import { isPrivateMute, mutedHashtags, mutedPubkeys, mutedThreads, mutedWords, muteState } from '../nostr/mutes.svelte';
 	import { openView } from '../stores/nav.svelte';
-	import { unmuteThread, unmuteUser } from '../stores/mute';
+	import { unmuteHashtag, unmuteThread, unmuteUser, unmuteWord } from '../stores/mute';
 	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
 	import FontSettings from '../components/FontSettings.svelte';
 
@@ -200,6 +200,8 @@
 	// ---- ミュート（NIP-51 kind:10000） ----
 	const mutedUserList = $derived([...mutedPubkeys]);
 	const mutedThreadList = $derived([...mutedThreads]);
+	const mutedHashtagList = $derived([...mutedHashtags]);
+	const mutedWordList = $derived([...mutedWords]);
 	$effect(() => {
 		for (const id of mutedThreadList) requestEvent(id);
 	});
@@ -527,9 +529,33 @@
 						<li class="muted">ミュートしているスレッドはありません</li>
 					{/each}
 				</ul>
+				<h4>ハッシュタグ（{mutedHashtagList.length}）</h4>
+				<ul class="list">
+					{#each mutedHashtagList as tag (tag)}
+						<li>
+							<span class="name">#{tag}</span>
+							<span class="badge">{isPrivateMute('t', tag) ? '非公開' : '公開'}</span>
+							<button type="button" disabled={muteState.busy} onclick={() => unmuteHashtag(tag)}>解除</button>
+						</li>
+					{:else}
+						<li class="muted">ミュートしているハッシュタグはありません</li>
+					{/each}
+				</ul>
+				<h4>単語（{mutedWordList.length}）</h4>
+				<ul class="list">
+					{#each mutedWordList as word (word)}
+						<li>
+							<span class="name">{word}</span>
+							<span class="badge">{isPrivateMute('word', word) ? '非公開' : '公開'}</span>
+							<button type="button" disabled={muteState.busy} onclick={() => unmuteWord(word)}>解除</button>
+						</li>
+					{:else}
+						<li class="muted">ミュートしている単語はありません</li>
+					{/each}
+				</ul>
 				{#if muteState.otherCount > 0}
 					<p class="muted small">
-						ほかのクライアントで登録したハッシュタグ・単語など {muteState.otherCount} 件は、このアプリでは使いません。保存しても消えずに残ります。
+						ほかのクライアントで登録した項目のうち {muteState.otherCount} 件は、このアプリでは使いません。保存しても消えずに残ります。
 					</p>
 				{/if}
 			{/if}

@@ -43,3 +43,11 @@ export async function muteThread(rootId: string) {
 export async function unmuteThread(rootId: string) {
 	await save('e', rootId, false, 'スレッドのミュートを解除しました');
 }
+
+export async function unmuteHashtag(tag: string) {
+	await save('t', tag, false, `#${tag} のミュートを解除しました`);
+}
+
+export async function unmuteWord(word: string) {
+	await save('word', word, false, `「${word}」のミュートを解除しました`);
+}

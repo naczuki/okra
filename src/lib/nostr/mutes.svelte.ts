@@ -1,14 +1,17 @@
 // ミュート（NIP-51 kind:10000）。
 // 読むときは公開（タグ）と非公開（content の暗号文）の両方を読み、追加するときは非公開にする。
 // 非公開の項目は NIP-44 で暗号化する（NIP-04 の暗号文も読める）。
-// 保存するときは最新版を取り直し、ほかのクライアントが入れた項目（t・word など）もそのまま残す。
+// 保存するときは最新版を取り直し、このアプリで使わない項目もそのまま残す。
 import { SvelteSet } from 'svelte/reactivity';
 import { fetchLatest, publish, replaceableCreatedAt, subscribe, writeRelays, type Subscription } from './client';
 import {
 	addMuteItem,
+	hasMutedText,
 	isMutedBy,
+	isUsableMuteTag,
 	MUTE_LIST_KIND,
 	muteItemsOf,
+	normalizeMuteValue,
 	removeMuteItem,
 	type MuteType
 } from './mutelist';
@@ -19,7 +22,11 @@ import { isKindMuted } from './kindMutes.svelte';
 
 export const mutedPubkeys = new SvelteSet<string>();
 export const mutedThreads = new SvelteSet<string>();
-/** 非公開で登録されているもの（設定画面の表示用。キーは "p:…" / "e:…"） */
+/** ハッシュタグ（# なし・小文字） */
+export const mutedHashtags = new SvelteSet<string>();
+/** 単語（小文字） */
+export const mutedWords = new SvelteSet<string>();
+/** 非公開で登録されているもの（設定画面の表示用。キーは "p:…" / "e:…" / "t:…" / "word:…"） */
 const privateKeys = new SvelteSet<string>();
 
 export const muteState = $state({
@@ -28,7 +35,7 @@ export const muteState = $state({
 	event: undefined as NostrEvent | undefined,
 	/** 非公開の項目を読めなかったとき、その理由（読めないままでは保存しない） */
 	privateError: '',
-	/** このアプリでは使わない項目（ハッシュタグ・単語など）の数 */
+	/** このアプリでは使わない項目の数 */
 	otherCount: 0,
 	busy: false
 });
@@ -78,20 +85,25 @@ function removePlaintextCaches() {
 	}
 }
 
+/** 集合の中身を、新しい中身に入れ替える（変わったものだけ足し引きする） */
+function sync(target: SvelteSet<string>, next: Set<string>) {
+	for (const v of [...target]) if (!next.has(v)) target.delete(v);
+	for (const v of next) target.add(v);
+}
+
 function rebuild() {
 	const pub = muteItemsOf(publicTags);
 	const priv = muteItemsOf(privateTags);
-	const pubkeys = new Set([...pub.pubkeys, ...priv.pubkeys]);
-	const threads = new Set([...pub.threads, ...priv.threads]);
-	for (const pk of [...mutedPubkeys]) if (!pubkeys.has(pk)) mutedPubkeys.delete(pk);
-	for (const pk of pubkeys) mutedPubkeys.add(pk);
-	for (const id of [...mutedThreads]) if (!threads.has(id)) mutedThreads.delete(id);
-	for (const id of threads) mutedThreads.add(id);
+	sync(mutedPubkeys, new Set([...pub.pubkeys, ...priv.pubkeys]));
+	sync(mutedThreads, new Set([...pub.threads, ...priv.threads]));
+	sync(mutedHashtags, new Set([...pub.hashtags, ...priv.hashtags]));
+	sync(mutedWords, new Set([...pub.words, ...priv.words]));
 	privateKeys.clear();
 	for (const pk of priv.pubkeys) privateKeys.add(`p:${pk}`);
 	for (const id of priv.threads) privateKeys.add(`e:${id}`);
-	const used = (t: string[]) => (t[0] === 'p' || t[0] === 'e') && /^[0-9a-f]{64}$/i.test(t[1] ?? '');
-	muteState.otherCount = [...publicTags, ...privateTags].filter((t) => !used(t)).length;
+	for (const tag of priv.hashtags) privateKeys.add(`t:${tag}`);
+	for (const word of priv.words) privateKeys.add(`word:${word}`);
+	muteState.otherCount = [...publicTags, ...privateTags].filter((t) => !isUsableMuteTag(t)).length;
 }
 
 /** priv は復号した非公開の項目。undefined はまだ復号できていない（非公開の項目は無いものとして扱う） */
@@ -107,11 +119,20 @@ function apply(event: NostrEvent | undefined, priv: string[][] | undefined) {
 export function isMuted(event: NostrEvent, except?: string): boolean {
 	// その人のリポスト・リアクションだけをミュートしたもの（NIP-51 kind:30007）
 	if (isKindMuted(event, except)) return true;
-	return isMutedBy(event, { pubkeys: mutedPubkeys, threads: mutedThreads }, except);
+	return isMutedBy(
+		event,
+		{ pubkeys: mutedPubkeys, threads: mutedThreads, hashtags: mutedHashtags, words: mutedWords },
+		except
+	);
+}
+
+/** ミュートしたハッシュタグ・単語を含むか（スレッドの返信など、ユーザーだけを見ていた所で使う） */
+export function isTextMuted(event: NostrEvent): boolean {
+	return hasMutedText(event, { hashtags: mutedHashtags, words: mutedWords });
 }
 
 export function isPrivateMute(type: MuteType, value: string): boolean {
-	return privateKeys.has(`${type}:${value}`);
+	return privateKeys.has(`${type}:${normalizeMuteValue(type, value)}`);
 }
 
 // ---- 暗号化（window.nostr。nostr-login が NIP-04 / NIP-44 を用意する） ----
@@ -194,6 +215,8 @@ export function clearMutes() {
 	decrypting = undefined;
 	mutedPubkeys.clear();
 	mutedThreads.clear();
+	mutedHashtags.clear();
+	mutedWords.clear();
 	privateKeys.clear();
 }
 
