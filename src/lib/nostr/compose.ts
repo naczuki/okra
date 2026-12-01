@@ -395,3 +395,51 @@ export function composeOutput(input: ComposeInput): ComposerOutput {
 		context: input.context
 	};
 }
+
+// ---- 貼り付けた投稿の ID を引用にする ----
+
+/** 引用欄に入れる投稿の参照（貼り付けた nevent / note から） */
+export interface QuoteRef {
+	id: string;
+	relays: string[];
+	author?: string;
+}
+
+/**
+ * 投稿の ID（nostr:nevent1… / nostr:note1…。nostr: なしも）。
+ * URL の一部（https://njump.me/nevent1… など）や単語の途中は除く
+ */
+const PASTED_REF = /(?<![\w/:.])(?:nostr:)?((?:nevent1|note1)[a-z0-9]+)/gi;
+
+/**
+ * 貼り付けた文から投稿の ID を取り出す。取り出した ID は文から消し、残りの文と、ID（出てきた順・同じものは1つ）を返す。
+ * ID が無いときは refs が空で text はそのまま
+ */
+export function extractQuoteRefs(pasted: string): { text: string; refs: QuoteRef[] } {
+	const refs: QuoteRef[] = [];
+	const text = pasted.replace(PASTED_REF, (all, bech: string) => {
+		let ref: QuoteRef;
+		try {
+			const decoded = nip19.decode(bech.toLowerCase());
+			if (decoded.type === 'note') ref = { id: decoded.data, relays: [] };
+			else if (decoded.type === 'nevent') {
+				ref = {
+					id: decoded.data.id,
+					relays: (decoded.data.relays ?? []).filter((r) => r.startsWith('wss://')),
+					...(decoded.data.author ? { author: decoded.data.author } : {})
+				};
+			} else return all;
+		} catch {
+			return all;
+		}
+		if (!refs.some((r) => r.id === ref.id)) refs.push(ref);
+		return '';
+	});
+	if (refs.length === 0) return { text: pasted, refs };
+	// ID を消したあとの行末の空白と、続く空行を詰める
+	const tidy = text
+		.replace(/[ \t　]+$/gm, '')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+	return { text: tidy, refs };
+}

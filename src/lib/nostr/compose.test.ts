@@ -6,6 +6,7 @@ import {
 	emojiAlias,
 	emojiQueryAt,
 	emojiTags,
+	extractQuoteRefs,
 	hashtagsOf,
 	hashtagTags,
 	imetaTag,
@@ -307,5 +308,30 @@ describe('メンション', () => {
 		expect(output.content).toBe(`やあ nostr:${nip19.npubEncode(B)} #tag`);
 		const params = buildPost(output);
 		expect(params.tags).toEqual([['p', B], ['t', 'tag']]);
+	});
+});
+
+describe('extractQuoteRefs（貼り付けた投稿の ID を引用欄へ）', () => {
+	const ID2 = '2'.repeat(64);
+	const nevent = nip19.neventEncode({ id: ID1, relays: ['wss://r.example', 'ws://insecure'], author: A });
+	const note = nip19.noteEncode(ID2);
+
+	it('nostr:nevent を取り出して本文から消す（リレーは wss だけ・作者つき）', () => {
+		expect(extractQuoteRefs(`nostr:${nevent}`)).toEqual({
+			text: '',
+			refs: [{ id: ID1, relays: ['wss://r.example'], author: A }]
+		});
+	});
+
+	it('nostr: なしの note・前後の文も扱い、空行を詰める。同じ ID は1つ', () => {
+		const r = extractQuoteRefs(`見て\n${note}\n\n\nnostr:${nevent} \nnostr:${note}\nおわり`);
+		expect(r.refs.map((x) => x.id)).toEqual([ID2, ID1]);
+		expect(r.text).toBe('見て\n\nおわり');
+	});
+
+	it('URL の一部や壊れた ID はそのまま', () => {
+		const url = `https://njump.me/${nevent}`;
+		expect(extractQuoteRefs(url)).toEqual({ text: url, refs: [] });
+		expect(extractQuoteRefs('nostr:nevent1zzzz')).toEqual({ text: 'nostr:nevent1zzzz', refs: [] });
 	});
 });
