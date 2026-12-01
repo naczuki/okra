@@ -532,6 +532,9 @@
 				onclick={() => (following ? unfollowUser(pubkey) : followUser(pubkey))}
 				>{following ? 'フォロー中' : 'フォロー'}</button
 			>
+		{:else if auth.pubkey && isMe}
+			<!-- 自分のページはフォローの場所に「プロフィールを編集」（2026-12-01 にユーザーと決めた） -->
+			<button type="button" class="follow on" onclick={() => openView({ type: 'profile-edit' })}>プロフィールを編集</button>
 		{/if}
 	{/snippet}
 	<div>

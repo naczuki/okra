@@ -10,7 +10,8 @@
 		title,
 		children,
 		actions,
-		onrefresh
+		onrefresh,
+		onback
 	}: {
 		title: string;
 		children: Snippet;
@@ -22,6 +23,8 @@
 		 * ヘッダーには再読み込みのボタンを置かない（2026-11-30 にユーザーと決めた。PC 向けにはプロフィールの「…」に置く）
 		 */
 		onrefresh?: () => Promise<unknown>;
+		/** ヘッダーの「戻る」を押したとき。渡すと closeView の代わりにこれを呼ぶ（書きかけを捨てるか確かめるなど） */
+		onback?: () => void;
 	} = $props();
 
 	/** これだけ引っ張って離すと読み直す（px。指の動きの半分だけ動かす） */
@@ -133,7 +136,7 @@
 
 <div class="frame">
 	<header>
-		<button type="button" aria-label="戻る" onclick={closeView}><Icon name="arrow-left" size={22} /></button>
+		<button type="button" aria-label="戻る" onclick={() => (onback ? onback() : closeView())}><Icon name="arrow-left" size={22} /></button>
 		<h2>{title}</h2>
 		{#if actions}
 			<div class="actions">{@render actions()}</div>
