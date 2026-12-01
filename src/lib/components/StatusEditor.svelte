@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { emojiLabel } from '../nostr/content';
 	import { confirmNsec } from '../stores/nsecGuard';
 	// 自分のステータス（NIP-38 kind:30315、d = general）を編集する
 	import { customEmojis, session } from '../nostr/session.svelte';
@@ -163,7 +164,7 @@
 							<li>
 								<button type="button" title=":{e.shortcode}:" onclick={() => insertEmoji(e.shortcode)}>
 									{#if showCustomEmoji()}
-										<img src={e.url} alt=":{e.shortcode}:" loading="lazy" referrerpolicy="no-referrer" />
+										<img src={e.url} alt=":{e.shortcode}:" aria-label={emojiLabel(e.shortcode)} loading="lazy" referrerpolicy="no-referrer" />
 									{:else}
 										:{e.shortcode}:
 									{/if}

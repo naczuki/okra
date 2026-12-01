@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { emojify, groupImages, hasMedia, hashtagColor, previewText, resolveTagRefs, tokenize, type Token } from './content';
+import { emojify, groupImages, hasMedia, hashtagColor, emojiLabel, mediaName, previewText, resolveTagRefs, tokenize, type Token } from './content';
 import type { NostrEvent } from './types';
 
 const ID = 'a'.repeat(64);
@@ -22,6 +22,24 @@ describe('tokenize：URL', () => {
 		const url = 'https://x.test/blob/abc';
 		const t = tokenize(ev(url, [['imeta', `url ${url}`, 'm image/webp']]));
 		expect(t).toEqual([{ type: 'image', url }]);
+	});
+
+	it('imeta の alt（NIP-92）を画像・動画の説明として持つ。空の alt は無いのと同じ', () => {
+		const a = 'https://x.test/a.png';
+		const v = 'https://x.test/v.mp4';
+		const b = 'https://x.test/b.png';
+		const t = tokenize(
+			ev(`${a} ${v} ${b}`, [
+				['imeta', `url ${a}`, 'm image/png', 'alt 夕日の川'],
+				['imeta', `url ${v}`, 'alt 猫が走る'],
+				['imeta', `url ${b}`, 'alt  ']
+			])
+		);
+		expect(t.filter((x) => x.type !== 'text')).toEqual([
+			{ type: 'image', url: a, alt: '夕日の川' },
+			{ type: 'video', url: v, alt: '猫が走る' },
+			{ type: 'image', url: b }
+		]);
 	});
 
 	it('文末の句読点や閉じかっこは URL に含めない', () => {
@@ -172,5 +190,27 @@ describe('groupImages', () => {
 	it('動画・リンクはまとめない', () => {
 		const parts = groupImages(tokenize(ev('https://x.test/a.png https://x.test/v.mp4 https://x.test/b.png')));
 		expect(parts.map((p) => p.type)).toEqual(['gallery', 'text', 'video', 'text', 'gallery']);
+	});
+});
+
+describe('mediaName', () => {
+	it('説明が無いときは何枚目か。1つだけなら種類だけ', () => {
+		expect(mediaName('image', 2, 3)).toBe('画像 2枚目（全3枚）');
+		expect(mediaName('video', 1, 2)).toBe('動画 1本目（全2本）');
+		expect(mediaName('image', 1, 1)).toBe('画像');
+	});
+
+	it('説明があればそれを使い、複数なら何枚目かを添える', () => {
+		expect(mediaName('image', 1, 2, '夕日の川')).toBe('夕日の川（画像 1枚目、全2枚）');
+		expect(mediaName('video', 1, 1, '猫が走る')).toBe('猫が走る');
+	});
+});
+
+describe('emojiLabel', () => {
+	it('コロンを外し、_ と - は空白にして「絵文字」を前に付ける', () => {
+		expect(emojiLabel('kusa_wa')).toBe('絵文字 kusa wa');
+		expect(emojiLabel('ok-hand')).toBe('絵文字 ok hand');
+		expect(emojiLabel('草')).toBe('絵文字 草');
+		expect(emojiLabel('__')).toBe('絵文字 __');
 	});
 });
