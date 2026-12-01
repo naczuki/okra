@@ -11,11 +11,12 @@
 	let { id, relays = [] }: { id: string; relays?: string[] } = $props();
 
 	const info = $derived(channels.get(id));
+	let timeline = $state<ChannelTimeline>();
 </script>
 
-<ViewFrame title={info ? `#${info.name}` : 'チャンネル'}>
+<ViewFrame title={info ? `#${info.name}` : 'チャンネル'} onrefresh={async () => timeline?.refresh()}>
 	<div>
-		<ChannelTimeline {id} {relays} active>
+		<ChannelTimeline bind:this={timeline} {id} {relays} active>
 			{#snippet actions()}
 				{#if auth.pubkey}<ChannelActions {id} {relays} />{/if}
 			{/snippet}

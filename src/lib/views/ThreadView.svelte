@@ -2,7 +2,7 @@
 	import Icon from '../components/Icon.svelte';
 	import Note from '../components/Note.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { eventCache, missingEvents, putEvent, requestEvent } from '../nostr/cache.svelte';
+	import { eventCache, missingEvents, putEvent, requestEvent, retryEvents } from '../nostr/cache.svelte';
 	import { streamEvents } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
 	import { addressOf, commentInfo, replyInfo } from '../nostr/tags';
@@ -166,9 +166,25 @@
 		if (mutedThreads.has(root)) return root;
 		return [event.id, ...ancestors.map((a) => a.id)].find((x) => mutedThreads.has(x));
 	});
+
+	/**
+	 * 読み直す（引っ張って更新）。見つからなかった投稿・返信元をもう一度探し、返信を全部取り直す。
+	 * 出ている返信は、取り直している間も消さずに出しておく
+	 */
+	async function refresh() {
+		const missing = [
+			{ id, relays, author },
+			...ancestors.filter((a) => !a.event).map((a) => ({ id: a.id, relays }))
+		];
+		addDeeper(replies.items);
+		const root = event ? threadRootOf(event) : undefined;
+		const ids = [...(root ? [root] : []), ...descendants.map((d) => d.event.id)];
+		queried.clear();
+		await Promise.all([retryEvents(missing), replies.restart(), query(ids)]);
+	}
 </script>
 
-<ViewFrame title="スレッド">
+<ViewFrame title="スレッド" onrefresh={refresh}>
 	<div>
 		{#if mutedRoot}
 			<div class="muted-thread">
