@@ -16,7 +16,9 @@
 	--accent-soft: #dcefe5;
 	--on-accent: #ffffff;
 	--link: #2a6c8f;
-	--danger: #b3402f;
+	/* 赤は朱色寄り：P型・D型でも暗く沈まず、黒い文字と見分けやすい（2026-12-01 色覚シミュレーションで決定） */
+	--danger: #c8401a;
+	--on-danger: #ffffff;
 	--warn: #c08a1e;
 	--warn-soft: #fbf0d6;
 	--warn-text: #6b4b07;
@@ -52,7 +54,8 @@
 		--accent-soft: #1a2f28;
 		--on-accent: #0c1a15;
 		--link: #7fb9da;
-		--danger: #e0705d;
+		--danger: #ff6a3d;
+		--on-danger: #1a0c08;
 		--warn: #d8a640;
 		--warn-soft: #3b2f15;
 		--warn-text: #f3d796;
@@ -72,7 +75,8 @@
 	--accent-soft: #1a2f28;
 	--on-accent: #0c1a15;
 	--link: #7fb9da;
-	--danger: #e0705d;
+	--danger: #ff6a3d;
+	--on-danger: #1a0c08;
 	--warn: #d8a640;
 	--warn-soft: #3b2f15;
 	--warn-text: #f3d796;

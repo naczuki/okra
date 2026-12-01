@@ -74,8 +74,10 @@
 		opacity: 0.5;
 		cursor: default;
 	}
+	/* 赤い項目は太字にもする（色が見分けにくくても目立つように） */
 	.item.danger {
 		color: var(--danger);
+		font-weight: 700;
 	}
 	.label {
 		min-width: 0;
