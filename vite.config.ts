@@ -1,12 +1,32 @@
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
+import { execSync } from 'node:child_process';
 import { licenses } from './licenses.vite';
+
+// 設定画面に出すバージョン（ビルドした日付〈日本時間〉＋コミットの頭7文字）。
+// Workers Builds では WORKERS_CI_COMMIT_SHA にコミットが入る。無ければ git から取る
+function commitSha(): string {
+	const env = process.env.WORKERS_CI_COMMIT_SHA;
+	if (env) return env;
+	try {
+		return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+	} catch {
+		return '';
+	}
+}
+const buildDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' })
+	.format(new Date())
+	.replaceAll('-', '.');
 
 // ライブラリのライセンスを /licenses.txt にまとめる（画面と Web Worker の両方から集める）
 const lic = licenses();
 
 export default defineConfig({
+	define: {
+		__APP_VERSION__: JSON.stringify(buildDate),
+		__APP_COMMIT__: JSON.stringify(commitSha().slice(0, 7))
+	},
 	plugins: [
 		sveltekit({
 			compilerOptions: {
