@@ -29,6 +29,7 @@
 	import ThreadView from '#lib/views/ThreadView.svelte';
 	import { settings } from '#lib/stores/settings.svelte.js';
 	import { setFontLink } from '#lib/fonts/appFont.js';
+	import { applyTheme } from '#lib/theme.js';
 	import { fontCssUrl, fontFamilyCss } from '#lib/fonts/webFonts.js';
 
 	let { children }: LayoutProps = $props();
@@ -57,6 +58,9 @@
 			if (homeFeed.started) void homeFeed.restart();
 		});
 	});
+
+	// テーマ（ライト・ダーク・端末に合わせる）
+	$effect(() => applyTheme(settings.theme));
 
 	// 文字の設定。書体はモバイル用（節約）の間は端末の標準に戻す（書体のファイルを読み込まない）
 	$effect(() => {

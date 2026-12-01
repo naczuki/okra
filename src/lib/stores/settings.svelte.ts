@@ -1,6 +1,7 @@
 import { loadJson, saveJson } from './storage';
 import { DEFAULT_UPLOAD_SERVER, isHttpUrl, type UploadServer } from '../nostr/uploadServers';
 import { clampFontSize, FONT_SIZE_DEFAULT, validWebFont, type WebFont } from '../fonts/webFonts';
+import { validTheme, type Theme } from '../theme';
 
 /** 検索リレーの初期値（仕様：search.nos.today と nostr.wine） */
 export const DEFAULT_SEARCH_RELAYS = ['wss://search.nos.today', 'wss://nostr.wine'];
@@ -53,6 +54,8 @@ export interface Settings {
 	fontSize: number;
 	/** アプリの書体。null は端末の標準。モバイル用（節約）の間は標準で出す */
 	appFont: WebFont | null;
+	/** テーマ。system は端末の明暗に合わせる */
+	theme: Theme;
 }
 
 export type QualityLevel = 'none' | 'high' | 'medium' | 'low';
@@ -107,12 +110,18 @@ const defaults: Settings = {
 	imageQuality: 'medium',
 	videoQuality: 'medium',
 	fontSize: FONT_SIZE_DEFAULT,
-	appFont: null
+	appFont: null,
+	theme: 'system'
 };
 
 /** 端末に保存していた設定のうち、画面にそのまま入れる値を確かめる */
 function checked(s: Settings): Settings {
-	return { ...s, fontSize: clampFontSize(s.fontSize), appFont: validWebFont(s.appFont) };
+	return {
+		...s,
+		fontSize: clampFontSize(s.fontSize),
+		appFont: validWebFont(s.appFont),
+		theme: validTheme(s.theme)
+	};
 }
 
 export const settings = $state<Settings>(

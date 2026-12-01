@@ -18,6 +18,15 @@
 				const n = Math.round(JSON.parse(localStorage.getItem('okra.settings.v1') || '{}').fontSize);
 				if (n >= 12 && n <= 22) document.documentElement.style.setProperty('--app-font-size', n + 'px');
 			} catch {}
+			// テーマ（okra.settings.v1 の theme）も同じ理由で先に効かせる。あとは src/lib/theme.ts の applyTheme
+			try {
+				const t = JSON.parse(localStorage.getItem('okra.settings.v1') || '{}').theme;
+				if (t === 'light' || t === 'dark') {
+					document.documentElement.dataset.theme = t;
+					document.querySelector('meta[name="color-scheme"]').content = t;
+					for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = t === 'dark' ? '#151c18' : '#fafcf6';
+				}
+			} catch {}
 		</script>
 		%sveltekit.head%
 	</head>
