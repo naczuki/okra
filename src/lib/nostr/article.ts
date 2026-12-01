@@ -40,6 +40,19 @@ export function naddrOf(event: NostrEvent): string {
 	});
 }
 
+/** まとめたー（https://matometr.naczuki.workers.dev）のまとめと見なす t タグ。まとめたーの一覧と同じ */
+const MATOME_TAGS = new Set(['matometr', 'nosli']);
+
+/**
+ * まとめたーで開くときの URL。t タグが matometr か nosli の記事（kind:30023）だけ。
+ * まとめたーの記事ページは /{naddr}
+ */
+export function matometrUrl(event: NostrEvent): string | undefined {
+	if (event.kind !== 30023) return undefined;
+	if (!tagValues(event, 't').some((t) => MATOME_TAGS.has(t.toLowerCase()))) return undefined;
+	return `https://matometr.naczuki.workers.dev/${naddrOf(event)}`;
+}
+
 /** kind:pubkey:d を分解する */
 export function parseAddress(
 	address: string
