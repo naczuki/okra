@@ -413,9 +413,27 @@ function unaskedRelays(relays: string[] | undefined, asked: Set<string>): string
 	return (relays ?? []).filter((r) => !asked.has(relayKey(r))).slice(0, 5);
 }
 
-async function flushEvents() {
+function flushEvents() {
 	const queue = eventQueue;
 	eventQueue = [];
+	return loadEvents(queue);
+}
+
+/**
+ * まだ持っていないもの（見つからなかったもの・読み込み中のもの）を、もう一度リレーに聞く（画面の再読み込み）。
+ * 中身は変わらないので、持っているものは聞き直さない。聞き終わったら返る
+ */
+export async function retryEvents(items: { id: string; relays?: string[]; author?: string }[]): Promise<void> {
+	const queue = items
+		.filter((q) => !eventCache.has(q.id))
+		.map((q) => ({ id: q.id, relays: q.relays ?? [], author: q.author }));
+	if (queue.length === 0) return;
+	for (const q of queue) requestedEvents.add(q.id);
+	trimOldest(requestedEvents, REQUESTED_MAX);
+	await loadEvents(queue);
+}
+
+async function loadEvents(queue: { id: string; relays: string[]; author?: string }[]) {
 	const me = auth.pubkey;
 	const ownWrite = ownWriteRelaysFor(me, queue.map((q) => q.author));
 	const hints = [...new Set(wsOnly([...queue.flatMap((q) => q.relays), ...ownWrite]))];
@@ -552,9 +570,28 @@ function putAddressables(events: NostrEvent[]) {
 	for (const e of events) putAddressable(e);
 }
 
-async function flushAddresses() {
+function flushAddresses() {
 	const queue = addressQueue;
 	addressQueue = [];
+	return loadAddresses(queue);
+}
+
+/**
+ * 持っていても、もう一度リレーに聞く（画面の再読み込み。記事などは書き直されて新しい版が出ることがある）。
+ * 新しい版が届いたら置き換わる。聞き終わったら返る
+ */
+export async function refreshAddress(
+	kind: number,
+	pubkey: string,
+	identifier: string,
+	relays: string[] = []
+): Promise<void> {
+	requestedAddresses.add(addressKey(kind, pubkey, identifier));
+	trimOldest(requestedAddresses, REQUESTED_MAX);
+	await loadAddresses([{ kind, pubkey, identifier, relays }]);
+}
+
+async function loadAddresses(queue: typeof addressQueue) {
 	const me = auth.pubkey;
 	const ownWrite = ownWriteRelaysFor(me, queue.map((q) => q.pubkey));
 	const hints = [...new Set(wsOnly([...queue.flatMap((q) => q.relays), ...ownWrite]))];

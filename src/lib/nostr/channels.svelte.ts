@@ -59,10 +59,17 @@ function buildInfo(create: NostrEvent, updates: NostrEvent[], relayHints: string
 	};
 }
 
-/** kind:40 と、作成者による最新の kind:41 からチャンネル情報を作る */
-export function loadChannel(id: string, relayHints: string[] = []): Promise<ChannelInfo | undefined> {
+/**
+ * kind:40 と、作成者による最新の kind:41 からチャンネル情報を作る。
+ * force なら持っていても聞き直す（画面の再読み込みで、名前・説明の変更を拾う）。見つからなければ持っているものを返す
+ */
+export function loadChannel(
+	id: string,
+	relayHints: string[] = [],
+	force = false
+): Promise<ChannelInfo | undefined> {
 	const cached = channels.get(id);
-	if (cached) return Promise.resolve(cached);
+	if (cached && !force) return Promise.resolve(cached);
 	const pending = loading.get(id);
 	if (pending) return pending;
 
@@ -72,7 +79,7 @@ export function loadChannel(id: string, relayHints: string[] = []): Promise<Chan
 			{ relays: relayHints, withDefault: true, timeout: 8000 }
 		);
 		const create = events.find((e) => e.id === id && e.kind === 40);
-		if (!create) return undefined;
+		if (!create) return channels.get(id);
 		const info = buildInfo(create, events, relayHints);
 		channels.set(id, info);
 		return info;

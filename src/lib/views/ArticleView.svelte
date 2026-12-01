@@ -7,7 +7,7 @@
 	import Media from '../components/Media.svelte';
 	import UserName from '../components/UserName.svelte';
 	import { articleMeta, matometrUrl, parseAddress } from '../nostr/article';
-	import { addressCache, missingAddresses, requestAddress } from '../nostr/cache.svelte';
+	import { addressCache, missingAddresses, refreshAddress, requestAddress } from '../nostr/cache.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import { fullTime } from '../stores/ui.svelte';
 	import ViewFrame from './ViewFrame.svelte';
@@ -15,6 +15,8 @@
 	import { Feed } from '../nostr/feed.svelte';
 	import { isDeleted } from '../nostr/deletions.svelte';
 	import { isTextMuted, mutedPubkeys } from '../nostr/mutes.svelte';
+	import { SvelteMap } from 'svelte/reactivity';
+	import type { NostrEvent } from '../nostr/types';
 
 	let { address, relays = [] }: { address: string; relays?: string[] } = $props();
 
@@ -39,12 +41,28 @@
 		void comments.start();
 		return () => comments.stop();
 	});
-	const commentList = $derived(
-		comments.items.filter((c) => !isDeleted(c) && !mutedPubkeys.has(c.pubkey) && !isTextMuted(c)).toReversed()
-	);
+	// 読み直す前に出ていたコメント（読み直している間も消さずに出しておく）
+	const kept = new SvelteMap<string, NostrEvent>();
+	const commentList = $derived.by(() => {
+		const all = new Map(kept);
+		for (const c of comments.items) all.set(c.id, c);
+		return [...all.values()]
+			.filter((c) => !isDeleted(c) && !mutedPubkeys.has(c.pubkey) && !isTextMuted(c))
+			.sort((a, b) => a.created_at - b.created_at || a.id.localeCompare(b.id));
+	});
+
+	/** 読み直す（引っ張って更新）。記事（書き直された新しい版も）とコメントを取り直す */
+	async function refresh() {
+		if (!parsed) return;
+		for (const c of comments.items) kept.set(c.id, c);
+		await Promise.all([
+			refreshAddress(parsed.kind, parsed.pubkey, parsed.identifier, relays),
+			comments.restart()
+		]);
+	}
 </script>
 
-<ViewFrame title={meta?.title ?? '記事'}>
+<ViewFrame title={meta?.title ?? '記事'} onrefresh={refresh}>
 	<div class="article">
 		{#if event && isDeleted(event)}
 			<p class="msg">この記事は削除されました</p>
