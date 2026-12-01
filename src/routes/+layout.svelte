@@ -25,6 +25,7 @@
 	import ReleaseView from '#lib/views/ReleaseView.svelte';
 	import SearchView from '#lib/views/SearchView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
+	import ProfileEditView from '#lib/views/ProfileEditView.svelte';
 	import ThreadView from '#lib/views/ThreadView.svelte';
 	import { settings } from '#lib/stores/settings.svelte.js';
 	import { setFontLink } from '#lib/fonts/appFont.js';
@@ -92,6 +93,8 @@
 			<ThreadView id={view.id} relays={view.relays} author={view.author} />
 		{:else if view.type === 'search'}
 			<SearchView query={view.query} />
+		{:else if view.type === 'profile-edit'}
+			<ProfileEditView />
 		{:else if view.type === 'settings'}
 			<SettingsView section={view.section} />
 		{:else if view.type === 'article'}
