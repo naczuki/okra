@@ -13,7 +13,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 - Webアプリとして作る方向（端末通知がいらず、投稿はeHagakiを埋め込むため。2026-11-23 に投稿画面は自前にした）
 - 使う端末は、メインがAndroidのChrome、サブがiPadのSafariとWindowsのChrome（2026-11-21に確認）。画面の作りや実機での確認は、この3つを前提にする
 - 端末通知は使わない。通知はnostterのようにタイムラインの中に出す（ホームTLに自分宛ての通知を混ぜる。設定でオフにできる）。別に通知タブも置く
-- 投稿画面は okra の自前のもの（2026-11-23 に eHagaki を外した。下の「eHagakiの代わりに…」）。それまでは次のとおり：投稿画面はeHagakiのHost-owned Composer Lite（Web Component）を埋め込む。入力欄・カスタム絵文字の入力・画像と動画の圧縮はeHagaki、投稿の組み立て・署名・送信と画像・動画のアップロードはokra（2026-11-21 にユーザーと決めて Full Web Component から替えた。投稿に client タグ「okra」を付けるため。ユーザーは「画像・動画の圧縮さえできればeHagakiじゃなくてもいいくらい」）。eHagakiは投稿画面を初めて開いたとき（またはタイムラインが出てしばらくしてから）読み込む。配布物はokraのリポジトリに取り込んでokraから配る（2026-11-21のコードレビューの指摘で、GitHub Pagesから実行時に読み込むのをやめた。配信元の更新・乗っ取りがそのままokraのオリジンで動いてしまうため。eHagakiの更新は、取り込み直して確かめたときだけ反映される。手順はREADMEの「eHagaki の取り込み」）
+- 投稿画面は okra の自前のもの（2026-11-23 に eHagaki を外した。下の「eHagakiの代わりに…」）。それまでは次のとおり：投稿画面はeHagakiのHost-owned Composer Lite（Web Component）を埋め込む。入力欄・カスタム絵文字の入力・画像と動画の圧縮はeHagaki、投稿の組み立て・署名・送信と画像・動画のアップロードはokra（2026-11-21 にユーザーと決めて Full Web Component から替えた。投稿に client タグ「okra」を付けるため。ユーザーは「画像・動画の圧縮さえできればeHagakiじゃなくてもいいくらい」）。eHagakiは投稿画面を初めて開いたとき（またはタイムラインが出てしばらくしてから）読み込む。配布物はokraのリポジトリに取り込んでokraから配る（2026-11-21のコードレビューの指摘で、GitHub Pagesから実行時に読み込むのをやめた。配信元の更新・乗っ取りがそのままokraのオリジンで動いてしまうため。eHagakiの更新は、取り込み直して確かめたときだけ反映される。手順は開発メモ（docs/notes.md）の「eHagaki の取り込み」）
 - 投稿の組み立ては、それまでのeHagaki（Full）の作り方と既定の設定に合わせる。チャンネルはkind:42（チャンネルのrootのeタグを先頭に）、リプライ先がkind:1ならkind:1（NIP-10のマーカー付きeタグ。スレッドの最初の投稿をroot、リプライ先をreplyにし、作者を5番目に入れる）、kind:7かkind:1111ならNIP-22のkind:1111（コメントへのリプライはスレッドの元の大文字のタグを引き継ぐ）。それ以外のkindにはリプライしない。リプライのpタグはリプライ先の作者だけ（eHagakiの「リプライ通知」の既定）。引用はqタグで、作者のpタグは付けない（「引用通知」の既定はオフ）。本文に無い引用は末尾に`nostr:nevent…`を足す。本文中の`nostr:nevent…`・`nostr:note…`もqタグにする。ハッシュタグ・CW・カスタム絵文字・imetaはeHagakiが作ったタグをそのまま使う
 - 投稿の送り先は、自分の書き込みリレーに、チャンネルのリレーと、宛先（pタグ）の人の読み込みリレー（NIP-65、1人3つまで）を足す（eHagakiもそうしていた）
 - 画像・動画のアップロード先は設定の「投稿」で選ぶ（NIP-96かBlossom、端末ごと）。初期値は、前にeHagakiの設定で選んだNIP-96の送り先が端末に残っていればそれ（localStorageの`ehagaki.web-component.v1:uploadEndpoint`）、無ければeHagakiの日本語の既定と同じshare.yabu.me。eHagakiがIndexedDBに持っていたアップロード先の一覧（Blossomを含む）は読まない。NIP-96は、設定のURLのサーバーの`/.well-known/nostr/nip96.json`を読み、その`api_url`に送る（NIP-96の手順。delegated_to_urlは1回たどり、読めなければ設定のURLのまま）。share.yabu.meは`api_url`が`https://yabu.me/api/v2/media`で、eHagakiもそこに送っていた（配布コードで確認。2026-11-21にユーザーに聞かれて気づき直した。それまでokraは設定のURLにそのまま送っていた）。認証はNIP-96がNIP-98（kind:27235。uタグは実際に送るURL）、BlossomがBUD-11（kind:24242。Base64url、blossom.primal.netだけふつうのBase64。eHagakiと同じ）
@@ -297,7 +297,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | 画像の圧縮（okraの投稿画面） | canvasのWebP、書き出せないブラウザでは@jsquash/webp（Apache-2.0）をWorkerで | eHagakiと同じやり方。wasmは要ったときだけ読む |
 | QRコード | uqr（MIT） | ザップの請求書のQR。BOLT 11のとおり大文字にして作り、白地に黒のSVGで描く |
 | ホスティング | Cloudflare Workers＋Static Assets（@sveltejs/adapter-cloudflare、wrangler.jsonc） | まとめたーと同じ。SvelteKitのドキュメントでは、adapter-cloudflareはWorkers Static Assets向けに出力する（Pagesからの移行手順も載っている）。リンクプレビューのOGP取得はWorker上のサーバールート（/api/ogp） |
-| デプロイ | Workers Builds（Git連携） | `main`へのpushで本番、それ以外のブランチはプレビュー（PRにプレビューURL）。設定の注意はREADMEに書いた |
+| デプロイ | Workers Builds（Git連携） | `main`へのpushで本番、それ以外のブランチはプレビュー（PRにプレビューURL）。設定の注意は開発メモ（docs/notes.md）に書いた |
 | 形式 | PWA | ホーム画面からアプリのように開ける |
 | テスト | vitest | まとめたーと同じ |
 
