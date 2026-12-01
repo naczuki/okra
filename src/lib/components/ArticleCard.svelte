@@ -223,6 +223,10 @@
 		gap: 0.5rem;
 		min-width: 0;
 	}
+	.time:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
 	.time {
 		all: unset;
 		margin-left: auto;

@@ -466,7 +466,7 @@
 				</span>
 			</label>
 
-			<h4>画像・動画の圧縮</h4>
+			<h3>画像・動画の圧縮</h3>
 			<p class="muted small">アップロードの前に、画像・動画を縮小するサイズを選択します。「オリジナル」は縮小せずにそのまま送信します。この端末のみの設定です。</p>
 			{#each [{ key: 'imageQuality', legend: '画像', hint: '「高」は短い辺 2048px、「中」は 1024px、「低」は 800px の WebP に変換します。20KB 以下のファイルと GIF は、縮小せずにそのまま送信します。' }, { key: 'videoQuality', legend: '動画', hint: '「高」は長い辺 1280px、「中」は 640px、「低」は 320px の MP4（H.264・AAC）に変換します。200KB 以下のファイルは、縮小せずにそのまま送信します。' }] as group (group.key)}
 				<fieldset class="protocol" aria-describedby={group.hint ? `${group.key}-hint` : undefined}>
@@ -488,7 +488,7 @@
 			{/each}
 
 			<form class="upload" aria-labelledby="upload-heading" onsubmit={saveUploadServer} novalidate>
-				<h4 id="upload-heading">画像・動画のアップロード先</h4>
+				<h3 id="upload-heading">画像・動画のアップロード先</h3>
 				<p class="muted small">投稿に添付する画像・動画（圧縮後）と、絵文字メーカーで作った絵文字をアップロードするサーバーです。この端末のみの設定です。</p>
 				<fieldset class="protocol">
 					<legend>方式</legend>
@@ -671,7 +671,7 @@
 				</ul>
 
 				{#if candidates.length > 0}
-					<h4>参加中のチャンネル（kind:10005）から追加</h4>
+					<h3>参加中のチャンネル（kind:10005）から追加</h3>
 					<ul class="list">
 							{#each candidates as id (id)}
 								<li>
@@ -703,7 +703,7 @@
 			>
 				<summary>リレー</summary>
 				{#if auth.pubkey && session.ready}
-					<h4>リレーリスト（NIP-65 kind:10002）</h4>
+					<h3>リレーリスト（NIP-65 kind:10002）</h3>
 					<p class="muted small">
 						{session.relaysFromList
 							? '保存済みのリレーリストを使用しています。'
@@ -739,7 +739,7 @@
 					<p class="muted small">
 						読み込み {draftRead} 件・書き込み {draftWrite} 件。{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です。{/if}{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}保存の前に最新のリレーリストを取り直して、リレーの部分だけを書き換えます。保存すると、プロフィール・フォロー・リレーリストを新しい書き込みリレーにも送信します。
 					</p>
-					<h4>その他のリレー（この端末のみ）</h4>
+					<h3>その他のリレー（この端末のみ）</h3>
 				{/if}
 				<form class="relays" onsubmit={saveRelays}>
 					<label>
@@ -816,7 +816,7 @@
 		.mute-cat > .list {
 			margin: 0.1rem 0 0.6rem 1.3rem;
 		}
-		h4 {
+		h3 {
 			margin: 0.8rem 0 0.4rem;
 			font-size: 0.9rem;
 		}
@@ -1026,6 +1026,10 @@
 			all: unset;
 			cursor: pointer;
 			font-size: 0.9rem;
+		}
+		.link:focus-visible {
+			outline: 2px solid var(--accent);
+			outline-offset: 2px;
 		}
 		.link:hover {
 			text-decoration: underline;

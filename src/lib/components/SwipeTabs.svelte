@@ -174,7 +174,7 @@
 
 	<!-- スワイプは補助（同じことはタブの見出しのボタンでできる） -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div
+	<main
 		class="panels"
 		{ontouchstart}
 		{ontouchmove}
@@ -186,7 +186,7 @@
 				{@render panel(tab, !!visited[tab.key])}
 			</section>
 		{/each}
-	</div>
+	</main>
 
 	<!-- タブの見出しは画面の下に固定する -->
 	<nav class="tabbar" bind:this={tabbar} bind:offsetHeight={bottomHeight} aria-label="タブ">

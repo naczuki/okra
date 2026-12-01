@@ -180,6 +180,10 @@
 		color: var(--link);
 		cursor: pointer;
 	}
+	.hashtag:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
 	/* カラーコードのハッシュタグ（#RRGGBB）の後ろに出す色見本（nostter と同じ） */
 	.color-swatch {
 		display: inline-block;

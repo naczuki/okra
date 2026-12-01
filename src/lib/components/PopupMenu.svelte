@@ -80,6 +80,15 @@
 	function onbeforetoggle(e: Event) {
 		const next = (e as ToggleEvent).newState === 'open';
 		if (next) placed = false;
+		// 中の項目を選んでいるまま閉じる（Esc など）と、中身を消すので選択位置がページの先頭に飛ぶ。
+		// 開いたボタンに戻す。項目が確認などを開いて選択がそちらへ移ったときは、そのままにする
+		else if (el?.contains(document.activeElement)) {
+			const a = anchor;
+			requestAnimationFrame(() => {
+				const now = document.activeElement;
+				if (a?.isConnected && (!now || now === document.body)) a.focus({ preventScroll: true });
+			});
+		}
 		open = next;
 	}
 

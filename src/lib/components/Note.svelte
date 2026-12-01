@@ -389,9 +389,21 @@
 			{#if event.kind === 1111}
 				<CommentTarget {event} />
 			{:else if reply}
-				<button type="button" class="reply-to" onclick={() => openView({ type: 'thread', id: reply })}>
-					<Icon name="reply-to" size="1.1em" /> {#if replyTo.length > 0}{#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each} へのリプライ{:else}投稿へのリプライ{/if}
-				</button>
+				<!-- 名前はそれぞれプロフィールを開くボタンなので、全体をボタンにすると入れ子になる。
+				     行のどこを押しても返信先を開き、キーボードでは「へのリプライ」のボタンで開く -->
+				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+				<div
+					class="reply-to"
+					onclick={(e) => {
+						e.stopPropagation();
+						openView({ type: 'thread', id: reply });
+					}}
+				>
+					<Icon name="reply-to" size="1.1em" /> {#if replyTo.length > 0}{#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each}
+						<button type="button" class="reply-link">へのリプライ</button>{:else}<button type="button" class="reply-link"
+							>投稿へのリプライ</button
+						>{/if}
+				</div>
 			{/if}
 			<Collapsible {full}><NoteContent {event} /></Collapsible>
 			{#if event.kind === 1068}
@@ -581,7 +593,6 @@
 		cursor: pointer;
 	}
 	.reply-to {
-		all: unset;
 		display: block;
 		font-size: 0.8rem;
 		color: var(--muted);
@@ -590,6 +601,24 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.reply-link {
+		all: unset;
+		cursor: pointer;
+	}
+	/* 行は1行で切る（overflow: hidden）ので、枠は内側に描く */
+	.reply-link:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+		border-radius: 3px;
+	}
+	.time:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.reply-to :global(.name:focus-visible) {
+		outline-offset: -2px;
+		border-radius: 3px;
 	}
 	.reply-to :global(.name) {
 		font-weight: 500;

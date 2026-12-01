@@ -136,7 +136,7 @@
 
 <p class="muted small">この端末のみの設定です。</p>
 
-<h4 id="font-size-heading">大きさ</h4>
+<h3 id="font-size-heading">大きさ</h3>
 <div class="size" role="group" aria-labelledby="font-size-heading">
 	<button type="button" aria-label="1px 小さくする" disabled={settings.fontSize <= FONT_SIZE_MIN} onclick={() => stepSize(-1)}
 		>−</button
@@ -162,7 +162,7 @@
 {/if}
 <p class="muted small">文字の大きさは {FONT_SIZE_MIN}〜{FONT_SIZE_MAX}px の範囲で選択できます。変更はすぐに反映されます。</p>
 
-<h4>フォント</h4>
+<h3>フォント</h3>
 <p class="muted small">
 	今のフォント：{current ? current.family : '端末のデフォルト'}{#if current && settings.dataSaver}（モバイル用モード中は端末のデフォルトで表示します）{/if}
 </p>
@@ -244,7 +244,7 @@
 	>
 </div>
 
-<h4>フォントのキャッシュ</h4>
+<h3>フォントのキャッシュ</h3>
 <p class="muted small">
 	読み込んだフォントのファイルは、この端末のブラウザに保存します。次からは通信せずに表示します。絵文字メーカーのフォントも同じです。
 </p>
@@ -258,7 +258,7 @@
 <button type="button" disabled={clearing || cacheInfo?.files === 0} onclick={clearCache}>フォントのキャッシュを削除</button>
 
 <style>
-	h4 {
+	h3 {
 		margin: 0.8rem 0 0.4rem;
 		font-size: 0.9rem;
 	}

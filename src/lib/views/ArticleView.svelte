@@ -165,6 +165,10 @@
 		color: var(--link);
 		font-size: 0.85rem;
 	}
+	.topics button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
 	.hero {
 		margin-top: 0.8rem;
 	}
