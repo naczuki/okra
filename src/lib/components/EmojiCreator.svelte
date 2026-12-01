@@ -26,6 +26,7 @@
 		type EmojiSpec,
 		type EmojiStyle,
 		type Fit,
+		type Preset,
 		type FontId,
 		type Shape,
 		type TextLayout
@@ -70,7 +71,8 @@
 	let text = $state(initialText);
 	let autoBreak = $state(true);
 	let style = $state<EmojiStyle>(lastStyle ?? styleOfPreset(PRESETS[0]));
-	let pickedOutline = $state('#1b1b1f');
+	// svelte-ignore state_referenced_locally
+	let pickedOutline = $state(style.outline && style.outline !== 'auto' ? style.outline : '#1b1b1f');
 	let shapeSel = $state<'auto' | Shape>('auto');
 	let fitSel = $state<'auto' | Fit>('auto');
 	let alignSel = $state<'auto' | Align>('auto');
@@ -88,6 +90,11 @@
 		const align = alignSel !== 'auto' ? alignSel : fit === 'keep' && l.fit === 'keep' ? l.align : 'center';
 		const shaped = shapeSel === 'auto' ? l : withShape(l, shapeSel);
 		return { lines: shaped.lines, shape: shaped.shape, fit, align };
+	}
+
+	function pickPreset(p: Preset) {
+		style = styleOfPreset(p);
+		pickedOutline = p.outline;
 	}
 
 	function setOutlineMode(mode: string) {
@@ -349,7 +356,7 @@
 						class="preset"
 						aria-pressed={sameStyle(style, styleOfPreset(p))}
 						title={p.label}
-						onclick={() => (style = styleOfPreset(p))}
+						onclick={() => pickPreset(p)}
 					>
 						{#if presetUrls[i]}<img src={presetUrls[i]} alt="" />{/if}
 						<span>{p.label}</span>

@@ -1,5 +1,5 @@
 // 文字から作るカスタム絵文字の、描画に依存しない部分（字の並べ方・見た目・ショートコード）。
-// 並べ方とプリセットは streets（https://github.com/eyemono-moe/streets、MIT）の絵文字メーカーに合わせた。
+// 並べ方は streets（https://github.com/eyemono-moe/streets、MIT）の絵文字メーカーに合わせた。
 // 描画（canvas）は render.ts。
 
 import { toRomaji } from './romaji';
@@ -103,22 +103,28 @@ export interface Preset {
 	id: string;
 	label: string;
 	color: string;
+	/** 縁取りの色（#rrggbb）。文字色に合わせてプリセットごとに決めておく */
+	outline: string;
 	outlineWidth: number;
 	font: FontId;
 }
 
-/** プリセットの縁取りは、どれも文字色から自動で決める（streets と同じ組み合わせ） */
+/**
+ * プリセット。名前は食べ物や物など、色と雰囲気が思い浮かぶものにする。
+ * 色は原色寄りにし、P型・D型・T型の色覚のシミュレーションでもお互いを見分けられる組み合わせにした
+ * （赤は朱色寄り、緑は青寄りにして、赤と緑が同じに見えないようにする）。書体と縁の色も変えて、色以外でも区別できるようにする
+ */
 export const PRESETS: readonly Preset[] = [
-	{ id: 'neon', label: 'ネオン', color: '#3ee0f0', outlineWidth: 7, font: 'rounded' },
-	{ id: 'alert', label: '警告', color: '#e5383b', outlineWidth: 6, font: 'gothic' },
-	{ id: 'sumi', label: '墨', color: '#222226', outlineWidth: 5, font: 'serif' },
-	{ id: 'pop', label: 'ポップ', color: '#ffd43b', outlineWidth: 7, font: 'rounded' },
-	{ id: 'clear', label: 'くっきり', color: '#ffffff', outlineWidth: 7, font: 'gothic' },
-	{ id: 'yuru', label: 'ゆる', color: '#ff8fb8', outlineWidth: 6, font: 'rounded' }
+	{ id: 'gold', label: '金メダル', color: '#ffd500', outline: '#5a3a00', outlineWidth: 7, font: 'rounded' },
+	{ id: 'soda', label: 'ソーダ', color: '#1a73ff', outline: '#ffffff', outlineWidth: 6, font: 'rounded' },
+	{ id: 'strawberry', label: 'いちごミルク', color: '#ff8cc6', outline: '#7a1f4a', outlineWidth: 6, font: 'rounded' },
+	{ id: 'extra', label: '号外', color: '#e03c00', outline: '#ffffff', outlineWidth: 6, font: 'serif' },
+	{ id: 'melon', label: 'メロン', color: '#00875f', outline: '#ffffff', outlineWidth: 6, font: 'gothic' },
+	{ id: 'game', label: 'ゲーム', color: '#1b1b1f', outline: '#ffd500', outlineWidth: 7, font: 'gothic' }
 ];
 
 export function styleOfPreset(p: Preset): EmojiStyle {
-	return { color: p.color, outline: 'auto', outlineWidth: p.outlineWidth, font: p.font };
+	return { color: p.color, outline: p.outline, outlineWidth: p.outlineWidth, font: p.font };
 }
 
 export function sameStyle(a: EmojiStyle, b: EmojiStyle): boolean {
