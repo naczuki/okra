@@ -350,7 +350,8 @@
 					>
 					<MenuItem icon="smile-plus" onclick={() => openPicker(event)}>このリアクションにリアクション</MenuItem>
 					{#if mine}
-						<MenuItem icon="trash" danger onclick={remove}>取り消す</MenuItem>
+						<!-- 取り消しは線で区切って一番下に（よく使う項目から離す） -->
+						<MenuSection><MenuItem icon="trash" danger onclick={remove}>取り消す</MenuItem></MenuSection>
 					{:else}
 						<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}
 							>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
@@ -440,9 +441,6 @@
 								>{pinned ? 'プロフィールのピン留めを解除' : 'プロフィールにピン留め'}</MenuItem
 							>
 						{/if}
-						{#if mine}
-							<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
-						{/if}
 						{#if !mine || canMuteThread}
 							<MenuSection title="ミュート">
 								{#if !mine}
@@ -456,6 +454,10 @@
 									>
 								{/if}
 							</MenuSection>
+						{/if}
+						{#if mine}
+							<!-- 削除は線で区切って一番下に（よく使う項目から離す） -->
+							<MenuSection><MenuItem icon="trash" danger onclick={remove}>削除</MenuItem></MenuSection>
 						{/if}
 					</PopupMenu>
 				</footer>
@@ -486,7 +488,7 @@
 	/* スレッドなどで開いている投稿：薄い緑の面と、左端の太線（アクセント）で示す */
 	.note.highlight {
 		background: var(--accent-soft);
-		box-shadow: inset 3px 0 0 var(--accent);
+		box-shadow: inset 5px 0 0 var(--accent);
 	}
 	.repost {
 		display: block;

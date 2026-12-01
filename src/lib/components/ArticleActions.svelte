@@ -144,7 +144,8 @@
 				<BookmarkMenuItems {event} />
 			{/if}
 			{#if mine}
-				<MenuItem icon="trash" danger onclick={remove}>削除</MenuItem>
+				<!-- 削除は線で区切って一番下に（よく使う項目から離す） -->
+				<MenuSection><MenuItem icon="trash" danger onclick={remove}>削除</MenuItem></MenuSection>
 			{:else}
 				<MenuSection title="ミュート">
 					<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}

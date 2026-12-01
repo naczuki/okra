@@ -1006,6 +1006,7 @@
 	}
 	.media li.error .status {
 		background: var(--danger);
+		color: var(--on-danger);
 	}
 	.remove {
 		display: inline-grid;
