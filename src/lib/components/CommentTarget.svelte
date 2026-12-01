@@ -94,6 +94,11 @@
 	span {
 		cursor: default;
 	}
+	button:focus-visible,
+	a:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
 	.sub {
 		font-size: 0.75rem;
 	}

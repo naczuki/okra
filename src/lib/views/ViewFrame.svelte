@@ -134,7 +134,8 @@
 	}
 </script>
 
-<div class="frame">
+<!-- 重ねて開く画面。名前付きの区画にして、見出しの行がページ全体のヘッダー（banner）と重ならないようにする -->
+<section class="frame" aria-label={title}>
 	<header>
 		<button type="button" aria-label="戻る" onclick={() => (onback ? onback() : closeView())}><Icon name="arrow-left" size={22} /></button>
 		<h2>{title}</h2>
@@ -170,7 +171,7 @@
 	{#if showTop}
 		<ToTopButton onclick={toTop} />
 	{/if}
-</div>
+</section>
 
 <style>
 	/* アプリのヘッダー（上）とタブの見出し（下）は出したままにして、その間に重ねる。

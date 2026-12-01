@@ -110,17 +110,17 @@ export interface Preset {
 }
 
 /**
- * プリセット。名前は食べ物や物など、色と雰囲気が思い浮かぶものにする。
+ * プリセット。名前は食べ物や物など、色と雰囲気が思い浮かぶものにする（id は保存した設定と合わせるため、名前を変えても変えない）。
  * 色は原色寄りにし、P型・D型・T型の色覚のシミュレーションでもお互いを見分けられる組み合わせにした
- * （赤は朱色寄り、緑は青寄りにして、赤と緑が同じに見えないようにする）。書体と縁の色も変えて、色以外でも区別できるようにする
+ * （赤は朱色寄り、緑は青寄りにして、赤と緑が同じに見えないようにする）。白い縁の2つは、明るい背景でも縁が細い色の線に負けないよう太めにする。書体と縁の色も変えて、色以外でも区別できるようにする
  */
 export const PRESETS: readonly Preset[] = [
 	{ id: 'gold', label: '金メダル', color: '#ffd500', outline: '#5a3a00', outlineWidth: 7, font: 'rounded' },
 	{ id: 'soda', label: 'ソーダ', color: '#1a73ff', outline: '#ffffff', outlineWidth: 6, font: 'rounded' },
 	{ id: 'strawberry', label: 'いちごミルク', color: '#ff8cc6', outline: '#7a1f4a', outlineWidth: 6, font: 'rounded' },
-	{ id: 'extra', label: '号外', color: '#e03c00', outline: '#ffffff', outlineWidth: 6, font: 'serif' },
-	{ id: 'melon', label: 'メロン', color: '#00875f', outline: '#ffffff', outlineWidth: 6, font: 'gothic' },
-	{ id: 'game', label: 'ゲーム', color: '#1b1b1f', outline: '#ffd500', outlineWidth: 7, font: 'gothic' }
+	{ id: 'extra', label: 'はんこ', color: '#e03c00', outline: '#ffffff', outlineWidth: 9, font: 'serif' },
+	{ id: 'melon', label: '抹茶', color: '#00875f', outline: '#ffffff', outlineWidth: 9, font: 'gothic' },
+	{ id: 'game', label: '工事中', color: '#1b1b1f', outline: '#ffd500', outlineWidth: 7, font: 'gothic' }
 ];
 
 export function styleOfPreset(p: Preset): EmojiStyle {
