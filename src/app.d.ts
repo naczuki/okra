@@ -3,6 +3,11 @@
 import type { View } from '#lib/stores/nav.svelte.js';
 
 declare global {
+	/** ビルドした日付（日本時間、例: 2026.12.01）。vite.config.ts で埋め込む */
+	const __APP_VERSION__: string;
+	/** ビルドしたコミットの頭7文字。取れなかったときは空 */
+	const __APP_COMMIT__: string;
+
 	namespace App {
 		// interface Error {}
 		// interface Locals {}

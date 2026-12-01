@@ -776,6 +776,15 @@
 					<button type="button" onclick={login}>ログイン</button>
 				{/if}
 			</details>
+
+			<p class="version">
+				v.{__APP_VERSION__}{#if __APP_COMMIT__}（<a
+						href="https://github.com/naczuki/okra/commit/{__APP_COMMIT__}"
+						target="_blank"
+						rel="noopener noreferrer"
+						aria-label="コミット {__APP_COMMIT__} を GitHub で見る">{__APP_COMMIT__}</a
+					>）{/if}
+			</p>
 		</div>
 	</ViewFrame>
 
@@ -1033,6 +1042,22 @@
 		}
 		.link:hover {
 			text-decoration: underline;
+		}
+		/* 一番下のバージョン。目立たないよう説明文と同じ薄い色・小さめ */
+		.version {
+			margin: 1.5rem 0 0;
+			color: var(--muted);
+			font-size: var(--fs-xs);
+			font-variant-numeric: tabular-nums;
+		}
+		.version a {
+			color: inherit;
+			font-family: ui-monospace, monospace;
+			text-underline-offset: 2px;
+		}
+		.version a:focus-visible {
+			outline: 2px solid var(--accent);
+			outline-offset: 2px;
 		}
 		.npub {
 			font-family: ui-monospace, monospace;
