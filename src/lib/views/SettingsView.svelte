@@ -305,7 +305,7 @@
 			ontoggle={(e) => setSectionOpen('display', e.currentTarget.open)}
 		>
 			<summary>表示</summary>
-			<fieldset class="protocol" aria-describedby="theme-hint">
+			<fieldset class="protocol">
 				<legend>テーマ</legend>
 				{#each themeOptions as o (o.value)}
 					<label class="radio"
@@ -314,7 +314,6 @@
 					>
 				{/each}
 			</fieldset>
-			<p id="theme-hint" class="muted small">「端末の設定」は、端末のダークモードの設定に合わせて切り替わります。この端末のみの設定です。</p>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
