@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { asset } from '$app/paths';
 	import { auth, login } from '../stores/auth.svelte';
-	import { closeAllViews, openView } from '../stores/nav.svelte';
+	import { closeAllViews, closeView, openView, viewStack } from '../stores/nav.svelte';
 	import { settings, showCustomEmoji, toggleDataSaver } from '../stores/settings.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
@@ -12,6 +12,16 @@
 		/** アプリ名を押したとき（重ねた画面は閉じてから呼ぶ）。タブがあればホームのタブにする */
 		onhome?: () => void;
 	} = $props();
+
+	/**
+	 * 一番上に出ている画面。検索・設定のアイコンは、その画面が一番上のときにもう一度押すと閉じる
+	 * （2026-12-02 にユーザーと決めた。下に隠れているときは、今までどおり新しく開く）
+	 */
+	const top = $derived(viewStack().at(-1)?.type);
+	function toggle(type: 'search' | 'settings') {
+		if (top === type) closeView();
+		else openView({ type });
+	}
 
 	function home() {
 		closeAllViews();
@@ -106,7 +116,14 @@
 		>
 	</button>
 
-	<button type="button" class="icon" aria-label="検索" onclick={() => openView({ type: 'search' })}>
+	<button
+		type="button"
+		class="icon"
+		aria-label={top === 'search' ? '検索を閉じる' : '検索'}
+		title={top === 'search' ? '検索を閉じる' : '検索'}
+		aria-pressed={top === 'search'}
+		onclick={() => toggle('search')}
+	>
 		<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
 			><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2" /><path
 				d="m16 16 4.5 4.5"
@@ -116,7 +133,14 @@
 			/></svg
 		>
 	</button>
-	<button type="button" class="icon" aria-label="設定" onclick={() => openView({ type: 'settings' })}>
+	<button
+		type="button"
+		class="icon"
+		aria-label={top === 'settings' ? '設定を閉じる' : '設定'}
+		title={top === 'settings' ? '設定を閉じる' : '設定'}
+		aria-pressed={top === 'settings'}
+		onclick={() => toggle('settings')}
+	>
 		<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
 			><path
 				d="M4 7h10M18 7h2M4 17h4M12 17h8"
@@ -195,6 +219,22 @@
 	}
 	.icon:hover {
 		background: var(--surface-2);
+	}
+	/* 開いている画面のアイコン（もう一度押すと閉じる）：淡い面と下線（色だけで伝えない） */
+	.icon[aria-pressed='true'] {
+		position: relative;
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+	.icon[aria-pressed='true']::after {
+		content: '';
+		position: absolute;
+		left: 10px;
+		right: 10px;
+		bottom: 1px;
+		height: 3px;
+		border-radius: 2px;
+		background: currentColor;
 	}
 	/* 自分のアバターのボタン：アバターが角丸の四角なので、押したときの面も同じ形にする */
 	.icon.me {
