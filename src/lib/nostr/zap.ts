@@ -306,3 +306,21 @@ export function isValidZapReceipt(event: NostrEvent, nostrPubkey: string | undef
 	if (amountTag !== undefined && (invoice === undefined || String(invoice) !== amountTag)) return false;
 	return true;
 }
+
+/**
+ * ザップリクエスト（kind:9734）を受領書と同じ形にする。
+ * 送った人＝作者、受け取った人＝p タグ、金額＝amount タグ（ミリサトシ）、コメント＝本文
+ */
+export function parseZapRequest(event: NostrEvent): ZapReceiptInfo {
+	const tag = (name: string) => event.tags.find((t) => t[0] === name)?.[1];
+	const amount = tag('amount');
+	return {
+		sender: event.pubkey,
+		recipient: tag('p'),
+		msats: amount && /^\d+$/.test(amount) ? Number(amount) : undefined,
+		comment: event.content,
+		eventId: tag('e'),
+		address: tag('a'),
+		request: event
+	};
+}

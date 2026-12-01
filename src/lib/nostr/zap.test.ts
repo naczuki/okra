@@ -10,6 +10,7 @@ import {
 	lightningAddressUrl,
 	parsePayInfo,
 	parseZapReceipt,
+	parseZapRequest,
 	payUrlOf,
 	zapRecipient,
 	zapRequestParams,
@@ -250,5 +251,26 @@ describe('受領書（kind:9735）', () => {
 	it('ザップリクエスト（description）が読めなければ正しくない', () => {
 		const bad = ev({ kind: 9735, pubkey: SERVER, tags: [['p', B], ['bolt11', 'lnbc10u1pjqqqqq'], ['description', '{']] });
 		expect(isValidZapReceipt(bad, SERVER)).toBe(false);
+	});
+});
+
+describe('ザップリクエスト（kind:9734）を読む', () => {
+	it('送った人・受け取った人・金額・コメント・対象を取り出す', () => {
+		const req = ev({
+			kind: 9734,
+			pubkey: C,
+			content: 'おはよう',
+			tags: [['p', B], ['amount', '21000'], ['e', A], ['relays', 'wss://r.example']]
+		});
+		const info = parseZapRequest(req);
+		expect(info.sender).toBe(C);
+		expect(info.recipient).toBe(B);
+		expect(info.msats).toBe(21000);
+		expect(info.comment).toBe('おはよう');
+		expect(info.eventId).toBe(A);
+	});
+	it('amount がないか数字でないときは金額なし', () => {
+		expect(parseZapRequest(ev({ kind: 9734, tags: [['p', B]] })).msats).toBeUndefined();
+		expect(parseZapRequest(ev({ kind: 9734, tags: [['p', B], ['amount', 'abc']] })).msats).toBeUndefined();
 	});
 });
