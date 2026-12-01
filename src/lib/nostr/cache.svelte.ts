@@ -182,7 +182,7 @@ async function flushProfiles() {
  * タイムラインに投稿が出ていても名前もアイコンも出ず、プロフィール画面を何度読み込んでも取れなかった。
  * 名前で検索すると出たのは、検索リレーに有ったため（2026-11-30）。
  * 書き込みリレーは kind:10002 から知るので、kind:10002 もインデックスリレー・読み込みリレーに無い人は、
- * kind:0 もリレーリストも取れなかった。そこで大きなリレーにも聞く（wideRelays。2026-12-01）
+ * kind:0 もリレーリストも取れなかった。そこで検索リレーとリレーリストが無いときに使うリレーにも聞く（wideRelays。2026-12-01）
  */
 async function findProfilesFurther(pubkeys: string[]) {
 	if (pubkeys.length === 0) return;
@@ -480,15 +480,13 @@ async function loadEvents(queue: { id: string; relays: string[]; author?: string
 /** 人ごとのリレーリストの最新版。一度調べた人は覚えておく（見つからなかった人は次にまた調べる） */
 const relayLists = new Map<string, NostrEvent>();
 
-const WIDE_EXTRA_RELAY = 'wss://relay.damus.io';
-
 /**
  * インデックスリレー・読み込みリレーに無かったプロフィール（kind:0）・リレーリスト（kind:10002）を広く探すリレー：
- * 検索リレーと、リレーリストが無いときに使うリレー（設定）と、利用者の多い relay.damus.io。
+ * 検索リレーと、リレーリストが無いときに使うリレー（設定）。relay.damus.io は不安定なので入れない。
  * プロフィールやリレーリストをインデックスリレーに送らないクライアントもあるので、そこに無い人もいる
  */
 export function wideRelays(): string[] {
-	const all = [...settings.searchRelays, ...settings.fallbackRelays, WIDE_EXTRA_RELAY];
+	const all = [...settings.searchRelays, ...settings.fallbackRelays];
 	return [...new Map(all.map((r) => [relayKey(r), r])).values()];
 }
 
