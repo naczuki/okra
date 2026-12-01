@@ -51,7 +51,7 @@ vi.mock('./client', () => ({
 	writeRelays: () => fake.write,
 	subscribe: () => ({ update() {}, close() {} })
 }));
-vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: ['wss://index.example'], searchRelays: [] } }));
+vi.mock('../stores/settings.svelte', () => ({ settings: { indexRelays: ['wss://index.example'], searchRelays: [], fallbackRelays: [] } }));
 vi.mock('../stores/auth.svelte', () => ({
 	auth: {
 		get pubkey() {
