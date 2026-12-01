@@ -9,6 +9,14 @@ export function birthdayText(b: Birthday): string {
 	}`;
 }
 
+/**
+ * 今日が誕生日か（見ている端末の日付の月・日で比べる。年は見ない）。
+ * 月か日が無いときは分からないので false
+ */
+export function isBirthdayOn(b: Birthday | undefined, date: Date): boolean {
+	return !!b && b.month === date.getMonth() + 1 && b.day === date.getDate();
+}
+
 /** ほかのサービスのアカウント（NIP-39 kind:10011） */
 export const IDENTITY_LIST_KIND = 10011;
 

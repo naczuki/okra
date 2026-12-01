@@ -6,6 +6,9 @@
 	import { settings } from '../stores/settings.svelte';
 	import { gazeAvatar } from './gazeAvatar.svelte';
 	import { isBroken, markBroken, watchStall } from './brokenImages.svelte';
+	import { clock } from '../stores/ui.svelte';
+	import { isBirthdayOn } from '../nostr/profileExtras';
+	import Icon from './Icon.svelte';
 
 	let {
 		pubkey,
@@ -35,6 +38,14 @@
 		return settings.dataSaver && !isImageDataUrl(url) ? undefined : url;
 	});
 
+	// 今日が誕生日（NIP-24）なら右下にケーキを重ねる。小さいアイコン（引用・リアクション一覧など）では邪魔なので出さない。
+	// 日付は時刻表示の時計で見直すので、開いたまま日付が変わっても切り替わる
+	const BIRTHDAY_MIN_SIZE = 28;
+	const birthday = $derived(
+		size >= BIRTHDAY_MIN_SIZE && isBirthdayOn(profile?.birthday, new Date(clock.now * 1000))
+	);
+	const badgeSize = $derived(Math.max(16, Math.round(size * 0.42)));
+
 	function open(e: MouseEvent) {
 		// 引用カードなど、外側のタップ（スレッドを開くなど）は動かさない
 		e.stopPropagation();
@@ -43,6 +54,21 @@
 </script>
 
 {#snippet face()}
+	{#if birthday}
+		<span class="avatar-wrap" style:width="{size}px" style:height="{size}px"
+			>{@render img()}<span
+				class="birthday"
+				title="今日が誕生日"
+				style:width="{badgeSize}px"
+				style:height="{badgeSize}px"><Icon name="cake" size="72%" /></span
+			></span
+		>
+	{:else}
+		{@render img()}
+	{/if}
+{/snippet}
+
+{#snippet img()}
 	<!-- アイコンが無い・出さない・読み込めなかったときは、公開鍵から作った絵（DiceBear の Gaze） -->
 	{@const src = picture ?? gazeAvatar(pubkey)}
 	{#if src}
@@ -87,6 +113,24 @@
 		border-radius: var(--avatar-radius);
 		object-fit: cover;
 		background: var(--surface-2);
+	}
+	.avatar-wrap {
+		position: relative;
+		display: inline-flex;
+		flex: none;
+	}
+	.birthday {
+		position: absolute;
+		right: -14%;
+		bottom: -14%;
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--surface);
+		border: 1.5px solid var(--border);
+		/* ケーキの赤（暗い画面では明るい赤になるように、色は危険の赤を借りる） */
+		color: var(--danger);
+		pointer-events: none;
 	}
 	.avatar-link {
 		all: unset;
