@@ -18,6 +18,34 @@
 		onhome?.();
 	}
 
+	// 幅が狭く文字が大きいと、右端のボタン（自分のアイコン）が画面の外に押し出される。
+	// 入りきらないときだけ「okra」の文字を隠して星のアイコンだけにする（読み上げでは「okra」のまま）。
+	// 中身の幅は「okra」を出したときの幅で比べる（隠したり出したりを繰り返さないように）
+	let headerEl = $state<HTMLElement>();
+	let wordEl = $state<HTMLElement>();
+	let compact = $state(false);
+	let wordWidth = 0;
+	function fit() {
+		const header = headerEl;
+		if (!header) return;
+		if (!compact && wordEl) wordWidth = wordEl.offsetWidth;
+		const cs = getComputedStyle(header);
+		const gap = parseFloat(cs.columnGap) || 0;
+		const kids = [...header.children] as HTMLElement[];
+		let need = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + gap * Math.max(0, kids.length - 1);
+		for (const k of kids) need += k.offsetWidth;
+		if (compact) need += wordWidth;
+		compact = need > header.clientWidth + 0.5;
+	}
+	$effect(() => {
+		const header = headerEl;
+		if (!header) return;
+		const ro = new ResizeObserver(() => fit());
+		ro.observe(header);
+		for (const k of header.children) ro.observe(k);
+		return () => ro.disconnect();
+	});
+
 	// ヘッダーの高さを、重ねて開く画面（その下に出す）に知らせる
 	let height = $state(0);
 	$effect(() => {
@@ -27,12 +55,15 @@
 	});
 </script>
 
-<header class="header" bind:offsetHeight={height}>
+<header class="header" bind:this={headerEl} bind:offsetHeight={height}>
 	<!-- アプリ名の前にアプリのアイコン（オクラの輪切り・背景透過版）。名前を書いてあるので画像の説明は空にする。
 	     押すとホームに戻る（重ねた画面を閉じてホームのタブへ。ホームを出していれば一番上へ） -->
 	<h1>
 		<button type="button" class="home" title="ホームへ" onclick={home}
-			><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="24" height="24" />okra</button
+			><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="24" height="24" /><span
+				bind:this={wordEl}
+				class:visually-hidden={compact}>okra</span
+			></button
 		>
 	</h1>
 
