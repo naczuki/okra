@@ -500,33 +500,45 @@
 						非公開の項目を読み込めませんでした：{muteState.privateError}。読み込めるまでは、ミュートの変更を保存しません。
 					</p>
 				{/if}
-				<h4>ユーザー（{mutedUserList.length}）</h4>
-				<ul class="list">
-					{#each mutedUserList as pk (pk)}
-						<li>
-							<Avatar pubkey={pk} size={24} link />
-							<span class="name"><UserName pubkey={pk} full /></span>
-							<span class="badge">{isPrivateMute('p', pk) ? '非公開' : '公開'}</span>
-							<button type="button" disabled={muteState.busy} onclick={() => unmuteUser(pk)}>解除</button>
-						</li>
-					{:else}
-						<li class="muted">ミュートしているユーザーはいません</li>
-					{/each}
-				</ul>
-				<h4>スレッド（{mutedThreadList.length}）</h4>
-				<ul class="list">
-					{#each mutedThreadList as id (id)}
-						<li>
-							<button type="button" class="link name" onclick={() => openView({ type: 'thread', id })}
-								>{threadPreview(id)}</button
-							>
-							<span class="badge">{isPrivateMute('e', id) ? '非公開' : '公開'}</span>
-							<button type="button" disabled={muteState.busy} onclick={() => unmuteThread(id)}>解除</button>
-						</li>
-					{:else}
-						<li class="muted">ミュートしているスレッドはありません</li>
-					{/each}
-				</ul>
+				<details
+					class="disclosure mute-cat"
+					open={openSections.has('mute-users')}
+					ontoggle={(e) => setSectionOpen('mute-users', e.currentTarget.open)}
+				>
+					<summary>ユーザー<span class="count">（{mutedUserList.length}）</span></summary>
+					<ul class="list">
+						{#each mutedUserList as pk (pk)}
+							<li>
+								<Avatar pubkey={pk} size={24} link />
+								<span class="name"><UserName pubkey={pk} full /></span>
+								<span class="badge">{isPrivateMute('p', pk) ? '非公開' : '公開'}</span>
+								<button type="button" disabled={muteState.busy} onclick={() => unmuteUser(pk)}>解除</button>
+							</li>
+						{:else}
+							<li class="muted">ミュートしているユーザーはいません</li>
+						{/each}
+					</ul>
+				</details>
+				<details
+					class="disclosure mute-cat"
+					open={openSections.has('mute-threads')}
+					ontoggle={(e) => setSectionOpen('mute-threads', e.currentTarget.open)}
+				>
+					<summary>スレッド<span class="count">（{mutedThreadList.length}）</span></summary>
+					<ul class="list">
+						{#each mutedThreadList as id (id)}
+							<li>
+								<button type="button" class="link name" onclick={() => openView({ type: 'thread', id })}
+									>{threadPreview(id)}</button
+								>
+								<span class="badge">{isPrivateMute('e', id) ? '非公開' : '公開'}</span>
+								<button type="button" disabled={muteState.busy} onclick={() => unmuteThread(id)}>解除</button>
+							</li>
+						{:else}
+							<li class="muted">ミュートしているスレッドはありません</li>
+						{/each}
+					</ul>
+				</details>
 				{#if muteState.otherCount > 0}
 					<p class="muted small">
 						ほかのクライアントで登録したハッシュタグ・単語など {muteState.otherCount} 件は、このアプリでは使いません。保存しても消えずに残ります。
@@ -566,353 +578,366 @@
 				{#if candidates.length > 0}
 					<h4>参加中のチャンネル（kind:10005）から追加</h4>
 					<ul class="list">
-						{#each candidates as id (id)}
+							{#each candidates as id (id)}
+								<li>
+									<span class="name">{channels.get(id)?.name ?? id.slice(0, 12) + '…'}</span>
+									<button type="button" disabled={busy} onclick={() => pin(id, channels.get(id)?.relays ?? [])}>ピン留め</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+
+					<form class="row" onsubmit={addFromInput}>
+						<input
+							type="text"
+							bind:value={channelInput}
+							placeholder="チャンネルの nevent / note / ID"
+							aria-label="チャンネルの nevent / note / ID"
+						/>
+						<button type="submit" disabled={busy}>追加</button>
+					</form>
+					<p class="muted small">このアプリが扱うのは NIP-28 のチャンネルです。NIP-28 の仕様には「NIP-29 を推奨」という注記があります。</p>
+				{/if}
+			</details>
+
+			<details
+				class="disclosure section"
+				bind:this={relaysSection}
+				open={openSections.has('relays')}
+				ontoggle={(e) => setSectionOpen('relays', e.currentTarget.open)}
+			>
+				<summary>リレー</summary>
+				{#if auth.pubkey && session.ready}
+					<h4>リレーリスト（NIP-65 kind:10002）</h4>
+					<p class="muted small">
+						{session.relaysFromList
+							? '保存済みのリレーリストを使用しています。'
+							: 'リレーリスト（kind:10002）が見つからないため、代替リレーを使用しています。保存すると新しく作成されます。'}
+					</p>
+					<ul class="list relay-list">
+						{#each relayDraft as r, i (r.url)}
 							<li>
-								<span class="name">{channels.get(id)?.name ?? id.slice(0, 12) + '…'}</span>
-								<button type="button" disabled={busy} onclick={() => pin(id, channels.get(id)?.relays ?? [])}>ピン留め</button>
+								<span class="url">{r.url}</span>
+								<span class="modes">
+									<label><input type="checkbox" bind:checked={r.read} onchange={() => (relaysEdited = true)} /> 読み込み</label>
+									<label><input type="checkbox" bind:checked={r.write} onchange={() => (relaysEdited = true)} /> 書き込み</label>
+									<button type="button" disabled={savingRelays} onclick={() => removeRelay(i)}>削除</button>
+								</span>
 							</li>
+						{:else}
+							<li class="muted">リレーがありません</li>
 						{/each}
 					</ul>
+					<form class="row" onsubmit={addRelay}>
+						<input type="text" bind:value={relayInput} placeholder="wss://…" aria-label="追加するリレーの URL" inputmode="url" autocapitalize="off" />
+						<button type="submit" disabled={savingRelays || !relayInput.trim()}>追加</button>
+					</form>
+					<div class="row">
+						<button
+							type="button"
+							class="primary"
+							disabled={savingRelays || !relaysEdited || draftRead === 0 || draftWrite === 0}
+							onclick={saveRelayList}>{savingRelays ? '保存中…' : 'リレーリストを保存'}</button
+						>
+						<button type="button" class="ghost" disabled={savingRelays || !relaysEdited} onclick={revertRelays}>元に戻す</button>
+					</div>
+					<p class="muted small">
+						読み込み {draftRead} 件・書き込み {draftWrite} 件。{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です。{/if}{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}保存の前に最新のリレーリストを取り直して、リレーの部分だけを書き換えます。保存すると、プロフィール・フォロー・リレーリストを新しい書き込みリレーにも送信します。
+					</p>
+					<h4>その他のリレー（この端末のみ）</h4>
 				{/if}
-
-				<form class="row" onsubmit={addFromInput}>
-					<input
-						type="text"
-						bind:value={channelInput}
-						placeholder="チャンネルの nevent / note / ID"
-						aria-label="チャンネルの nevent / note / ID"
-					/>
-					<button type="submit" disabled={busy}>追加</button>
+				<form class="relays" onsubmit={saveRelays}>
+					<label>
+						検索に使うリレー（NIP-50。1行に1つ）
+						<textarea rows="3" bind:value={searchText}></textarea>
+					</label>
+					<label>
+						リレーリスト（kind:10002）が見つからないときに使うリレー
+						<textarea rows="3" bind:value={fallbackText}></textarea>
+					</label>
+					<label>
+						プロフィール・フォロー・リレーリストを検索するリレー
+						<textarea rows="2" bind:value={indexText}></textarea>
+					</label>
+					<div class="row">
+						<button type="submit">保存</button>
+						<button type="button" class="ghost" onclick={resetRelays}>初期値に戻す</button>
+					</div>
+					<p class="muted small">「リレーリスト（kind:10002）が見つからないときに使うリレー」の変更は次回ログイン時から反映されます。</p>
 				</form>
-				<p class="muted small">このアプリが扱うのは NIP-28 のチャンネルです。NIP-28 の仕様には「NIP-29 を推奨」という注記があります。</p>
-			{/if}
-		</details>
+			</details>
 
-		<details
-			class="disclosure section"
-			bind:this={relaysSection}
-			open={openSections.has('relays')}
-			ontoggle={(e) => setSectionOpen('relays', e.currentTarget.open)}
-		>
-			<summary>リレー</summary>
-			{#if auth.pubkey && session.ready}
-				<h4>リレーリスト（NIP-65 kind:10002）</h4>
-				<p class="muted small">
-					{session.relaysFromList
-						? '保存済みのリレーリストを使用しています。'
-						: 'リレーリスト（kind:10002）が見つからないため、代替リレーを使用しています。保存すると新しく作成されます。'}
-				</p>
-				<ul class="list relay-list">
-					{#each relayDraft as r, i (r.url)}
-						<li>
-							<span class="url">{r.url}</span>
-							<span class="modes">
-								<label><input type="checkbox" bind:checked={r.read} onchange={() => (relaysEdited = true)} /> 読み込み</label>
-								<label><input type="checkbox" bind:checked={r.write} onchange={() => (relaysEdited = true)} /> 書き込み</label>
-								<button type="button" disabled={savingRelays} onclick={() => removeRelay(i)}>削除</button>
-							</span>
-						</li>
-					{:else}
-						<li class="muted">リレーがありません</li>
-					{/each}
-				</ul>
-				<form class="row" onsubmit={addRelay}>
-					<input type="text" bind:value={relayInput} placeholder="wss://…" aria-label="追加するリレーの URL" inputmode="url" autocapitalize="off" />
-					<button type="submit" disabled={savingRelays || !relayInput.trim()}>追加</button>
-				</form>
-				<div class="row">
-					<button
-						type="button"
-						class="primary"
-						disabled={savingRelays || !relaysEdited || draftRead === 0 || draftWrite === 0}
-						onclick={saveRelayList}>{savingRelays ? '保存中…' : 'リレーリストを保存'}</button
-					>
-					<button type="button" class="ghost" disabled={savingRelays || !relaysEdited} onclick={revertRelays}>元に戻す</button>
-				</div>
-				<p class="muted small">
-					読み込み {draftRead} 件・書き込み {draftWrite} 件。{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です。{/if}{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}保存の前に最新のリレーリストを取り直して、リレーの部分だけを書き換えます。保存すると、プロフィール・フォロー・リレーリストを新しい書き込みリレーにも送信します。
-				</p>
-				<h4>その他のリレー（この端末のみ）</h4>
-			{/if}
-			<form class="relays" onsubmit={saveRelays}>
-				<label>
-					検索に使うリレー（NIP-50。1行に1つ）
-					<textarea rows="3" bind:value={searchText}></textarea>
-				</label>
-				<label>
-					リレーリスト（kind:10002）が見つからないときに使うリレー
-					<textarea rows="3" bind:value={fallbackText}></textarea>
-				</label>
-				<label>
-					プロフィール・フォロー・リレーリストを検索するリレー
-					<textarea rows="2" bind:value={indexText}></textarea>
-				</label>
-				<div class="row">
-					<button type="submit">保存</button>
-					<button type="button" class="ghost" onclick={resetRelays}>初期値に戻す</button>
-				</div>
-				<p class="muted small">「リレーリスト（kind:10002）が見つからないときに使うリレー」の変更は次回ログイン時から反映されます。</p>
-			</form>
-		</details>
+			<details
+				class="disclosure section"
+				open={openSections.has('account')}
+				ontoggle={(e) => setSectionOpen('account', e.currentTarget.open)}
+			>
+				<summary>アカウント</summary>
+				{#if auth.pubkey}
+					<p class="npub">{npubOf(auth.pubkey)}</p>
+					<p class="muted small">ログイン方法：{auth.method || '不明'}（nostr-login）</p>
+					<button type="button" onclick={logout}>ログアウト</button>
+				{:else}
+					<button type="button" onclick={login}>ログイン</button>
+				{/if}
+			</details>
+		</div>
+	</ViewFrame>
 
-		<details
-			class="disclosure section"
-			open={openSections.has('account')}
-			ontoggle={(e) => setSectionOpen('account', e.currentTarget.open)}
-		>
-			<summary>アカウント</summary>
-			{#if auth.pubkey}
-				<p class="npub">{npubOf(auth.pubkey)}</p>
-				<p class="muted small">ログイン方法：{auth.method || '不明'}（nostr-login）</p>
-				<button type="button" onclick={logout}>ログアウト</button>
-			{:else}
-				<button type="button" onclick={login}>ログイン</button>
-			{/if}
-		</details>
-	</div>
-</ViewFrame>
-
-<style>
-	.settings {
-		padding: 0 1rem 4rem;
-		max-width: 100%;
-		overflow-wrap: anywhere;
-	}
-	.settings :global(*) {
-		min-width: 0;
-		max-width: 100%;
-	}
-	.section {
-		border-bottom: 1px solid var(--border);
-	}
-	.section[open] {
-		padding-bottom: 1rem;
-	}
-	.section > summary {
-		padding: 0.9rem 0;
-		min-height: 44px;
-		font-weight: 700;
-	}
-	.section[open] > summary {
-		padding-bottom: 0.5rem;
-	}
-	h4 {
-		margin: 0.8rem 0 0.4rem;
-		font-size: 0.9rem;
-	}
-	.check {
-		display: flex;
-		gap: 0.6rem;
-		align-items: flex-start;
-		margin: 0.5rem 0;
-	}
-	.upload {
-		margin-top: 0.8rem;
-	}
-	.protocol {
-		border: none;
-		margin: 0.4rem 0;
-		padding: 0;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25rem 1.2rem;
-	}
-	.protocol legend {
-		padding: 0;
-		margin-bottom: 0.2rem;
-		font-size: 0.85rem;
-	}
-	.radio {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		min-height: 44px;
-	}
-	.radio input {
-		width: 1.1rem;
-		height: 1.1rem;
-		accent-color: var(--accent);
-	}
-	.field-label {
-		display: block;
-		font-size: 0.85rem;
-		margin: 0.3rem 0 0.25rem;
-	}
-	.upload input[aria-invalid='true'] {
-		border-color: var(--danger);
-	}
-	.check input {
-		/* 説明が長い項目でもチェックボックスが縮まないように */
-		flex: none;
-		margin-top: 0.3rem;
-		width: 1.1rem;
-		height: 1.1rem;
-		accent-color: var(--accent);
-	}
-	.check small {
-		display: block;
-		color: var(--muted);
-		font-size: 0.8rem;
-	}
-	.muted {
-		color: var(--muted);
-	}
-	.small {
-		font-size: 0.8rem;
-		overflow-wrap: anywhere;
-	}
-	.list {
-		list-style: none;
-		margin: 0.5rem 0;
-		padding: 0;
-		display: grid;
-		gap: 0.35rem;
-	}
-	.list li {
-		display: flex;
-		align-items: center;
-		gap: 0.35rem;
-	}
-	.name {
-		flex: 1;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		margin-top: 0.5rem;
-	}
-	.row input {
-		flex: 1;
-		min-width: 0;
-	}
-	input[type='text'],
-	input[type='url'],
-	textarea {
-		font: inherit;
-		font-size: 0.9rem;
-		padding: 0.4rem 0.6rem;
-		border-radius: 8px;
-		border: 1px solid var(--border-strong);
-		background: var(--surface);
-		color: var(--text);
-		width: 100%;
-		box-sizing: border-box;
-	}
-	textarea {
-		font-family: ui-monospace, monospace;
-		resize: vertical;
-	}
-	.relays {
-		display: grid;
-		gap: 0.6rem;
-	}
-	.relays label {
-		display: grid;
-		gap: 0.2rem;
-		font-size: 0.85rem;
-	}
-	button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.25rem;
-		font: inherit;
-		padding: 0.35rem 0.8rem;
-		border-radius: 8px;
-		border: 1px solid var(--border-strong);
-		background: var(--surface);
-		color: var(--text);
-		cursor: pointer;
-		min-height: 36px;
-	}
-	button:disabled {
-		opacity: 0.45;
-		cursor: default;
-	}
-	.ghost {
-		border-color: transparent;
-	}
-	.primary {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: var(--on-accent);
-		font-weight: 600;
-	}
-	.check.sub {
-		margin-left: 1.7rem;
-	}
-	.tabs .check {
-		margin: 0;
-		align-items: center;
-	}
-	.tabs .check input {
-		margin-top: 0;
-	}
-	.relay-list li {
-		display: grid;
-		gap: 0.2rem;
-		padding: 0.4rem 0;
-		border-bottom: 1px solid var(--border);
-	}
-	.relay-list .url {
-		font-family: ui-monospace, monospace;
-		font-size: 0.85rem;
-		overflow-wrap: anywhere;
-	}
-	.relay-list .modes {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.75rem;
-		font-size: 0.85rem;
-	}
-	.relay-list .modes label {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-	}
-	.relay-list .modes button {
-		margin-left: auto;
-		min-height: 32px;
-		padding: 0.2rem 0.7rem;
-	}
-	.default-reaction {
-		align-items: center;
-	}
-	.default-reaction .current {
-		font-size: 1.4rem;
-		margin-left: auto;
-	}
-	.default-reaction .current :global(.custom-emoji) {
-		height: 1.6rem;
-	}
-	.error {
-		color: var(--danger);
-	}
-	.badge {
-		flex: none;
-		font-size: 0.75rem;
-		padding: 0.05rem 0.5rem;
-		border-radius: 999px;
-		border: 1px solid var(--border);
-		color: var(--muted);
-	}
-	.link {
-		all: unset;
-		cursor: pointer;
-		font-size: 0.9rem;
-	}
-	.link:hover {
-		text-decoration: underline;
-	}
-	.npub {
-		font-family: ui-monospace, monospace;
-		font-size: 0.8rem;
-		overflow-wrap: anywhere;
-	}
-</style>
+	<style>
+		.settings {
+			padding: 0 1rem 4rem;
+			max-width: 100%;
+			overflow-wrap: anywhere;
+		}
+		.settings :global(*) {
+			min-width: 0;
+			max-width: 100%;
+		}
+		.section {
+			border-bottom: 1px solid var(--border);
+		}
+		.section[open] {
+			padding-bottom: 1rem;
+		}
+		.section > summary {
+			padding: 0.9rem 0;
+			min-height: 44px;
+			font-weight: 700;
+		}
+		.section[open] > summary {
+			padding-bottom: 0.5rem;
+		}
+		/* ミュートのカテゴリ（ユーザー・スレッドなど）。開いた状態はほかの項目と同じくこの端末に覚えておく */
+		.mute-cat > summary {
+			min-height: 40px;
+			font-size: 0.9rem;
+			font-weight: 700;
+		}
+		.mute-cat > summary .count {
+			color: var(--muted);
+			font-weight: 400;
+		}
+		.mute-cat > .list {
+			margin: 0.1rem 0 0.6rem 1.3rem;
+		}
+		h4 {
+			margin: 0.8rem 0 0.4rem;
+			font-size: 0.9rem;
+		}
+		.check {
+			display: flex;
+			gap: 0.6rem;
+			align-items: flex-start;
+			margin: 0.5rem 0;
+		}
+		.upload {
+			margin-top: 0.8rem;
+		}
+		.protocol {
+			border: none;
+			margin: 0.4rem 0;
+			padding: 0;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.25rem 1.2rem;
+		}
+		.protocol legend {
+			padding: 0;
+			margin-bottom: 0.2rem;
+			font-size: 0.85rem;
+		}
+		.radio {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.35rem;
+			min-height: 44px;
+		}
+		.radio input {
+			width: 1.1rem;
+			height: 1.1rem;
+			accent-color: var(--accent);
+		}
+		.field-label {
+			display: block;
+			font-size: 0.85rem;
+			margin: 0.3rem 0 0.25rem;
+		}
+		.upload input[aria-invalid='true'] {
+			border-color: var(--danger);
+		}
+		.check input {
+			/* 説明が長い項目でもチェックボックスが縮まないように */
+			flex: none;
+			margin-top: 0.3rem;
+			width: 1.1rem;
+			height: 1.1rem;
+			accent-color: var(--accent);
+		}
+		.check small {
+			display: block;
+			color: var(--muted);
+			font-size: 0.8rem;
+		}
+		.muted {
+			color: var(--muted);
+		}
+		.small {
+			font-size: 0.8rem;
+			overflow-wrap: anywhere;
+		}
+		.list {
+			list-style: none;
+			margin: 0.5rem 0;
+			padding: 0;
+			display: grid;
+			gap: 0.35rem;
+		}
+		.list li {
+			display: flex;
+			align-items: center;
+			gap: 0.35rem;
+		}
+		.name {
+			flex: 1;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.row {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.5rem;
+			margin-top: 0.5rem;
+		}
+		.row input {
+			flex: 1;
+			min-width: 0;
+		}
+		input[type='text'],
+		input[type='url'],
+		textarea {
+			font: inherit;
+			font-size: 0.9rem;
+			padding: 0.4rem 0.6rem;
+			border-radius: 8px;
+			border: 1px solid var(--border-strong);
+			background: var(--surface);
+			color: var(--text);
+			width: 100%;
+			box-sizing: border-box;
+		}
+		textarea {
+			font-family: ui-monospace, monospace;
+			resize: vertical;
+		}
+		.relays {
+			display: grid;
+			gap: 0.6rem;
+		}
+		.relays label {
+			display: grid;
+			gap: 0.2rem;
+			font-size: 0.85rem;
+		}
+		button {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 0.25rem;
+			font: inherit;
+			padding: 0.35rem 0.8rem;
+			border-radius: 8px;
+			border: 1px solid var(--border-strong);
+			background: var(--surface);
+			color: var(--text);
+			cursor: pointer;
+			min-height: 36px;
+		}
+		button:disabled {
+			opacity: 0.45;
+			cursor: default;
+		}
+		.ghost {
+			border-color: transparent;
+		}
+		.primary {
+			background: var(--accent);
+			border-color: var(--accent);
+			color: var(--on-accent);
+			font-weight: 600;
+		}
+		.check.sub {
+			margin-left: 1.7rem;
+		}
+		.tabs .check {
+			margin: 0;
+			align-items: center;
+		}
+		.tabs .check input {
+			margin-top: 0;
+		}
+		.relay-list li {
+			display: grid;
+			gap: 0.2rem;
+			padding: 0.4rem 0;
+			border-bottom: 1px solid var(--border);
+		}
+		.relay-list .url {
+			font-family: ui-monospace, monospace;
+			font-size: 0.85rem;
+			overflow-wrap: anywhere;
+		}
+		.relay-list .modes {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.75rem;
+			font-size: 0.85rem;
+		}
+		.relay-list .modes label {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.25rem;
+		}
+		.relay-list .modes button {
+			margin-left: auto;
+			min-height: 32px;
+			padding: 0.2rem 0.7rem;
+		}
+		.default-reaction {
+			align-items: center;
+		}
+		.default-reaction .current {
+			font-size: 1.4rem;
+			margin-left: auto;
+		}
+		.default-reaction .current :global(.custom-emoji) {
+			height: 1.6rem;
+		}
+		.error {
+			color: var(--danger);
+		}
+		.badge {
+			flex: none;
+			font-size: 0.75rem;
+			padding: 0.05rem 0.5rem;
+			border-radius: 999px;
+			border: 1px solid var(--border);
+			color: var(--muted);
+		}
+		.link {
+			all: unset;
+			cursor: pointer;
+			font-size: 0.9rem;
+		}
+		.link:hover {
+			text-decoration: underline;
+		}
+		.npub {
+			font-family: ui-monospace, monospace;
+			font-size: 0.8rem;
+			overflow-wrap: anywhere;
+		}
+	</style>
