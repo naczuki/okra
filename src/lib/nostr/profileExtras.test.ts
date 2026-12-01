@@ -1,7 +1,7 @@
 // 「もっと見る」の誕生日（NIP-24）とアカウント（NIP-39）、kind:0 の birthday の読み方
 import { describe, expect, it } from 'vitest';
 import { birthdayOf, parseProfile } from './cache.svelte';
-import { birthdayText, identitiesOf } from './profileExtras';
+import { birthdayText, identitiesOf, isBirthdayOn } from './profileExtras';
 import type { NostrEvent } from './types';
 
 const ev = (kind: number, tags: string[][], content = ''): NostrEvent => ({
@@ -73,5 +73,20 @@ describe('identitiesOf', () => {
 			['github:a/../../evil', undefined],
 			['github:<script>', undefined]
 		]);
+	});
+});
+
+describe('isBirthdayOn', () => {
+	const day = new Date(2026, 2, 14, 23, 59);
+	it('月と日が同じなら true（年は見ない）', () => {
+		expect(isBirthdayOn({ year: 2000, month: 3, day: 14 }, day)).toBe(true);
+		expect(isBirthdayOn({ month: 3, day: 14 }, day)).toBe(true);
+	});
+	it('違う日・月か日が無い・誕生日が無いなら false', () => {
+		expect(isBirthdayOn({ month: 3, day: 15 }, day)).toBe(false);
+		expect(isBirthdayOn({ month: 4, day: 14 }, day)).toBe(false);
+		expect(isBirthdayOn({ month: 3 }, day)).toBe(false);
+		expect(isBirthdayOn({ year: 2000 }, day)).toBe(false);
+		expect(isBirthdayOn(undefined, day)).toBe(false);
 	});
 });

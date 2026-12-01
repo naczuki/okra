@@ -315,6 +315,13 @@
 				</span>
 			</label>
 			<label class="check">
+				<input type="checkbox" bind:checked={settings.showBirthday} />
+				<span>
+					タイムラインに誕生日のケーキを表示する
+					<small>誕生日（NIP-24）が今日のユーザーのアイコンの右下に、<Icon name="cake" size="1em" /> を重ねて表示します。プロフィール画面には、この設定にかかわらず表示します。</small>
+				</span>
+			</label>
+			<label class="check">
 				<input type="checkbox" bind:checked={settings.mixNotificationsInHome} />
 				<span>
 					ホームTLに通知を流す

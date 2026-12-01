@@ -40,6 +40,8 @@ export interface Settings {
 	showStatus: boolean;
 	/** モバイル用でもステータスを出す */
 	showStatusInDataSaver: boolean;
+	/** 今日が誕生日（NIP-24）のユーザーのアイコンにケーキを重ねる（プロフィール画面の大きいアイコンはこの設定にかかわらず出す） */
+	showBirthday: boolean;
 	/** 自分が送るもの（投稿・リポスト・リアクション）にクライアント名（NIP-89 の client タグ）「okra」を付ける */
 	clientTag: boolean;
 	/** 画像・動画のアップロード先（NIP-96 か Blossom） */
@@ -98,6 +100,7 @@ const defaults: Settings = {
 	openSettingsSections: [],
 	showStatus: true,
 	showStatusInDataSaver: false,
+	showBirthday: true,
 	// eHagaki の初期値（付ける）に合わせる
 	clientTag: true,
 	uploadServer: DEFAULT_UPLOAD_SERVER,
