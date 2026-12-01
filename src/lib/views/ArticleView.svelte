@@ -2,10 +2,11 @@
 	// 長文記事（NIP-23 kind:30023）の全文。本文は Markdown で表示する
 	import ArticleActions from '../components/ArticleActions.svelte';
 	import Avatar from '../components/Avatar.svelte';
+	import Icon from '../components/Icon.svelte';
 	import MarkdownBody from '../components/MarkdownBody.svelte';
 	import Media from '../components/Media.svelte';
 	import UserName from '../components/UserName.svelte';
-	import { articleMeta, parseAddress } from '../nostr/article';
+	import { articleMeta, matometrUrl, parseAddress } from '../nostr/article';
 	import { addressCache, missingAddresses, requestAddress } from '../nostr/cache.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import { fullTime } from '../stores/ui.svelte';
@@ -23,6 +24,8 @@
 	});
 	const event = $derived(addressCache.get(address));
 	const meta = $derived(event ? articleMeta(event) : undefined);
+	// まとめたー・nosli のまとめ（t タグ）なら、名前の行の右端に「まとめたーで開く」を出す
+	const matometr = $derived(event && !isDeleted(event) ? matometrUrl(event) : undefined);
 	const updated = $derived(!!event && !!meta && event.created_at - meta.publishedAt > 60);
 
 	// コメント（NIP-22 kind:1111）：スレッドの元（A タグ）がこの記事のもの。古い順に出す
@@ -55,6 +58,12 @@
 						{fullTime(meta.publishedAt)}{#if updated}（更新 {fullTime(event.created_at)}）{/if}
 					</span>
 				</div>
+				<!-- 目立たせない：名前の行の右端に小さく置く -->
+				{#if matometr}
+					<a class="matometr" href={matometr} target="_blank" rel="noopener noreferrer"
+						>まとめたーで開く<Icon name="external" size={14} /></a
+					>
+				{/if}
 			</div>
 			{#if meta.topics.length > 0}
 				<p class="topics">
@@ -77,9 +86,6 @@
 				{:else}
 					<p class="note">{comments.loading ? '読み込み中…' : 'まだコメントがありません'}</p>
 				{/each}
-				<p class="note">
-					コメントの表示にのみ対応しています。投稿にはまだ対応していません。
-				</p>
 			</section>
 		{:else if missingAddresses.has(address) || !parsed}
 			<p class="msg">記事が見つかりませんでした</p>
@@ -90,6 +96,22 @@
 </ViewFrame>
 
 <style>
+	.matometr {
+		margin-left: auto;
+		align-self: flex-start;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		padding: 0.3rem 0.2rem;
+		color: var(--muted);
+		font-size: 0.8rem;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.matometr:hover {
+		color: var(--link);
+		text-decoration: underline;
+	}
 	.article {
 		padding: 1rem 1.1rem 5rem;
 	}
