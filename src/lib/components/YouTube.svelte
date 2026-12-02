@@ -2,6 +2,7 @@
 	import Icon from './Icon.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { youtubeEmbedUrl, youtubeThumbnail, type YouTubeVideo } from '../nostr/youtube';
+	import { t } from '../i18n';
 
 	let { video }: { video: YouTubeVideo } = $props();
 
@@ -21,7 +22,7 @@
 		<!-- YouTube は埋め込み側に HTTP Referer を求める（無いと error 153）。アプリのオリジンだけ送る -->
 		<iframe
 			src={youtubeEmbedUrl(video)}
-			title="YouTube の動画"
+			title={t.note.youtubeTip}
 			allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
 			referrerpolicy="strict-origin-when-cross-origin"
 			allowfullscreen
@@ -30,14 +31,14 @@
 {:else if settings.dataSaver}
 	<!-- 通信量を抑えるモードではサムネイルも読み込まず、押したらすぐプレーヤーを開く -->
 	<button class="placeholder" type="button" onclick={play}>
-		<Icon name="video" size="1.15em" />動画を読み込む<small>YouTube</small>
+		<Icon name="video" size="1.15em" />{t.note.loadVideo}<small>YouTube</small>
 	</button>
 {:else}
 	<button
 		class="youtube poster"
 		class:short={video.short}
 		type="button"
-		aria-label="YouTube の動画を再生"
+		aria-label={t.note.youtubePlay}
 		onclick={play}
 	>
 		{#if !thumbFailed}

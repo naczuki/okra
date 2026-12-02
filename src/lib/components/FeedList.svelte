@@ -4,6 +4,7 @@
 	import type { Feed } from '../nostr/feed.svelte';
 	import { isMuted } from '../nostr/mutes.svelte';
 	import { getTopHost } from '../stores/toTop.svelte';
+	import { t } from '../i18n';
 
 	let {
 		items,
@@ -11,7 +12,7 @@
 		exhausted,
 		onmore,
 		item,
-		empty = '投稿がありません',
+		empty = t.note.feedEmpty,
 		feed,
 		muteExcept
 	}: {
@@ -129,17 +130,17 @@
 
 <div class="foot" bind:this={sentinel}>
 	{#if loading}
-		<span>読み込み中…</span>
+		<span>{t.common.loading}</span>
 	{:else if shownItems.length === 0 && feed?.sparse && !exhausted}
 		<!-- 手元で絞るタイムライン（メディアなど）は、読んだ範囲に無くても前にあるかもしれない -->
-		<p class="none">この範囲には投稿がありません</p>
-		<button type="button" onclick={onmore}>もっと読み込む</button>
+		<p class="none">{t.note.feedRangeEmpty}</p>
+		<button type="button" onclick={onmore}>{t.common.loadMore}</button>
 	{:else if shownItems.length === 0}
 		<span>{empty}</span>
 	{:else if exhausted && shown >= shownItems.length}
-		<span>これ以上はありません</span>
+		<span>{t.common.noMore}</span>
 	{:else}
-		<button type="button" onclick={() => (shown < shownItems.length ? (shown += PAGE) : onmore())}>もっと見る</button>
+		<button type="button" onclick={() => (shown < shownItems.length ? (shown += PAGE) : onmore())}>{t.common.showMore}</button>
 	{/if}
 </div>
 

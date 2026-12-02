@@ -17,6 +17,7 @@
 	import { reactionKey, repostedByMe } from '../nostr/reactions.svelte';
 	import { eventCache } from '../nostr/cache.svelte';
 	import { parsePoll, responseChoices } from '../nostr/poll';
+	import { t } from '../i18n';
 
 	let { event, me, inline = false }: { event: NostrEvent; me: string; inline?: boolean } = $props();
 
@@ -98,14 +99,14 @@
 							<!-- 「がリアクション」「がリポスト」「が ○ sats zap」は画面には出さない（左の絵文字・アイコン・金額で分かる）。読み上げ用に残す -->
 							<span class="visually-hidden"
 								>{info.type === 'reaction'
-									? 'がリアクション'
+									? t.notification.reactedRead
 									: info.type === 'repost'
-										? 'がリポスト'
+										? t.notification.repostedRead
 										: info.type === 'badge'
-											? 'からバッジ'
+											? t.notification.badgeRead
 											: info.type === 'vote'
-												? 'が投票'
-											: `が ${info.sats !== undefined ? `${info.sats.toLocaleString()} sats ` : ''}zap`}</span
+												? t.notification.votedRead
+											: t.notification.zapRead(info.sats?.toLocaleString())}</span
 							>
 						</span>
 						<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
@@ -114,7 +115,7 @@
 					</span>
 				</div>
 				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
-				{#if voteChoice}<p class="comment">{voteChoice}に投票</p>{/if}
+				{#if voteChoice}<p class="comment">{t.notification.votedFor(voteChoice)}</p>{/if}
 				{#if info.type === 'badge'}
 					<BadgeAwardCard award={event} {me} />
 				{/if}
@@ -128,8 +129,8 @@
 							type="button"
 							class="repost-reaction"
 							class:reposted
-							aria-label={reposted ? 'このリアクションをリポスト（リポスト済み）' : 'このリアクションをリポスト'}
-							title={reposted ? 'このリアクションをリポスト（リポスト済み）' : 'このリアクションをリポスト'}
+							aria-label={reposted ? t.note.repostThisReactionDone : t.note.repostThisReaction}
+							title={reposted ? t.note.repostThisReactionDone : t.note.repostThisReaction}
 							onclick={() => repostReaction(event)}><Icon name="repost" /></button
 						>
 						<ReactionSummary {event} />

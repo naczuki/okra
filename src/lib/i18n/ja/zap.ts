@@ -49,5 +49,7 @@ export const zap = {
 	cardZapRead: (sats?: string) => (sats ? `が ${sats} sats zap` : 'が zap'), // 読み上げ用。「（送った人）が 210 sats zap」
 	cardRequest: 'リクエスト',
 	cardMismatch: '不一致',
-	cardMismatchTip: '署名か金額が一致しません'
+	cardMismatchTip: '署名か金額が一致しません',
+	cardUnknown: '照会不能', // ▽一覧で、問い合わせできなかった zap の印
+	cardUnknownTip: '受け取り手のウォレットサーバーに問い合わせできませんでした'
 };

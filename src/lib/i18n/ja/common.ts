@@ -2,5 +2,35 @@
 export const common = {
 	close: '閉じる',
 	retry: '再試行',
+	loading: '読み込み中…',
+	cancel: 'キャンセル',
+	send: '送信',
+	sending: '送信中…',
+	copy: 'コピー',
+	notFound: '見つかりませんでした',
+	loadMore: 'もっと読み込む',
+	showMore: 'もっと見る',
+	noMore: 'これ以上はありません',
+	toTop: '一番上に戻る',
+	tabs: 'タブ', // 下のタブの並びの読み上げ名
 	toastCopyFailed: 'コピーできませんでした',
+	noText: '（本文なし）', // 本文の無い投稿の代わりに出す
+
+	// 投稿・記事などの「その他」（点3つのアイコン）
+	more: 'その他',
+	copyId: (idType: string) => `${idType} をコピー`, // idType は nevent・naddr
+	toastIdCopied: (idType: string) => `${idType} をコピーしました`,
+	eventInfo: 'JSON・リレー',
+	openNjump: 'njump で開く',
+
+	// 取り消し・削除の確認（NIP-09）
+	undo: '取り消す',
+	deleteRequestMessage: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
+
+	// ミュートのメニュー
+	muteSection: 'ミュート',
+	muteUser: 'ユーザーをミュート',
+	unmuteUser: 'ユーザーのミュートを解除',
+	muteThread: 'スレッドをミュート',
+	unmuteThread: 'スレッドのミュートを解除'
 };

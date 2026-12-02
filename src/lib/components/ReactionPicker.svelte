@@ -11,6 +11,7 @@
 	import { recentReactions, rememberReaction } from '../stores/recentReactions.svelte';
 	import { graphemes } from '../emoji/textEmoji';
 	import type { CustomEmoji } from '../nostr/types';
+	import { t } from '../i18n';
 
 	let { where = 'main' }: {
 		/** どこのピッカーか：main＝okra のページ、popout＝別ウィンドウに出した投稿欄の中（開いた側のものだけ出す） */
@@ -78,7 +79,7 @@
 			if (isDefault) {
 				// デフォルトのリアクションを変える（NIP-78 に保存して端末間で同期）
 				await updateAppSettings((s) => ({ ...s, defaultReaction: choice }));
-				toast('デフォルトのリアクションを変更しました');
+				toast(t.reaction.toastDefaultChanged);
 			} else if (target) {
 				await react(target, choice);
 				rememberReaction(choice);
@@ -95,7 +96,7 @@
 <dialog
 	bind:this={dialog}
 	class="picker"
-	aria-label="リアクション"
+	aria-label={t.reaction.picker}
 	{...{ closedby: 'any' }}
 	onclose={() => mine && closePicker()}
 	onclick={lightDismissFallback}
@@ -113,23 +114,23 @@
 				<div class="row head">
 					<strong>
 						{#if isDefault}
-							デフォルトのリアクションを選択
+							{t.reaction.pickerTitleDefault}
 						{:else if isPost}
-							本文にカスタム絵文字を挿入
+							{t.reaction.pickerTitleInsert}
 						{:else}
-							リアクション{picker.target?.kind === 7 ? '（リアクションへ）' : ''}
+							{picker.target?.kind === 7 ? t.reaction.pickerTitleToReaction : t.reaction.pickerTitle}
 						{/if}
 					</strong>
-					<button type="button" class="ghost" onclick={closePicker}>閉じる</button>
+					<button type="button" class="ghost" onclick={closePicker}>{t.common.close}</button>
 				</div>
 				{#if isDefault}
 					<p class="current">
-						今のデフォルト：<ReactionContent content={current.content} emojiUrl={current.emoji?.url} />
+						{t.reaction.pickerCurrentDefault}<ReactionContent content={current.content} emojiUrl={current.emoji?.url} />
 					</p>
 				{/if}
 
 				{#if quick.length > 0}
-				<ul class="row quick" aria-label="最近使った絵文字">
+				<ul class="row quick" aria-label={t.reaction.recent}>
 					{#each quick as c (reactionGroupKey(c.content, c.emoji?.url))}
 						<li>
 							<button
@@ -157,22 +158,22 @@
 					<input
 						type="text"
 						bind:value={text}
-						placeholder="絵文字や文字を入力"
-						aria-label="リアクションの内容"
+						placeholder={t.reaction.textPlaceholder}
+						aria-label={t.reaction.textLabel}
 						maxlength="64"
 					/>
-					<button type="submit" disabled={sending || !text.trim()}>送信</button>
+					<button type="submit" disabled={sending || !text.trim()}>{t.common.send}</button>
 				</form>
 				{/if}
 				<div class="row">
-					<input type="search" bind:value={query} placeholder="カスタム絵文字を検索" aria-label="カスタム絵文字を検索" />
+					<input type="search" bind:value={query} placeholder={t.reaction.search} aria-label={t.reaction.search} />
 					{#if !isDefault}
 						<button
 							type="button"
 							class="create"
-							title={query.trim() ? `「${query.trim()}」から絵文字を作成` : 'カスタム絵文字を作成'}
+							title={query.trim() ? t.reaction.createFromTextTip(query.trim()) : t.reaction.createTip}
 							onclick={() => (picker.mode = 'create')}
-							><Icon name="plus" size="1.05em" />{query.trim() ? 'この文字で作成' : '作成'}</button
+							><Icon name="plus" size="1.05em" />{query.trim() ? t.reaction.createFromText : t.reaction.create}</button
 						>
 					{/if}
 				</div>
@@ -195,7 +196,7 @@
 						</li>
 					{:else}
 						<li class="muted">
-							{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が登録されていません' : '見つかりませんでした'}
+							{emojis.length === 0 ? t.reaction.noCustomEmoji : t.common.notFound}
 						</li>
 					{/each}
 				</ul>

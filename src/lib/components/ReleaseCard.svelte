@@ -12,6 +12,7 @@
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import UserName from './UserName.svelte';
+	import { t } from '../i18n';
 
 	let { event, relays = [] }: { event: NostrEvent; relays?: string[] } = $props();
 
@@ -50,7 +51,7 @@
 			if (e.key === 'Enter') open();
 		}}
 	>
-		<span class="label"><Icon name="article" size="1.1em" /> アプリのリリース</span>
+		<span class="label"><Icon name="article" size="1.1em" /> {t.note.release}</span>
 		<strong class="title">{title}</strong>
 		{#if excerpt}<p class="summary">{excerpt}</p>{/if}
 	</div>

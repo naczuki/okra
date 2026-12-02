@@ -4,6 +4,7 @@
 	import EmojiImage from './EmojiImage.svelte';
 	import HiddenText from './HiddenText.svelte';
 	import { EMPTY_MARK, hasHiddenText, hiddenSummary, splitHidden } from '../nostr/hiddenText';
+	import { t } from '../i18n';
 
 	let {
 		content,
@@ -40,9 +41,9 @@
 		title={content}
 		loading="lazy"
 		referrerpolicy="no-referrer"
-	/>{:else if like}<span class="reaction-icon star" title="いいね（+）" role="img" aria-label="いいね"
+	/>{:else if like}<span class="reaction-icon star" title={t.reaction.likeTip} role="img" aria-label={t.reaction.like}
 		><Icon name="star" fill size="1.15em" /></span
-	>{:else if dislike}<span class="reaction-icon" title="よくない（-）" role="img" aria-label="よくない"
+	>{:else if dislike}<span class="reaction-icon" title={t.reaction.dislikeTip} role="img" aria-label={t.reaction.dislike}
 		><Icon name="thumbs-down" size="1.15em" /></span
 	>{:else if hidden && tappable}<span class="reaction-hidden"
 		>{#each hidden as p, i (i)}{#if p.type === 'text'}{p.text}{:else}<HiddenText

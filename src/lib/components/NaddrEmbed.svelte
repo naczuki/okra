@@ -6,6 +6,7 @@
 	import * as nip19 from 'nostr-tools/nip19';
 	import ArticleCard from './ArticleCard.svelte';
 	import ReleaseCard from './ReleaseCard.svelte';
+	import { t } from '../i18n';
 
 	let { pointer }: { pointer: Extract<Pointer, { type: 'address' }> } = $props();
 
@@ -30,10 +31,10 @@
 	<ReleaseCard {event} relays={pointer.relays} />
 {:else if event || missingAddresses.has(key)}
 	<a class="fallback" href="https://njump.me/{naddr}" target="_blank" rel="noopener noreferrer">
-		{missingAddresses.has(key) ? '見つかりませんでした' : `kind:${pointer.kind} のイベント`}（njump で開く）
+		{missingAddresses.has(key) ? t.common.notFound : t.note.naddrFallback(pointer.kind)}{t.note.naddrOpen}
 	</a>
 {:else}
-	<p class="loading">読み込み中…</p>
+	<p class="loading">{t.common.loading}</p>
 {/if}
 
 <style>

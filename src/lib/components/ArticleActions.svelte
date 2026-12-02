@@ -27,6 +27,7 @@
 	import MenuSection from './MenuSection.svelte';
 	import PopupMenu from './PopupMenu.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
+	import { t } from '../i18n';
 
 	let {
 		event,
@@ -40,11 +41,11 @@
 	const mine = $derived(!!auth.pubkey && event.pubkey === auth.pubkey);
 	const isArticle = $derived(event.kind === 30023);
 	/** 削除の確認・知らせで呼ぶ名前 */
-	const noun = $derived(isArticle ? '記事' : 'リリース');
+	const noun = $derived(isArticle ? t.note.whatArticle : t.note.whatRelease);
 	const via = $derived(clientName(event));
 	// 自分がリポストした記事は、リポストのボタンに色を付ける
 	const reposted = $derived(!!auth.pubkey && repostedByMe(reactionKey(event)));
-	const repostLabel = $derived(reposted ? 'リポスト済み・引用' : 'リポスト・引用');
+	const repostLabel = $derived(reposted ? t.note.repostQuoteDone : t.note.repostQuote);
 	const njump = $derived(`https://njump.me/${naddrOf(event)}`);
 	const userMuted = $derived(mutedPubkeys.has(event.pubkey));
 
@@ -66,7 +67,7 @@
 		repostOpen = false;
 		try {
 			await repost(event);
-			toast('リポストしました');
+			toast(t.note.toastReposted);
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -75,15 +76,15 @@
 	async function remove() {
 		moreOpen = false;
 		const ok = await confirmAction({
-			title: `この${noun}を削除しますか？`,
-			message: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
-			okLabel: '削除する',
+			title: t.note.confirmDeleteTitle(noun),
+			message: t.common.deleteRequestMessage,
+			okLabel: t.note.confirmDeleteOk,
 			danger: true
 		});
 		if (!ok) return;
 		try {
 			await deleteEvents([event]);
-			toast(`${noun}を削除しました`);
+			toast(t.note.toastDeleted(noun));
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -93,9 +94,9 @@
 		moreOpen = false;
 		try {
 			await navigator.clipboard.writeText(`nostr:${naddrOf(event)}`);
-			toast('naddr をコピーしました');
+			toast(t.common.toastIdCopied('naddr'));
 		} catch {
-			toast('コピーできませんでした', true);
+			toast(t.common.toastCopyFailed, true);
 		}
 	}
 
@@ -116,9 +117,9 @@
 			aria-expanded={repostOpen}
 			popovertarget="{uid}-repost"><Icon name="repost" /></button
 		>
-		<PopupMenu id="{uid}-repost" anchor={repostButton} bind:open={repostOpen} label="リポスト・引用">
-			<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
-			<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
+		<PopupMenu id="{uid}-repost" anchor={repostButton} bind:open={repostOpen} label={t.note.repostQuote}>
+			<MenuItem icon="repost" onclick={doRepost}>{t.note.repost}</MenuItem>
+			<MenuItem icon="quote" onclick={() => openQuote(event)}>{t.note.quote}</MenuItem>
 		</PopupMenu>
 		<ReactionSummary {event} zap {open} />
 	{/if}
@@ -126,18 +127,18 @@
 		bind:this={moreButton}
 		type="button"
 		class="more"
-		aria-label="その他"
-		title="その他"
+		aria-label={t.common.more}
+		title={t.common.more}
 		aria-expanded={moreOpen}
 		popovertarget="{uid}-more"><Icon name="more" /></button
 	>
-	<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
+	<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
 		{#if auth.pubkey && isArticle}
-			<MenuItem icon="around" onclick={openAround}>前後のタイムラインを表示</MenuItem>
+			<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
 		{/if}
-		<MenuItem icon="copy" onclick={copyLink}>naddr をコピー</MenuItem>
-		<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
-		<MenuItem icon="external" href={njump}>njump で開く</MenuItem>
+		<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId('naddr')}</MenuItem>
+		<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
+		<MenuItem icon="external" href={njump}>{t.common.openNjump}</MenuItem>
 		{#if auth.pubkey}
 			{#if isArticle}
 				<!-- ブックマーク（NIP-51 kind:10003 の a タグ） -->
@@ -145,11 +146,11 @@
 			{/if}
 			{#if mine}
 				<!-- 削除は線で区切って一番下に（よく使う項目から離す） -->
-				<MenuSection><MenuItem icon="trash" danger onclick={remove}>削除</MenuItem></MenuSection>
+				<MenuSection><MenuItem icon="trash" danger onclick={remove}>{t.note.delete}</MenuItem></MenuSection>
 			{:else}
-				<MenuSection title="ミュート">
+				<MenuSection title={t.common.muteSection}>
 					<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}
-						>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
+						>{userMuted ? t.common.unmuteUser : t.common.muteUser}</MenuItem
 					>
 				</MenuSection>
 			{/if}

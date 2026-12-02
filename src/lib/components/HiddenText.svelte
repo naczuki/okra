@@ -5,6 +5,7 @@
 	// 文の中にさらに埋め込みがあれば、同じように押して開ける（MAX_HIDDEN_DEPTH 段まで）
 	import { EMPTY_MARK, MAX_HIDDEN_DEPTH, splitHidden } from '../nostr/hiddenText';
 	import HiddenText from './HiddenText.svelte';
+	import { t } from '../i18n';
 
 	let { visible, text, depth = 0 }: { visible: string; text: string; depth?: number } = $props();
 	let open = $state(false);
@@ -16,7 +17,7 @@
 <span
 	class="hidden-text"
 	class:open
-	title={open ? 'セクシー餃子を閉じる' : undefined}
+	title={open ? t.note.hiddenClose : undefined}
 	onclick={(e) => {
 		if (!open) return;
 		e.stopPropagation();
@@ -26,7 +27,7 @@
 			type="button"
 			class="base"
 			aria-expanded={open}
-			title={open ? 'セクシー餃子を閉じる' : 'セクシー餃子の中身を表示'}
+			title={open ? t.note.hiddenClose : t.note.hiddenShow}
 			onclick={(e) => {
 				e.stopPropagation();
 				open = !open;

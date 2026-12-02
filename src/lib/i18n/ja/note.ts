@@ -1,0 +1,124 @@
+// 投稿（ノート）のカード：ボタン列・「その他」のメニュー・リポストやリアクションの行・引用
+export const note = {
+	// ボタン列
+	reply: 'リプライ',
+	repostQuote: 'リポスト・引用', // リポストのボタン（読み上げ名とメニューの名前）
+	repostQuoteDone: 'リポスト済み・引用',
+	repost: 'リポスト',
+	quote: '引用',
+	toastReposted: 'リポストしました',
+	toastReactionReposted: 'リアクションをリポストしました',
+
+	// 削除・取り消し。what は「投稿」「リポスト」「リアクション」
+	whatNote: '投稿',
+	whatRepost: 'リポスト',
+	whatReaction: 'リアクション',
+	confirmUndoTitle: (what: string) => `この${what}を取り消しますか？`,
+	confirmDeleteTitle: (what: string) => `この${what}を削除しますか？`,
+	confirmDeleteOk: '削除する',
+	toastUndone: (what: string) => `${what}を取り消しました`,
+	toastDeleted: (what: string) => `${what}を削除しました`,
+	delete: '削除',
+
+	// 「その他」のメニュー
+	around: '前後のタイムラインを表示',
+	pin: 'プロフィールにピン留め',
+	unpin: 'プロフィールのピン留めを解除',
+	toastPinned: 'プロフィールにピン留めしました',
+	toastUnpinned: 'ピン留めを解除しました',
+
+	// リポスト・リアクションの行（「がリポスト」などは読み上げ用。画面には出ない）
+	repostedRead: 'がリポスト',
+	reactedRead: 'がリアクション',
+	repostThisReaction: 'このリアクションをリポスト',
+	repostThisReactionDone: 'このリアクションをリポスト（リポスト済み）',
+	reactToThisReaction: 'このリアクションにリアクション',
+
+	// 引用の中のリアクション：「（名前）が 🎉 でリアクション」
+	embedReactedBefore: 'が',
+	embedReactedAfter: 'でリアクション',
+
+	// チャンネル・返信先
+	channelFallback: 'チャンネル', // チャンネル名が分からないとき
+	replyTo: 'へのリプライ', // 「@名前 へのリプライ」
+	replyToNote: '投稿へのリプライ',
+
+	// 引用カードの代わりに出す文
+	pollHint: (n: number) => `投票（選択肢 ${n} 個）`,
+	deleted: '削除された投稿です',
+	muted: 'ミュートしているユーザーの投稿です',
+	notFound: '投稿が見つかりませんでした',
+	loading: '投稿を読み込み中…',
+
+	// 記事・リリース
+	whatArticle: '記事',
+	whatRelease: 'リリース',
+	article: '記事', // 記事のカードの札
+	release: 'アプリのリリース',
+	toastArticleCopied: 'naddr をコピーしました',
+
+	// コメント（NIP-22）の宛先
+	commentToArticle: (title?: string) => `記事${title ? `「${title}」` : ''}へのコメント`,
+	commentToNoteFallback: '投稿', // 「（名前） へのコメント」の名前が無いとき
+	commentTo: 'へのコメント',
+	commentToExternal: (target: string) => `${target} へのコメント`,
+	commentArticleSection: (title?: string) => `記事${title ? `「${title}」` : ''}のコメント欄`,
+	comment: 'コメント',
+
+	// 本文の中
+	cwShow: '表示する',
+	cwHide: '隠す',
+	readMore: '続きを見る',
+	loadImage: '画像を読み込む',
+	loadVideo: '動画を読み込む',
+	loadPost: 'ポストを読み込む', // X のポスト
+	tweetTip: 'X のポスト',
+	youtubeTip: 'YouTube の動画',
+	youtubePlay: 'YouTube の動画を再生',
+	hiddenShow: 'セクシー餃子の中身を表示',
+	hiddenClose: 'セクシー餃子を閉じる',
+	naddrFallback: (kind: number) => `kind:${kind} のイベント`,
+	naddrOpen: '（njump で開く）',
+	emojiOpen: (name: string) => `${name} を見る`, // カスタム絵文字の読み上げ名
+
+	// ブリッジ（ほかの SNS から届いた投稿）
+	bridgeFrom: (name: string) => `${name}から届いた投稿`,
+	bridgeOpen: (name: string) => `${name}の元の投稿を開く`,
+	bridgeOpenLabel: (name: string) => `${name}から届いた投稿。元の投稿を開く`,
+
+	// アイコン・ステータス
+	profileOf: (name: string) => `${name} のプロフィール`,
+	birthday: '今日が誕生日',
+	statusMusic: '聴いている曲',
+	status: 'ステータス',
+	statusUntil: (time: string) => `${time} まで`,
+
+	// バッジの授与
+	badgeReceived: '受取り済み',
+	badgeReceive: '受け取る',
+	toastBadgeShown: 'プロフィールにバッジを表示しました',
+
+	// タイムライン
+	feedEmpty: '投稿がありません',
+	feedRangeEmpty: 'この範囲には投稿がありません',
+	channelNotFound: 'チャンネル（kind:40）が見つかりませんでした。',
+	channelEmpty: 'まだ書き込みがありません',
+
+	// 画像を大きく見る画面
+	viewerImage: '画像',
+	viewerMedia: '画像・動画',
+	viewerPrevImage: '前の画像',
+	viewerNextImage: '次の画像',
+	viewerPrev: '前へ',
+	viewerNext: '次へ',
+	viewerOpenImage: '元の画像を新しいタブで開く',
+	viewerOpenVideo: '元の動画を新しいタブで開く',
+
+	// JSON・リレーの画面
+	eventInfoTitle: (kind?: number) => (kind === undefined ? 'イベント' : `イベント（kind:${kind}）`),
+	eventInfoRelays: (n: number) => `受け取ったリレー（${n}）`,
+	eventInfoNoRecord: '記録がありません。',
+	eventInfoOpenRelay: 'このリレーのタイムラインを表示',
+	eventInfoRelaysNote: 'イベントのあるリレー',
+	toastJsonCopied: 'JSON をコピーしました'
+};

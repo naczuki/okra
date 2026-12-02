@@ -9,6 +9,7 @@
 	import { auth } from '../stores/auth.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { provideTimelineSource } from '../stores/timelineSource';
+	import { t } from '../i18n';
 
 	// チャンネル（NIP-28）1つ分のタイムライン。ピン留めのタブと、一覧から開く画面で使う
 	let {
@@ -64,7 +65,7 @@
 
 {#if notFound}
 	<div class="about">
-		<p>チャンネル（kind:40）が見つかりませんでした。{notFoundHint}</p>
+		<p>{t.note.channelNotFound}{notFoundHint}</p>
 		{@render actions?.()}
 	</div>
 {:else if info}
@@ -81,7 +82,7 @@
 	loading={feed.loading || (!info && !notFound)}
 	exhausted={feed.exhausted}
 	onmore={() => feed.loadMore()}
-	empty="まだ書き込みがありません"
+	empty={t.note.channelEmpty}
 >
 	{#snippet item(event: NostrEvent)}
 		<Note {event} channel={info} />
