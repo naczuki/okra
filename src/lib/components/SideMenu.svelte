@@ -71,6 +71,8 @@
 
 	function onWheel(e: WheelEvent) {
 		if (e.ctrlKey) return; // 拡大・縮小はそのまま
+		// 設定でオフにしているときは、ホイールはふつうに動かす（並びがはみ出していれば並びがスクロールする）
+		if (!settings.wheelSwitchTabs && !e.shiftKey) return;
 		e.preventDefault();
 		if (e.shiftKey) {
 			if (tablist) tablist.scrollTop += e.deltaY || e.deltaX;

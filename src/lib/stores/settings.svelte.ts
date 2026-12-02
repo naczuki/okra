@@ -87,6 +87,8 @@ export interface Settings {
   keepSearch: boolean;
   /** 今日が誕生日（NIP-24）のユーザーのアイコンにケーキを重ねる（プロフィール画面の大きいアイコンはこの設定にかかわらず出す） */
   showBirthday: boolean;
+  /** PC：タブバー（横のメニュー・下のタブ）の上でホイールを回すとタブを切り替える（2026-12-02 にユーザーから。初期値はオン） */
+  wheelSwitchTabs: boolean;
   /** 自分が送るもの（投稿・リポスト・リアクション）にクライアント名（NIP-89 の client タグ）「okra」を付ける */
   clientTag: boolean;
   /** 画像・動画のアップロード先（NIP-96 か Blossom） */
@@ -154,6 +156,7 @@ const defaults: Settings = {
   showStatusInDataSaver: false,
   showBirthday: true,
   keepSearch: false,
+  wheelSwitchTabs: true,
   // eHagaki の初期値（付ける）に合わせる
   clientTag: true,
   uploadServer: DEFAULT_UPLOAD_SERVER,
