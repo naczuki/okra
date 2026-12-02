@@ -35,8 +35,11 @@
 	const items = $derived.by(() => {
 		if (!settings.mixNotificationsInHome) return homeFeed.items;
 		const oldest = homeFeed.exhausted ? 0 : (homeFeed.items.at(-1)?.created_at ?? Infinity);
+		// 下へ読み進めて新しい方を外しているときは、残っている一番新しい投稿より新しい通知も混ぜない
+		// （混ぜると、外した範囲の通知だけが古い投稿の上に出てしまう）
+		const newest = homeFeed.trimmedNewer ? (homeFeed.items[0]?.created_at ?? -Infinity) : Infinity;
 		const extra = mixed.filter(
-			(e) => !homeIds.has(e.id) && e.created_at >= oldest
+			(e) => !homeIds.has(e.id) && e.created_at >= oldest && e.created_at <= newest
 		);
 		if (extra.length === 0) return homeFeed.items;
 		return [...homeFeed.items, ...extra].sort((a, b) => b.created_at - a.created_at);
