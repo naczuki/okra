@@ -11,7 +11,9 @@ class SearchState {
 	mentions = $state<Record<string, string>>({});
 	/** 絞り込みの from で選んだユーザー（公開鍵） */
 	from = $state('');
-	scope = $state<'follows' | 'all'>('follows');
+	scope = $state<'follows' | 'list' | 'all'>('follows');
+	/** 範囲が「リスト」のときに選んでいるリスト（フォローセットの d） */
+	list = $state('');
 	kinds = $state<number[]>([1]);
 	otherKindsText = $state('');
 	sinceDate = $state('');
@@ -50,6 +52,7 @@ class SearchState {
 		this.mentions = {};
 		this.from = '';
 		this.scope = 'follows';
+		this.list = '';
 		this.kinds = [1];
 		this.otherKindsText = '';
 		this.sinceDate = '';

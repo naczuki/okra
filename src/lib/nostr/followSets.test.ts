@@ -25,6 +25,7 @@ const {
 	followSetMembers,
 	hasPrivateMembers,
 	isFollowSet,
+	listedFollowSets,
 	privatePubkeys
 } = await import('./followSets.svelte');
 
@@ -141,5 +142,17 @@ describe('decryptFollowSets', () => {
 		await settle();
 		clearFollowSetSecrets();
 		expect(followSetMembers(s)).toEqual([]);
+	});
+});
+
+describe('listedFollowSets（リストタブ・検索画面に出すリスト）', () => {
+	beforeEach(() => clearFollowSetSecrets());
+
+	it('名前（無ければ d）の順に並べ、名前も人もいないリストは出さない', () => {
+		const b = set([['title', 'ぶどう'], ['p', A]]);
+		const a = set([['title', 'あんず']]);
+		const noName = set([['p', B]], '', ME, 'zzz');
+		const empty = set([], '', ME, 'empty');
+		expect(listedFollowSets([b, empty, noName, a]).map((l) => l.id)).toEqual([noName.id, a.id, b.id]);
 	});
 });
