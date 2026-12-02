@@ -16,6 +16,7 @@
 	import { parsePoll } from '../nostr/poll';
 	import Icon from './Icon.svelte';
 	import ZapCard from './ZapCard.svelte';
+	import ChannelCard from './ChannelCard.svelte';
 	import { t } from '../i18n';
 
 	let {
@@ -83,6 +84,9 @@
 	<!-- zap の受領書（kind:9735）・ザップリクエスト（kind:9734）の引用：⚡金額 送った人 → 受け取った人、コメント、zap された投稿。
 	     受領書の作者はウォレットのサーバーなので、作者の名前では出さない -->
 	<div class="embed zap"><ZapCard {event} {depth} /></div>
+{:else if (event?.kind === 40 || event?.kind === 41) && shown}
+	<!-- チャンネル（NIP-28）の作成・情報の更新の引用：中身の JSON ではなく、チャンネルの画像・名前・説明のカード -->
+	<ChannelCard {event} {relays} />
 {:else if shown && event}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (キーボードでは時刻のボタンで開く) -->
 	<div class="embed" onclick={onEmbedClick}>
