@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** 共有で開いた URL を見たか（Main を作り直しても、同じ読み込みの間は二度見ない） */
+	let shareChecked = false;
+</script>
+
 <script lang="ts">
 	// アプリ本体（タブ・ヘッダー・投稿ボタン。ログインしていなければ案内）。
 	// / と /npub1… などの URL のどちらで開いても同じものを出すので、ページではなくレイアウトに置く
@@ -17,7 +22,7 @@
 	import { SHARE_LOST, sharedText, takeSharedFiles } from '#lib/stores/share.js';
 	import { toast } from '#lib/stores/ui.svelte.js';
 	import { viewStack } from '#lib/stores/nav.svelte.js';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { loadActiveTab, saveActiveTab, visibleTabs, type TabDef } from '#lib/stores/tabs.svelte.js';
@@ -61,33 +66,36 @@
 
 	// ほかのアプリの「共有」から開いた（/?title=…&text=…&url=…&share=…）：ログインして読み込みが済んだら、
 	// その文と画像・動画を入れた投稿画面を開く。画像・動画は Service Worker が端末に置いたもの（share=<id>。src/lib/stores/share.ts）を、
-	// 開いてすぐに取り出しておく。アドレス欄からは消す（再読み込みでもう一度開かないように）
+	// 開いてすぐに取り出しておく。アドレス欄からは消す（再読み込みでもう一度開かないように）。
+	// 見るのは開いたとき（共有のたびに Service Worker から開き直すので、読み込みごとに1回）だけにする。
+	// アドレス欄を消すのは画面を重ねるのと同じ shallow の goto なので、page.url は共有の URL のまま残り、
+	// 重ねた画面を「戻る」で閉じるたびにその URL がもう一度入ってくる。それを追うと、取り出し済みのファイルを
+	// また探して「見つかりません」と知らせたり、同じ文で投稿画面をまた開いたりしていた
 	let shared = $state.raw<{ text: string; files: Promise<File[]> } | undefined>();
-	$effect(() => {
+	onMount(() => {
+		if (shareChecked) return;
+		shareChecked = true;
 		const params = page.url.searchParams;
 		if (page.url.pathname !== '/') return;
 		if (!['text', 'url', 'title', 'share'].some((k) => params.has(k))) return;
-		// 中で知らせ（toast）の配列を触るので、URL のほかは追わない（追うと、アドレス欄から消す前にもう一度動く）
-		untrack(() => {
-			const text = sharedText(params);
-			const id = params.get('share');
-			if (id === SHARE_LOST) toast(t.nav.toastShareLost, true);
-			const files =
-				id && id !== SHARE_LOST
-					? takeSharedFiles(id).then(
-							(list) => {
-								if (list.length === 0) toast(t.nav.toastShareNotFound, true);
-								return list;
-							},
-							() => {
-								toast(t.nav.toastShareFailed, true);
-								return [];
-							}
-						)
-					: Promise.resolve([]);
-			if (text || (id && id !== SHARE_LOST)) shared = { text, files };
-			void goto('/', { replace: true, shallow: true, state: { stack: [], depth: 0 } });
-		});
+		const text = sharedText(params);
+		const id = params.get('share');
+		if (id === SHARE_LOST) toast(t.nav.toastShareLost, true);
+		const files =
+			id && id !== SHARE_LOST
+				? takeSharedFiles(id).then(
+						(list) => {
+							if (list.length === 0) toast(t.nav.toastShareNotFound, true);
+							return list;
+						},
+						() => {
+							toast(t.nav.toastShareFailed, true);
+							return [];
+						}
+					)
+				: Promise.resolve([]);
+		if (text || (id && id !== SHARE_LOST)) shared = { text, files };
+		void goto('/', { replace: true, shallow: true, state: { stack: [], depth: 0 } });
 	});
 	$effect(() => {
 		if (shared === undefined || !auth.pubkey || !session.ready) return;
