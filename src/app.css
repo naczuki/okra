@@ -154,6 +154,14 @@ html.composer-open {
 	overscroll-behavior-y: none;
 }
 
+/* 投稿画面を開いている間は、下の画面の埋め込み（X の投稿・YouTube などの iframe）へのタッチを素通しにする。
+   iframe の中のタップは okra のページに届かず、外のタップとして止められない（X の埋め込みはリンク先が開いた）。
+   素通しにすると、タップは下の投稿に当たって「外のタップ」として閉じる（Composer.svelte）。見た目は変わらない。
+   スワイプ・ホイールも下の画面のスクロールになる。投稿画面の中（プレビューの埋め込み）は触れるまま */
+html.composer-open iframe:not(.composer-sheet iframe) {
+	pointer-events: none;
+}
+
 .custom-emoji {
 	height: 1.5em;
 	width: auto;

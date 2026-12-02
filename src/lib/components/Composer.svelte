@@ -170,7 +170,10 @@
 
 	// 開いていても、シートの外のスワイプは下の画面（タイムライン・重ねた画面の中身）がそのままスクロールする。
 	// 暗い背景はタッチを素通しにして（pointer-events: none）、外を「タップ」したときだけ閉じる。
-	// そのタップは下の投稿などに届かないように止める（届くとスレッドが開いたりする）
+	// そのタップは下の投稿などに届かないように止める（届くとスレッドが開いたり、リンク先へ移ったりする）。
+	// 下の画面の埋め込み（X の投稿・YouTube の iframe）の中のタップは、okra のページには届かず止められないので、
+	// 開いている間は iframe へのタッチを素通しにして（app.css の html.composer-open iframe）、外のタップと同じに扱う。
+	// マウスの中ボタンのクリック（auxclick。リンクを新しいタブで開く）も止める（2026-12-02）
 	let sheet = $state<HTMLElement>();
 	$effect(() => {
 		if (!composer.open) return;
@@ -188,11 +191,18 @@
 			e.stopPropagation();
 			closeComposer();
 		};
+		const onAuxClick = (e: MouseEvent) => {
+			if (!outside(e.target)) return;
+			e.preventDefault();
+			e.stopPropagation();
+		};
 		window.addEventListener('pointerdown', onPointerDown, true);
 		window.addEventListener('click', onClick, true);
+		window.addEventListener('auxclick', onAuxClick, true);
 		return () => {
 			window.removeEventListener('pointerdown', onPointerDown, true);
 			window.removeEventListener('click', onClick, true);
+			window.removeEventListener('auxclick', onAuxClick, true);
 		};
 	});
 
@@ -217,7 +227,7 @@
 
 <div
 	bind:this={sheet}
-	class="sheet"
+	class="sheet composer-sheet"
 	class:open={composer.open}
 	class:keyboard={keyboardInset > 0}
 	style:--keyboard-inset="{keyboardInset}px"
