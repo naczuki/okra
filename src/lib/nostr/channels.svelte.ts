@@ -44,6 +44,9 @@ function parseMeta(content: string) {
 	}
 }
 
+/** kind:41 が指しているチャンネル（kind:40 の ID） */
+export const updateTarget = channelUpdateTarget;
+
 /** kind:40 と、作成者による最新の kind:41 からチャンネル情報を作る（NIP-28：作成者以外の kind:41 は無視） */
 function buildInfo(create: NostrEvent, updates: NostrEvent[], relayHints: string[]): ChannelInfo {
 	const base = parseMeta(create.content);
