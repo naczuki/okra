@@ -22,6 +22,8 @@
 		type MentionCandidate
 	} from '../nostr/compose';
 	import { requestFollowProfiles } from '../stores/composer.svelte';
+	import { followSetDecrypted, followSetError, followSetLabel, followSetMembers, listedFollowSets } from '../nostr/followSets.svelte';
+	import { dTag, eventTitle } from '../nostr/tags';
 	import { searchState as s } from '../stores/search.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 	import { t } from '../i18n';
@@ -48,6 +50,19 @@
 	/** 探すユーザー（検索欄の @ と、絞り込みの from）。いれば、プロフィール画面の検索と同じくその人たちの投稿だけを探す */
 	const fromUsers = $derived([...new Set([...barUsers, ...(s.from ? [s.from] : [])])]);
 
+	// ---- 範囲の「リスト」（自分のリスト＝NIP-51 フォローセット kind:30000。リストタブと同じ並び） ----
+	const lists = $derived(session.pubkey ? listedFollowSets(session.followSets) : []);
+	/** 選んでいるリスト。まだ選んでいなければ、リストタブで表示しているもの（無ければ最初のもの） */
+	const selectedList = $derived(
+		lists.find((l) => dTag(l) === s.list) ?? lists.find((l) => dTag(l) === settings.selectedList) ?? lists[0]
+	);
+	/** リストのメンバーで探すか（from のユーザーを選んでいるときは、範囲を使わない） */
+	const useList = $derived(s.scope === 'list' && fromUsers.length === 0 && !!selectedList);
+	// リストが無くなった（ログアウトした・消した）ら、範囲をフォロー内に戻す
+	$effect(() => {
+		if (s.scope === 'list' && session.ready && lists.length === 0) s.scope = 'follows';
+	});
+
 	const filterSummary = $derived.by(() => {
 		const names = [
 			...SEARCH_KINDS.filter((k) => s.kinds.includes(k.kind)).map((k) => k.label),
@@ -63,7 +78,8 @@
 						? t.search.summaryUntil(s.untilDate)
 						: t.search.summaryNoDate;
 		const fromText = s.from ? `from ${displayName(s.from)}／` : '';
-		return `${fromText}${kindText}／${dateText}`;
+		const listText = useList && selectedList ? t.search.summaryList(eventTitle(selectedList)) : '';
+		return `${fromText}${listText}${kindText}／${dateText}`;
 	});
 
 	function clearDates() {
@@ -243,6 +259,19 @@
 			s.error = t.search.errorDateOrder;
 			return;
 		}
+		// リストのメンバー（非公開で入れた人も含める。送るのは公開鍵だけで、リストの名前などは送らない）
+		let listMembers: string[] | undefined;
+		if (useList && selectedList) {
+			if (!followSetDecrypted(selectedList) && !followSetError(selectedList)) {
+				s.error = t.search.errorListLoading;
+				return;
+			}
+			listMembers = followSetMembers(selectedList);
+			if (listMembers.length === 0) {
+				s.error = t.search.errorListEmpty;
+				return;
+			}
+		}
 		if (!(await confirmNsec('search', keyword))) return;
 		const id = ++s.runId;
 		s.searching = true;
@@ -250,10 +279,12 @@
 		s.results = [];
 		s.lastQuery = s.query.trim();
 		try {
-			// ユーザーを選んでいれば、その人たちの投稿だけ（プロフィール画面の検索と同じ）。いなければフォロー内か全体
+			// ユーザーを選んでいれば、その人たちの投稿だけ（プロフィール画面の検索と同じ）。いなければリスト・フォロー内・全体
 			const authors = fromUsers.length
 				? fromUsers
-				: s.scope === 'follows' && session.pubkey
+				: listMembers
+					? listMembers
+					: s.scope === 'follows' && session.pubkey
 					? [...new Set([...session.follows, session.pubkey])]
 					: undefined;
 			const found = await searchNotes(keyword, authors, {
@@ -344,9 +375,26 @@
 			{@render userSuggest('bar')}
 			<div class="scope" class:off={fromUsers.length > 0} role="radiogroup" aria-label={t.search.scope}>
 				<label><input type="radio" bind:group={s.scope} value="follows" disabled={fromUsers.length > 0} /> {t.search.scopeFollows}</label>
+				{#if lists.length > 0}
+					<label><input type="radio" bind:group={s.scope} value="list" disabled={fromUsers.length > 0} /> {t.search.scopeList}</label>
+				{/if}
 				<label><input type="radio" bind:group={s.scope} value="all" disabled={fromUsers.length > 0} /> {t.search.scopeAll}</label>
 				{#if fromUsers.length > 0}<span class="why">{t.search.scopeIgnored}</span>{/if}
 			</div>
+			{#if s.scope === 'list' && selectedList}
+				<div class="list-pick">
+					<select
+						aria-label={t.search.listLabel}
+						value={dTag(selectedList)}
+						disabled={fromUsers.length > 0}
+						onchange={(e) => (s.list = e.currentTarget.value)}
+					>
+						{#each lists as l (dTag(l))}
+							<option value={dTag(l)}>{followSetLabel(l)}</option>
+						{/each}
+					</select>
+				</div>
+			{/if}
 			<details class="disclosure filters" bind:open={s.filtersOpen}>
 				<summary><span class="filters-title">{t.search.filters}</span><span class="filters-summary">{filterSummary}</span></summary>
 				<fieldset>
@@ -572,6 +620,26 @@
 	.scope {
 		flex-wrap: wrap;
 		row-gap: 0.2rem;
+	}
+	/* リストを選ぶ欄。長い名前でも画面からはみ出さない（選択欄の中は省略、開いた一覧では全部見える） */
+	.list-pick {
+		display: flex;
+		padding: 0 1rem 0.4rem;
+	}
+	.list-pick select {
+		font: inherit;
+		font-size: 0.9rem;
+		flex: 1;
+		min-width: 0;
+		max-width: 100%;
+		padding: 0.35rem 0.5rem;
+		border-radius: 8px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+	}
+	.list-pick select:disabled {
+		opacity: 0.45;
 	}
 	.from-input {
 		width: 100%;

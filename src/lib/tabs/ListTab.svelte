@@ -7,11 +7,12 @@
 	import {
 		followSetDecrypted,
 		followSetError,
-		followSetMembers,
-		followSetMode
+		followSetLabel,
+		followSetMode,
+		listedFollowSets
 	} from '../nostr/followSets.svelte';
 	import { session } from '../nostr/session.svelte';
-	import { dTag, eventTitle } from '../nostr/tags';
+	import { dTag } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
 	import { provideTimelineSource } from '../stores/timelineSource';
@@ -19,13 +20,7 @@
 
 	let { active }: { active: boolean } = $props();
 
-	// 復号してみて誰も入っていなかった名前の無いリスト（昔のクライアントが残したものなど）は出さない。
-	// 名前のあるものは、空でも出す（作ったばかりのリスト）
-	const lists = $derived(
-		session.followSets
-			.filter((e) => !followSetDecrypted(e) || followSetMembers(e).length > 0 || e.tags.some((t) => t[0] === 'title'))
-			.sort((a, b) => eventTitle(a).localeCompare(eventTitle(b), 'ja'))
-	);
+	const lists = $derived(listedFollowSets(session.followSets));
 	const selected = $derived(
 		lists.find((e) => dTag(e) === settings.selectedList) ?? lists[0]
 	);
@@ -48,16 +43,6 @@
 		if (active && session.ready && selected)
 			selectList(dTag(selected), `${selected.id}:${followSetDecrypted(selected) ? 1 : 0}`);
 	});
-
-	/**
-	 * 選ぶ欄の文言。非公開のリストには「非公開」、公開と非公開が混ざったリストには「非公開あり」と添える
-	 * （人数は公開と非公開を合わせたもの）。option の中には文字しか書けないので、印のアイコンは選んでいるリストの横に出す
-	 */
-	function label(l: NostrEvent): string {
-		const count = followSetDecrypted(l) ? t.lists.optionCount(followSetMembers(l).length) : t.lists.optionLoading;
-		const mode = followSetMode(l);
-		return t.lists.option(eventTitle(l), count, mode === 'private' ? t.lists.optionPrivate : mode === 'mixed' ? t.lists.optionMixed : '');
-	}
 
 	// 「前後のタイムライン」も、表示しているリストで出す
 	provideTimelineSource(() => ({ type: 'list', d: selected ? dTag(selected) : settings.selectedList }));
@@ -84,7 +69,7 @@
 				onchange={(e) => (settings.selectedList = e.currentTarget.value)}
 			>
 				{#each lists as l (dTag(l))}
-					<option value={dTag(l)}>{label(l)}</option>
+					<option value={dTag(l)}>{followSetLabel(l)}</option>
 				{/each}
 			</select>
 		</label>

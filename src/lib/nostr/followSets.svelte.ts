@@ -7,7 +7,7 @@ import { applyFollowSetChange, modeOf, type FollowSetChange, type FollowSetMode 
 import { isNip04Ciphertext, isNip44Payload } from './mutelist';
 import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
 import { settings } from '../stores/settings.svelte';
-import { dTag, tagValues } from './tags';
+import { dTag, eventTitle, tagValues } from './tags';
 import type { NostrEvent } from './types';
 import { t } from '../i18n';
 
@@ -64,6 +64,26 @@ export function privatePubkeys(tags: string[][]): string[] {
 /** リストの人：公開の人と、復号できた非公開の人（重複は除く） */
 export function followSetMembers(set: NostrEvent): string[] {
 	return [...new Set([...tagValues(set, 'p'), ...(privateMembers.get(set.id) ?? [])])];
+}
+
+/**
+ * リストタブ・検索画面に出すリスト（名前順）。復号してみて誰も入っていなかった名前の無いリスト
+ * （昔のクライアントが残したものなど）は出さない。名前のあるものは、空でも出す（作ったばかりのリスト）
+ */
+export function listedFollowSets(sets: NostrEvent[]): NostrEvent[] {
+	return sets
+		.filter((e) => !followSetDecrypted(e) || followSetMembers(e).length > 0 || e.tags.some((t) => t[0] === 'title'))
+		.sort((a, b) => eventTitle(a).localeCompare(eventTitle(b), 'ja'));
+}
+
+/**
+ * リストを選ぶ欄の文言。非公開のリストには「非公開」、公開と非公開が混ざったリストには「非公開あり」と添える
+ * （人数は公開と非公開を合わせたもの）
+ */
+export function followSetLabel(l: NostrEvent): string {
+	const count = followSetDecrypted(l) ? t.lists.optionCount(followSetMembers(l).length) : t.lists.optionLoading;
+	const mode = followSetMode(l);
+	return t.lists.option(eventTitle(l), count, mode === 'private' ? t.lists.optionPrivate : mode === 'mixed' ? t.lists.optionMixed : '');
 }
 
 /** 非公開の人が入っているか（復号できるまでは、暗号文があれば入っているとみなす） */

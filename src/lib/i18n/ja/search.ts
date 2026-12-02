@@ -8,7 +8,9 @@ export const search = {
 	// 範囲
 	scope: '検索する範囲',
 	scopeFollows: 'フォロー内',
+	scopeList: 'リスト',
 	scopeAll: '全体',
+	listLabel: '検索するリスト',
 	scopeIgnored: 'ユーザーを選んでいるので、範囲は使いません',
 
 	// 絞り込み
@@ -18,6 +20,7 @@ export const search = {
 	summarySince: (date: string) => `${date}から`,
 	summaryUntil: (date: string) => `${date}まで`,
 	summaryNoDate: '期間指定なし',
+	summaryList: (name: string) => `リスト ${name}／`,
 	removeFrom: (name: string) => `${name} を外す`,
 	remove: '外す',
 	fromPlaceholder: '名前・npub で探す',
@@ -44,5 +47,7 @@ export const search = {
 	// エラー
 	errorNeedKeyword: 'ユーザーのほかに、探すキーワードを入力してください',
 	errorNeedKind: '種類を1つ以上選択してください',
+	errorListLoading: 'リストを読み込んでいます。少し待ってからもう一度検索してください',
+	errorListEmpty: 'このリストにはユーザーがいません',
 	errorDateOrder: '期間の始まりが終わりより後になっています'
 };
