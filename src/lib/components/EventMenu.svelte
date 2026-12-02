@@ -11,6 +11,7 @@
 	import Icon from './Icon.svelte';
 	import MenuItem from './MenuItem.svelte';
 	import PopupMenu from './PopupMenu.svelte';
+	import { t } from '../i18n';
 
 	let {
 		event,
@@ -34,9 +35,9 @@
 	async function copyId() {
 		try {
 			await navigator.clipboard.writeText(`nostr:${idType === 'naddr' ? naddrOf(event) : neventOf(event)}`);
-			toast(`${idType} をコピーしました`);
+			toast(t.common.toastIdCopied(idType));
 		} catch {
-			toast('コピーできませんでした', true);
+			toast(t.common.toastCopyFailed, true);
 		}
 	}
 </script>
@@ -45,15 +46,15 @@
 	bind:this={button}
 	type="button"
 	class="more"
-	aria-label="その他"
-	title="その他"
+	aria-label={t.common.more}
+	title={t.common.more}
 	aria-expanded={open}
 	popovertarget="{uid}-more"
 	onclick={(e) => e.stopPropagation()}><Icon name="more" {size} /></button
 >
-<PopupMenu id="{uid}-more" anchor={button} bind:open label="その他">
-	<MenuItem icon="copy" onclick={copyId}>{idType} をコピー</MenuItem>
-	<MenuItem icon="code" onclick={() => showEventInfo(event, title)}>JSON・リレー</MenuItem>
+<PopupMenu id="{uid}-more" anchor={button} bind:open label={t.common.more}>
+	<MenuItem icon="copy" onclick={copyId}>{t.common.copyId(idType)}</MenuItem>
+	<MenuItem icon="code" onclick={() => showEventInfo(event, title)}>{t.common.eventInfo}</MenuItem>
 	{@render children?.()}
 </PopupMenu>
 

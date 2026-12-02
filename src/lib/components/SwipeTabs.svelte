@@ -4,6 +4,7 @@
 	import type { TabDef } from '../stores/tabs.svelte';
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import ToTopButton from './ToTopButton.svelte';
+	import { t } from '../i18n';
 
 	let {
 		tabs,
@@ -199,7 +200,7 @@
 
 	<!-- タブの見出しは画面の下に固定する（広い画面では左のメニューに出す） -->
 	{#if !wide}
-	<nav class="tabbar" bind:this={tabbar} bind:offsetHeight={bottomHeight} aria-label="タブ">
+	<nav class="tabbar" bind:this={tabbar} bind:offsetHeight={bottomHeight} aria-label={t.common.tabs}>
 		{#each tabs as tab, i (tab.key)}
 			<button
 				type="button"

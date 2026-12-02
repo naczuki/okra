@@ -3,6 +3,7 @@
 	import { settings } from '../stores/settings.svelte';
 	import { openImageViewer } from '../stores/imageViewer.svelte';
 	import { mediaName } from '../nostr/content';
+	import { t } from '../i18n';
 
 	let {
 		url,
@@ -71,7 +72,7 @@
 	{/if}
 {:else}
 	<button class="placeholder" class:thumb type="button" onclick={() => (revealed = true)}>
-		<Icon name={type === 'image' ? 'image' : 'video'} size="1.15em" />{type === 'image' ? '画像' : '動画'}を読み込む<small
+		<Icon name={type === 'image' ? 'image' : 'video'} size="1.15em" />{type === 'image' ? t.note.loadImage : t.note.loadVideo}<small
 			>{host}</small
 		>
 	</button>

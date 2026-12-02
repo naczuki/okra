@@ -16,6 +16,7 @@
 	import { parsePoll } from '../nostr/poll';
 	import Icon from './Icon.svelte';
 	import ZapCard from './ZapCard.svelte';
+	import { t } from '../i18n';
 
 	let {
 		id,
@@ -66,12 +67,12 @@
 		<div class="head">
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} />
-			<span class="muted what">が <ReactionContent
+			<span class="muted what">{t.note.embedReactedBefore} <ReactionContent
 					content={event.content}
 					emojiUrl={reactionEmoji?.url}
 					emojiSet={reactionEmoji?.address}
 					tappable
-				/> でリアクション</span>
+				/> {t.note.embedReactedAfter}</span>
 			<time>{absoluteTime(event.created_at, clock.now)}</time>
 		</div>
 		{#if depth < 2}
@@ -96,7 +97,7 @@
 		<div class="body"><NoteContent {event} {depth} /></div>
 		{#if event.kind === 1068}
 			<!-- 投票（NIP-88）。選択肢は開いた先で -->
-			<p class="poll-hint"><Icon name="poll" size="1em" /> 投票（選択肢 {parsePoll(event).options.length} 個）</p>
+			<p class="poll-hint"><Icon name="poll" size="1em" /> {t.note.pollHint(parsePoll(event).options.length)}</p>
 		{/if}
 	</div>
 {:else}
@@ -113,13 +114,13 @@
 	}}
 >
 	{#if event && isDeleted(event)}
-		<span class="muted">削除された投稿です</span>
+		<span class="muted">{t.note.deleted}</span>
 	{:else if event && mutedPubkeys.has(event.pubkey)}
-		<span class="muted">ミュートしているユーザーの投稿です</span>
+		<span class="muted">{t.note.muted}</span>
 	{:else if missingEvents.has(id)}
-		<span class="muted">投稿が見つかりませんでした</span>
+		<span class="muted">{t.note.notFound}</span>
 	{:else}
-		<span class="muted">投稿を読み込み中…</span>
+		<span class="muted">{t.note.loading}</span>
 	{/if}
 </div>
 {/if}

@@ -2,6 +2,7 @@
 	import { bridgeOrigin } from '../nostr/bridge';
 	import type { NostrEvent } from '../nostr/types';
 	import Icon from './Icon.svelte';
+	import { t } from '../i18n';
 
 	// ブリッジ経由の投稿（NIP-48 の proxy タグ）に、元の SNS とサーバーの印を出す。押すと元の投稿を新しいタブで開く
 	let { event }: { event: NostrEvent } = $props();
@@ -24,14 +25,14 @@
 			href={origin.url}
 			target="_blank"
 			rel="noopener noreferrer"
-			title="{name}の元の投稿を開く"
-			aria-label="{name}から届いた投稿。元の投稿を開く"
+			title={t.note.bridgeOpen(name)}
+			aria-label={t.note.bridgeOpenLabel(name)}
 			onclick={(e) => e.stopPropagation()}
 			onkeydown={(e) => e.stopPropagation()}
 			>{@render inner()}<Icon name="external" size="0.9em" /></a
 		>
 	{:else}
-		<span class="bridge {origin.platform}" title="{name}から届いた投稿">{@render inner()}</span>
+		<span class="bridge {origin.platform}" title={t.note.bridgeFrom(name)}>{@render inner()}</span>
 	{/if}
 {/if}
 

@@ -5,10 +5,11 @@
 	import { toast } from '../stores/ui.svelte';
 	import Icon from './Icon.svelte';
 	import Sheet from './Sheet.svelte';
+	import { t } from '../i18n';
 
 	const event = $derived(eventInfo.event);
 	const json = $derived(event ? eventJson(event) : '');
-	const title = $derived(eventInfo.title || (event ? `イベント（kind:${event.kind}）` : 'イベント'));
+	const title = $derived(eventInfo.title || t.note.eventInfoTitle(event?.kind));
 
 	// 開いている間に、ほかのリレーからも届いたら足す
 	$effect(() => {
@@ -20,9 +21,9 @@
 	async function copyJson() {
 		try {
 			await navigator.clipboard.writeText(json);
-			toast('JSON をコピーしました');
+			toast(t.note.toastJsonCopied);
 		} catch {
-			toast('コピーできませんでした', true);
+			toast(t.common.toastCopyFailed, true);
 		}
 	}
 
@@ -35,14 +36,14 @@
 <Sheet bind:open={eventInfo.open} {title} wide>
 	{#if event}
 		<section>
-			<h3>受け取ったリレー（{eventInfo.relays.length}）</h3>
+			<h3>{t.note.eventInfoRelays(eventInfo.relays.length)}</h3>
 			{#if eventInfo.relays.length === 0}
-				<p class="note">記録がありません。</p>
+				<p class="note">{t.note.eventInfoNoRecord}</p>
 			{:else}
 				<ul class="relays">
 					{#each eventInfo.relays as url (url)}
 						<li>
-							<button type="button" class="relay" onclick={() => openRelay(url)} title="このリレーのタイムラインを表示">
+							<button type="button" class="relay" onclick={() => openRelay(url)} title={t.note.eventInfoOpenRelay}>
 								<Icon name="relay" size="1.05em" /><span class="url">{url}</span>
 							</button>
 						</li>
@@ -50,13 +51,13 @@
 				</ul>
 			{/if}
 			<p class="note">
-				イベントのあるリレー
+				{t.note.eventInfoRelaysNote}
 			</p>
 		</section>
 		<section>
 			<div class="json-head">
 				<h3>JSON</h3>
-				<button type="button" class="copy" onclick={copyJson}><Icon name="copy" size="1em" />コピー</button>
+				<button type="button" class="copy" onclick={copyJson}><Icon name="copy" size="1em" />{t.common.copy}</button>
 			</div>
 			<pre class="json">{json}</pre>
 		</section>

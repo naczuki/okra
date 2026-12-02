@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { confirmState, settleConfirm } from '../stores/confirm.svelte';
+	import { t } from '../i18n';
 
 	let dialog = $state<HTMLDialogElement>();
 
@@ -21,7 +22,7 @@
 	<h2 id="confirm-title">{confirmState.title}</h2>
 	{#if confirmState.message}<p>{confirmState.message}</p>{/if}
 	<div class="actions">
-		<button type="button" onclick={() => settleConfirm(false)}>キャンセル</button>
+		<button type="button" onclick={() => settleConfirm(false)}>{t.common.cancel}</button>
 		<button type="button" class="ok" class:danger={confirmState.danger} onclick={() => settleConfirm(true)}>
 			{confirmState.okLabel}
 		</button>

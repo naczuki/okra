@@ -42,6 +42,7 @@
 	import { isPinnedByMe, myPins, setPinned } from '../nostr/pins.svelte';
 	import BookmarkMenuItems from './BookmarkMenuItems.svelte';
 	import PollView from './PollView.svelte';
+	import { t } from '../i18n';
 
 	let {
 		event,
@@ -116,7 +117,7 @@
 		if (isRepost && mine) addMyRepost(event);
 	});
 	const reposted = $derived(!!auth.pubkey && !isRepost && repostedByMe(reactionKey(event)));
-	const repostLabel = $derived(reposted ? 'リポスト済み・引用' : 'リポスト・引用');
+	const repostLabel = $derived(reposted ? t.note.repostQuoteDone : t.note.repostQuote);
 	const deleted = $derived(isDeleted(event));
 	// リプライできるのは kind:1（→kind:1）と kind:1111・投票の kind:1068（→NIP-22 の kind:1111）。チャンネルは kind:42
 	const canReply = $derived(
@@ -207,7 +208,7 @@
 		menuOpen = false;
 		try {
 			await repost(event);
-			toast(event.kind === 7 ? 'リアクションをリポストしました' : 'リポストしました');
+			toast(event.kind === 7 ? t.note.toastReactionReposted : t.note.toastReposted);
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -215,19 +216,19 @@
 
 	async function remove() {
 		moreOpen = false;
-		const label = isRepost ? 'リポスト' : event.kind === 7 ? 'リアクション' : '投稿';
+		const label = isRepost ? t.note.whatRepost : event.kind === 7 ? t.note.whatReaction : t.note.whatNote;
 		// 付けたもの（リポスト・リアクション）は「取り消す」、書いたもの（投稿）は「削除」
 		const undo = isRepost || event.kind === 7;
 		const ok = await confirmAction({
-			title: `この${label}を${undo ? '取り消しますか' : '削除しますか'}？`,
-			message: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
-			okLabel: undo ? '取り消す' : '削除する',
+			title: undo ? t.note.confirmUndoTitle(label) : t.note.confirmDeleteTitle(label),
+			message: t.common.deleteRequestMessage,
+			okLabel: undo ? t.common.undo : t.note.confirmDeleteOk,
 			danger: true
 		});
 		if (!ok) return;
 		try {
 			await deleteEvents([event]);
-			toast(`${label}を${undo ? '取り消しました' : '削除しました'}`);
+			toast(undo ? t.note.toastUndone(label) : t.note.toastDeleted(label));
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -242,7 +243,7 @@
 		const unpin = pinned;
 		try {
 			await setPinned(event, !unpin);
-			toast(unpin ? 'ピン留めを解除しました' : 'プロフィールにピン留めしました');
+			toast(unpin ? t.note.toastUnpinned : t.note.toastPinned);
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -252,9 +253,9 @@
 		moreOpen = false;
 		try {
 			await navigator.clipboard.writeText(`nostr:${neventOf(event)}`);
-			toast('nevent をコピーしました');
+			toast(t.common.toastIdCopied('nevent'));
 		} catch {
-			toast('コピーできませんでした', true);
+			toast(t.common.toastCopyFailed, true);
 		}
 	}
 </script>
@@ -271,13 +272,13 @@
 			bind:this={moreButton}
 			type="button"
 			class="more"
-			aria-label="その他"
+			aria-label={t.common.more}
 			aria-expanded={moreOpen}
 			popovertarget="{uid}-more"><Icon name="more" /></button
 		>
-		<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
-			<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
-			<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
+		<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
+			<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId('nevent')}</MenuItem>
+			<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
 		</PopupMenu>
 	</footer>
 {/snippet}
@@ -293,11 +294,11 @@
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={18} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} />
 			<!-- 「がリポスト」は画面には出さない（左のアイコンで分かる）。読み上げ用に残す -->
-			<span class="visually-hidden">がリポスト</span>
+			<span class="visually-hidden">{t.note.repostedRead}</span>
 			{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			{#if mine}
-				<button type="button" class="undo" onclick={remove}>取り消す</button>
+				<button type="button" class="undo" onclick={remove}>{t.common.undo}</button>
 			{/if}
 			<!-- リポスト（kind:6／16）そのものの ID と JSON -->
 			<EventMenu {event} size={16} />
@@ -340,21 +341,21 @@
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={18} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} />
 			<!-- 「がリアクション」は画面には出さない（左の絵文字で分かる）。読み上げ用に残す -->
-			<span class="visually-hidden">がリアクション</span>
+			<span class="visually-hidden">{t.note.reactedRead}</span>
 			{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 			<EventMenu {event} size={16}>
 				{#if auth.pubkey}
 					<MenuItem icon="repost" onclick={doRepost}
-						>{reposted ? 'このリアクションをリポスト（リポスト済み）' : 'このリアクションをリポスト'}</MenuItem
+						>{reposted ? t.note.repostThisReactionDone : t.note.repostThisReaction}</MenuItem
 					>
-					<MenuItem icon="smile-plus" onclick={() => openPicker(event)}>このリアクションにリアクション</MenuItem>
+					<MenuItem icon="smile-plus" onclick={() => openPicker(event)}>{t.note.reactToThisReaction}</MenuItem>
 					{#if mine}
 						<!-- 取り消しは線で区切って一番下に（よく使う項目から離す） -->
-						<MenuSection><MenuItem icon="trash" danger onclick={remove}>取り消す</MenuItem></MenuSection>
+						<MenuSection><MenuItem icon="trash" danger onclick={remove}>{t.common.undo}</MenuItem></MenuSection>
 					{:else}
 						<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}
-							>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
+							>{userMuted ? t.common.unmuteUser : t.common.muteUser}</MenuItem
 						>
 					{/if}
 				{/if}
@@ -383,7 +384,7 @@
 			<UserStatus pubkey={event.pubkey} />
 			{#if channelPointer}
 				<button type="button" class="channel-chip" onclick={openChannel}>
-					#{ownChannel?.name ?? 'チャンネル'}
+					#{ownChannel?.name ?? t.note.channelFallback}
 				</button>
 			{/if}
 			{#if event.kind === 1111}
@@ -400,8 +401,8 @@
 					}}
 				>
 					<Icon name="reply-to" size="1.1em" /> {#if replyTo.length > 0}{#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each}
-						<button type="button" class="reply-link">へのリプライ</button>{:else}<button type="button" class="reply-link"
-							>投稿へのリプライ</button
+						<button type="button" class="reply-link">{t.note.replyTo}</button>{:else}<button type="button" class="reply-link"
+							>{t.note.replyToNote}</button
 						>{/if}
 				</div>
 			{/if}
@@ -413,7 +414,7 @@
 			{#if auth.pubkey}
 				<footer>
 					{#if canReply}
-						<button type="button" aria-label="リプライ" title="リプライ" onclick={() => openReply(event, ownChannel)}
+						<button type="button" aria-label={t.note.reply} title={t.note.reply} onclick={() => openReply(event, ownChannel)}
 							><Icon name="reply" /></button
 						>
 					{/if}
@@ -426,9 +427,9 @@
 						aria-expanded={menuOpen}
 						popovertarget="{uid}-repost"><Icon name="repost" /></button
 					>
-					<PopupMenu id="{uid}-repost" anchor={repostButton} bind:open={menuOpen} label="リポスト・引用">
-						<MenuItem icon="repost" onclick={doRepost}>リポスト</MenuItem>
-						<MenuItem icon="quote" onclick={() => openQuote(event)}>引用</MenuItem>
+					<PopupMenu id="{uid}-repost" anchor={repostButton} bind:open={menuOpen} label={t.note.repostQuote}>
+						<MenuItem icon="repost" onclick={doRepost}>{t.note.repost}</MenuItem>
+						<MenuItem icon="quote" onclick={() => openQuote(event)}>{t.note.quote}</MenuItem>
 					</PopupMenu>
 					<!-- 並びは「リプライ・リポスト・リアクション・zap・▽（一覧）」。zap は ReactionSummary がリアクションと ▽ の間に出す -->
 					<ReactionSummary {event} zap open={full} />
@@ -436,40 +437,40 @@
 						bind:this={moreButton}
 						type="button"
 						class="more"
-						aria-label="その他"
+						aria-label={t.common.more}
 						aria-expanded={moreOpen}
 						popovertarget="{uid}-more"><Icon name="more" /></button
 					>
-					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
-						<MenuItem icon="around" onclick={openAround}>前後のタイムラインを表示</MenuItem>
-						<MenuItem icon="copy" onclick={copyLink}>nevent をコピー</MenuItem>
-						<MenuItem icon="code" onclick={() => showEventInfo(event)}>JSON・リレー</MenuItem>
+					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
+						<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
+						<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId('nevent')}</MenuItem>
+						<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
 						{#if event.kind === 1}
 							<!-- ブックマーク（NIP-51 kind:10003 の e タグは kind:1 の投稿） -->
 							<BookmarkMenuItems {event} />
 						{/if}
 						{#if canPin}
 							<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
-								>{pinned ? 'プロフィールのピン留めを解除' : 'プロフィールにピン留め'}</MenuItem
+								>{pinned ? t.note.unpin : t.note.pin}</MenuItem
 							>
 						{/if}
 						{#if !mine || canMuteThread}
-							<MenuSection title="ミュート">
+							<MenuSection title={t.common.muteSection}>
 								{#if !mine}
 									<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}
-										>{userMuted ? 'ユーザーのミュートを解除' : 'ユーザーをミュート'}</MenuItem
+										>{userMuted ? t.common.unmuteUser : t.common.muteUser}</MenuItem
 									>
 								{/if}
 								{#if canMuteThread}
 									<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleThreadMute}
-										>{threadMuted ? 'スレッドのミュートを解除' : 'スレッドをミュート'}</MenuItem
+										>{threadMuted ? t.common.unmuteThread : t.common.muteThread}</MenuItem
 									>
 								{/if}
 							</MenuSection>
 						{/if}
 						{#if mine}
 							<!-- 削除は線で区切って一番下に（よく使う項目から離す） -->
-							<MenuSection><MenuItem icon="trash" danger onclick={remove}>削除</MenuItem></MenuSection>
+							<MenuSection><MenuItem icon="trash" danger onclick={remove}>{t.note.delete}</MenuItem></MenuSection>
 						{/if}
 					</PopupMenu>
 				</footer>

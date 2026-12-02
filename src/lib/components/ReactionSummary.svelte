@@ -39,6 +39,7 @@
 	import ZapButton from './ZapButton.svelte';
 	import { afterReposts, elapsedLabel, loadAfterReposts } from '../nostr/afterRepost.svelte';
 	import { inThreadView } from '../stores/threadView';
+	import { t } from '../i18n';
 	import {
 		loadZaps,
 		receiptInfo,
@@ -176,16 +177,16 @@
 
 	async function undo(targets: NostrEvent[]) {
 		const ok = await confirmAction({
-			title: 'リアクションを取り消しますか？',
-			message: '削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。',
-			okLabel: '取り消す',
+			title: t.reaction.confirmUndoTitle,
+			message: t.common.deleteRequestMessage,
+			okLabel: t.common.undo,
 			danger: true
 		});
 		if (!ok) return;
 		sending = true;
 		try {
 			await deleteEvents(targets);
-			toast('リアクションを取り消しました');
+			toast(t.reaction.toastUndone);
 		} catch (err) {
 			toast(errorText(err), true);
 		} finally {
@@ -200,16 +201,16 @@
 			type="button"
 			class="react"
 			class:sent={myShown.length > 0}
-			aria-label={myShown.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送信'}
-			title={myShown.length > 0 ? 'リアクションを取り消す' : 'デフォルトのリアクションを送信'}
+			aria-label={myShown.length > 0 ? t.reaction.undo : t.reaction.sendDefault}
+			title={myShown.length > 0 ? t.reaction.undo : t.reaction.sendDefault}
 			disabled={sending}
 			onclick={sendDefault}
 			><ReactionContent content={shownReaction.content} emojiUrl={shownReaction.emojiUrl} /></button
 		><button
 			type="button"
 			class="pick"
-			aria-label="ほかのリアクションを選択"
-			title="ほかのリアクションを選択"
+			aria-label={t.reaction.pickOther}
+			title={t.reaction.pickOther}
 			onclick={(e) => {
 				e.stopPropagation();
 				openPicker(event);
@@ -221,8 +222,8 @@
 		type="button"
 		class="toggle"
 		aria-expanded={expanded}
-		aria-label="リアクション・リポスト・引用・zap の一覧"
-		title="リアクション・リポスト・引用・zap の一覧"
+		aria-label={t.reaction.summary}
+		title={t.reaction.summary}
 		onclick={toggle}><Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} /></button
 	>
 </div>
@@ -235,11 +236,11 @@
 			     届いた分から出す。取っている間の件数は途中のもので、同じ行に「読み込み中…」を出す（0件なら取り終えてから「0」） -->
 			<div class="section-head">
 				<h4>
-					<Icon name="okra" size="1.1em" /><span class="visually-hidden">リアクション</span>
+					<Icon name="okra" size="1.1em" /><span class="visually-hidden">{t.reaction.headReaction}</span>
 					{loaded || shownList.length > 0 ? shownList.length : ''}
 				</h4>
 				{#if !loaded}
-					<p class="muted">読み込み中…</p>
+					<p class="muted">{t.common.loading}</p>
 				{/if}
 			</div>
 			<!-- 左の列に「絵文字＋数」、右の列に付けた人。2人目からは右の列にそろえて並べる -->
@@ -262,7 +263,7 @@
 									<UserName pubkey={r.pubkey} seenIn={r.id} />
 									{#if r.pubkey === me}
 										<button type="button" class="small danger" disabled={sending} onclick={() => undo([r])}>
-											取り消す
+											{t.common.undo}
 										</button>
 									{:else if me}
 										<span class="row-actions">
@@ -270,16 +271,16 @@
 											<button
 												type="button"
 												class="small"
-												aria-label="このリアクションをリポスト"
-												title="このリアクションをリポスト"
+												aria-label={t.reaction.repostThis}
+												title={t.reaction.repostThis}
 												onclick={() => repostReaction(r)}><Icon name="repost" size={15} /></button
 											>
 											<!-- リアクション（kind:7）そのものへのリアクション -->
 											<button
 												type="button"
 												class="small"
-												aria-label="このリアクションにリアクション"
-												title="このリアクションにリアクション"
+												aria-label={t.reaction.reactToThis}
+												title={t.reaction.reactToThis}
 												onclick={() => openPicker(r)}><Icon name="smile-plus" size={16} /></button
 											>
 										</span>
@@ -294,20 +295,20 @@
 		<section>
 			<div class="section-head">
 				<h4>
-					<Icon name="repost" size="1.1em" /><span class="visually-hidden">リポスト</span>
+					<Icon name="repost" size="1.1em" /><span class="visually-hidden">{t.reaction.headRepost}</span>
 					{reposts.has(key) ? repostList.length : ''}
 				</h4>
 				{#if !repostsLoaded.has(key)}
-					<p class="muted">読み込み中…</p>
+					<p class="muted">{t.common.loading}</p>
 				{/if}
 				{#if threadView && (afterLoading || afterPending.length > 0)}
 					<button
 						type="button"
 						class="small"
 						disabled={afterLoading}
-						title="リポストしたアカウントが、リポスト後に最初に投稿した内容を取得します"
+						title={t.reaction.afterFetchTip}
 						onclick={() => loadAfterReposts(afterPending)}
-						>{afterLoading ? '取得中…' : afterTried ? '直後の投稿を取得し直す' : '直後の投稿を取得'}</button
+						>{afterLoading ? t.reaction.afterFetching : afterTried ? t.reaction.afterRefetch : t.reaction.afterFetch}</button
 					>
 				{/if}
 			</div>
@@ -329,22 +330,22 @@
 									<button
 										type="button"
 										class="quote-text"
-										title="リポストの直後の投稿を開く（{absoluteTime(next.created_at, clock.now)}）"
+										title={t.reaction.afterOpenTip(absoluteTime(next.created_at, clock.now))}
 										onclick={() => openQuoting(next)}
 									>
 										<span class="after-gap">{elapsedLabel(next.created_at - r.created_at)}</span>
 										{#if text}<EmojiText
 												{text}
 												emojis={Object.fromEntries(emojiTags(next).map((e) => [e.shortcode, e.url]))}
-											/>{:else}<span class="muted">（本文なし）</span>{/if}
+											/>{:else}<span class="muted">{t.common.noText}</span>{/if}
 									</button>
 								{:else}
 									<p class="muted after-msg">
 										{after.state === 'loading'
-											? '直後の投稿を取得しています…'
+											? t.reaction.afterSearching
 											: after.state === 'none'
-												? 'リポスト後の投稿は見つかりませんでした'
-												: 'リレーから応答がありませんでした'}
+												? t.reaction.afterNotFound
+												: t.reaction.afterNoAnswer}
 									</p>
 								{/if}
 							</div>
@@ -362,11 +363,11 @@
 		<section>
 			<div class="section-head">
 				<h4>
-					<Icon name="quote" size="1.1em" /><span class="visually-hidden">引用</span>
+					<Icon name="quote" size="1.1em" /><span class="visually-hidden">{t.reaction.headQuote}</span>
 					{quotes.has(key) ? quoteList.length : ''}
 				</h4>
 				{#if !quotesLoaded.has(key)}
-					<p class="muted">読み込み中…</p>
+					<p class="muted">{t.common.loading}</p>
 				{/if}
 			</div>
 			<ul>
@@ -379,11 +380,11 @@
 								<UserName pubkey={q.pubkey} />
 								<time class="muted">{absoluteTime(q.created_at, clock.now)}</time>
 							</div>
-							<button type="button" class="quote-text" title="この引用を開く" onclick={() => openQuoting(q)}>
+							<button type="button" class="quote-text" title={t.reaction.openQuote} onclick={() => openQuoting(q)}>
 								{#if text}<EmojiText
 										{text}
 										emojis={Object.fromEntries(emojiTags(q).map((e) => [e.shortcode, e.url]))}
-									/>{:else}<span class="muted">（本文なし）</span>{/if}
+									/>{:else}<span class="muted">{t.common.noText}</span>{/if}
 							</button>
 						</div>
 					</li>
@@ -395,10 +396,10 @@
 				<h4>
 					<Icon name="zap" size="1.1em" /><span class="visually-hidden">zap</span>
 					{validZaps.length > 0 || (zapsLoaded.has(key) && zapPending === 0) ? validZaps.length : ''}
-					{#if validZaps.length > 0}<span class="total">（合計 {zapTotal.toLocaleString()} sats）</span>{/if}
+					{#if validZaps.length > 0}<span class="total">{t.reaction.zapTotal(zapTotal.toLocaleString())}</span>{/if}
 				</h4>
 				{#if !zapsLoaded.has(key) || zapPending > 0}
-					<p class="muted">読み込み中…</p>
+					<p class="muted">{t.common.loading}</p>
 				{/if}
 			</div>
 			<ul>
@@ -423,9 +424,9 @@
 							<span class="sats"><Icon name="zap" size="1em" />{Math.floor((info.msats ?? 0) / 1000).toLocaleString()}</span>
 							<!-- 色だけに頼らず、記号と文字で区別する -->
 							{#if verdict === 'bad'}
-								<span class="flag bad" title="署名か金額が一致しません"><span aria-hidden="true">⚠ </span>不一致<span class="visually-hidden">（署名か金額が一致しません）</span></span>
+								<span class="flag bad" title={t.zap.cardMismatchTip}><span aria-hidden="true">⚠ </span>{t.zap.cardMismatch}<span class="visually-hidden">（{t.zap.cardMismatchTip}）</span></span>
 							{:else}
-								<span class="flag" title="受け取り手のウォレットサーバーに問い合わせできませんでした"><span aria-hidden="true">? </span>照会不能<span class="visually-hidden">（受け取り手のウォレットサーバーに問い合わせできませんでした）</span></span>
+								<span class="flag" title={t.zap.cardUnknownTip}><span aria-hidden="true">? </span>{t.zap.cardUnknown}<span class="visually-hidden">（{t.zap.cardUnknownTip}）</span></span>
 							{/if}
 							{#if info.comment}<span class="zap-comment">{info.comment}</span>{/if}
 							<time class="muted">{absoluteTime(z.created_at, clock.now)}</time>

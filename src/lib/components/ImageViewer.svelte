@@ -5,6 +5,7 @@
 	import Icon from './Icon.svelte';
 	import { imageViewer } from '../stores/imageViewer.svelte';
 	import { mediaName } from '../nostr/content';
+	import { t } from '../i18n';
 
 	let dialog = $state<HTMLDialogElement>();
 	const count = $derived(imageViewer.urls.length);
@@ -76,7 +77,7 @@
 	}
 </script>
 
-<dialog bind:this={dialog} class="viewer" aria-label={hasVideo ? '画像・動画' : '画像'} onclose={close} {onkeydown}>
+<dialog bind:this={dialog} class="viewer" aria-label={hasVideo ? t.note.viewerMedia : t.note.viewerImage} onclose={close} {onkeydown}>
 	{#if imageViewer.open && url}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (キーボードでは Esc・閉じるボタンで閉じる) -->
 		<div class="stage" onclick={onStageClick} {onpointerdown} {onpointerup}>
@@ -90,10 +91,10 @@
 			{/key}
 		</div>
 		{#if count > 1}
-			<button type="button" class="round nav prev" aria-label={hasVideo ? '前へ' : '前の画像'} onclick={() => go(-1)}>
+			<button type="button" class="round nav prev" aria-label={hasVideo ? t.note.viewerPrev : t.note.viewerPrevImage} onclick={() => go(-1)}>
 				<Icon name="chevron-left" size={26} />
 			</button>
-			<button type="button" class="round nav next" aria-label={hasVideo ? '次へ' : '次の画像'} onclick={() => go(1)}>
+			<button type="button" class="round nav next" aria-label={hasVideo ? t.note.viewerNext : t.note.viewerNextImage} onclick={() => go(1)}>
 				<Icon name="chevron-right" size={26} />
 			</button>
 		{/if}
@@ -104,11 +105,11 @@
 				href={url}
 				target="_blank"
 				rel="noopener noreferrer"
-				aria-label="元の{video ? '動画' : '画像'}を新しいタブで開く"
-				title="元の{video ? '動画' : '画像'}を新しいタブで開く"><Icon name="external" size={20} /></a
+				aria-label={video ? t.note.viewerOpenVideo : t.note.viewerOpenImage}
+				title={video ? t.note.viewerOpenVideo : t.note.viewerOpenImage}><Icon name="external" size={20} /></a
 			>
 			<!-- svelte-ignore a11y_autofocus (開いたときは閉じるボタンに) -->
-			<button type="button" class="round" aria-label="閉じる" title="閉じる" autofocus onclick={close}>
+			<button type="button" class="round" aria-label={t.common.close} title={t.common.close} autofocus onclick={close}>
 				<Icon name="close" size={22} />
 			</button>
 		</div>

@@ -3,6 +3,7 @@
 	// （ボタンやリンクの中に置くところでは tappable にしない）
 	import { openEmojiInfo } from '../stores/emojiInfo.svelte';
 	import { emojiLabel } from '../nostr/content';
+	import { t } from '../i18n';
 
 	let {
 		shortcode,
@@ -16,7 +17,7 @@
 		type="button"
 		class="emoji-tap"
 		title=":{shortcode}:"
-		aria-label="{emojiLabel(shortcode)} を見る"
+		aria-label={t.note.emojiOpen(emojiLabel(shortcode))}
 		onclick={(e) => {
 			// 引用の枠など、外側のタップ（スレッドを開くなど）は動かさない
 			e.stopPropagation();
