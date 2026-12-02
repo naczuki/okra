@@ -11,11 +11,12 @@
 		followSetMode,
 		listedFollowSets
 	} from '../nostr/followSets.svelte';
-	import { session } from '../nostr/session.svelte';
+	import { session, setListPinned } from '../nostr/session.svelte';
 	import { dTag } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
 	import { provideTimelineSource } from '../stores/timelineSource';
+	import { errorText, toast } from '../stores/ui.svelte';
 	import { t } from '../i18n';
 
 	let { active }: { active: boolean } = $props();
@@ -27,6 +28,23 @@
 	const decrypting = $derived(!!selected && !followSetDecrypted(selected) && !followSetError(selected));
 	const error = $derived(selected ? followSetError(selected) : undefined);
 	const selectedMode = $derived(selected ? followSetMode(selected) : 'public');
+
+	// ピン留め（そのリストだけのタブが増える）
+	const pinned = $derived(!!selected && session.pinnedLists.includes(dTag(selected)));
+	let pinBusy = $state(false);
+	async function togglePin() {
+		if (!selected) return;
+		const unpin = pinned;
+		pinBusy = true;
+		try {
+			await setListPinned(dTag(selected), !unpin);
+			toast(unpin ? t.lists.toastUnpinned : t.lists.toastPinned);
+		} catch (e) {
+			toast(errorText(e), true);
+		} finally {
+			pinBusy = false;
+		}
+	}
 
 	let editorOpen = $state(false);
 	/** シートで編集するリスト（新しく作るときは undefined） */
@@ -69,10 +87,22 @@
 				onchange={(e) => (settings.selectedList = e.currentTarget.value)}
 			>
 				{#each lists as l (dTag(l))}
-					<option value={dTag(l)}>{followSetLabel(l)}</option>
+					<option value={dTag(l)}
+						>{session.pinnedLists.includes(dTag(l)) ? t.lists.optionPinned : ''}{followSetLabel(l)}</option
+					>
 				{/each}
 			</select>
 		</label>
+			<button
+				type="button"
+				class="icon"
+				class:on={pinned}
+				aria-label={t.lists.pin}
+				aria-pressed={pinned}
+				title={pinned ? t.lists.unpin : t.lists.pin}
+				disabled={!selected || pinBusy || !session.pubkey}
+				onclick={togglePin}><Icon name="pin" size="1.05em" /></button
+			>
 			<button
 				type="button"
 				class="icon"
@@ -154,6 +184,12 @@
 		background: var(--surface);
 		color: var(--text);
 		cursor: pointer;
+	}
+	/* ピン留め中：塗りつぶし（読み上げでは「押されている」で分かる） */
+	.icon.on {
+		border-color: var(--accent);
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 	.icon:disabled {
 		opacity: 0.45;

@@ -156,7 +156,9 @@
 				title={compact ? tab.label : undefined}
 				onclick={() => onselect(tab.key)}
 				onkeydown={onTabKeydown}
-				><Icon name={tabIcon(tab.key)} size="1.3em" /><span class="label">{tab.label}</span></button
+				><Icon name={tabIcon(tab.key)} size="1.3em" /><span class="label"
+					>{#if tab.list}<span class="visually-hidden">{t.nav.tabListPrefix}</span>{/if}{tab.label}</span
+				></button
 			>
 		{/each}
 	</nav>

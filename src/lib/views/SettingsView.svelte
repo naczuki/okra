@@ -15,7 +15,7 @@
 	import type { RelayConfig } from '../nostr/types';
 	import { auth, login, logout } from '../stores/auth.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
-	import { allTabs, moveTab, resetTabOrder, setTabVisible, tabOrderChanged } from '../stores/tabs.svelte';
+	import { allTabs, moveTab, resetTabOrder, setTabVisible, tabOrderChanged, type TabDef } from '../stores/tabs.svelte';
 	import {
 		DEFAULT_FALLBACK_RELAYS,
 		DEFAULT_INDEX_RELAYS,
@@ -254,6 +254,8 @@
 
 	// ---- タブの表示・非表示（この端末だけ） ----
 	const tabList = $derived(allTabs());
+	/** 読み上げ用のタブの名前（ピン留めしたリストには「リスト」と添える） */
+	const tabName = (tab: TabDef) => (tab.list ? t.nav.tabListPrefix + tab.label : tab.label);
 	const hiddenTabs = $derived(new Set(settings.hiddenTabs));
 	const shownCount = $derived(tabList.filter((t) => !hiddenTabs.has(t.key)).length);
 
@@ -305,7 +307,7 @@
 	}
 
 	function moveTabTo(from: number, to: number) {
-		const label = tabList[from]?.label ?? '';
+		const label = tabList[from] ? tabName(tabList[from]) : '';
 		moveTab(from, to);
 		tabMoveNote = t.settings.tabMoved(label, to + 1, tabList.length);
 	}
@@ -518,7 +520,7 @@
 						<button
 							type="button"
 							class="grip"
-							aria-label={t.settings.tabReorder(tab.label)}
+							aria-label={t.settings.tabReorder(tabName(tab))}
 							title={t.settings.tabReorderTip}
 							onpointerdown={(e) => startTabDrag(e, i)}
 							onkeydown={(e) => onTabGripKey(e, i)}><Icon name="grip" size={20} /></button
@@ -530,7 +532,11 @@
 								disabled={shown && shownCount <= 1}
 								onchange={(e) => setTabVisible(tab.key, e.currentTarget.checked)}
 							/>
-							<span>{tab.label}</span>
+							<span
+								>{#if tab.list}<span class="mark"><Icon name="list" size="1em" /></span><span class="visually-hidden"
+										>{t.nav.tabListPrefix}</span
+									>{/if}{tab.label}</span
+							>
 						</label>
 					</li>
 				{/each}
@@ -1317,4 +1323,10 @@
 			font-size: 0.8rem;
 			overflow-wrap: anywhere;
 		}
-	</style>
+		/* ピン留めしたリストの印（タブの見出しと同じ） */
+	.tabs .mark {
+		display: inline-block;
+		vertical-align: -0.125em;
+		margin-right: 0.2em;
+	}
+</style>
