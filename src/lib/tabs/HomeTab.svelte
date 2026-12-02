@@ -3,6 +3,7 @@
 	import Note from '../components/Note.svelte';
 	import NotificationItem from '../components/NotificationItem.svelte';
 	import { homeFeed, notificationFeed } from '../nostr/feeds.svelte';
+	import { classify, homeNotificationGroup } from '../nostr/notifications';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
@@ -18,14 +19,23 @@
 	});
 
 	// フォローTLに自分宛ての通知を混ぜる（nostter のようにTLの中で通知を見る）
-	const notifIds = $derived(
-		settings.mixNotificationsInHome ? new Set(notificationFeed.items.map((e) => e.id)) : new Set<string>()
-	);
+	// 設定で選んだ種類だけ混ぜる（フォローしている人のリプライなどはもともとホームに出るので、外すと色付けだけがなくなる）
+	const mixed = $derived.by(() => {
+		if (!settings.mixNotificationsInHome) return [];
+		const me = session.pubkey ?? '';
+		const off = new Set(settings.homeNotificationsOff);
+		if (off.size === 0) return notificationFeed.items;
+		return notificationFeed.items.filter((e) => {
+			const info = classify(e, me);
+			return !!info && !off.has(homeNotificationGroup(info.type));
+		});
+	});
+	const notifIds = $derived(new Set(mixed.map((e) => e.id)));
 	const homeIds = $derived(new Set(homeFeed.items.map((e) => e.id)));
 	const items = $derived.by(() => {
 		if (!settings.mixNotificationsInHome) return homeFeed.items;
 		const oldest = homeFeed.exhausted ? 0 : (homeFeed.items.at(-1)?.created_at ?? Infinity);
-		const extra = notificationFeed.items.filter(
+		const extra = mixed.filter(
 			(e) => !homeIds.has(e.id) && e.created_at >= oldest
 		);
 		if (extra.length === 0) return homeFeed.items;

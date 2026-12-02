@@ -23,6 +23,23 @@ export interface NotificationInfo {
 	comment?: string;
 }
 
+/** ホームTLに混ぜる通知の、設定で選ぶまとまり。リプライとメンションは1つ、バッジと投票の回答は「その他」 */
+export type HomeNotificationGroup = 'reaction' | 'reply' | 'repost' | 'quote' | 'zap' | 'other';
+
+export const HOME_NOTIFICATION_GROUPS: HomeNotificationGroup[] = ['reaction', 'reply', 'repost', 'quote', 'zap', 'other'];
+
+export function homeNotificationGroup(type: NotificationType): HomeNotificationGroup {
+	switch (type) {
+		case 'mention':
+			return 'reply';
+		case 'badge':
+		case 'vote':
+			return 'other';
+		default:
+			return type;
+	}
+}
+
 /** 通知タブ・ホームTLに出す通知の種類（8 はバッジ。NIP-58） */
 export const NOTIFICATION_KINDS = [1, 6, 7, 8, 16, 42, 1111, 9735];
 

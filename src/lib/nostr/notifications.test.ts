@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { bolt11Sats, classify, matchesFilter } from './notifications';
+import { bolt11Sats, classify, homeNotificationGroup, matchesFilter } from './notifications';
 import type { NostrEvent } from './types';
 
 const ME = '1'.repeat(64);
@@ -133,5 +133,15 @@ describe('matchesFilter', () => {
 		expect(matchesFilter('repost', 'reaction')).toBe(false);
 		expect(matchesFilter('mention', 'all')).toBe(true);
 		expect(matchesFilter('zap', 'all')).toBe(true);
+	});
+});
+
+describe('homeNotificationGroup', () => {
+	it('リプライとメンションは1つ、バッジと投票の回答は「その他」にまとめる', () => {
+		expect(homeNotificationGroup('mention')).toBe('reply');
+		expect(homeNotificationGroup('reply')).toBe('reply');
+		expect(homeNotificationGroup('badge')).toBe('other');
+		expect(homeNotificationGroup('vote')).toBe('other');
+		expect(homeNotificationGroup('zap')).toBe('zap');
 	});
 });

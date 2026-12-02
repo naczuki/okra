@@ -23,7 +23,19 @@ export const settings = {
 	showBirthdayHint1: '誕生日（NIP-24）が今日のユーザーのアイコンの右下に、', // このあとにケーキのアイコン
 	showBirthdayHint2: ' を重ねて表示します。プロフィール画面には、この設定にかかわらず表示します。',
 	homeNotifications: 'ホームTLに通知を流す',
-	homeNotificationsHint: '自分宛てのリアクション・リプライ・メンション・リポスト・引用・zap 通知をホームTLにも表示します。',
+	homeNotificationsHint:
+		'チェックを入れた通知をホームTLに表示します。フォローしているユーザーからのリプライ・メンション・リポスト・引用は設定にかかわらず表示されます。',
+	homeNotificationTypesLabel: 'ホームTLに流す通知の種類', // 種類のチェックのまとまりの読み上げ名
+	homeNotificationGroup: {
+		reaction: 'リアクション',
+		reply: 'リプライ・メンション',
+		repost: 'リポスト',
+		quote: '引用',
+		zap: 'zap',
+		other: 'バッジ・投票の回答'
+	},
+	channelInHome: 'ホームTLにチャンネルの書き込みを流す',
+	channelInHomeHint: 'フォローしているユーザーのチャンネルへの投稿（kind:42）をホームTLに表示します。',
 	keepSearch: '直近の検索結果を保持',
 	keepSearchHint: '検索画面を閉じても、検索ワード・絞り込み・結果を残し、次に開いたときにそのまま表示します。ページを再読み込みすると消えます。',
 

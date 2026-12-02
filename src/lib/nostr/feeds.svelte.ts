@@ -28,16 +28,16 @@ export const PROFILE_POST_KINDS = [...PROFILE_KINDS, 42];
 export function homeFilters(): LazyFilter[] | null {
 	const me = session.pubkey;
 	if (!me) return null;
-	return userHomeFilters(me, session.follows);
+	return userHomeFilters(me, session.follows, settings.channelInHome ? HOME_KINDS : FEED_KINDS);
 }
 
 /**
  * ある人のホーム（その人が npub でログインしたときに見るタイムライン）：その人がフォローしている人＋本人。
  * 種類はホームと同じ
  */
-export function userHomeFilters(pubkey: string, follows: string[]): LazyFilter[] {
+export function userHomeFilters(pubkey: string, follows: string[], kinds = HOME_KINDS): LazyFilter[] {
 	const authors = [...new Set([...follows, pubkey])];
-	return chunkAuthors(authors, { kinds: HOME_KINDS });
+	return chunkAuthors(authors, { kinds });
 }
 
 /** グローバル：種類だけ（リレーで絞る） */
@@ -90,6 +90,19 @@ export function isChannelPost(event: NostrEvent, id: string): boolean {
 
 /** ホーム（フォローTL）：フォローしている人＋自分。フォローしている人のチャンネルの書き込みも出す */
 export const homeFeed = new Feed(homeFilters);
+
+// 設定で「ホームTLにチャンネルの書き込みを流す」を変えたら、ホームを読み直す
+let channelInHome = settings.channelInHome;
+$effect.root(() => {
+	$effect(() => {
+		const v = settings.channelInHome;
+		if (v === channelInHome) return;
+		channelInHome = v;
+		untrack(() => {
+			if (homeFeed.started) void homeFeed.restart();
+		});
+	});
+});
 
 /** 通知：自分宛ての p タグが付いたもの（リアクション・リプライ・メンション・リポスト・引用・ザップ） */
 export const notificationFeed = new Feed(

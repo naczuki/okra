@@ -37,6 +37,7 @@
 	import FontSettings from '../components/FontSettings.svelte';
 	import type { Theme } from '../theme';
 	import { t } from '../i18n';
+	import { HOME_NOTIFICATION_GROUPS, type HomeNotificationGroup } from '../nostr/notifications';
 
 	let { section }: { section?: 'relays' } = $props();
 	let relaysSection = $state<HTMLDetailsElement>();
@@ -94,6 +95,11 @@
 
 	// ---- 項目の折りたたみ（開いている項目をこの端末に覚えておく） ----
 	const openSections = $derived(new Set(settings.openSettingsSections));
+	function setHomeNotificationGroup(group: HomeNotificationGroup, on: boolean) {
+		const off = settings.homeNotificationsOff.filter((g) => g !== group);
+		settings.homeNotificationsOff = on ? off : [...off, group];
+	}
+
 	function setSectionOpen(key: string, open: boolean) {
 		if (openSections.has(key) === open) return;
 		settings.openSettingsSections = open
@@ -454,6 +460,26 @@
 				<span>
 					{t.settings.homeNotifications}
 					<small>{t.settings.homeNotificationsHint}</small>
+				</span>
+			</label>
+			<div role="group" aria-label={t.settings.homeNotificationTypesLabel}>
+				{#each HOME_NOTIFICATION_GROUPS as group (group)}
+					<label class="check sub">
+						<input
+							type="checkbox"
+							checked={!settings.homeNotificationsOff.includes(group)}
+							disabled={!settings.mixNotificationsInHome}
+							onchange={(e) => setHomeNotificationGroup(group, e.currentTarget.checked)}
+						/>
+						<span>{t.settings.homeNotificationGroup[group]}</span>
+					</label>
+				{/each}
+			</div>
+			<label class="check">
+				<input type="checkbox" bind:checked={settings.channelInHome} />
+				<span>
+					{t.settings.channelInHome}
+					<small>{t.settings.channelInHomeHint}</small>
 				</span>
 			</label>
 			<label class="check">
