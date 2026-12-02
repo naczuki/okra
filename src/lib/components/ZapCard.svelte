@@ -55,7 +55,7 @@
 			{#if isRequest}
 				<span class="pill request">リクエスト</span>
 			{:else if bad}
-				<span class="pill warn">確認できない zap</span>
+				<span class="pill warn"><span aria-hidden="true">⚠ </span>署名不一致</span>
 			{/if}
 			<span class="end">
 				<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
