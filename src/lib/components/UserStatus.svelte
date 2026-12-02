@@ -7,6 +7,7 @@
 	import { clock } from '../stores/ui.svelte';
 	import EmojiText from './EmojiText.svelte';
 	import Icon from './Icon.svelte';
+	import { t } from '../i18n';
 
 	let {
 		pubkey,
@@ -50,13 +51,13 @@
 
 	function expiresText(s: UserStatus): string {
 		if (s.expiration === undefined) return '';
-		return `${new Date(s.expiration * 1000).toLocaleString('ja-JP')} まで`;
+		return t.note.statusUntil(new Date(s.expiration * 1000).toLocaleString('ja-JP'));
 	}
 </script>
 
 {#each shown as s (s.type)}
 	{@const open = inAppTarget(s.link)}
-	{@const label = s.type === 'music' ? '聴いている曲' : 'ステータス'}
+	{@const label = s.type === 'music' ? t.note.statusMusic : t.note.status}
 	<div class="status" class:wrap title={[label, expiresText(s)].filter(Boolean).join('・')}>
 		<span class="icon" aria-hidden="true"><Icon name={ICON[s.type]} size="1.05em" /></span>
 		<span class="visually-hidden">{label}：</span>

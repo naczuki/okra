@@ -3,6 +3,7 @@
 	import { settings } from '../stores/settings.svelte';
 	import { tweetEmbedUrl, type TweetPost } from '../nostr/twitter';
 	import { isDarkTheme } from '../theme';
+	import { t } from '../i18n';
 
 	let { post }: { post: TweetPost } = $props();
 
@@ -47,14 +48,14 @@
 		class="tweet"
 		style:height={`${height}px`}
 		src={src}
-		title="X のポスト"
+		title={t.note.tweetTip}
 		loading="lazy"
 		sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
 		referrerpolicy="strict-origin-when-cross-origin"
 	></iframe>
 {:else}
 	<button class="placeholder" type="button" onclick={load}>
-		<Icon name="link" size="1.15em" />ポストを読み込む<small>
+		<Icon name="link" size="1.15em" />{t.note.loadPost}<small>
 			X{post.user ? ` · @${post.user}` : ''}
 		</small>
 	</button>

@@ -15,6 +15,7 @@
 	import { errorText, toast } from '../stores/ui.svelte';
 	import BadgeImage from './BadgeImage.svelte';
 	import Icon from './Icon.svelte';
+	import { t } from '../i18n';
 
 	let { award, me }: { award: NostrEvent; me: string } = $props();
 
@@ -30,7 +31,7 @@
 		if (!ref) return;
 		try {
 			await setBadgeShown(ref, true);
-			toast('プロフィールにバッジを表示しました');
+			toast(t.note.toastBadgeShown);
 		} catch (err) {
 			toast(errorText(err), true);
 		}
@@ -41,19 +42,19 @@
 	<div class="card">
 		<BadgeImage src={info?.thumb} />
 		<div class="text">
-			<b>{info ? info.name : '読み込み中…'}</b>
+			<b>{info ? info.name : t.common.loading}</b>
 			{#if info?.description}<small>{info.description}</small>{/if}
 		</div>
 	</div>
 	<div class="actions">
 		{#if received}
-			<span class="done"><Icon name="check" size="1em" />受取り済み</span>
+			<span class="done"><Icon name="check" size="1em" />{t.note.badgeReceived}</span>
 		{:else}
 			<button
 				type="button"
 				class="receive"
 				disabled={!myBadges.loaded || myBadges.busy || !info}
-				onclick={receive}>受け取る</button
+				onclick={receive}>{t.note.badgeReceive}</button
 			>
 		{/if}
 	</div>

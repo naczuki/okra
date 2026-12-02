@@ -15,6 +15,7 @@
 	import Icon from './Icon.svelte';
 	import UserName from './UserName.svelte';
 	import UserStatus from './UserStatus.svelte';
+	import { t } from '../i18n';
 
 	let {
 		event,
@@ -80,7 +81,7 @@
 				/>
 			{/if}
 			<div class="text">
-				<span class="label"><Icon name="article" size="1.1em" /> 記事</span>
+				<span class="label"><Icon name="article" size="1.1em" /> {t.note.article}</span>
 				<strong class="title">{meta.title}</strong>
 				{#if meta.summary}<p class="summary">{meta.summary}</p>{/if}
 				{#if meta.topics.length > 0}
@@ -103,7 +104,7 @@
 			</header>
 			<BridgeBadge {event} />
 			<UserStatus pubkey={event.pubkey} />
-			<p class="kind"><Icon name="article" size="1.1em" /> 記事</p>
+			<p class="kind"><Icon name="article" size="1.1em" /> {t.note.article}</p>
 			<!-- 題名・要約・ハッシュタグの右に、見出しの画像のサムネイル -->
 			<div class="post-body">
 				<div class="post-text">

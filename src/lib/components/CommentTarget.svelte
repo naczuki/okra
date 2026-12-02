@@ -7,6 +7,7 @@
 	import type { NostrEvent } from '../nostr/types';
 	import { openView } from '../stores/nav.svelte';
 	import UserName from './UserName.svelte';
+	import { t } from '../i18n';
 
 	let { event }: { event: NostrEvent } = $props();
 
@@ -41,7 +42,7 @@
 <div class="target">
 	{#if parentArticle}
 		<button type="button" onclick={openArticle}>
-			<Icon name="reply" size="1.1em" /> 記事{articleTitle ? `「${articleTitle}」` : ''}へのコメント
+			<Icon name="reply" size="1.1em" /> {t.note.commentToArticle(articleTitle)}
 		</button>
 	{:else if info.parentId}
 		<button
@@ -51,23 +52,23 @@
 				if (info.parentId) openView({ type: 'thread', id: info.parentId });
 			}}
 		>
-			<Icon name="reply" size="1.1em" /> {#if info.parentPubkey}<UserName pubkey={info.parentPubkey} at />{:else}投稿{/if} へのコメント
+			<Icon name="reply" size="1.1em" /> {#if info.parentPubkey}<UserName pubkey={info.parentPubkey} at />{:else}{t.note.commentToNoteFallback}{/if} {t.note.commentTo}
 		</button>
 		{#if rootArticle}
 			<button type="button" class="sub" onclick={openArticle}>
-				<Icon name="article" size="1.1em" /> 記事{articleTitle ? `「${articleTitle}」` : ''}のコメント欄
+				<Icon name="article" size="1.1em" /> {t.note.commentArticleSection(articleTitle)}
 			</button>
 		{/if}
 	{:else if external}
 		{#if externalIsUrl}
 			<a href={external} target="_blank" rel="noopener noreferrer" onclick={(e) => e.stopPropagation()}>
-				<Icon name="link" size="1.1em" /> {external.replace(/^https?:\/\//, '').slice(0, 40)} へのコメント
+				<Icon name="link" size="1.1em" /> {t.note.commentToExternal(external.replace(/^https?:\/\//, '').slice(0, 40))}
 			</a>
 		{:else}
-			<span><Icon name="reply" size="1.1em" /> {external.slice(0, 40)} へのコメント</span>
+			<span><Icon name="reply" size="1.1em" /> {t.note.commentToExternal(external.slice(0, 40))}</span>
 		{/if}
 	{:else}
-		<span><Icon name="reply" size="1.1em" /> コメント</span>
+		<span><Icon name="reply" size="1.1em" /> {t.note.comment}</span>
 	{/if}
 </div>
 

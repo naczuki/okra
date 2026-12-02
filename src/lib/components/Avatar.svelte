@@ -9,6 +9,7 @@
 	import { clock } from '../stores/ui.svelte';
 	import { isBirthdayOn } from '../nostr/profileExtras';
 	import Icon from './Icon.svelte';
+	import { t } from '../i18n';
 
 	let {
 		pubkey,
@@ -64,7 +65,7 @@
 		<span class="avatar-wrap" style:width="{size}px" style:height="{size}px"
 			>{@render img()}<span
 				class="birthday"
-				title="今日が誕生日"
+				title={t.note.birthday}
 				style:width="{badgeSize}px"
 				style:height="{badgeSize}px"><Icon name="cake" size="72%" /></span
 			></span
@@ -103,7 +104,7 @@
 	<button
 		type="button"
 		class="avatar-link"
-		aria-label="{displayName(pubkey)} のプロフィール"
+		aria-label={t.note.profileOf(displayName(pubkey))}
 		style:width="{size}px"
 		style:height="{size}px"
 		onclick={open}>{@render face()}</button

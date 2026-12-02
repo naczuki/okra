@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { t } from '../i18n';
 
 	// 投稿の本文（引用カードやリンクのカード、画像も含む）が長いときは途中まで出して「続きを見る」で開く。
 	// full のときは畳まない（スレッド画面で開いた投稿そのもの）。一度開いたら畳み直さない
@@ -41,7 +42,7 @@
 		onclick={(e) => {
 			e.stopPropagation();
 			expanded = true;
-		}}>続きを見る</button
+		}}>{t.note.readMore}</button
 	>
 {/if}
 

@@ -14,6 +14,7 @@
 	import Avatar from './Avatar.svelte';
 	import EmojiText from './EmojiText.svelte';
 	import UserName from './UserName.svelte';
+	import { t } from '../i18n';
 
 	let { event }: { event: NostrEvent } = $props();
 
@@ -60,12 +61,12 @@
 			// 選んだ順ではなく、選択肢の並び順で送る
 			const choices = poll.options.map((o) => o.id).filter((id) => selected.includes(id));
 			await sendPollResponse(event, poll.multiple ? choices : choices.slice(0, 1));
-			toast('投票しました');
+			toast(t.poll.toastVoted);
 			revoting = false;
 			peek = false;
 			selected = [];
 		} catch (e) {
-			toast(`投票できませんでした：${errorText(e)}`, true);
+			toast(t.poll.toastVoteFailed(errorText(e)), true);
 		} finally {
 			sending = false;
 		}
@@ -95,10 +96,10 @@
 	}
 </script>
 
-<div class="poll" role="group" aria-label="投票">
-	<p class="kind">{poll.multiple ? '複数選択' : 'ひとつ選ぶ'}</p>
+<div class="poll" role="group" aria-label={t.poll.label}>
+	<p class="kind">{poll.multiple ? t.poll.multiple : t.poll.single}</p>
 	{#if poll.options.length === 0}
-		<p class="muted">選択肢がありません</p>
+		<p class="muted">{t.poll.noOptions}</p>
 	{:else if showResults}
 		<ul class="options">
 			{#each poll.options as o (o.id)}
@@ -113,20 +114,20 @@
 						aria-expanded={openVoters === o.id}
 						aria-controls="{uid}-{o.id}"
 						disabled={voters.length === 0}
-						title={voters.length > 0 ? '投票したユーザーを見る' : undefined}
+						title={voters.length > 0 ? t.poll.seeVoters : undefined}
 						onclick={() => (openVoters = openVoters === o.id ? null : o.id)}
 					>
 						<span class="bar" style:width="{p}%"></span>
 						<span class="label"
 							><EmojiText text={o.label} {emojis} sets={emojiSets} />{#if myChoices.includes(o.id)}<span
 									class="check"
-									aria-label="（自分の投票）">✓</span
+									aria-label={t.poll.mine}>✓</span
 								>{/if}</span
 						>
 						<span class="num">{voters.length}<span class="pct">（{p}%）</span></span>
 					</button>
 					{#if openVoters === o.id}
-						<ul class="voters" id="{uid}-{o.id}" aria-label="「{o.label}」に投票したユーザー">
+						<ul class="voters" id="{uid}-{o.id}" aria-label={t.poll.votersOf(o.label)}>
 							{#each voters as pk (pk)}
 								<li>
 									<Avatar pubkey={pk} size={20} link />
@@ -169,15 +170,15 @@
 			<span class="start">
 				{#if voting}
 					<button type="button" class="vote" disabled={selected.length === 0 || sending} onclick={vote}
-						>{sending ? '送信中…' : '投票する'}</button
+						>{sending ? t.common.sending : t.poll.vote}</button
 					>
 				{:else if peekable}
-					<button type="button" class="vote ghost" onclick={togglePeek}>投票に戻る</button>
+					<button type="button" class="vote ghost" onclick={togglePeek}>{t.poll.backToVote}</button>
 				{/if}
 				{#if revoting}
-					<button type="button" class="link" onclick={cancelRevote}>やめる</button>
+					<button type="button" class="link" onclick={cancelRevote}>{t.poll.cancelRevote}</button>
 				{:else if canVote && mine}
-					<button type="button" class="link" onclick={startRevote}>投票し直す</button>
+					<button type="button" class="link" onclick={startRevote}>{t.poll.revote}</button>
 				{/if}
 			</span>
 		{/if}
@@ -185,15 +186,15 @@
 			{#if voting || peekable}
 				<!-- 投票する前は、押すと途中経過を出す（もう一度押すと戻る） -->
 				<button type="button" class="link" aria-pressed={peek} onclick={togglePeek}
-					>{loading ? '読み込み中…' : `${tally.total} ユーザーが投票`}</button
+					>{loading ? t.common.loading : t.poll.total(tally.total)}</button
 				>
 			{:else}
-				<span>{loading && tally.total === 0 ? '読み込み中…' : `${tally.total} ユーザーが投票`}</span>
+				<span>{loading && tally.total === 0 ? t.common.loading : t.poll.total(tally.total)}</span>
 			{/if}
 			{#if poll.endsAt !== undefined}
 				<span aria-hidden="true">・</span>
 				{#if ended}
-					<span title={fullTime(poll.endsAt)}>締め切りました（{absoluteTime(poll.endsAt, clock.now)}）</span>
+					<span title={fullTime(poll.endsAt)}>{t.poll.closed(absoluteTime(poll.endsAt, clock.now))}</span>
 				{:else}
 					<span title={fullTime(poll.endsAt)}>{remainingText(poll.endsAt, clock.now)}</span>
 				{/if}

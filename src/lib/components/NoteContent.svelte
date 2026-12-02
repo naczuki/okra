@@ -16,6 +16,7 @@
 	import HiddenText from './HiddenText.svelte';
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import { contentWarning } from '../nostr/tags';
+	import { t } from '../i18n';
 
 	let { event, depth = 0 }: { event: NostrEvent; depth?: number } = $props();
 
@@ -62,7 +63,7 @@
 		onkeydown={(e) => e.stopPropagation()}
 	>
 		<span class="cw-reason">{warning || '⚠CW'}</span>
-		<span class="cw-toggle">{revealed ? '隠す' : '表示する'}</span>
+		<span class="cw-toggle">{revealed ? t.note.cwHide : t.note.cwShow}</span>
 	</button>
 {/if}
 {#if warning === undefined || revealed}

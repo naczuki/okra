@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { t } from '../i18n';
 	// ↑（一番上に戻る）。投稿ボタン（下の真ん中）と同じ段の左端に、影なしの控えめな丸で出す（左利きなので左。2026-11-28）
 	let { onclick }: { onclick: () => void } = $props();
 </script>
 
-<button type="button" class="to-top" aria-label="一番上に戻る" title="一番上に戻る" {onclick}>
+<button type="button" class="to-top" aria-label={t.common.toTop} title={t.common.toTop} {onclick}>
 	<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
 		><path
 			d="M12 19V5M5.5 11.5 12 5l6.5 6.5"
