@@ -35,6 +35,20 @@ export function isUsableMuteTag(t: string[]): boolean {
 	return false;
 }
 
+/** このアプリで使わない項目を、設定画面で見せる形にする */
+export function describeOtherMuteTag(tag: unknown): { kind: string; values: string[]; reason?: string } {
+	const s = t.settings;
+	if (!Array.isArray(tag)) return { kind: s.muteOtherUnknown, values: [JSON.stringify(tag) ?? String(tag)] };
+	const name = typeof tag[0] === 'string' ? tag[0] : '';
+	const values = tag.slice(1).map((v) => (typeof v === 'string' ? v : JSON.stringify(v) ?? String(v)));
+	const label = Object.hasOwn(s.muteOtherKinds, name) ? s.muteOtherKinds[name] : s.muteOtherUnknown;
+	const kind = name ? `${label}（${name}）` : s.muteOtherNoName;
+	let reason: string | undefined;
+	if (name === 'p' || name === 'e') reason = s.muteOtherBadId;
+	else if (name === 't' || name === 'word') reason = s.muteOtherEmpty;
+	return { kind, values, reason };
+}
+
 /** タグの並びから、ミュートしているユーザー・スレッド・ハッシュタグ・単語を取り出す */
 export function muteItemsOf(tags: string[][]): {
 	pubkeys: string[];
