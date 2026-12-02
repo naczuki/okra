@@ -15,7 +15,7 @@
 	import type { RelayConfig } from '../nostr/types';
 	import { auth, login, logout } from '../stores/auth.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
-	import { allTabs, setTabVisible } from '../stores/tabs.svelte';
+	import { allTabs, moveTab, resetTabOrder, setTabVisible, tabOrderChanged } from '../stores/tabs.svelte';
 	import {
 		DEFAULT_FALLBACK_RELAYS,
 		DEFAULT_INDEX_RELAYS,
@@ -249,6 +249,70 @@
 	const hiddenTabs = $derived(new Set(settings.hiddenTabs));
 	const shownCount = $derived(tabList.filter((t) => !hiddenTabs.has(t.key)).length);
 
+	// ---- タブの並べ替え（つまみをドラッグ。つまみにフォーカスして ↑↓ でも） ----
+	let tabListEl = $state<HTMLElement>();
+	/** ドラッグしているタブ（何番目から何番目へ）と、指の動いた量 */
+	let tabDrag = $state<{ from: number; to: number; dy: number; step: number } | null>(null);
+	/** 読み上げ用（動かしたあとの位置） */
+	let tabMoveNote = $state('');
+
+	function startTabDrag(e: PointerEvent, from: number) {
+		if (!tabListEl || e.button !== 0) return;
+		e.preventDefault();
+		const rows = [...tabListEl.querySelectorAll<HTMLElement>(':scope > li')];
+		const rects = rows.map((r) => r.getBoundingClientRect());
+		if (!rects[from]) return;
+		const step = rects.length > 1 ? rects[1].top - rects[0].top : rects[from].height;
+		const startY = e.clientY;
+		tabDrag = { from, to: from, dy: 0, step };
+		const move = (ev: PointerEvent) => {
+			if (!tabDrag) return;
+			const dy = ev.clientY - startY;
+			const mid = rects[from].top + rects[from].height / 2 + dy;
+			let to = 0;
+			rects.forEach((r, k) => {
+				if (k !== from && mid > r.top + r.height / 2) to++;
+			});
+			tabDrag = { ...tabDrag, dy, to };
+		};
+		const end = () => {
+			removeEventListener('pointermove', move);
+			removeEventListener('pointerup', end);
+			removeEventListener('pointercancel', end);
+			if (tabDrag && tabDrag.to !== tabDrag.from) moveTabTo(tabDrag.from, tabDrag.to);
+			tabDrag = null;
+		};
+		addEventListener('pointermove', move);
+		addEventListener('pointerup', end);
+		addEventListener('pointercancel', end);
+	}
+
+	/** ドラッグ中、ほかの行をよける量 */
+	function tabShift(i: number): number {
+		if (!tabDrag) return 0;
+		if (i === tabDrag.from) return tabDrag.dy;
+		if (tabDrag.from < tabDrag.to && i > tabDrag.from && i <= tabDrag.to) return -tabDrag.step;
+		if (tabDrag.from > tabDrag.to && i < tabDrag.from && i >= tabDrag.to) return tabDrag.step;
+		return 0;
+	}
+
+	function moveTabTo(from: number, to: number) {
+		const label = tabList[from]?.label ?? '';
+		moveTab(from, to);
+		tabMoveNote = t.settings.tabMoved(label, to + 1, tabList.length);
+	}
+
+	async function onTabGripKey(e: KeyboardEvent, i: number) {
+		const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+		if (!d) return;
+		e.preventDefault();
+		const to = i + d;
+		if (to < 0 || to >= tabList.length) return;
+		moveTabTo(i, to);
+		await tick();
+		tabListEl?.querySelectorAll<HTMLElement>(':scope > li .grip')[to]?.focus();
+	}
+
 	// ---- {t.settings.relayList}の編集 ----
 	const cloneRelays = (rs: RelayConfig[]) => rs.map((r) => ({ url: r.url, read: r.read, write: r.write }));
 	let relayDraft = $state<RelayConfig[]>(cloneRelays(session.relays));
@@ -415,22 +479,45 @@
 		>
 			<summary>{t.settings.tabs}</summary>
 			<p class="muted small">{t.settings.tabsHint}</p>
-			<ul class="list tabs">
-				{#each tabList as t (t.key)}
-					{@const shown = !hiddenTabs.has(t.key)}
-					<li>
+			<ul class="list tabs" bind:this={tabListEl}>
+				{#each tabList as tab, i (tab.key)}
+					{@const shown = !hiddenTabs.has(tab.key)}
+					<li
+						class:dragging={tabDrag?.from === i}
+						class:shifting={tabDrag !== null}
+						style:transform={tabShift(i) ? `translateY(${tabShift(i)}px)` : null}
+					>
+						<button
+							type="button"
+							class="grip"
+							aria-label={t.settings.tabReorder(tab.label)}
+							title={t.settings.tabReorderTip}
+							onpointerdown={(e) => startTabDrag(e, i)}
+							onkeydown={(e) => onTabGripKey(e, i)}><Icon name="grip" size={20} /></button
+						>
 						<label class="check">
 							<input
 								type="checkbox"
 								checked={shown}
 								disabled={shown && shownCount <= 1}
-								onchange={(e) => setTabVisible(t.key, e.currentTarget.checked)}
+								onchange={(e) => setTabVisible(tab.key, e.currentTarget.checked)}
 							/>
-							<span>{t.label}</span>
+							<span>{tab.label}</span>
 						</label>
 					</li>
 				{/each}
 			</ul>
+			<p class="visually-hidden" aria-live="polite">{tabMoveNote}</p>
+			{#if tabOrderChanged()}
+				<button
+					type="button"
+					class="tab-reset"
+					onclick={() => {
+						resetTabOrder();
+						tabMoveNote = t.settings.tabOrderReset;
+					}}>{t.settings.tabOrderReset}</button
+				>
+			{/if}
 		</details>
 
 		<details
@@ -1011,6 +1098,64 @@
 		.tabs .check {
 			margin: 0;
 			align-items: center;
+			flex: 1;
+			min-width: 0;
+		}
+		.tabs li {
+			padding: 0.15rem 0.3rem 0.15rem 0.1rem;
+			border: 1px solid var(--border);
+			border-radius: 10px;
+			background: var(--surface);
+		}
+		.tabs li.shifting {
+			transition: transform 0.15s ease;
+		}
+		.tabs li.dragging {
+			position: relative;
+			z-index: 1;
+			transition: none;
+			box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.tabs li.shifting {
+				transition: none;
+			}
+		}
+		/* 左手の親指でも届くように左に置く */
+		.tabs .grip {
+			display: inline-grid;
+			place-items: center;
+			width: 2.2rem;
+			height: 2.2rem;
+			flex: none;
+			padding: 0;
+			border: none;
+			border-radius: 8px;
+			background: none;
+			color: var(--muted);
+			cursor: grab;
+			/* 指でドラッグしたときに画面がスクロールしないように */
+			touch-action: none;
+		}
+		.tabs .grip:hover {
+			background: var(--surface-2);
+			color: var(--text);
+		}
+		.tabs li.dragging .grip {
+			cursor: grabbing;
+		}
+		.tab-reset {
+			all: unset;
+			cursor: pointer;
+			color: var(--link);
+			font-size: 0.9rem;
+			text-decoration: underline;
+			text-underline-offset: 2px;
+		}
+		.tab-reset:focus-visible {
+			outline: 2px solid var(--accent);
+			outline-offset: 2px;
+			border-radius: 4px;
 		}
 		.tabs .check input {
 			margin-top: 0;

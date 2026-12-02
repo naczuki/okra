@@ -85,7 +85,6 @@ export const FIRST_SPAN = 15 * 60;
 /** 窓の中がこれより多ければ、読み切る前にやめて窓を狭める */
 const WINDOW_CAP = PAGE * 5;
 
-
 /** 次の窓の幅：少なければ広げ、多ければ狭める */
 export function nextSpan(span: number, added: number): number {
 	if (added < TARGET / 2) return Math.min(MAX_SPAN, span * 2);
