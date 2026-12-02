@@ -47,7 +47,7 @@
 	import { POLL_DURATIONS, POLL_MAX_OPTIONS, POLL_MIN_OPTIONS } from '../nostr/poll';
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import { longBytes, sizeChange } from '../media/size';
-	import { pastedMedia } from '../media/paste';
+	import { fetchAnimatedOriginal, pastedImageUrl, pastedMedia } from '../media/paste';
 	import { openPostEmojiPicker, picker } from '../stores/ui.svelte';
 	import { openImageViewer } from '../stores/imageViewer.svelte';
 	import Avatar from './Avatar.svelte';
@@ -425,7 +425,10 @@
 		if (draft.poll) return;
 		if (files.length > 0) {
 			e.preventDefault();
-			addFiles(files);
+			// ブラウザでコピーした GIF などは最初のコマだけの静止画になっているので、取れれば元の画像を添付する
+			const url = files.length === 1 && files[0].type === 'image/png' ? pastedImageUrl(e.clipboardData) : undefined;
+			if (url) void fetchAnimatedOriginal(url).then((original) => addFiles([original ?? files[0]]));
+			else addFiles(files);
 			return;
 		}
 		const pasted = e.clipboardData?.getData('text/plain') ?? '';

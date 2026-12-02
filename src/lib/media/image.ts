@@ -5,7 +5,8 @@ import type { QualityLevel } from '../stores/settings.svelte';
  * 強さ・書き出し方は eHagaki に合わせる（2026-11-17 公開の配布物の imageCompressionService.ts で確認）：
  * - 高は短い辺 2048px・品質 0.95、中は 1024px・0.8、低は 800px・0.5 の WebP
  * - 画素数は 800 万まで・長い辺は 8192px まで。大きくはしない
- * - 20KB 以下・GIF・アニメーションの WebP は縮めない。縮めた結果が元より大きければ元のまま
+ * - 20KB 以下・GIF・アニメーションの WebP・アニメーションの PNG（APNG）は縮めない。縮めた結果が元より大きければ元のまま
+ *   （GIF などはファイルの種類の名前ではなく中身で見分ける。canvas を通すと最初のコマだけの静止画になるため）
  * - canvas で WebP を書き出せないブラウザでは wasm（@jsquash/webp）で書き出す。それもだめなら JPEG（PNG は PNG）
  */
 export const IMAGE_PRESETS: Record<Exclude<QualityLevel, 'none'>, { maxShortEdge: number; quality: number }> = {
@@ -43,9 +44,40 @@ export function webpKind(head: Uint8Array): 'static' | 'animated' | 'invalid' {
 	return head[20] & 0x02 ? 'animated' : 'static';
 }
 
+/** PNG の先頭から、アニメーション（APNG）かどうか。acTL のチャンクが最初の IDAT より前にあれば APNG */
+export function isApng(head: Uint8Array): boolean {
+	const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+	if (head.length < 8 || sig.some((b, i) => head[i] !== b)) return false;
+	const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+	let pos = 8;
+	while (pos + 8 <= head.length) {
+		const len = view.getUint32(pos);
+		const type = String.fromCharCode(...head.subarray(pos + 4, pos + 8));
+		if (type === 'acTL') return true;
+		if (type === 'IDAT' || type === 'IEND') return false;
+		pos += 12 + len;
+	}
+	return false;
+}
+
+/**
+ * 縮めずにそのまま送る画像なら、その種類（GIF・APNG・アニメーションの WebP）。そうでなければ undefined。
+ * ファイルの種類の名前（file.type）は当てにならないことがある（貼り付け・共有・拡張子の違いなど）ので中身で見る
+ */
+export function keepAsIsType(head: Uint8Array): string | undefined {
+	const text = (from: number, to: number) => String.fromCharCode(...head.subarray(from, to));
+	if (head.length >= 6 && (text(0, 6) === 'GIF87a' || text(0, 6) === 'GIF89a')) return 'image/gif';
+	if (isApng(head)) return 'image/apng';
+	if (webpKind(head) === 'animated') return 'image/webp';
+	return undefined;
+}
+
+/** keepAsIsType で見る、ファイルの先頭の長さ（APNG の acTL は、色の情報などの後ろに来ることがある） */
+const SNIFF_BYTES = 256 * 1024;
+
 /** 縮めたファイルの名前（拡張子を書き出した形式に替える） */
 export function renamed(name: string, type: string): string {
-	const ext = ({ 'image/webp': '.webp', 'image/jpeg': '.jpg', 'image/png': '.png' } as Record<string, string>)[type];
+	const ext = ({ 'image/webp': '.webp', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif' } as Record<string, string>)[type];
 	return ext ? `${name.replace(/\.[^.]+$/, '')}${ext}` : name;
 }
 
@@ -171,15 +203,26 @@ export async function compressImage(file: File, level: QualityLevel, signal?: Ab
 	throwIfAborted(signal);
 	const original = async (): Promise<ProcessedImage> => ({ file, ...(await imageDimensions(file)) });
 	if (!file.type.startsWith('image/')) return { file };
-	if (level === 'none' || file.type === 'image/gif' || file.size <= SKIP_AT_OR_BELOW) return original();
+	let head: Uint8Array | undefined;
+	try {
+		head = new Uint8Array(await abortable(file.slice(0, SNIFF_BYTES).arrayBuffer(), signal));
+	} catch (e) {
+		if (signal?.aborted) throw e;
+	}
+	const keep = head && keepAsIsType(head);
+	if (keep) {
+		// 種類の名前が違っていたら直す（アップロード先が種類の名前で作り直したり、拡張子を決めたりするため）。
+		// APNG は PNG として送る（image/apng を受け付けないアップロード先が多い）
+		const type = keep === 'image/apng' ? 'image/png' : keep;
+		const fixed = file.type === type ? file : new File([file], renamed(file.name, type), { type });
+		return { file: fixed, ...(await imageDimensions(fixed)) };
+	}
+	if (level === 'none' || file.size <= SKIP_AT_OR_BELOW) return original();
 	const preset = IMAGE_PRESETS[level];
 	let canvas: HTMLCanvasElement | undefined;
 	let release: (() => void) | undefined;
 	try {
-		if (file.type === 'image/webp') {
-			const head = new Uint8Array(await abortable(file.slice(0, 32).arrayBuffer(), signal));
-			if (webpKind(head) !== 'static') return original();
-		}
+		if (file.type === 'image/webp' && (!head || webpKind(head) !== 'static')) return original();
 		const loaded = await loadImage(file, signal);
 		release = loaded.release;
 		const img = loaded.img;
