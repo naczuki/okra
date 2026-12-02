@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CloseButton from './CloseButton.svelte';
 	import { emojiLabel } from '../nostr/content';
 	import { confirmNsec } from '../stores/nsecGuard';
 	import { react, reactionGroupKey, type ReactionChoice } from '../nostr/reactions.svelte';
@@ -121,7 +122,7 @@
 							{picker.target?.kind === 7 ? t.reaction.pickerTitleToReaction : t.reaction.pickerTitle}
 						{/if}
 					</strong>
-					<button type="button" class="ghost" onclick={closePicker}>{t.common.close}</button>
+					<CloseButton onclick={closePicker} />
 				</div>
 				{#if isDefault}
 					<p class="current">
@@ -272,9 +273,6 @@
 	button:disabled {
 		opacity: 0.5;
 		cursor: default;
-	}
-	.ghost {
-		border-color: transparent;
 	}
 	.create {
 		white-space: nowrap;

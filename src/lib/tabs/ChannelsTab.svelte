@@ -2,6 +2,7 @@
 	import { confirmNsec } from '../stores/nsecGuard';
 	import { isBroken, markBroken, watchStall } from '../components/brokenImages.svelte';
 	import ChannelActions from '../components/ChannelActions.svelte';
+	import CloseButton from '../components/CloseButton.svelte';
 	import { channels, loadChannel, loadChannels, searchChannels } from '../nostr/channels.svelte';
 	import { decodePointer } from '../nostr/nip19';
 	import { session } from '../nostr/session.svelte';
@@ -129,7 +130,7 @@
 	<section aria-label="検索結果">
 		<div class="head">
 			<h3>検索結果（{results.length}件）</h3>
-			<button type="button" class="ghost" onclick={clearSearch}>閉じる</button>
+			<CloseButton label="検索結果を閉じる" onclick={clearSearch} />
 		</div>
 		{#if results.length === 0}
 			<p class="msg">見つかりませんでした</p>
@@ -199,15 +200,6 @@
 		margin: 0;
 		font-size: 0.85rem;
 		color: var(--muted);
-	}
-	.ghost {
-		font: inherit;
-		font-size: 0.85rem;
-		background: none;
-		border: none;
-		color: var(--link);
-		cursor: pointer;
-		padding: 0.25rem 0.5rem;
 	}
 	ul {
 		list-style: none;
