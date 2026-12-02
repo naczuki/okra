@@ -131,20 +131,20 @@ export const settings = {
 	muteOtherEmpty: '中身が空のため使いません',
 	toastHashtagSpace: 'ハッシュタグには空白を入れられません',
 
-	// ピン留めチャンネル
-	pinnedChannels: 'ピン留めチャンネル',
-	pinnedChannelsHint: 'ピン留めしたチャンネルは、1つにつき1つのタブとして表示します。この設定はアプリ専用データ（NIP-78 kind:30078）として保存され、端末間で同期されます。',
-	moveUp: '上へ',
-	moveDown: '下へ',
-	unpin: '解除',
-	pinnedNone: 'ピン留めしたチャンネルはまだありません',
-	pinFromJoined: '参加中のチャンネル（kind:10005）から追加',
+	// ピン留め（設定の「タブ」の中。ふだんはチャンネル・リストのタブのピンから足す）
+	unpin: 'ピン留めを外す',
+	tabUnpin: (name: string) => `${name}のピン留めを外す`, // 読み上げ名
+	pinAdd: 'ピン留めしてタブを足す',
+	pinAddHint: 'ふだんはチャンネル・リストのタブのピンから足せます。そのタブを隠しているときはここから足せます。どれをピン留めしたかはアプリ専用データ（kind:30078）に保存し、端末間で同期します。',
+	pinAddNone: 'ピン留めできる参加中のチャンネル・リストはありません',
+	pinPick: 'ピン留めするもの',
+	pinGroupChannels: '参加中のチャンネル',
+	pinGroupLists: 'リスト',
 	pin: 'ピン留め',
 	pinPlaceholder: 'チャンネルの nevent / note / ID',
 	pinNip28Note: 'このアプリが扱うのは NIP-28 のチャンネルです。NIP-28 の仕様には「NIP-29 を推奨」という注記があります。',
 	toastPinned: 'ピン留めしました',
-	toastUnpinned: 'ピン留めを解除しました',
-	toastMoved: '並べ替えました',
+	toastUnpinned: 'ピン留めを外しました',
 	toastNeedChannelId: 'nevent / note / 16進数64桁の ID を入力してください',
 	toastChannelNotFound: 'チャンネル（kind:40）が見つかりませんでした',
 

@@ -2,12 +2,15 @@
 	import { confirmNsec } from '../stores/nsecGuard';
 	import Icon from '../components/Icon.svelte';
 	import { tick, untrack } from 'svelte';
+	import { listedFollowSets } from '../nostr/followSets.svelte';
+	import { dTag, eventTitle } from '../nostr/tags';
 	import { channels, loadChannel } from '../nostr/channels.svelte';
 	import { restartStartedFeeds } from '../nostr/feeds.svelte';
 	import { decodePointer, npubOf } from '../nostr/nip19';
 	import { normalizeRelayUrl, relayKey } from '../nostr/relays';
 	import {
 		session,
+		setListPinned,
 		updatePinnedChannels,
 		updateRelayList,
 		type PinnedChannel
@@ -178,15 +181,44 @@
 		return change((cur) => cur.filter((c) => c.id !== id), t.settings.toastUnpinned);
 	}
 
-	function move(id: string, delta: number) {
-		return change((cur) => {
-			const i = cur.findIndex((c) => c.id === id);
-			const j = i + delta;
-			if (i < 0 || j < 0 || j >= cur.length) return cur;
-			const next = [...cur];
-			[next[i], next[j]] = [next[j], next[i]];
-			return next;
-		}, t.settings.toastMoved);
+	// ---- リストのピン留め（設定の「タブ」から足す・外す） ----
+	const listCandidates = $derived(
+		listedFollowSets(session.followSets).filter((e) => !session.pinnedLists.includes(dTag(e)))
+	);
+	let pinChoice = $state('');
+	// 選んでいたものがピン留めされて候補から消えたら、先頭を選び直す
+	$effect(() => {
+		const keys = [...candidates.map((id) => `channel:${id}`), ...listCandidates.map((e) => `list:${dTag(e)}`)];
+		if (!keys.includes(pinChoice)) pinChoice = keys[0] ?? '';
+	});
+
+	async function setList(d: string, on: boolean) {
+		busy = true;
+		try {
+			await setListPinned(d, on);
+			toast(on ? t.settings.toastPinned : t.settings.toastUnpinned);
+		} catch (e) {
+			toast(errorText(e), true);
+		} finally {
+			busy = false;
+		}
+	}
+
+	/** ピン留めで増えたタブか */
+	const pinnedKey = (key: string) => key.startsWith('channel:') || key.startsWith('list:');
+
+	function unpinTab(key: string) {
+		if (key.startsWith('channel:')) return unpin(key.slice('channel:'.length));
+		if (key.startsWith('list:')) return setList(key.slice('list:'.length), false);
+	}
+
+	function pinChosen() {
+		const key = pinChoice;
+		if (key.startsWith('channel:')) {
+			const id = key.slice('channel:'.length);
+			return pin(id, channels.get(id)?.relays ?? []);
+		}
+		if (key.startsWith('list:')) return setList(key.slice('list:'.length), true);
 	}
 
 	async function addFromInput(e: SubmitEvent) {
@@ -538,6 +570,15 @@
 									>{/if}{tab.label}</span
 							>
 						</label>
+						{#if pinnedKey(tab.key)}
+							<button
+								type="button"
+								class="unpin"
+								disabled={busy}
+								aria-label={t.settings.tabUnpin(tabName(tab))}
+								onclick={() => unpinTab(tab.key)}><Icon name="pin" size="1em" />{t.settings.unpin}</button
+							>
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -551,6 +592,49 @@
 						tabMoveNote = t.settings.tabOrderReset;
 					}}>{t.settings.tabOrderReset}</button
 				>
+			{/if}
+			<!-- ピン留めしてタブを足す。ふだんはチャンネル・リストのタブのピンから。タブを隠しているときの入口 -->
+			{#if auth.pubkey}
+				<h3>{t.settings.pinAdd}</h3>
+				<p class="muted small">{t.settings.pinAddHint}</p>
+				{#if candidates.length > 0 || listCandidates.length > 0}
+					<div class="row pin-add">
+						<label class="pick">
+							<span class="visually-hidden">{t.settings.pinPick}</span>
+							<select bind:value={pinChoice}>
+								{#if candidates.length > 0}
+									<optgroup label={t.settings.pinGroupChannels}>
+										{#each candidates as id (id)}
+											<option value={`channel:${id}`}>#{channels.get(id)?.name ?? id.slice(0, 12) + '…'}</option>
+										{/each}
+									</optgroup>
+								{/if}
+								{#if listCandidates.length > 0}
+									<optgroup label={t.settings.pinGroupLists}>
+										{#each listCandidates as l (dTag(l))}
+											<option value={`list:${dTag(l)}`}>{eventTitle(l)}</option>
+										{/each}
+									</optgroup>
+								{/if}
+							</select>
+						</label>
+						<button type="button" disabled={busy || !pinChoice} onclick={pinChosen}
+							><Icon name="pin" size="1em" />{t.settings.pin}</button
+						>
+					</div>
+				{:else}
+					<p class="muted small">{t.settings.pinAddNone}</p>
+				{/if}
+				<form class="row" onsubmit={addFromInput}>
+					<input
+						type="text"
+						bind:value={channelInput}
+						placeholder={t.settings.pinPlaceholder}
+						aria-label={t.settings.pinPlaceholder}
+					/>
+					<button type="submit" disabled={busy}>{t.settings.add}</button>
+				</form>
+				<p class="muted small">{t.settings.pinNip28Note}</p>
 			{/if}
 			<!-- ホイールはマウスなどで操作している端末（PC）だけ。スマホでは意味がないので出さない -->
 			{#if canHover}
@@ -806,58 +890,6 @@
 			{/if}
 		</details>
 
-		<details
-			class="disclosure section"
-			open={openSections.has('channels')}
-			ontoggle={(e) => setSectionOpen('channels', e.currentTarget.open)}
-		>
-			<summary>{t.settings.pinnedChannels}</summary>
-			{#if !auth.pubkey}
-				<p class="muted">{t.settings.loginRequired}</p>
-			{:else}
-				<p class="muted">{t.settings.pinnedChannelsHint}</p>
-				<ul class="list">
-					{#each session.pinnedChannels as p, i (p.id)}
-						<li>
-							<span class="name">{channels.get(p.id)?.name ?? p.id.slice(0, 12) + '…'}</span>
-							<button type="button" disabled={busy || i === 0} aria-label={t.settings.moveUp} onclick={() => move(p.id, -1)}><Icon name="arrow-up" size={16} /></button>
-							<button
-								type="button"
-								disabled={busy || i === session.pinnedChannels.length - 1}
-								aria-label={t.settings.moveDown}
-								onclick={() => move(p.id, 1)}><Icon name="arrow-down" size={16} /></button
-							>
-							<button type="button" disabled={busy} onclick={() => unpin(p.id)}>{t.settings.unpin}</button>
-						</li>
-					{:else}
-						<li class="muted">{t.settings.pinnedNone}</li>
-					{/each}
-				</ul>
-
-				{#if candidates.length > 0}
-					<h3>{t.settings.pinFromJoined}</h3>
-					<ul class="list">
-							{#each candidates as id (id)}
-								<li>
-									<span class="name">{channels.get(id)?.name ?? id.slice(0, 12) + '…'}</span>
-									<button type="button" disabled={busy} onclick={() => pin(id, channels.get(id)?.relays ?? [])}>{t.settings.pin}</button>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-
-					<form class="row" onsubmit={addFromInput}>
-						<input
-							type="text"
-							bind:value={channelInput}
-							placeholder={t.settings.pinPlaceholder}
-							aria-label={t.settings.pinPlaceholder}
-						/>
-						<button type="submit" disabled={busy}>{t.settings.add}</button>
-					</form>
-					<p class="muted small">{t.settings.pinNip28Note}</p>
-				{/if}
-			</details>
 
 			<details
 				class="disclosure section"
@@ -1183,6 +1215,33 @@
 		}
 		.tabs .grip:hover {
 			background: var(--surface-2);
+			color: var(--text);
+		}
+		/* ピン留めで増えたタブを外す（アイコンと文字） */
+		.tabs .unpin {
+			flex: none;
+			font-size: 0.8rem;
+			padding: 0.15rem 0.65rem;
+			min-height: 32px;
+			border-radius: 999px;
+		}
+		.pin-add {
+			align-items: center;
+		}
+		.pick {
+			flex: 1;
+			min-width: 0;
+			display: flex;
+		}
+		.pick select {
+			flex: 1;
+			min-width: 0;
+			font: inherit;
+			font-size: 0.9rem;
+			padding: 0.4rem 0.5rem;
+			border-radius: 8px;
+			border: 1px solid var(--border-strong);
+			background: var(--surface);
 			color: var(--text);
 		}
 		.tabs li.dragging .grip {
