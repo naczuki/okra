@@ -29,6 +29,27 @@ class SearchState {
 	error = $state('');
 	/** 新しく検索したら（クリアしたら）、前の検索の結果が後から届いても使わない */
 	runId = 0;
+	/** 実行中の検索の条件（検索欄・範囲・絞り込みをまとめたもの）。検索中にこれと違う条件になったら、検索し直せる */
+	runKey = $state('');
+	/** 実行中の検索は、前の検索を中止して始めたものか（読み上げで知らせる） */
+	restarted = $state(false);
+	/** 実行中の検索を止める（リレーへの購読を閉じる） */
+	private controller: AbortController | undefined;
+
+	/** 新しい検索を始める。実行中の検索があれば中止して、その結果は後から届いても使わない */
+	begin(key: string): { id: number; signal: AbortSignal } {
+		this.restarted = this.searching;
+		this.cancel();
+		this.controller = new AbortController();
+		this.runKey = key;
+		return { id: ++this.runId, signal: this.controller.signal };
+	}
+
+	/** 実行中の検索を中止する */
+	cancel() {
+		this.controller?.abort();
+		this.controller = undefined;
+	}
 
 	/** 何か入っているか（「クリア」を出すか） */
 	get dirty(): boolean {
@@ -63,6 +84,9 @@ class SearchState {
 		this.filtersOpen = false;
 		this.searching = false;
 		this.error = '';
+		this.cancel();
+		this.runKey = '';
+		this.restarted = false;
 		this.runId++;
 	}
 }

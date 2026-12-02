@@ -35,6 +35,8 @@ export interface SearchOptions {
 	until?: number;
 	/** 届いた分から順に知らせる（全リレーの返事を待たずに表示するため） */
 	onUpdate?: (events: NostrEvent[]) => void;
+	/** 中止したら、リレーへの購読を閉じて終える（条件を変えて検索し直すとき） */
+	signal?: AbortSignal;
 }
 
 /** 「1, 40 41」のような入力を kind の配列にする（0〜65535 の整数だけ） */
@@ -113,15 +115,16 @@ export async function searchNotes(
 		filters.push(...(authors ? chunkAuthors(authors, base, 500) : [base]));
 	}
 	if (filters.length === 0) return [];
+	if (opts.signal?.aborted) return [];
 	const received: NostrEvent[] = [];
 	const events = await streamEvents(
 		filters,
 		(batch) => {
-			if (!opts.onUpdate) return;
+			if (!opts.onUpdate || opts.signal?.aborted) return;
 			received.push(...batch);
 			opts.onUpdate(refineResults(received, cond));
 		},
-		{ relays: settings.searchRelays, timeout: 12_000 }
+		{ relays: settings.searchRelays, timeout: 12_000, signal: opts.signal }
 	);
 	return refineResults(events, cond);
 }
