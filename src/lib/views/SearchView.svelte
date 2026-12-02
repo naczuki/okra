@@ -1,150 +1,394 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import Avatar from '../components/Avatar.svelte';
 	import Note from '../components/Note.svelte';
 	import ProfileResult from '../components/ProfileResult.svelte';
 	import { dateToUnix, parseKinds, SEARCH_KINDS, searchNotes, todayInput } from '../nostr/search';
 	import { session } from '../nostr/session.svelte';
-	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
 	import { errorText } from '../stores/ui.svelte';
-	import { isMuted } from '../nostr/mutes.svelte';
+	import { isMuted, mutedPubkeys } from '../nostr/mutes.svelte';
 	import { parseInput } from '../nostr/links';
 	import { openInput } from '../stores/openTarget';
 	import { confirmNsec } from '../stores/nsecGuard';
+	import { displayName, profiles, requestProfile } from '../nostr/cache.svelte';
+	import {
+		extractMentions,
+		insertMentionText,
+		mentionAlias,
+		mentionLabel,
+		mentionQueryAt,
+		searchMentions,
+		type MentionCandidate
+	} from '../nostr/compose';
+	import { requestFollowProfiles } from '../stores/composer.svelte';
+	import { searchState as s } from '../stores/search.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 
 	let { query: initial = '' }: { query?: string } = $props();
 
-	// 開いたときの値だけを初期値に使う
+	// 開いたときの値だけを使う。検索語を渡されて開いた（ハッシュタグを押したなど）ときは、前の検索を消してそれで探す。
+	// 何も渡されずに開いたときは、設定「直近の検索結果を保持」がオンなら前の検索（入力・絞り込み・結果）をそのまま出し、
+	// オフなら空から始める（重ねた画面を閉じて戻ってきたときは、画面が残っているのでそのまま）
 	const start = untrack(() => initial);
-	let query = $state(start);
-	let scope = $state<'follows' | 'all'>(start.startsWith('#') ? 'all' : 'follows');
-	let results = $state<NostrEvent[]>([]);
-	let searching = $state(false);
-	let searched = $state(false);
-	let error = $state('');
+	if (start || !settings.keepSearch) s.reset();
+	if (start) {
+		s.query = start;
+		if (start.startsWith('#')) s.scope = 'all';
+	}
 
-	// ---- 絞り込み（kind・期間） ----
-	let kinds = $state<number[]>([1]);
-	let otherKindsText = $state('');
-	let sinceDate = $state('');
-	let untilDate = $state('');
+	// ---- 絞り込み（from・kind・期間） ----
 	const today = todayInput();
 
-	const otherKinds = $derived(parseKinds(otherKindsText));
-	const allKinds = $derived([...new Set([...kinds, ...otherKinds])]);
+	const otherKinds = $derived(parseKinds(s.otherKindsText));
+	const allKinds = $derived([...new Set([...s.kinds, ...otherKinds])]);
+	/** 検索欄の @名前（候補から選んだもの）のユーザー */
+	const barUsers = $derived(extractMentions(s.query, s.mentions).pubkeys);
+	/** 探すユーザー（検索欄の @ と、絞り込みの from）。いれば、プロフィール画面の検索と同じくその人たちの投稿だけを探す */
+	const fromUsers = $derived([...new Set([...barUsers, ...(s.from ? [s.from] : [])])]);
 
 	const filterSummary = $derived.by(() => {
 		const names = [
-			...SEARCH_KINDS.filter((k) => kinds.includes(k.kind)).map((k) => k.label),
-			...otherKinds.filter((k) => !SEARCH_KINDS.some((s) => s.kind === k)).map((k) => `kind:${k}`)
+			...SEARCH_KINDS.filter((k) => s.kinds.includes(k.kind)).map((k) => k.label),
+			...otherKinds.filter((k) => !SEARCH_KINDS.some((x) => x.kind === k)).map((k) => `kind:${k}`)
 		];
 		const kindText = names.length ? names.join('・') : '種類なし';
 		const dateText =
-			sinceDate && untilDate
-				? `${sinceDate}〜${untilDate}`
-				: sinceDate
-					? `${sinceDate}から`
-					: untilDate
-						? `${untilDate}まで`
+			s.sinceDate && s.untilDate
+				? `${s.sinceDate}〜${s.untilDate}`
+				: s.sinceDate
+					? `${s.sinceDate}から`
+					: s.untilDate
+						? `${s.untilDate}まで`
 						: '期間指定なし';
-		return `${kindText}／${dateText}`;
+		const fromText = s.from ? `from ${displayName(s.from)}／` : '';
+		return `${fromText}${kindText}／${dateText}`;
 	});
 
 	function clearDates() {
-		sinceDate = '';
-		untilDate = '';
+		s.sinceDate = '';
+		s.untilDate = '';
 	}
 
-	// 新しく検索したら、前の検索の結果が後から届いても使わない
-	let runId = 0;
+	// ---- ユーザーの候補（検索欄の @ と、絞り込みの from。リプライのメンション・リストへの追加と同じ探し方） ----
+
+	/** 自分を先に、次にフォロー中のユーザー、ほかに手元にプロフィールがあるユーザー。ミュート中は除く */
+	function userCandidates(): MentionCandidate[] {
+		const out: MentionCandidate[] = [];
+		const seen = new Set<string>();
+		const push = (pubkey: string, rank: number) => {
+			if (!pubkey || seen.has(pubkey) || mutedPubkeys.has(pubkey)) return;
+			seen.add(pubkey);
+			const p = profiles.get(pubkey);
+			out.push({ pubkey, displayName: p?.display_name ?? '', name: p?.name ?? '', nip05: p?.nip05 ?? '', rank });
+		};
+		if (session.pubkey) push(session.pubkey, 0);
+		for (const pk of session.follows) push(pk, 1);
+		for (const pk of profiles.keys()) push(pk, 2);
+		return out;
+	}
+
+	/** 候補を出している欄と、検索欄なら入力中の @xx の範囲 */
+	type Suggest = { where: 'bar' | 'from'; start: number; end: number; query: string };
+	let suggest = $state<Suggest | null>(null);
+	let active = $state(0);
+	/** 候補。届いたプロフィールで並びが変わり続けると押しにくいので、打ったときと 0.3 秒ごとにまとめて作る */
+	let candidates = $state<MentionCandidate[]>([]);
+	let queryInput = $state<HTMLInputElement>();
+	let fromInput = $state<HTMLInputElement>();
+	/** 絞り込みの from の欄に打っている文字 */
+	let fromText = $state('');
+
+	function refreshCandidates() {
+		if (!suggest) {
+			candidates = [];
+			return;
+		}
+		const q = suggest.query.trim();
+		if (suggest.where === 'from') {
+			// npub・nprofile・16 進 64 桁なら、そのユーザー
+			const target = parseInput(q);
+			const pk = target?.type === 'profile' ? target.pubkey : target?.type === 'hex' ? target.hex : undefined;
+			if (pk) {
+				requestProfile(pk);
+				candidates = [{ pubkey: pk, displayName: '', name: '', nip05: '', rank: 0 }];
+				return;
+			}
+			if (!q) {
+				candidates = [];
+				return;
+			}
+		}
+		candidates = searchMentions(userCandidates(), q.replace(/^[@＠]+/, ''), 8);
+	}
+
+	$effect(() => {
+		if (!suggest) return;
+		void profiles.size;
+		const timer = setTimeout(() => untrack(refreshCandidates), 300);
+		return () => clearTimeout(timer);
+	});
+
+	function setSuggest(next: Suggest | null) {
+		const changed = !next || !suggest || next.where !== suggest.where || next.query !== suggest.query || next.start !== suggest.start;
+		suggest = next;
+		if (changed) {
+			active = 0;
+			if (next) requestFollowProfiles();
+			refreshCandidates();
+		}
+	}
+
+	/** 検索欄：カーソルの直前が @xx なら候補を出す（変換中の文字も見る） */
+	function updateBarSuggest() {
+		const el = queryInput;
+		if (!el || el.selectionStart === null || el.selectionStart !== el.selectionEnd) return setSuggest(null);
+		const m = mentionQueryAt(el.value, el.selectionStart);
+		setSuggest(m ? { where: 'bar', start: m.start, end: el.selectionStart, query: m.query } : null);
+	}
+
+	function updateFromSuggest() {
+		setSuggest(fromText.trim() ? { where: 'from', start: 0, end: 0, query: fromText } : null);
+	}
+
+	async function pick(pubkey: string) {
+		const where = suggest?.where;
+		if (where === 'bar' && suggest) {
+			const label = mentionAlias(mentionLabel(displayName(pubkey), displayName(pubkey)), pubkey, s.mentions, s.query);
+			const r = insertMentionText(s.query, suggest.start, suggest.end, label);
+			s.mentions[label] = pubkey;
+			s.query = r.text;
+			setSuggest(null);
+			queryInput?.focus({ preventScroll: true });
+			requestAnimationFrame(() => queryInput?.setSelectionRange(r.caret, r.caret));
+		} else if (where === 'from') {
+			s.from = pubkey;
+			requestProfile(pubkey);
+			fromText = '';
+			setSuggest(null);
+			// 入力欄は「外す」に替わるので、そちらへ
+			requestAnimationFrame(() => fromRemove?.focus());
+		}
+	}
+	let fromRemove = $state<HTMLButtonElement>();
+
+	function removeFrom() {
+		s.from = '';
+		requestAnimationFrame(() => fromInput?.focus());
+	}
+
+	/** 候補を出しているとき：↑↓で選び、Enter・Tab で入れる、Esc で候補だけ閉じる（変換中のキーは使わない） */
+	function onSuggestKey(e: KeyboardEvent) {
+		if (e.isComposing || e.keyCode === 229) return;
+		if (!suggest) {
+			// 絞り込みの欄の Enter で検索しない（候補が無いときは何もしない）
+			if (e.key === 'Enter' && e.currentTarget === fromInput) e.preventDefault();
+			return;
+		}
+		const n = candidates.length;
+		if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && n > 0) {
+			e.preventDefault();
+			active = (active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+		} else if ((e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) && n > 0) {
+			e.preventDefault();
+			void pick(candidates[active].pubkey);
+		} else if (e.key === 'Enter' && suggest.where === 'from') {
+			e.preventDefault();
+		} else if (e.key === 'Escape') {
+			e.preventDefault();
+			e.stopPropagation();
+			setSuggest(null);
+		}
+	}
+
+	/** 欄から離れたら候補を消す（候補を押したときは欄から離れないようにしてある） */
+	function onBlur() {
+		setTimeout(() => {
+			if (document.activeElement !== queryInput && document.activeElement !== fromInput) setSuggest(null);
+		}, 200);
+	}
+
+	// ---- 検索 ----
 
 	async function run(e?: SubmitEvent) {
 		e?.preventDefault();
-		if (!query.trim()) return;
+		setSuggest(null);
+		const { text: keyword } = extractMentions(s.query, s.mentions);
+		if (!s.query.trim()) return;
 		// ID（npub・nevent・note・naddr・16 進 64 桁、nostr: 付きや URL の中のものも）なら、検索せずにそれを開く。
-		const target = parseInput(query);
+		const target = fromUsers.length === 0 ? parseInput(s.query) : undefined;
 		if (target) {
-			const id = ++runId;
-			error = '';
-			searching = true;
+			const id = ++s.runId;
+			s.error = '';
+			s.searching = true;
 			try {
 				await openInput(target);
 			} finally {
-				if (id === runId) searching = false;
+				if (id === s.runId) s.searching = false;
 			}
 			return;
 		}
-		const since = dateToUnix(sinceDate);
-		const until = dateToUnix(untilDate, true);
+		if (!keyword) {
+			s.error = 'ユーザーのほかに、探すキーワードを入力してください';
+			return;
+		}
+		const since = dateToUnix(s.sinceDate);
+		const until = dateToUnix(s.untilDate, true);
 		if (allKinds.length === 0) {
-			error = '種類を1つ以上選択してください';
+			s.error = '種類を1つ以上選択してください';
 			return;
 		}
 		if (since !== undefined && until !== undefined && since > until) {
-			error = '期間の始まりが終わりより後になっています';
+			s.error = '期間の始まりが終わりより後になっています';
 			return;
 		}
-		if (!(await confirmNsec('search', query))) return;
-		const id = ++runId;
-		searching = true;
-		error = '';
-		results = [];
+		if (!(await confirmNsec('search', keyword))) return;
+		const id = ++s.runId;
+		s.searching = true;
+		s.error = '';
+		s.results = [];
+		s.lastQuery = s.query.trim();
 		try {
-			const authors =
-				scope === 'follows' && session.pubkey
+			// ユーザーを選んでいれば、その人たちの投稿だけ（プロフィール画面の検索と同じ）。いなければフォロー内か全体
+			const authors = fromUsers.length
+				? fromUsers
+				: s.scope === 'follows' && session.pubkey
 					? [...new Set([...session.follows, session.pubkey])]
 					: undefined;
-			const found = await searchNotes(query, authors, {
+			const found = await searchNotes(keyword, authors, {
 				kinds: allKinds,
 				since,
 				until,
 				onUpdate: (events) => {
-					if (id === runId) results = events;
+					if (id === s.runId) s.results = events;
 				}
 			});
-			if (id !== runId) return;
-			results = found;
-			searched = true;
+			if (id !== s.runId) return;
+			s.results = found;
+			s.searched = true;
 		} catch (err) {
-			if (id === runId) error = errorText(err);
+			if (id === s.runId) s.error = errorText(err);
 		} finally {
-			if (id === runId) searching = false;
+			if (id === s.runId) s.searching = false;
 		}
 	}
+
+	function clearAll() {
+		s.reset();
+		fromText = '';
+		setSuggest(null);
+		queryInput?.focus();
+	}
+
+	// 選んだユーザーのプロフィール（名前を出すため）
+	$effect(() => {
+		for (const pk of fromUsers) requestProfile(pk);
+	});
 
 	onMount(() => {
 		if (start) void run();
 	});
+
+	const title = $derived(s.lastQuery ? `検索：${s.lastQuery}` : '検索');
 </script>
 
+{#snippet userSuggest(where: 'bar' | 'from')}
+	{#if suggest?.where === where && candidates.length > 0}
+		<!-- 押しても欄からフォーカスを外さない（キーボードを閉じない）。並びはリプライのメンションの候補と同じ -->
+		<div class="suggest" role="group" aria-label="ユーザーの候補">
+			{#each candidates as c, i (c.pubkey)}
+				<button
+					type="button"
+					aria-current={i === active ? 'true' : undefined}
+					title={c.nip05 || c.name || displayName(c.pubkey)}
+					onpointerdown={(ev) => ev.preventDefault()}
+					onmousedown={(ev) => ev.preventDefault()}
+					onclick={() => void pick(c.pubkey)}
+					><Avatar pubkey={c.pubkey} size={24} /><span>{displayName(c.pubkey)}</span>{#if c.name && c.name !== c.displayName}<small
+							>@{c.name}</small
+						>{/if}</button
+				>
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
 <!-- 検索したあとは、引っ張って更新で同じ検索をやり直す（「検索」を押したのと同じ） -->
-<ViewFrame title="検索" onrefresh={searched ? () => run() : undefined}>
+<ViewFrame {title} onrefresh={s.searched ? () => run() : undefined}>
 	<div>
 		<!-- 期間の前後などは run() で確かめて文字で知らせる（折りたたんだ欄はブラウザの吹き出しが出せないため） -->
 		<form onsubmit={run} novalidate>
 			<div class="bar">
-				<input type="search" bind:value={query} placeholder="キーワード・npub・nevent など" aria-label="キーワード・npub・nevent など" enterkeyhint="search" autocapitalize="off" spellcheck="false" />
-				<button type="submit" disabled={searching}>検索</button>
+				<input
+					type="search"
+					bind:this={queryInput}
+					bind:value={s.query}
+					placeholder="キーワード・@ユーザー・npub など"
+					aria-label="キーワード・@ユーザー・npub など"
+					enterkeyhint="search"
+					autocapitalize="off"
+					autocomplete="off"
+					spellcheck="false"
+					oninput={updateBarSuggest}
+					onclick={updateBarSuggest}
+					onkeyup={(e) => (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') && updateBarSuggest()}
+					onkeydown={onSuggestKey}
+					onblur={onBlur}
+				/>
+				<button type="submit" disabled={s.searching}>検索</button>
+				{#if s.dirty}
+					<button type="button" class="ghost clear" onclick={clearAll}>クリア</button>
+				{/if}
 			</div>
-			<div class="scope" role="radiogroup" aria-label="検索する範囲">
-				<label><input type="radio" bind:group={scope} value="follows" /> フォロー内</label>
-				<label><input type="radio" bind:group={scope} value="all" /> 全体</label>
+			{@render userSuggest('bar')}
+			<div class="scope" class:off={fromUsers.length > 0} role="radiogroup" aria-label="検索する範囲">
+				<label><input type="radio" bind:group={s.scope} value="follows" disabled={fromUsers.length > 0} /> フォロー内</label>
+				<label><input type="radio" bind:group={s.scope} value="all" disabled={fromUsers.length > 0} /> 全体</label>
+				{#if fromUsers.length > 0}<span class="why">ユーザーを選んでいるので、範囲は使いません</span>{/if}
 			</div>
-			<details class="disclosure filters">
+			<details class="disclosure filters" bind:open={s.filtersOpen}>
 				<summary><span class="filters-title">絞り込み</span><span class="filters-summary">{filterSummary}</span></summary>
+				<fieldset>
+					<legend>from</legend>
+					{#if s.from}
+						<div class="from-user">
+							<Avatar pubkey={s.from} size={24} />
+							<span class="from-name">{displayName(s.from)}</span>
+							<button type="button" class="ghost" bind:this={fromRemove} aria-label="{displayName(s.from)} を外す" onclick={removeFrom}>外す</button>
+						</div>
+					{:else}
+						<input
+							type="text"
+							class="from-input"
+							bind:this={fromInput}
+							bind:value={fromText}
+							placeholder="名前・npub で探す"
+							aria-label="from（名前・npub で探す）"
+							autocomplete="off"
+							autocapitalize="off"
+							spellcheck="false"
+							enterkeyhint="done"
+							oninput={updateFromSuggest}
+							onfocus={() => (requestFollowProfiles(), updateFromSuggest())}
+							onkeydown={onSuggestKey}
+							onblur={onBlur}
+						/>
+						{@render userSuggest('from')}
+					{/if}
+					<p class="hint">選ぶと、そのユーザーの投稿だけを探します（プロフィール画面の検索と同じ）。</p>
+				</fieldset>
 				<fieldset>
 					<legend>種類（kind）</legend>
 					<div class="kinds">
 						{#each SEARCH_KINDS as k (k.kind)}
-							<label><input type="checkbox" bind:group={kinds} value={k.kind} /> {k.label}<span class="no">{k.kind}</span></label>
+							<label><input type="checkbox" bind:group={s.kinds} value={k.kind} /> {k.label}<span class="no">{k.kind}</span></label>
 						{/each}
 					</div>
 					<label class="other">
 						<span>ほかの kind</span>
 						<input
 							type="text"
-							bind:value={otherKindsText}
+							bind:value={s.otherKindsText}
 							placeholder="例：40 41"
 							inputmode="numeric"
 							autocomplete="off"
@@ -156,9 +400,9 @@
 				<fieldset>
 					<legend>期間</legend>
 					<div class="dates">
-						<label><input type="date" bind:value={sinceDate} max={untilDate || today} aria-label="この日から" /> から</label>
-						<label><input type="date" bind:value={untilDate} min={sinceDate || undefined} max={today} aria-label="この日まで" /> まで</label>
-						<button type="button" class="ghost" disabled={!sinceDate && !untilDate} onclick={clearDates}>期間をクリア</button>
+						<label><input type="date" bind:value={s.sinceDate} max={s.untilDate || today} aria-label="この日から" /> から</label>
+						<label><input type="date" bind:value={s.untilDate} min={s.sinceDate || undefined} max={today} aria-label="この日まで" /> まで</label>
+						<button type="button" class="ghost" disabled={!s.sinceDate && !s.untilDate} onclick={clearDates}>期間をクリア</button>
 					</div>
 					<p class="hint">期間は、この端末の時刻で開始日の0時から終了日の23時59分までです。片方のみの指定も可能です。</p>
 				</fieldset>
@@ -166,13 +410,13 @@
 		</form>
 		<p class="relays">検索リレー：{settings.searchRelays.join('、')}</p>
 
-		{#if error}<p class="msg error">{error}</p>{/if}
-		{#if searching}
+		{#if s.error}<p class="msg error">{s.error}</p>{/if}
+		{#if s.searching && s.results.length === 0}
 			<p class="msg">検索中…</p>
-		{:else if searched && results.length === 0}
+		{:else if s.searched && s.results.length === 0}
 			<p class="msg">見つかりませんでした</p>
 		{/if}
-		{#each results as event (event.id)}
+		{#each s.results as event (event.id)}
 			{#if isMuted(event)}
 				<!-- ミュートしているものは出さない -->
 			{:else if event.kind === 0}
@@ -307,6 +551,89 @@
 	.hint {
 		margin: 0.4rem 0 0;
 		font-size: 0.75rem;
+		color: var(--muted);
+	}
+	button.clear {
+		flex: none;
+		border: 1px solid var(--border-strong);
+		font-size: 0.9rem;
+		padding: 0.5rem 0.75rem;
+		border-radius: 10px;
+	}
+	.scope.off label {
+		color: var(--muted);
+	}
+	.why {
+		flex-basis: 100%;
+		font-size: 0.75rem;
+		color: var(--muted);
+	}
+	.scope {
+		flex-wrap: wrap;
+		row-gap: 0.2rem;
+	}
+	.from-input {
+		width: 100%;
+	}
+	.from-user {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-width: 0;
+	}
+	.from-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-weight: 600;
+	}
+	.from-user button {
+		flex: none;
+		border: 1px solid var(--border-strong);
+	}
+	.suggest {
+		display: flex;
+		gap: 0.3rem;
+		padding: 0.3rem 1rem;
+		overflow-x: auto;
+		overscroll-behavior: contain;
+	}
+	fieldset .suggest {
+		padding: 0.4rem 0 0;
+	}
+	.suggest button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		flex: none;
+		max-width: 14rem;
+		min-height: 36px;
+		padding: 0.15rem 0.5rem 0.15rem 0.25rem;
+		font-size: 0.8rem;
+		font-weight: normal;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--surface);
+		color: var(--text);
+	}
+	/* 選んでいる候補：枠の色に加えて太字（色だけで伝えない） */
+	.suggest button[aria-current='true'] {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+		font-weight: 600;
+	}
+	.suggest span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.suggest small {
+		flex: none;
+		max-width: 6rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		color: var(--muted);
 	}
 	.relays {

@@ -62,7 +62,9 @@ export const picker = $state({
 	/** react＝リアクションを送る、default＝デフォルトのリアクションを選ぶ、post＝投稿画面の本文に絵文字を入れる */
 	purpose: 'react' as 'react' | 'default' | 'post',
 	/** purpose が post のとき：選んだ（作った）カスタム絵文字を本文に入れる */
-	onPost: null as ((emoji: CustomEmoji) => void) | null
+	onPost: null as ((emoji: CustomEmoji) => void) | null,
+	/** どこに出すか：main＝okra のページ、popout＝別ウィンドウに出した投稿欄（src/lib/stores/composerWindow.svelte.ts） */
+	where: 'main' as 'main' | 'popout'
 });
 
 export function openPicker(target: NostrEvent, mode: 'pick' | 'create' = 'pick') {
@@ -70,6 +72,7 @@ export function openPicker(target: NostrEvent, mode: 'pick' | 'create' = 'pick')
 	picker.mode = mode;
 	picker.purpose = 'react';
 	picker.onPost = null;
+	picker.where = 'main';
 	picker.open = true;
 }
 
@@ -77,11 +80,12 @@ export function openPicker(target: NostrEvent, mode: 'pick' | 'create' = 'pick')
  * 投稿画面から：カスタム絵文字を選んで（または作って）本文に入れる。
  * リアクションのピッカーをそのまま使い、端末の絵文字と文字の入力欄は出さない
  */
-export function openPostEmojiPicker(onPost: (emoji: CustomEmoji) => void) {
+export function openPostEmojiPicker(onPost: (emoji: CustomEmoji) => void, where: 'main' | 'popout' = 'main') {
 	picker.target = null;
 	picker.mode = 'pick';
 	picker.purpose = 'post';
 	picker.onPost = onPost;
+	picker.where = where;
 	picker.open = true;
 }
 
@@ -91,6 +95,7 @@ export function openDefaultReactionPicker() {
 	picker.mode = 'pick';
 	picker.purpose = 'default';
 	picker.onPost = null;
+	picker.where = 'main';
 	picker.open = true;
 }
 

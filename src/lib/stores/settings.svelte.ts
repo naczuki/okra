@@ -41,6 +41,8 @@ export interface Settings {
 	showStatus: boolean;
 	/** モバイル用でもステータスを出す */
 	showStatusInDataSaver: boolean;
+	/** 検索画面を閉じても、直近の検索（入力・絞り込み・結果）を残す。オフなら開くたびに空から */
+	keepSearch: boolean;
 	/** 今日が誕生日（NIP-24）のユーザーのアイコンにケーキを重ねる（プロフィール画面の大きいアイコンはこの設定にかかわらず出す） */
 	showBirthday: boolean;
 	/** 自分が送るもの（投稿・リポスト・リアクション）にクライアント名（NIP-89 の client タグ）「okra」を付ける */
@@ -104,6 +106,7 @@ const defaults: Settings = {
 	showStatus: true,
 	showStatusInDataSaver: false,
 	showBirthday: true,
+	keepSearch: false,
 	// eHagaki の初期値（付ける）に合わせる
 	clientTag: true,
 	uploadServer: DEFAULT_UPLOAD_SERVER,

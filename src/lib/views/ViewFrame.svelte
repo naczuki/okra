@@ -211,6 +211,14 @@
 		background: var(--surface);
 		border-inline: 1px solid var(--border);
 	}
+	/* 広い画面：左のメニューは出したままにして、真ん中の列にだけ重ねる */
+	:global(html.wide) .frame {
+		left: var(--col-left);
+		right: auto;
+		width: var(--col-w);
+		max-width: none;
+		margin: 0;
+	}
 	header {
 		display: flex;
 		align-items: center;

@@ -83,6 +83,11 @@ export interface Attachment {
 	error?: string;
 	/** アップロードが済んだら、imeta に入れる値 */
 	media?: UploadedMedia;
+	/**
+	 * 自分で書いた説明（imeta の alt、NIP-92）。読み上げで使われる。アップロードの前後どちらでも書ける。
+	 * undefined のときは、アップロード先が返した alt があればそれを使う
+	 */
+	alt?: string;
 }
 
 /** 投稿画面の入力。閉じても残し、投稿できたら消す（前に使っていた eHagaki も、閉じても入力が残っていた） */
@@ -127,12 +132,25 @@ export function togglePoll() {
 /** 返信先・引用元として渡した投稿（投稿を組み立てるときに返信先の kind・スレッドを見るため） */
 const contextEvents = new Map<string, NostrEvent>();
 
+/**
+ * 投稿欄を別ウィンドウに出しているとき（PC だけ。src/lib/stores/composerWindow.svelte.ts）、ページの投稿欄の代わりにその窓を開く・前に出す。
+ * 窓で開けたら true（ページの投稿欄は開かない）。押したボタンのクリックの中で呼ばれる（窓を開くにはクリックが要る）
+ */
+let windowOpener: (() => boolean) | null = null;
+export function setComposerWindowOpener(f: (() => boolean) | null) {
+	windowOpener = f;
+}
+
+/** 投稿欄を開く（別ウィンドウに出していればその窓、ほかはページの投稿欄）。入力欄にフォーカスを移す */
+function show() {
+	if (!windowOpener?.()) composer.open = true;
+	draft.focusRequest++;
+}
+
 function apply(label: string, next: { reply: NostrEvent | null; quotes: QuoteItem[]; channel: ChannelInfo | null }) {
 	target.setAll(next);
-	composer.open = true;
 	composer.label = label;
-	// 入力欄にフォーカスを移す
-	draft.focusRequest++;
+	show();
 }
 
 /** 新規投稿（チャンネルのタブからならそのチャンネルへ） */
@@ -159,8 +177,7 @@ export function openQuote(event: NostrEvent) {
 	const item: QuoteItem = { id: event.id, relays: hint ? [hint] : [], author: event.pubkey, event };
 	if (isQuoteMode()) {
 		if (!target.quotes.some((q) => q.id === event.id)) target.quotes = [...target.quotes, item];
-		composer.open = true;
-		draft.focusRequest++;
+		show();
 		return;
 	}
 	apply('', { reply: null, quotes: [item], channel: null });
@@ -373,6 +390,19 @@ export function addFiles(files: Iterable<File>) {
 }
 
 /** 添付をやめる（縮めている・アップロードしている途中なら止める） */
+/** 添付の説明（alt）を書く。空にすると説明なし */
+export function setAttachmentAlt(id: number, alt: string) {
+	const a = draft.media.find((m) => m.id === id);
+	if (a) a.alt = alt.trim();
+}
+
+/** imeta に入れる値。自分で書いた説明があれば、それを alt にする */
+export function attachmentMedia(a: Attachment): UploadedMedia | undefined {
+	if (!a.media) return undefined;
+	if (a.alt === undefined) return a.media;
+	return { ...a.media, alt: a.alt || undefined };
+}
+
 export function removeAttachment(id: number) {
 	attachmentControllers.get(id)?.abort();
 	attachmentControllers.delete(id);
@@ -415,7 +445,7 @@ export async function submitDraft(): Promise<void> {
 	try {
 		const output = composeOutput({
 			text: draft.text,
-			media: draft.media.map((m) => m.media!),
+			media: draft.media.map((m) => attachmentMedia(m)!),
 			contentWarning: { enabled: draft.contentWarning, reason: draft.contentWarningReason },
 			emojis: draft.emojis,
 			mentions: draft.mentions,

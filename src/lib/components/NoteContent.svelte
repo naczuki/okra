@@ -29,6 +29,10 @@
 	const parts = $derived<ContentPart[]>(thumbs ? groupImages(tokens) : tokens);
 	/** 押したときに大きく出す画面で前後に送る画像（この投稿の画像全部） */
 	const images = $derived(tokens.flatMap((t) => (t.type === 'image' ? [t.url] : [])));
+	/** 画像・動画の説明（imeta の alt、NIP-92）。読み上げ名と大きく出す画面で使う */
+	const alts = $derived(
+		Object.fromEntries(tokens.flatMap((t) => ((t.type === 'image' || t.type === 'video') && t.alt ? [[t.url, t.alt]] : [])))
+	);
 	const emojiImages = $derived(showCustomEmoji());
 	// 本文の後ろに出すカード（リンク全部。同じ URL は1つ）。YouTube の動画はプレーヤー、X のポストは埋め込み、ほかはリンクプレビュー
 	const links = $derived(
@@ -77,11 +81,12 @@
 				rel="noopener noreferrer"
 				onclick={(e) => e.stopPropagation()}>{shortUrl(t.url)}</a
 			>{:else if t.type === 'gallery'}<div class="gallery">
-				{#each t.urls as url, j (j)}<Media {url} type="image" gallery={images} thumb />{/each}
+				{#each t.urls as url, j (j)}<Media {url} type="image" gallery={images} {alts} thumb />{/each}
 			</div>{:else if t.type === 'image' || t.type === 'video'}<Media
 				url={t.url}
 				type={t.type}
 				gallery={images}
+				{alts}
 			/>{:else if t.type === 'hashtag'}<button
 				type="button"
 				class="hashtag"

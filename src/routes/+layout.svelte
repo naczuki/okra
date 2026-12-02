@@ -30,6 +30,7 @@
 	import { settings } from '#lib/stores/settings.svelte.js';
 	import { setFontLink } from '#lib/fonts/appFont.js';
 	import { applyTheme } from '#lib/theme.js';
+	import { updateLayout, watchLayout } from '#lib/stores/layout.svelte.js';
 	import { fontCssUrl, fontFamilyCss } from '#lib/fonts/webFonts.js';
 
 	let { children }: LayoutProps = $props();
@@ -70,6 +71,13 @@
 		setFontLink('okra-app-font', font ? fontCssUrl(font) : null);
 		if (font) root.style.setProperty('--app-font', `${fontFamilyCss(font.family)}, var(--font-system)`);
 		else root.style.removeProperty('--app-font');
+	});
+
+	// 画面の幅に合わせたレイアウト（広い画面では左にメニュー）。切り替える幅は文字の大きさで変わるので、文字サイズを変えたら決め直す
+	$effect(() => watchLayout());
+	$effect(() => {
+		void settings.fontSize;
+		updateLayout();
 	});
 
 	const stack = $derived(viewStack());

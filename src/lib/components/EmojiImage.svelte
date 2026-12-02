@@ -2,6 +2,7 @@
 	// カスタム絵文字（NIP-30）の画像。tappable なら押せるようにし、押すとその絵文字と絵文字セットの画面を開く
 	// （ボタンやリンクの中に置くところでは tappable にしない）
 	import { openEmojiInfo } from '../stores/emojiInfo.svelte';
+	import { emojiLabel } from '../nostr/content';
 
 	let {
 		shortcode,
@@ -15,7 +16,7 @@
 		type="button"
 		class="emoji-tap"
 		title=":{shortcode}:"
-		aria-label=":{shortcode}: の絵文字を見る"
+		aria-label="{emojiLabel(shortcode)} を見る"
 		onclick={(e) => {
 			// 引用の枠など、外側のタップ（スレッドを開くなど）は動かさない
 			e.stopPropagation();
@@ -26,6 +27,7 @@
 		class="custom-emoji"
 		src={url}
 		alt=":{shortcode}:"
+		aria-label={emojiLabel(shortcode)}
 		title=":{shortcode}:"
 		loading="lazy"
 		referrerpolicy="no-referrer"

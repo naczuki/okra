@@ -389,6 +389,13 @@
 					<small>自分宛てのリアクション・リプライ・メンション・リポスト・引用・zap を、ホームTLの投稿に混ぜて表示します。</small>
 				</span>
 			</label>
+			<label class="check">
+				<input type="checkbox" bind:checked={settings.keepSearch} />
+				<span>
+					直近の検索結果を保持
+					<small>検索画面を閉じても、検索ワード・絞り込み・結果を残し、次に開いたときにそのまま表示します。ページを再読み込みすると消えます。</small>
+				</span>
+			</label>
 		</details>
 
 		<details

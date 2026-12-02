@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { emojiLabel } from '../nostr/content';
 	import { confirmNsec } from '../stores/nsecGuard';
 	import { react, reactionGroupKey, type ReactionChoice } from '../nostr/reactions.svelte';
 	import { customEmojis, session, updateAppSettings } from '../nostr/session.svelte';
@@ -11,7 +12,13 @@
 	import { graphemes } from '../emoji/textEmoji';
 	import type { CustomEmoji } from '../nostr/types';
 
+	let { where = 'main' }: {
+		/** どこのピッカーか：main＝okra のページ、popout＝別ウィンドウに出した投稿欄の中（開いた側のものだけ出す） */
+		where?: 'main' | 'popout';
+	} = $props();
+
 	let dialog = $state<HTMLDialogElement>();
+	const mine = $derived(picker.open && picker.where === where);
 	let query = $state('');
 	let text = $state('');
 	let sending = $state(false);
@@ -24,11 +31,11 @@
 
 	$effect(() => {
 		if (!dialog) return;
-		if (picker.open && !dialog.open) {
+		if (mine && !dialog.open) {
 			query = '';
 			text = '';
 			dialog.showModal();
-		} else if (!picker.open && dialog.open) {
+		} else if (!mine && dialog.open) {
 			dialog.close();
 		}
 	});
@@ -90,10 +97,10 @@
 	class="picker"
 	aria-label="リアクション"
 	{...{ closedby: 'any' }}
-	onclose={closePicker}
+	onclose={() => mine && closePicker()}
 	onclick={lightDismissFallback}
 >
-	{#if picker.open}
+	{#if mine}
 		{#if picker.mode === 'create' && (picker.target || isPost)}
 			<EmojiCreator
 				target={picker.target}
@@ -180,7 +187,7 @@
 								onclick={() => (isPost ? pickForPost(e) : send({ content: `:${e.shortcode}:`, emoji: e }))}
 							>
 								{#if emojiImages}
-									<img src={e.url} alt=":{e.shortcode}:" loading="lazy" referrerpolicy="no-referrer" />
+									<img src={e.url} alt=":{e.shortcode}:" aria-label={emojiLabel(e.shortcode)} loading="lazy" referrerpolicy="no-referrer" />
 								{:else}
 									:{e.shortcode}:
 								{/if}

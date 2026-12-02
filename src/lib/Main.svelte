@@ -6,11 +6,14 @@
 	import Header from '#lib/components/Header.svelte';
 	import OkraStar from '#lib/components/OkraStar.svelte';
 	import PostButton from '#lib/components/PostButton.svelte';
+	import SideMenu from '#lib/components/SideMenu.svelte';
+	import { layout } from '#lib/stores/layout.svelte.js';
 	import SwipeTabs from '#lib/components/SwipeTabs.svelte';
 	import { channels, loadChannels } from '#lib/nostr/channels.svelte.js';
 	import { session } from '#lib/nostr/session.svelte.js';
 	import { auth, login } from '#lib/stores/auth.svelte.js';
 	import { composer, openNewPost, openShared } from '#lib/stores/composer.svelte.js';
+	import { openAtStartup } from '#lib/stores/composerWindow.svelte.js';
 	import { SHARE_LOST, sharedText, takeSharedFiles } from '#lib/stores/share.js';
 	import { toast } from '#lib/stores/ui.svelte.js';
 	import { viewStack } from '#lib/stores/nav.svelte.js';
@@ -104,6 +107,31 @@
 		if (home) swipe?.show(home.key);
 	}
 
+	const postLabel = $derived(current?.key.startsWith('channel:') ? `${current.label} に投稿` : '投稿');
+
+	// 「起動時に開く」なら、ログインして読み込みが済んだら投稿欄の窓を開く（PC だけ）
+	let startupDone = false;
+	$effect(() => {
+		if (startupDone || !auth.pubkey || !session.ready) return;
+		startupDone = true;
+		untrack(() => openAtStartup());
+	});
+
+	/**
+	 * n キーで投稿欄を開く（別ウィンドウに出していれば、その窓の本文の欄へ。2026-12-02 にユーザーから）。
+	 * 文字を打つ欄の中・変換中・修飾キーつき・ダイアログを開いているとき・投稿欄を開いているときは何もしない
+	 */
+	function onShortcut(e: KeyboardEvent) {
+		if (e.key !== 'n' || e.repeat || e.isComposing || e.defaultPrevented) return;
+		if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+		if (!auth.pubkey || !session.ready || composer.open) return;
+		const t = e.target;
+		if (t instanceof Element && t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog')) return;
+		if (document.querySelector('dialog[open]')) return;
+		e.preventDefault();
+		newPost();
+	}
+
 	function newPost() {
 		const key = current?.key ?? '';
 		if (key.startsWith('channel:')) {
@@ -114,6 +142,21 @@
 		}
 	}
 </script>
+
+{#snippet sideMenu()}
+	<!-- 広い画面：ヘッダー・タブの見出し・投稿ボタンは横のメニューにまとめる -->
+	<SideMenu
+		{tabs}
+		active={current?.key ?? ''}
+		onselect={(key) => swipe?.show(key)}
+		onhome={goHome}
+		{postLabel}
+		onpost={newPost}
+		postHidden={composer.open}
+	/>
+{/snippet}
+
+<svelte:window onkeydown={onShortcut} />
 
 <div class="app">
 	{#if !auth.pubkey && !auth.restoring}
@@ -137,9 +180,15 @@
 			<p>読み込み中…</p>
 		</main>
 	{:else}
-		<SwipeTabs bind:this={swipe} {tabs} bind:active {covered}>
+		{#if layout.wide && layout.side === 'left'}{@render sideMenu()}{/if}
+		<SwipeTabs bind:this={swipe} {tabs} bind:active {covered} wide={layout.wide}>
 			{#snippet header()}
-				<Header onhome={goHome} />
+				{#if layout.wide}
+					<!-- 広い画面：列の上には今のタブの名前だけを出す -->
+					<div class="col-title"><h2>{current?.label}</h2></div>
+				{:else}
+					<Header onhome={goHome} />
+				{/if}
 			{/snippet}
 			{#snippet panel(tab: TabDef, visited: boolean)}
 				{#if visited}
@@ -161,11 +210,12 @@
 			{/snippet}
 		</SwipeTabs>
 
-		<PostButton
-			hidden={composer.open || covered}
-			label={current?.key.startsWith('channel:') ? `${current.label} に投稿` : '投稿'}
-			onclick={newPost}
-		/>
+		<!-- メニューを右に置いたときは、タイムラインの後ろに置く（Tab・読み上げの順を見た目の並びに合わせる） -->
+		{#if layout.wide && layout.side === 'right'}{@render sideMenu()}{/if}
+
+		{#if !layout.wide}
+			<PostButton hidden={composer.open || covered} label={postLabel} onclick={newPost} />
+		{/if}
 	{/if}
 </div>
 
@@ -178,6 +228,26 @@
 		background: var(--surface);
 		border-inline: 1px solid var(--border);
 		overflow-x: clip;
+	}
+	/* 広い画面：左のメニューの右に置く（位置と幅は app.css の --col-left・--col-w） */
+	:global(html.wide) .app {
+		max-width: none;
+		width: var(--col-w);
+		margin: 0 0 0 var(--col-left);
+	}
+	.col-title {
+		display: flex;
+		align-items: center;
+		min-height: 3rem;
+		padding: 0.4rem 1rem;
+		font-feature-settings: 'palt';
+	}
+	.col-title h2 {
+		margin: 0;
+		font-size: var(--fs-l);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	/* 横にはみ出す分は .app が切る。縦は切らず、星は下へそのまま続ける */
 	.welcome {
