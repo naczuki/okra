@@ -15,6 +15,7 @@
 import { actions } from './actions';
 import { channel } from './channel';
 import { common } from './common';
+import { embed } from './embed';
 import { composer } from './composer';
 import { emoji } from './emoji';
 import { errors } from './errors';
@@ -37,6 +38,7 @@ export const ja = {
 	actions,
 	channel,
 	common,
+	embed,
 	composer,
 	emoji,
 	errors,

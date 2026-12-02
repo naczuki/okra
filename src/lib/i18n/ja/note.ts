@@ -35,8 +35,6 @@ export const note = {
 	reactToThisReaction: 'このリアクションにリアクション',
 
 	// 引用の中のリアクション：「（名前）が 🎉 でリアクション」
-	embedReactedBefore: 'が',
-	embedReactedAfter: 'でリアクション',
 
 	// チャンネル・返信先
 	channelFallback: 'チャンネル', // チャンネル名が分からないとき

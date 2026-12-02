@@ -6,6 +6,8 @@
 	import * as nip19 from 'nostr-tools/nip19';
 	import ArticleCard from './ArticleCard.svelte';
 	import ReleaseCard from './ReleaseCard.svelte';
+	import KindSummaryCard from './KindSummaryCard.svelte';
+	import { summarizeKind } from '../nostr/kindSummary';
 	import { t } from '../i18n';
 
 	let { pointer }: { pointer: Extract<Pointer, { type: 'address' }> } = $props();
@@ -15,6 +17,7 @@
 		requestAddress(pointer.kind, pointer.pubkey, pointer.identifier, pointer.relays);
 	});
 	const event = $derived(addressCache.get(key));
+	const summary = $derived(event ? summarizeKind(event) : undefined);
 	const naddr = $derived(
 		nip19.naddrEncode({
 			kind: pointer.kind,
@@ -29,6 +32,9 @@
 	<ArticleCard {event} compact relays={pointer.relays} />
 {:else if event && event.kind === RELEASE_KIND}
 	<ReleaseCard {event} relays={pointer.relays} />
+{:else if event && summary}
+	<!-- リストなど：種類と件数 -->
+	<KindSummaryCard {event} {summary} />
 {:else if event || missingAddresses.has(key)}
 	<a class="fallback" href="https://njump.me/{naddr}" target="_blank" rel="noopener noreferrer">
 		{missingAddresses.has(key) ? t.common.notFound : t.note.naddrFallback(pointer.kind)}{t.note.naddrOpen}
