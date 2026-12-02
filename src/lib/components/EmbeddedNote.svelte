@@ -39,6 +39,10 @@
 	const event = $derived(given ?? eventCache.get(id));
 	const repostInner = $derived(event?.kind === 6 || event?.kind === 16 ? repostedEvent(event) : undefined);
 	/** リスト・暗号化されたものなど、本文をそのまま出さないもの */
+	/** 画像・動画の投稿（kind:20・21・22）の題名 */
+	const mediaTitle = $derived(
+		event && [20, 21, 22].includes(event.kind) ? event.tags.find((t) => t[0] === 'title')?.[1]?.trim() : undefined
+	);
 	const summary = $derived(event ? summarizeKind(event) : undefined);
 	const reactionEmoji = $derived(event?.kind === 7 ? reactionEmojiOf(event) : undefined);
 	/** 中身（名前・本文）を出しているか。出していないとき（読み込み中・削除・ミュートなど）は、枠全体を1つのリンクにする */
@@ -136,6 +140,7 @@
 			>
 		</div>
 		<BridgeBadge {event} />
+		{#if mediaTitle}<p class="media-title">{mediaTitle}</p>{/if}
 		<div class="body"><NoteContent {event} {depth} /></div>
 		{#if event.kind === 1068}
 			<!-- 投票（NIP-88）。選択肢は開いた先で -->
@@ -178,6 +183,11 @@
 		cursor: pointer;
 		white-space: normal;
 		font-size: 0.92em;
+	}
+	.media-title {
+		margin: 0 0 0.1rem;
+		font-weight: 700;
+		overflow-wrap: anywhere;
 	}
 	.poll-hint {
 		margin: 0.25rem 0 0;

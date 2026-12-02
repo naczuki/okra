@@ -26,5 +26,19 @@ export const embed = {
 	privateMessage: '非公開のメッセージです（暗号化されています）',
 	privatePart: '非公開の部分は暗号化されています',
 
+	// 絵文字セット（kind:30030）
+	kindEmojiSet: '絵文字セット',
+	emojiSetBy: (n: number) => `が作成・${n} 個`,
+	emojiSetMore: (n: number) => `ほか ${n} 個を見る`,
+	emojiSetFold: 'たたむ',
+
+	// ライブ配信（kind:30311）
+	kindLive: 'ライブ配信',
+	liveNow: '配信中',
+	liveEnded: '終了',
+	livePlanned: '予定',
+	liveOpenNjump: 'njump で開く',
+	liveOpenLabel: (title: string, status: string) => `ライブ配信「${title}」${status ? `（${status}）` : ''}。njump で開く`,
+
 	profileOpenLabel: (name: string) => `${name} のプロフィールを開く`
 };

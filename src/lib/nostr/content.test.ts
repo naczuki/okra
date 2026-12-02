@@ -214,3 +214,21 @@ describe('emojiLabel', () => {
 		expect(emojiLabel('__')).toBe('絵文字 __');
 	});
 });
+
+describe('tokenize（画像・動画の投稿）', () => {
+	it('kind:20 は imeta の画像を本文の後ろに足す', () => {
+		const e = { ...ev('夕焼けきれい', [['imeta', 'url https://example.com/a.jpg', 'm image/jpeg', 'alt 夕焼け']]), kind: 20 };
+		expect(tokenize(e)).toEqual([
+			{ type: 'text', text: '夕焼けきれい' },
+			{ type: 'text', text: '\n' },
+			{ type: 'image', url: 'https://example.com/a.jpg', alt: '夕焼け' }
+		]);
+	});
+	it('本文にもある画像は重ねない', () => {
+		const e = { ...ev('https://example.com/a.jpg', [['imeta', 'url https://example.com/a.jpg', 'm image/jpeg']]), kind: 20 };
+		expect(tokenize(e).filter((t) => t.type === 'image')).toHaveLength(1);
+	});
+	it('ふつうの投稿の imeta は足さない', () => {
+		expect(tokenize(ev('あ', [['imeta', 'url https://example.com/a.jpg', 'm image/jpeg']]))).toEqual([{ type: 'text', text: 'あ' }]);
+	});
+});
