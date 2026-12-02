@@ -81,8 +81,8 @@
 	</div>
 	{#if lightning}
 		<div class="row">
-			<dt>{@render head('zap', 'ライトニングアドレス')}</dt>
-			<dd><span class="mono">{lightning}</span>{@render copyButton(lightning, 'ライトニングアドレス')}</dd>
+			<dt>{@render head('zap', 'Lightning アドレス')}</dt>
+			<dd><span class="mono">{lightning}</span>{@render copyButton(lightning, 'Lightning アドレス')}</dd>
 		</div>
 	{/if}
 	{#if identities.length > 0}

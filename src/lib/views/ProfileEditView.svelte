@@ -164,7 +164,7 @@
 				/></label
 			>
 			<label class="field"
-				><span class="label">ライトニングアドレス（zap の受け取り先）</span><input
+				><span class="label">Lightning アドレス（zap の受け取り先）</span><input
 					type="text"
 					bind:value={form.lud16}
 					inputmode="email"

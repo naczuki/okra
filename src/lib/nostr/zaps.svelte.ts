@@ -55,7 +55,7 @@ async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
 	// エラーは {"status":"ERROR","reason":…}（LUD-06）
 	const j = json as { status?: unknown; reason?: unknown };
 	if (j?.status === 'ERROR') {
-		throw new Error(`ウォレットのサーバーがエラーを返しました：${typeof j.reason === 'string' ? j.reason : '理由不明'}`);
+		throw new Error(`ウォレットサーバーがエラーを返しました：${typeof j.reason === 'string' ? j.reason : '理由不明'}`);
 	}
 	return json;
 }
@@ -182,7 +182,7 @@ export interface ZapPlan {
 export async function prepareZap(recipient: string, target?: NostrEvent, relay?: string): Promise<ZapPlan> {
 	const profile = await ensureProfile(recipient, relay);
 	const url = payUrlOf(profile);
-	if (!url) throw new Error('相手がライトニングアドレス（lud16・lud06）を設定していないため、zap を送信できません');
+	if (!url) throw new Error('送信先が Lightning アドレス（lud16・lud06）を設定していないため、zap を送れません');
 	const [pay, theirs] = await Promise.all([fetchPayInfo(url, { retry: true }), readRelaysOf(recipient).catch(() => [])]);
 	const wss = (rs: string[]) => rs.filter((r) => /^wss:\/\//i.test(r));
 	const relays = [...new Set([...wss(readRelays()).slice(0, 5), ...wss(theirs).slice(0, 4)])];
@@ -202,7 +202,7 @@ export async function requestInvoice(
 ): Promise<{ invoice: string; request?: NostrEvent }> {
 	const { pay } = plan;
 	if (!Number.isInteger(msats) || msats < pay.minSendable || msats > pay.maxSendable) {
-		throw new Error('指定した金額が、相手のウォレットが受け付ける範囲を超えています');
+		throw new Error('指定した金額が、送信先のウォレットが受け付ける範囲を超えています');
 	}
 	let url: string;
 	let request: NostrEvent | undefined;
@@ -230,9 +230,9 @@ export async function requestInvoice(
 	}
 	const json = (await fetchJson(url, 15_000)) as { pr?: unknown };
 	const invoice = typeof json?.pr === 'string' ? json.pr.trim() : '';
-	if (!invoice) throw new Error('ウォレットのサーバーから請求書が返ってきませんでした');
+	if (!invoice) throw new Error('ウォレットサーバーから LNコードが返ってきませんでした');
 	if (bolt11Msats(invoice) !== msats) {
-		throw new Error('請求書の金額が指定した額と違うため、支払いを停止しました');
+		throw new Error('LNコードの金額が指定した額と違うため、送金を止めました');
 	}
 	return { invoice, request };
 }
