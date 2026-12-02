@@ -57,12 +57,10 @@
 
 <FollowSetEditor bind:open={editorOpen} {set} />
 
+<!-- ボタンの並びはリストのタブと同じ（ピン → 編集） -->
 <div class="bar">
 	<span class="count"
 		>{decrypted ? t.lists.optionCount(followSetMembers(set).length) : t.lists.optionLoading}</span
-	>
-	<button type="button" class="icon" aria-label={t.lists.edit} title={t.lists.edit} onclick={() => (editorOpen = true)}
-		><Icon name="pencil" size="1.05em" /></button
 	>
 	<button
 		type="button"
@@ -71,6 +69,9 @@
 		title={t.lists.unpin}
 		disabled={busy}
 		onclick={unpin}><Icon name="pin" size="1.05em" /></button
+	>
+	<button type="button" class="icon" aria-label={t.lists.edit} title={t.lists.edit} onclick={() => (editorOpen = true)}
+		><Icon name="pencil" size="1.05em" /></button
 	>
 </div>
 {#if decrypting}
