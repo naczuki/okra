@@ -8,7 +8,7 @@
 	import { listFilters } from '../nostr/feeds.svelte';
 	import { followSetDecrypted, followSetError, followSetMembers } from '../nostr/followSets.svelte';
 	import { session, setListPinned } from '../nostr/session.svelte';
-	import { dTag } from '../nostr/tags';
+	import { dTag, eventTitle } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { provideTimelineSource } from '../stores/timelineSource';
 	import { errorText, toast } from '../stores/ui.svelte';
@@ -59,9 +59,10 @@
 
 <!-- ボタンの並びはリストのタブと同じ（ピン → 編集） -->
 <div class="bar">
-	<span class="count"
-		>{decrypted ? t.lists.optionCount(followSetMembers(set).length) : t.lists.optionLoading}</span
-	>
+	<p class="head">
+		<strong class="name" title={eventTitle(set)}>{eventTitle(set)}</strong>
+		<span class="count">{decrypted ? t.lists.optionCount(followSetMembers(set).length) : t.lists.optionLoading}</span>
+	</p>
 	<button
 		type="button"
 		class="icon pinned"
@@ -99,9 +100,23 @@
 		padding: 0.5rem 1rem;
 		border-bottom: 1px solid var(--border);
 	}
-	.count {
+	.head {
 		flex: 1;
 		min-width: 0;
+		margin: 0;
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+	}
+	/* 長い名前は省略し、人数は残す */
+	.name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.count {
+		flex: none;
 		color: var(--muted);
 		font-size: 0.85rem;
 	}
