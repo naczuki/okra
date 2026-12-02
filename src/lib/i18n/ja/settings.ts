@@ -88,7 +88,28 @@ export const settings = {
 	wordPlaceholder: '単語を入力',
 	wordLabel: 'ミュートする単語',
 	muteWordsHint: '本文とカスタム絵文字（ショートコード・画像の URL）に含まれていれば隠します。リアクションにも効きます。',
-	muteOthers: (n: number) => `ほかのクライアントで登録した項目のうち ${n} 件は、このアプリでは使いません。保存しても消えずに残ります。`,
+	// 「ほかのクライアントで登録した項目のうち 1 件は、…」。「1 件」を押すと中身が開く
+	muteOthersBefore: 'ほかのクライアントで登録した項目のうち ',
+	muteOthersCount: (n: number) => `${n} 件`,
+	muteOthersAfter: 'は、このアプリでは使いません。保存しても消えずに残ります。',
+	muteOthersLabel: (n: number) => `${n} 件の中身を見る`,
+	// 中身の一覧の1行目。「言葉（タグ名）」の形で出す。知らないタグは muteOtherUnknown
+	muteOtherKinds: {
+		p: 'ユーザー',
+		e: 'スレッド',
+		t: 'ハッシュタグ',
+		word: '単語',
+		a: 'リストや記事など',
+		client: '作ったクライアント',
+		alt: '説明文',
+		emoji: 'カスタム絵文字',
+		r: 'URL'
+	} as Record<string, string>,
+	muteOtherUnknown: '知らない種類',
+	muteOtherNoName: '名前のないタグ',
+	muteOtherNoValue: '（値なし）',
+	muteOtherBadId: 'ID の形が読めないため使いません',
+	muteOtherEmpty: '中身が空のため使いません',
 	toastHashtagSpace: 'ハッシュタグには空白を入れられません',
 
 	// ピン留めチャンネル

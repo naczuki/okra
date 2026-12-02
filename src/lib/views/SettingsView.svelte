@@ -32,7 +32,7 @@
 	import { isPrivateMute, mutedHashtags, mutedPubkeys, mutedThreads, mutedWords, muteState } from '../nostr/mutes.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import { muteHashtag, muteWord, unmuteHashtag, unmuteThread, unmuteUser, unmuteWord } from '../stores/mute';
-	import { normalizeMuteValue } from '../nostr/mutelist';
+	import { describeOtherMuteTag, normalizeMuteValue } from '../nostr/mutelist';
 	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
 	import FontSettings from '../components/FontSettings.svelte';
 	import type { Theme } from '../theme';
@@ -214,6 +214,8 @@
 	const mutedWordList = $derived([...mutedWords]);
 	let hashtagInput = $state('');
 	let wordInput = $state('');
+	/** ミュートの「このアプリで使わない N 件」の中身を開いているか */
+	let showMuteOthers = $state(false);
 
 	async function addMutedHashtag(e: SubmitEvent) {
 		e.preventDefault();
@@ -642,8 +644,30 @@
 				</details>
 				{#if muteState.otherCount > 0}
 					<p class="muted small">
-						{t.settings.muteOthers(muteState.otherCount)}
+						{t.settings.muteOthersBefore}<button
+							type="button"
+							class="inline-link"
+							aria-expanded={showMuteOthers}
+							aria-controls="mute-others"
+							aria-label={t.settings.muteOthersLabel(muteState.otherCount)}
+							onclick={() => (showMuteOthers = !showMuteOthers)}>{t.settings.muteOthersCount(muteState.otherCount)}</button
+						>{t.settings.muteOthersAfter}
 					</p>
+					<ul id="mute-others" class="list others" hidden={!showMuteOthers}>
+						{#each muteState.others as item, i (i)}
+							{@const d = describeOtherMuteTag(item.tag)}
+							<li>
+								<div class="other-body">
+									<span class="other-kind">{d.kind}</span>
+									{#each d.values.length ? d.values : [t.settings.muteOtherNoValue] as v, j (j)}
+										<span class="other-value">{v}</span>
+									{/each}
+									{#if d.reason}<span class="muted small">{d.reason}</span>{/if}
+								</div>
+								<span class="badge">{item.private ? t.settings.mutePrivate : t.settings.mutePublic}</span>
+							</li>
+						{/each}
+					</ul>
 				{/if}
 			{/if}
 		</details>
@@ -1036,6 +1060,40 @@
 			border-radius: 999px;
 			border: 1px solid var(--border);
 			color: var(--muted);
+		}
+		/* 文の中の「1 件」。押すと使わない項目の中身を開く */
+		.inline-link {
+			all: unset;
+			cursor: pointer;
+			color: var(--link);
+			text-decoration: underline;
+			text-underline-offset: 2px;
+			padding: 0 0.15em;
+			border-radius: 3px;
+		}
+		.inline-link:focus-visible {
+			outline: 2px solid var(--accent);
+			outline-offset: 2px;
+		}
+		.others li {
+			align-items: flex-start;
+			padding: 0.35rem 0;
+			border-bottom: 1px solid var(--border);
+		}
+		.other-body {
+			flex: 1;
+			min-width: 0;
+			display: grid;
+			gap: 0.1rem;
+		}
+		.other-kind {
+			font-weight: 700;
+			font-size: 0.85rem;
+		}
+		.other-value {
+			font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+			font-size: 0.8rem;
+			overflow-wrap: anywhere;
 		}
 		.link {
 			all: unset;

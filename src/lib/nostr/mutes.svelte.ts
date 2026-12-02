@@ -38,6 +38,8 @@ export const muteState = $state({
 	privateError: '',
 	/** このアプリでは使わない項目の数 */
 	otherCount: 0,
+	/** このアプリでは使わない項目（設定画面で中身を見せる。private は非公開で登録されているもの） */
+	others: [] as { tag: string[]; private: boolean }[],
 	busy: false
 });
 
@@ -104,7 +106,11 @@ function rebuild() {
 	for (const id of priv.threads) privateKeys.add(`e:${id}`);
 	for (const tag of priv.hashtags) privateKeys.add(`t:${tag}`);
 	for (const word of priv.words) privateKeys.add(`word:${word}`);
-	muteState.otherCount = [...publicTags, ...privateTags].filter((t) => !isUsableMuteTag(t)).length;
+	muteState.others = [
+		...publicTags.filter((t) => !isUsableMuteTag(t)).map((tag) => ({ tag, private: false })),
+		...privateTags.filter((t) => !isUsableMuteTag(t)).map((tag) => ({ tag, private: true }))
+	];
+	muteState.otherCount = muteState.others.length;
 }
 
 /** priv は復号した非公開の項目。undefined はまだ復号できていない（非公開の項目は無いものとして扱う） */
@@ -209,6 +215,7 @@ export function clearMutes() {
 	muteState.event = undefined;
 	muteState.privateError = '';
 	muteState.otherCount = 0;
+	muteState.others = [];
 	muteState.busy = false;
 	publicTags = [];
 	privateTags = [];
