@@ -3,7 +3,7 @@
 // 古い方は、ふつうのタイムラインと同じく until をその時刻にして遡る（Feed）。
 // 新しい方は、リレーが「新しい順に limit 件」しか返さないので、時刻の幅（窓）を区切って
 // その中を新しい方から読み切り（Paging）、窓を新しい方へずらしていく。
-// 窓の幅は、古い方の最初の1ページが何秒分だったかから決め、読めた件数に合わせて広げ・狭める。
+// 古い方と新しい方は同時に読み始める。窓の幅は FIRST_SPAN から始め、読めた件数に合わせて広げ・狭める。
 // 窓の中が多すぎるときは、窓を狭めて読み直す（一番狭い窓でも多いときは、件数にかまわず読み切る）。
 import { untrack } from 'svelte';
 import { fetchByRelay, readRelays, relayReachable, type LazyFilter } from './client';
@@ -80,23 +80,11 @@ const MAX_WINDOWS = 8;
 const TARGET = 20;
 export const MIN_SPAN = 60;
 export const MAX_SPAN = 30 * 86_400;
-/** 古い方からは幅を決められないとき（投稿が少ない）の窓の幅 */
-export const DEFAULT_SPAN = 6 * 3600;
+/** 最初の窓の幅（古い方を待たずに読み始めるので、決め打ち。少なければ次から広げる） */
+export const FIRST_SPAN = 15 * 60;
 /** 窓の中がこれより多ければ、読み切る前にやめて窓を狭める */
 const WINDOW_CAP = PAGE * 5;
 
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
-
-/** 最初の窓の幅：古い方の新しい PAGE 件が何秒分だったか（少なすぎて決められなければ DEFAULT_SPAN） */
-export function estimateSpan(at: number, older: NostrEvent[]): number {
-	const times = older
-		.map((e) => e.created_at)
-		.filter((t) => t <= at)
-		.sort((a, b) => b - a);
-	const n = Math.min(times.length, PAGE);
-	if (n < 10) return DEFAULT_SPAN;
-	return clamp(at - times[n - 1], MIN_SPAN, MAX_SPAN);
-}
 
 /** 次の窓の幅：少なければ広げ、多ければ狭める */
 export function nextSpan(span: number, added: number): number {
@@ -194,7 +182,7 @@ export class AroundTimeline {
 	#spec: TimelineSpec;
 	/** 新しい方をこの時刻（含む）まで読んである */
 	#covered: number;
-	#span = DEFAULT_SPAN;
+	#span = FIRST_SPAN;
 	#generation = 0;
 
 	constructor(spec: TimelineSpec, at: number) {
@@ -210,17 +198,11 @@ export class AroundTimeline {
 		});
 	}
 
-	/** 古い方を読んでから（その間隔で窓の幅を決めて）、新しい方を読む */
+	/** 古い方と新しい方を同時に読み始める（古い方を待つと、新しい方が出るまで長くかかるため） */
 	start(): Promise<void> {
-		return untrack(() => this.#start());
-	}
-
-	async #start() {
-		const gen = this.#generation;
-		await this.older.start();
-		if (gen !== this.#generation) return;
-		this.#span = estimateSpan(this.at, this.older.items);
-		await this.#loadNewer();
+		return untrack(async () => {
+			await Promise.all([this.older.start(), this.#loadNewer()]);
+		});
 	}
 
 	stop() {
