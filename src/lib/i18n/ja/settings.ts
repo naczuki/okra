@@ -30,7 +30,12 @@ export const settings = {
 	// 文字・タブ
 	text: '文字',
 	tabs: 'タブ',
-	tabsHint: '表示するタブを選択します。1つ以上表示する必要があります。この端末のみの設定です。',
+	tabsHint:
+		'表示するタブと並び順を選びます。左のつまみをドラッグすると並べ替えられます（つまみを選んで ↑↓ キーでも）。1つ以上表示する必要があります。この端末のみの設定です。',
+	tabReorder: (name: string) => `${name}の並べ替え（↑↓で動かす）`, // つまみの読み上げ名
+	tabReorderTip: 'ドラッグで並べ替え',
+	tabMoved: (name: string, pos: number, total: number) => `${name}を${total}個中${pos}番目に動かしました`, // 読み上げ用
+	tabOrderReset: '元の並びに戻す',
 
 	// リアクション
 	reaction: 'リアクション',

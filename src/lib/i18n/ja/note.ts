@@ -67,6 +67,7 @@ export const note = {
 	cwShow: '表示する',
 	cwHide: '隠す',
 	readMore: '続きを見る',
+	readLess: '閉じる', // 「続きを見る」で開いた本文を畳む
 	loadImage: '画像を読み込む',
 	loadVideo: '動画を読み込む',
 	loadPost: 'ポストを読み込む', // X のポスト

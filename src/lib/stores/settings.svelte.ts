@@ -60,6 +60,8 @@ export interface Settings {
   customEmojiInDataSaver: boolean;
   /** 表示しないタブ（タブの key。ピン留めチャンネルは channel:ID） */
   hiddenTabs: string[];
+  /** タブの並び（タブの key。設定で並べ替えたときだけ入る。空ならもとの並び） */
+  tabOrder?: string[];
   searchRelays: string[];
   /** 検索リレーの初期値の版（無ければ1。前の初期値のまま保存している人に新しい初期値を届けるため） */
   searchRelaysRev?: number;

@@ -1,6 +1,7 @@
 import { channels } from '../nostr/channels.svelte';
 import { session } from '../nostr/session.svelte';
 import { settings } from './settings.svelte';
+import { moveKey, orderTabs } from './tabOrder';
 import { t } from '../i18n';
 
 export interface TabDef {
@@ -8,8 +9,8 @@ export interface TabDef {
 	label: string;
 }
 
-/** タブの並び：ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ チャンネル一覧 → グローバル → リスト */
-export function allTabs(): TabDef[] {
+/** もとのタブの並び：ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ チャンネル一覧 → グローバル → リスト */
+function defaultTabs(): TabDef[] {
 	return [
 		{ key: 'home', label: t.nav.tabHome },
 		{ key: 'notifications', label: t.nav.tabNotifications },
@@ -21,6 +22,31 @@ export function allTabs(): TabDef[] {
 		{ key: 'global', label: t.nav.tabGlobal },
 		{ key: 'list', label: t.nav.tabList }
 	];
+}
+
+/** 全部のタブ（設定で並べ替えていればその並び。この端末のみ） */
+export function allTabs(): TabDef[] {
+	return orderTabs(defaultTabs(), settings.tabOrder);
+}
+
+/** 設定の並びで from 番目のタブを to 番目へ動かす */
+export function moveTab(from: number, to: number) {
+	settings.tabOrder = moveKey(
+		allTabs().map((t) => t.key),
+		from,
+		to
+	);
+}
+
+/** もとの並びに戻す */
+export function resetTabOrder() {
+	settings.tabOrder = [];
+}
+
+/** 並べ替えているか */
+export function tabOrderChanged(): boolean {
+	const now = allTabs().map((t) => t.key);
+	return defaultTabs().some((t, i) => t.key !== now[i]);
 }
 
 /** 表示するタブ（設定で隠したものは除く。全部隠れたときは先頭のタブだけ出す） */

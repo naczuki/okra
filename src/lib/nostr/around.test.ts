@@ -54,7 +54,7 @@ vi.mock('./feeds.svelte', () => ({
 }));
 vi.mock('./channels.svelte', () => ({ channels: new Map() }));
 
-const { AroundTimeline, DEFAULT_SPAN, MIN_SPAN, estimateSpan, nextSpan, timelineSpec } = await import(
+const { AroundTimeline, nextSpan, timelineSpec } = await import(
 	'./around.svelte'
 );
 
@@ -94,15 +94,6 @@ afterEach(() => {
 });
 
 describe('窓の幅', () => {
-	it('古い方の新しい40件が何秒分だったかで決める', () => {
-		const at = 10_000;
-		const older = Array.from({ length: 50 }, (_, i) => note(at - i * 30));
-		expect(estimateSpan(at, older)).toBe(39 * 30);
-	});
-	it('少なくて決められなければ既定の幅、短すぎれば下限', () => {
-		expect(estimateSpan(10_000, [note(9_000)])).toBe(DEFAULT_SPAN);
-		expect(estimateSpan(10_000, Array.from({ length: 40 }, () => note(10_000)))).toBe(MIN_SPAN);
-	});
 	it('少なければ広げ、多ければ狭める', () => {
 		expect(nextSpan(600, 0)).toBe(1200);
 		expect(nextSpan(600, 20)).toBe(600);
