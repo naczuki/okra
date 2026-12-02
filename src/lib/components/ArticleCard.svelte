@@ -98,7 +98,13 @@
 		<div class="main">
 			<header>
 				<UserName pubkey={event.pubkey} seenIn={event.id} full />
-				<button type="button" class="time" title={fullTime(meta.publishedAt)} onclick={open}>
+				<button
+					type="button"
+					class="time"
+					title={fullTime(meta.publishedAt)}
+					aria-label={t.note.timeOpenArticleLabel(absoluteTime(meta.publishedAt, clock.now))}
+					onclick={open}
+				>
 					{absoluteTime(meta.publishedAt, clock.now)}
 				</button>
 			</header>

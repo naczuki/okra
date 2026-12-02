@@ -41,6 +41,10 @@ export const note = {
 	replyTo: 'へのリプライ', // 「@名前 へのリプライ」
 	replyToNote: '投稿へのリプライ',
 
+	// 時刻のボタンの読み上げ名（画面の時刻のあとに、押すと何が開くかを足す）
+	timeOpenThreadLabel: (time: string) => `${time}、スレッドを開く`,
+	timeOpenArticleLabel: (time: string) => `${time}、記事を開く`,
+
 	// 引用カードの代わりに出す文
 	pollHint: (n: number) => `投票（選択肢 ${n} 個）`,
 	deleted: '削除された投稿です',
