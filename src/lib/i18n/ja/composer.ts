@@ -14,8 +14,8 @@ export const composer = {
 	windowSettings: '投稿欄の窓の設定',
 	alwaysOnTop: '常に手前',
 	openOnStartup: '起動時に開く',
-	dock: 'ページに戻す',
-	pinPending: 'okra の「投稿」を押すと、手前に出る窓に替わります',
+	dock: '画面内に戻す', // 窓を閉じて、書きかけのまま okra の画面の中の投稿欄に戻す
+	pinPending: '「常に手前」は、okra の画面を一度クリックすると有効になります',
 	toastWindowFailed: '窓を開けませんでした（ブラウザがポップアップを止めているかもしれません）',
 	toastNormalWindowFailed: 'ふつうの窓を開けませんでした',
 	toastPopupBlocked: '投稿欄の窓を開けませんでした。ブラウザで okra のポップアップを許可してください',

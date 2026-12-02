@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * 別ウィンドウに出した投稿欄の中身（src/lib/stores/composerWindow.svelte.ts が窓に描く）。
-	 * 上に「常に手前」「起動時に開く」のチェック（左）と「ページに戻す」（右）。その下に、ページの投稿欄と同じ投稿画面（ComposerForm）
+	 * 上に「常に手前」「起動時に開く」のチェック（左）と「画面内に戻す」（右）。その下に、ページの投稿欄と同じ投稿画面（ComposerForm）
 	 */
 	import { composerLabel } from '../stores/composer.svelte';
 	import { composerWindow, dock, focusPage, pipSupported, setOnTop, setStartup } from '../stores/composerWindow.svelte';

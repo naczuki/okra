@@ -212,11 +212,12 @@
 		   そのたびに位置と高さが計算し直されて、TL をスクロールするとシートが少し動いて見えた（2026-11-23） */
 		bottom: calc(100svh - 8svh - var(--sheet-height));
 		/* 幅は画面の約9割（88%）にして、左右に外の画面が見えるようにする（前は左右 0.5rem まで広がっていて見にくかった。2026-11-27）。
-		   広い画面では 640px で止める */
+		   640px で止める。PC（マウス）では 540px で止める（2026-12-02 にユーザーと決めた） */
 		left: 0;
 		right: 0;
 		margin: 0 auto;
-		width: min(88%, 640px);
+		--sheet-max: 640px;
+		width: min(88%, var(--sheet-max));
 		height: var(--sheet-height);
 		display: flex;
 		flex-direction: column;
@@ -231,9 +232,14 @@
 			opacity 0.22s ease,
 			visibility 0s linear 0.22s;
 	}
+	@media (hover: hover) and (pointer: fine) {
+		.sheet {
+			--sheet-max: 540px;
+		}
+	}
 	/* 広い画面：真ん中の列の上に出す（横のメニューに重ねない） */
 	:global(html.wide) .sheet {
-		--sheet-w: min(calc(var(--col-w) - 2rem), 640px);
+		--sheet-w: min(calc(var(--col-w) - 2rem), var(--sheet-max));
 		left: calc(var(--col-left) + (var(--col-w) - var(--sheet-w)) / 2);
 		right: auto;
 		margin: 0;

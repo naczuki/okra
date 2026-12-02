@@ -15,6 +15,7 @@
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import { t } from '../i18n';
+	import { wheelStepper } from '../wheelTabs';
 
 	let {
 		tabs,
@@ -55,13 +56,8 @@
 		onhome();
 	}
 
-	// ホイールでタブを切り替える。トラックパッドは細かく何度も届くので、ためてから1つ進め、切り替えたら少し間を置く。
-	// 端のタブでは止まる（ループしない）。Shift を押しているときは、タブの並びをスクロールする
+	// ホイールでタブを切り替える（ためてから1つ進める。src/lib/wheelTabs.ts）。Shift を押しているときは、タブの並びをスクロールする
 	let tablist = $state<HTMLElement>();
-	let wheelSum = 0;
-	let lastSwitch = 0;
-	const WHEEL_STEP = 60;
-	const WHEEL_GAP_MS = 180;
 
 	function step(dir: 1 | -1): string | undefined {
 		const i = tabs.findIndex((t) => t.key === active);
@@ -71,6 +67,8 @@
 		return next.key;
 	}
 
+	const wheelStep = wheelStepper(step);
+
 	function onWheel(e: WheelEvent) {
 		if (e.ctrlKey) return; // 拡大・縮小はそのまま
 		e.preventDefault();
@@ -78,14 +76,7 @@
 			if (tablist) tablist.scrollTop += e.deltaY || e.deltaX;
 			return;
 		}
-		const dy = e.deltaMode === 1 ? e.deltaY * 20 : e.deltaY;
-		if (Math.sign(dy) !== Math.sign(wheelSum)) wheelSum = 0;
-		wheelSum += dy;
-		const now = performance.now();
-		if (Math.abs(wheelSum) < WHEEL_STEP || now - lastSwitch < WHEEL_GAP_MS) return;
-		step(wheelSum > 0 ? 1 : -1);
-		wheelSum = 0;
-		lastSwitch = now;
+		wheelStep(e);
 	}
 
 	// ホイールを止めるには passive でないリスナーが要る（onwheel 属性は passive になることがある）
