@@ -1,0 +1,107 @@
+// プロフィール画面とプロフィールの編集
+export const profile = {
+	// 上の段
+	follow: 'フォロー',
+	following: 'フォロー中',
+	followsYou: 'フォローされています',
+	edit: 'プロフィールを編集',
+	muted: 'ミュート中',
+	unmute: 'ミュート解除',
+	setStatus: 'ステータスを設定',
+	editStatus: 'ステータスを編集',
+	detailsOpen: 'もっと見る',
+	detailsClose: '閉じる',
+	nip05Pending: 'NIP-05：確認中',
+	nip05Ok: 'NIP-05：このドメインの登録と公開鍵が一致しました',
+	nip05Ng: 'NIP-05：このドメインの登録と公開鍵が一致しません',
+	nip05Unknown: 'NIP-05：確認できませんでした（サーバーに接続できない、CORS で読めないなど）',
+
+	// 「その他」のメニュー
+	relays: 'リレー',
+	profileJson: 'JSON・リレー（kind:0）',
+	profileJsonTitle: 'プロフィール（kind:0）',
+	toastProfileNotFound: 'プロフィール（kind:0）が見つかりませんでした',
+	copyNpub: 'npub をコピー',
+	toastNpubCopied: 'npub をコピーしました',
+	addToList: 'リストに追加',
+	mute: 'ミュート',
+	muteReposts: 'リポストをミュート',
+	unmuteReposts: 'リポストのミュートを解除',
+	muteReactions: 'リアクションをミュート',
+	unmuteReactions: 'リアクションのミュートを解除',
+	whatReposts: 'リポスト',
+	whatReactions: 'リアクション',
+	toastGroupMuted: (what: string) => `このアカウントの${what}をミュートしました`,
+	toastGroupUnmuted: (what: string) => `このアカウントの${what}のミュートを解除しました`,
+
+	// このアカウントから検索
+	searchPlaceholder: 'このアカウントから検索',
+	searchFromLists: (relays: string) => `このアカウントの書き込みリレー（${relays}）と自分の読み込みリレーから取得しました`,
+	searchFromMine: 'このアカウントの書き込みリレーは自分の読み込みリレーと同じだったため、自分の読み込みリレーから取得しました',
+	searchFromHints: (relays?: string) =>
+		`このアカウントのリレーリスト（kind:10002）に書き込みリレーがないため、自分の読み込みリレー${relays ? `と、イベントを受け取ったリレーヒント（${relays}）` : 'だけ'}から取得しました`,
+
+	// タブ
+	tabs: '表示するもの',
+	tabNotes: '投稿',
+	tabMedia: 'メディア',
+	tabArticles: '記事',
+	tabReactions: 'リアクション',
+	tabTl: 'TL',
+	tabBookmarks: 'ブックマーク',
+	emptyNotes: '投稿がありません',
+	emptyMedia: 'メディアがありません',
+	emptyArticles: '記事がありません',
+	emptyReactions: 'リアクションがありません',
+	pinned: 'ピン留め',
+	pinnedLoading: 'ピン留めした投稿を読み込み中…',
+	// TL タブの説明：「（だれの投稿）を、（どこ）から読んでいます」
+	tlFollows: (n: number) => `フォローしている${n}人と本人の投稿`,
+	tlNoFollows: 'フォロー一覧（kind:3）を取得できないため、本人の投稿のみ',
+	tlTheirRelays: 'このアカウントの読み込みリレー',
+	tlMyRelays: 'このアカウントのリレーリストが見つからないため、自分の読み込みリレー',
+	tlNote: (who: string, where: string) => `${who}を、${where}から読んでいます`,
+	post: '投稿', // 右下の投稿ボタン
+
+	// リレーの一覧
+	relaysOf: (name: string) => `${name} のリレー`,
+	relayListNotFound: 'リレーリスト（NIP-65 kind:10002）が見つかりませんでした。',
+	relayListEmpty: 'リレーリスト（kind:10002）が空です。',
+	relayReadWrite: '読み込み・書き込み',
+	relayRead: '読み込みのみ',
+	relayWrite: '書き込みのみ',
+	relayListNote: 'リレーリスト（NIP-65 kind:10002）の一覧です。選択すると、該当リレーのタイムラインを表示します。',
+	relayListJson: 'JSON・リレー（kind:10002）',
+	relayListJsonTitle: 'リレーリスト（kind:10002）',
+	relaySettings: 'リレーを設定',
+
+	// 詳しい情報（もっと見る）
+	petname: '呼び名（petname）',
+	birthday: '誕生日',
+	pubkey: '公開鍵',
+	lightning: 'Lightning アドレス',
+	identities: 'ほかのサービスのアカウント（NIP-39）',
+	badges: 'バッジ',
+	manageBadges: 'バッジを管理',
+
+	// プロフィールの編集
+	editTitle: 'プロフィールを編集',
+	editLoginRequired: 'ログインすると編集できます。',
+	confirmDiscardTitle: '変更を破棄しますか？',
+	confirmDiscardOk: '破棄する',
+	toastSaved: 'プロフィールを保存しました',
+	banner: 'バナー',
+	picture: 'アイコン',
+	urlOf: (label: string) => `${label}の URL`,
+	pickImage: '画像を選ぶ',
+	displayName: '表示名',
+	name: 'ユーザー名（@ の後ろ）',
+	about: '自己紹介',
+	website: 'ウェブサイト',
+	lud16: 'Lightning アドレス（zap の受け取り先）',
+	birthdayField: '誕生日（年は任意です）',
+	year: '年',
+	month: '月',
+	day: '日',
+	keepOthers: 'ここに無い項目（ほかのクライアントで入れたもの）は、そのまま保存します。'
+};

@@ -5,6 +5,7 @@
 	import { session, updatePinnedChannels, updatePublicChats } from '../nostr/session.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
+	import { t } from '../i18n';
 
 	// チャンネルの「一覧に追加／外す」（NIP-51 kind:10005）と「ピン留め」（NIP-78 kind:30078）
 	let { id, relays = [] }: { id: string; relays?: string[] } = $props();
@@ -41,21 +42,21 @@
 							? cur
 							: [...cur, { id, relays: wssRelays() }]
 				),
-			unpin ? 'ピン留めを解除しました' : 'ピン留めしました'
+			unpin ? t.nav.toastUnpinned : t.nav.toastPinned
 		);
 	}
 
 	async function toggleJoin() {
 		if (joined) {
 			const ok = await confirmAction({
-				title: 'チャンネル一覧から削除しますか？',
-				message: '公開チャットリスト（kind:10005）から削除します。ピン留めはそのままです。',
-				okLabel: '削除する'
+				title: t.nav.confirmLeaveTitle,
+				message: t.nav.confirmLeaveMessage,
+				okLabel: t.nav.confirmLeaveOk
 			});
 			if (!ok) return;
-			return run(() => updatePublicChats({ remove: id }), '一覧から削除しました');
+			return run(() => updatePublicChats({ remove: id }), t.nav.toastLeft);
 		}
-		return run(() => updatePublicChats({ add: { id, relay: wssRelays()[0] } }), '一覧に追加しました');
+		return run(() => updatePublicChats({ add: { id, relay: wssRelays()[0] } }), t.nav.toastJoined);
 	}
 </script>
 
@@ -64,19 +65,19 @@
 		type="button"
 		aria-pressed={joined}
 		disabled={busy || !session.pubkey}
-		title={joined ? '公開チャットリスト（kind:10005）から削除' : '公開チャットリスト（kind:10005）に追加'}
+		title={joined ? t.nav.channelLeaveTip : t.nav.channelJoinTip}
 		onclick={toggleJoin}
-		>{#if !joined}<Icon name="plus" size="1.05em" />{/if}{joined ? '一覧から削除' : '一覧に追加'}</button
+		>{#if !joined}<Icon name="plus" size="1.05em" />{/if}{joined ? t.nav.channelLeave : t.nav.channelJoin}</button
 	>
 	<button
 		type="button"
 		aria-pressed={pinned}
 		disabled={busy || !session.pubkey}
-		title={pinned ? 'ピン留めを解除' : 'ピン留めしてタブに表示'}
-		onclick={togglePin}><Icon name="pin" size="1.05em" />{pinned ? 'ピン留め中' : 'ピン留め'}</button
+		title={pinned ? t.nav.channelUnpinTip : t.nav.channelPinTip}
+		onclick={togglePin}><Icon name="pin" size="1.05em" />{pinned ? t.nav.channelPinned : t.nav.channelPin}</button
 	>
 	{#if createEvent}
-		<span class="more"><EventMenu event={createEvent} title="チャンネル（kind:40）" /></span>
+		<span class="more"><EventMenu event={createEvent} title={t.nav.channelEvent} /></span>
 	{/if}
 </div>
 

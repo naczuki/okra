@@ -4,6 +4,13 @@ export const common = {
 	retry: '再試行',
 	loading: '読み込み中…',
 	cancel: 'キャンセル',
+	save: '保存',
+	saving: '保存中…',
+	search: '検索',
+	searching: '検索中…',
+	clear: 'クリア',
+	reload: '再読み込み',
+	uploading: 'アップロード中…',
 	send: '送信',
 	sending: '送信中…',
 	copy: 'コピー',
@@ -20,6 +27,8 @@ export const common = {
 	more: 'その他',
 	copyId: (idType: string) => `${idType} をコピー`, // idType は nevent・naddr
 	toastIdCopied: (idType: string) => `${idType} をコピーしました`,
+	copyThing: (what: string) => `${what}をコピー`, // 「Lightning アドレスをコピー」など
+	toastThingCopied: (what: string) => `${what}をコピーしました`,
 	eventInfo: 'JSON・リレー',
 	openNjump: 'njump で開く',
 

@@ -14,20 +14,30 @@
 // - (x) => `…${x}…`: ${…} の所に数などが入る。${…} はそのまま残して、まわりの文字だけ直す
 import { common } from './common';
 import { composer } from './composer';
+import { lists } from './lists';
+import { nav } from './nav';
 import { note } from './note';
 import { notification } from './notification';
 import { poll } from './poll';
+import { profile } from './profile';
 import { reaction } from './reaction';
+import { search } from './search';
 import { status } from './status';
+import { views } from './views';
 import { zap } from './zap';
 
 export const ja = {
 	common,
 	composer,
+	lists,
+	nav,
 	note,
 	notification,
 	poll,
+	profile,
 	reaction,
+	search,
 	status,
+	views,
 	zap
 };

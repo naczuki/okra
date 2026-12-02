@@ -2,6 +2,7 @@ import { awardAddress } from './badges';
 import { decodePointer } from './nip19';
 import { commentInfo, reactionTarget, replyInfo, tagValues } from './tags';
 import type { NostrEvent } from './types';
+import { t } from '../i18n';
 
 export type NotificationType = 'reaction' | 'reply' | 'mention' | 'repost' | 'quote' | 'zap' | 'badge' | 'vote';
 
@@ -149,14 +150,14 @@ function classifyKind(event: NostrEvent, me: string): NotificationInfo | undefin
 }
 
 export const NOTIFICATION_LABEL: Record<NotificationType, string> = {
-	reaction: 'リアクション',
-	reply: 'リプライ',
-	mention: 'メンション',
-	repost: 'リポスト',
-	quote: '引用',
+	reaction: t.nav.kindReaction,
+	reply: t.nav.kindReply,
+	mention: t.nav.kindMention,
+	repost: t.nav.kindRepost,
+	quote: t.nav.kindQuote,
 	zap: 'zap',
-	badge: 'バッジ',
-	vote: '投票'
+	badge: t.nav.kindBadge,
+	vote: t.nav.kindVote
 };
 
 /** 通知タブの絞り込み。リプライとメンションは1つにまとめる（「reply」で両方を出す）。バッジと投票の回答は「すべて」だけに出す */
@@ -166,11 +167,11 @@ export const NOTIFICATION_FILTERS: NotificationFilter[] = ['all', 'reaction', 'r
 
 /** 絞り込みの読み上げ用の名前（画面には「すべて」以外アイコンだけを出す） */
 export const NOTIFICATION_FILTER_LABEL: Record<NotificationFilter, string> = {
-	all: 'すべて',
-	reaction: 'リアクション',
-	reply: 'リプライ・メンション',
-	repost: 'リポスト',
-	quote: '引用',
+	all: t.nav.filterAll,
+	reaction: t.nav.kindReaction,
+	reply: t.nav.filterReply,
+	repost: t.nav.kindRepost,
+	quote: t.nav.kindQuote,
 	zap: 'zap'
 };
 

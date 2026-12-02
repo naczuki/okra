@@ -15,6 +15,7 @@
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
 	import { provideTimelineSource } from '../stores/timelineSource';
+	import { t } from '../i18n';
 
 	let { active }: { active: boolean } = $props();
 
@@ -53,9 +54,9 @@
 	 * （人数は公開と非公開を合わせたもの）。option の中には文字しか書けないので、印のアイコンは選んでいるリストの横に出す
 	 */
 	function label(l: NostrEvent): string {
-		const count = followSetDecrypted(l) ? `${followSetMembers(l).length}人` : '読み込み中';
+		const count = followSetDecrypted(l) ? t.lists.optionCount(followSetMembers(l).length) : t.lists.optionLoading;
 		const mode = followSetMode(l);
-		return `${eventTitle(l)}（${count}${mode === 'private' ? '・非公開' : mode === 'mixed' ? '・非公開あり' : ''}）`;
+		return t.lists.option(eventTitle(l), count, mode === 'private' ? t.lists.optionPrivate : mode === 'mixed' ? t.lists.optionMixed : '');
 	}
 
 	// 「前後のタイムライン」も、表示しているリストで出す
@@ -66,8 +67,8 @@
 
 {#if session.ready && lists.length === 0}
 	<div class="empty">
-		<p>リストがありません</p>
-		<button type="button" class="create" onclick={() => openEditor(undefined)}><Icon name="plus" size="1em" />新しいリストを作る</button>
+		<p>{t.lists.empty}</p>
+		<button type="button" class="create" onclick={() => openEditor(undefined)}><Icon name="plus" size="1em" />{t.lists.create}</button>
 	</div>
 {:else}
 	<div class="picker">
@@ -77,7 +78,7 @@
 				<!-- 見た目だけの印（読み上げでは、選んでいる項目の「非公開あり」で分かる。選ぶ欄の名前に混ぜない） -->
 				<span class="lock"><Icon name="lock" size="1.1em" /></span>
 			{/if}
-			<span class="visually-hidden">表示するリスト</span>
+			<span class="visually-hidden">{t.lists.pick}</span>
 			<select
 				value={selected ? dTag(selected) : ''}
 				onchange={(e) => (settings.selectedList = e.currentTarget.value)}
@@ -90,19 +91,19 @@
 			<button
 				type="button"
 				class="icon"
-				aria-label="リストを編集"
-				title="リストを編集"
+				aria-label={t.lists.edit}
+				title={t.lists.edit}
 				disabled={!selected}
 				onclick={() => openEditor(selected)}><Icon name="pencil" size="1.05em" /></button
 			>
-			<button type="button" class="icon" aria-label="新しいリスト" title="新しいリスト" onclick={() => openEditor(undefined)}
+			<button type="button" class="icon" aria-label={t.lists.new} title={t.lists.new} onclick={() => openEditor(undefined)}
 				><Icon name="plus" size="1.05em" /></button
 			>
 		</div>
 		{#if decrypting}
-			<p class="note">非公開リストを読み込み中…</p>
+			<p class="note">{t.lists.privateLoading}</p>
 		{:else if error}
-			<p class="note">非公開リストを読み込めませんでした。公開リストのみ表示しています（{error}）</p>
+			<p class="note">{t.lists.privateFailed(error)}</p>
 		{/if}
 	</div>
 	<FeedList

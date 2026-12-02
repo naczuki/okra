@@ -71,6 +71,7 @@
 	import BadgeManager from '../components/BadgeManager.svelte';
 	import FollowSetPicker from '../components/FollowSetPicker.svelte';
 	import { isGroupMuted, kindMuteState, setGroupMuted, type KindMuteGroup } from '../nostr/kindMutes.svelte';
+	import { t } from '../i18n';
 
 	let {
 		pubkey,
@@ -139,12 +140,10 @@
 			.join('、');
 		if (searched.fromList) {
 			return list
-			? `このアカウントの書き込みリレー（${list}）と自分の読み込みリレーから取得しました`
-			: 'このアカウントの書き込みリレーは自分の読み込みリレーと同じだったため、自分の読み込みリレーから取得しました';
+			? t.profile.searchFromLists(list)
+			: t.profile.searchFromMine;
 		}
-		return `このアカウントのリレーリスト（kind:10002）に書き込みリレーがないため、自分の読み込みリレー${
-			list ? `と、イベントを受け取ったリレーヒント（${list}）` : 'だけ'
-		}から取得しました`;
+		return t.profile.searchFromHints(list);
 	});
 	/** その人の投稿などを探すリレー（自分の読み込みリレーにも聞く） */
 	function postRelays(): string[] | undefined {
@@ -184,11 +183,11 @@
 	/** bookmarks は自分のページだけ（Feed ではなく、自分のブックマークのリストを出す） */
 	type Tab = 'notes' | 'media' | 'articles' | 'reactions' | 'tl' | 'bookmarks';
 	const TABS: { id: Tab; label: string; feed: Feed; empty: string }[] = [
-		{ id: 'notes', label: '投稿', feed, empty: '投稿がありません' },
-		{ id: 'media', label: 'メディア', feed: media, empty: 'メディアがありません' },
-		{ id: 'articles', label: '記事', feed: articles, empty: '記事がありません' },
-		{ id: 'reactions', label: 'リアクション', feed: reactions, empty: 'リアクションがありません' },
-		{ id: 'tl', label: 'TL', feed: userTl, empty: '投稿がありません' }
+		{ id: 'notes', label: t.profile.tabNotes, feed, empty: t.profile.emptyNotes },
+		{ id: 'media', label: t.profile.tabMedia, feed: media, empty: t.profile.emptyMedia },
+		{ id: 'articles', label: t.profile.tabArticles, feed: articles, empty: t.profile.emptyArticles },
+		{ id: 'reactions', label: t.profile.tabReactions, feed: reactions, empty: t.profile.emptyReactions },
+		{ id: 'tl', label: t.profile.tabTl, feed: userTl, empty: t.profile.emptyNotes }
 	];
 	let tab = $state<Tab>('notes');
 	const current = $derived(TABS.find((t) => t.id === tab) ?? TABS[0]);
@@ -378,10 +377,10 @@
 	const nip05Id = $derived(parseNip05(profile?.nip05));
 	const nip05Check = $derived(profile?.nip05 ? nip05State(pubkey, profile.nip05) : undefined);
 	const NIP05_TITLE = {
-		pending: 'NIP-05：確認中',
-		ok: 'NIP-05：このドメインの登録と公開鍵が一致しました',
-		ng: 'NIP-05：このドメインの登録と公開鍵が一致しません',
-		unknown: 'NIP-05：確認できませんでした（サーバーに接続できない、CORS で読めないなど）'
+		pending: t.profile.nip05Pending,
+		ok: t.profile.nip05Ok,
+		ng: t.profile.nip05Ng,
+		unknown: t.profile.nip05Unknown
 	} as const;
 	// 自分がこの人に付けた呼び名（NIP-02 の petname）。今は「もっと見る」に出すだけ
 	const petname = $derived.by(() => {
@@ -407,10 +406,10 @@
 	const repostsMuted = $derived(isGroupMuted(pubkey, 'repost'));
 	const reactionsMuted = $derived(isGroupMuted(pubkey, 'reaction'));
 	async function toggleKindMute(group: KindMuteGroup, mute: boolean) {
-		const what = group === 'repost' ? 'リポスト' : 'リアクション';
+		const what = group === 'repost' ? t.profile.whatReposts : t.profile.whatReactions;
 		try {
 			await setGroupMuted(pubkey, group, mute);
-			toast(mute ? `このアカウントの${what}をミュートしました` : `このアカウントの${what}のミュートを解除しました`);
+			toast(mute ? t.profile.toastGroupMuted(what) : t.profile.toastGroupUnmuted(what));
 		} catch (err) {
 			toast(errorText(err), true);
 		}
@@ -505,8 +504,8 @@
 
 	function showProfileJson() {
 		const kind0 = profileEvent(pubkey);
-		if (kind0) showEventInfo(kind0, 'プロフィール（kind:0）');
-		else toast('プロフィール（kind:0）が見つかりませんでした', true);
+		if (kind0) showEventInfo(kind0, t.profile.profileJsonTitle);
+		else toast(t.profile.toastProfileNotFound, true);
 	}
 
 	function openRelay(url: string) {
@@ -515,15 +514,15 @@
 	}
 
 	function relayMode(r: RelayConfig): string {
-		return r.read && r.write ? '読み込み・書き込み' : r.read ? '読み込みのみ' : '書き込みのみ';
+		return r.read && r.write ? t.profile.relayReadWrite : r.read ? t.profile.relayRead : t.profile.relayWrite;
 	}
 
 	async function copyNpub() {
 		try {
 			await navigator.clipboard.writeText(npub);
-			toast('npub をコピーしました');
+			toast(t.profile.toastNpubCopied);
 		} catch {
-			toast('コピーできませんでした', true);
+			toast(t.common.toastCopyFailed, true);
 		}
 	}
 </script>
@@ -538,11 +537,11 @@
 				class:on={following}
 				disabled={followState.busy || !session.ready}
 				onclick={() => (following ? unfollowUser(pubkey) : followUser(pubkey))}
-				>{following ? 'フォロー中' : 'フォロー'}</button
+				>{following ? t.profile.following : t.profile.follow}</button
 			>
 		{:else if auth.pubkey && isMe}
 			<!-- 自分のページはフォローの場所に「プロフィールを編集」（2026-12-01 にユーザーと決めた） -->
-			<button type="button" class="follow on" onclick={() => openView({ type: 'profile-edit' })}>プロフィールを編集</button>
+			<button type="button" class="follow on" onclick={() => openView({ type: 'profile-edit' })}>{t.profile.edit}</button>
 		{/if}
 	{/snippet}
 	<div>
@@ -565,7 +564,7 @@
 						<span class="id">{nip05Id?.display ?? profile.nip05}</span>
 					</span>
 				{/if}
-				{#if followsMe}<span class="follows-you">フォローされています</span>{/if}
+				{#if followsMe}<span class="follows-you">{t.profile.followsYou}</span>{/if}
 			</div>
 			<!-- 表示名をアイコンの横に置いたときに何行になるかを測る（見えない） -->
 			<strong
@@ -579,15 +578,15 @@
 		</div>
 		{#if muted && auth.pubkey && !isMe}
 			<div class="mute-band">
-				<Icon name="user-mute" size="1.05em" /><span>ミュート中</span>
-				<button type="button" disabled={muteState.busy} onclick={() => unmuteUser(pubkey)}>ミュート解除</button>
+				<Icon name="user-mute" size="1.05em" /><span>{t.profile.muted}</span>
+				<button type="button" disabled={muteState.busy} onclick={() => unmuteUser(pubkey)}>{t.profile.unmute}</button>
 			</div>
 		{/if}
 		<div class="status-row">
 			<UserStatus {pubkey} always wrap />
 			{#if isMe}
 				<button type="button" class="edit-status" onclick={() => (statusEditorOpen = true)}>
-					<Icon name={hasStatus ? 'pencil' : 'plus'} size="1.05em" />{hasStatus ? 'ステータスを編集' : 'ステータスを設定'}
+					<Icon name={hasStatus ? 'pencil' : 'plus'} size="1.05em" />{hasStatus ? t.profile.editStatus : t.profile.setStatus}
 				</button>
 			{/if}
 		</div>
@@ -607,46 +606,46 @@
 		<!-- 本文の下の1行：左に「もっと見る」、右に zap と「その他」（枠なし。タイムラインの投稿のボタンと同じ） -->
 		<div class="more-row">
 			<button type="button" class="details-toggle" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}
-				>{detailsOpen ? '閉じる' : 'もっと見る'}<Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} size="1em" /></button
+				>{detailsOpen ? t.profile.detailsClose : t.profile.detailsOpen}<Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} size="1em" /></button
 			>
 			<ZapButton {pubkey} />
 			<button
 				bind:this={moreButton}
 				type="button"
 				class="more"
-				aria-label="その他"
-				title="その他"
+				aria-label={t.common.more}
+				title={t.common.more}
 				aria-expanded={moreOpen}
 				popovertarget="{uid}-more"><Icon name="more" /></button
 			>
-			<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label="その他">
-				<MenuItem icon="relay" onclick={() => (relaysOpen = true)}>リレー</MenuItem>
-				<MenuItem icon="code" onclick={showProfileJson}>JSON・リレー（kind:0）</MenuItem>
-				<MenuItem icon="copy" onclick={copyNpub}>npub をコピー</MenuItem>
+			<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
+				<MenuItem icon="relay" onclick={() => (relaysOpen = true)}>{t.profile.relays}</MenuItem>
+				<MenuItem icon="code" onclick={showProfileJson}>{t.profile.profileJson}</MenuItem>
+				<MenuItem icon="copy" onclick={copyNpub}>{t.profile.copyNpub}</MenuItem>
 				{#if auth.pubkey && !isMe}
-					<MenuItem icon="plus" onclick={() => (listsOpen = true)}>リストに追加</MenuItem>
+					<MenuItem icon="plus" onclick={() => (listsOpen = true)}>{t.profile.addToList}</MenuItem>
 					<!-- ミュート→リポストをミュート→リアクションをミュートの順（2026-12-01 にユーザーと決めた） -->
 					<MenuItem
 						icon="user-mute"
 						danger={!muted}
 						disabled={muteState.busy}
-						onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}>{muted ? 'ミュート解除' : 'ミュート'}</MenuItem
+						onclick={() => (muted ? unmuteUser(pubkey) : muteUser(pubkey))}>{muted ? t.profile.unmute : t.profile.mute}</MenuItem
 					>
 					<MenuItem
 						icon="repost-mute"
 						disabled={kindMuteState.busy}
 						onclick={() => toggleKindMute('repost', !repostsMuted)}
-						>{repostsMuted ? 'リポストのミュートを解除' : 'リポストをミュート'}</MenuItem
+						>{repostsMuted ? t.profile.unmuteReposts : t.profile.muteReposts}</MenuItem
 					>
 					<MenuItem
 						icon="okra-mute"
 						disabled={kindMuteState.busy}
 						onclick={() => toggleKindMute('reaction', !reactionsMuted)}
-						>{reactionsMuted ? 'リアクションのミュートを解除' : 'リアクションをミュート'}</MenuItem
+						>{reactionsMuted ? t.profile.unmuteReactions : t.profile.muteReactions}</MenuItem
 					>
 				{/if}
 				<!-- 再読み込みはいつも一番下（PC は引っ張って更新ができないため。2026-11-30 にユーザーと決めた） -->
-				<MenuItem icon="refresh" onclick={() => void frame?.refresh()}>再読み込み</MenuItem>
+				<MenuItem icon="refresh" onclick={() => void frame?.refresh()}>{t.common.reload}</MenuItem>
 			</PopupMenu>
 		</div>
 
@@ -654,17 +653,17 @@
 			<input
 				type="search"
 				bind:value={query}
-				placeholder="このアカウントから検索"
-				aria-label="このアカウントから検索"
+				placeholder={t.profile.searchPlaceholder}
+				aria-label={t.profile.searchPlaceholder}
 				enterkeyhint="search"
 			/>
-			<button type="submit">検索</button>
+			<button type="submit">{t.common.search}</button>
 			{#if results}
-				<button type="button" class="ghost" onclick={() => (clearSearch(), (query = ''))}>クリア</button>
+				<button type="button" class="ghost" onclick={() => (clearSearch(), (query = ''))}>{t.common.clear}</button>
 			{/if}
 		</form>
 
-		<div class="tabs" role="tablist" aria-label="表示するもの">
+		<div class="tabs" role="tablist" aria-label={t.profile.tabs}>
 			{#each TABS as t (t.id)}
 				<button type="button" role="tab" aria-selected={!results && tab === t.id} onclick={() => (clearSearch(), (tab = t.id))}
 					>{t.label}</button
@@ -676,16 +675,16 @@
 					role="tab"
 					aria-selected={!results && tab === 'bookmarks'}
 					onclick={() => (clearSearch(), (tab = 'bookmarks'))}
-					>ブックマーク</button
+					>{t.profile.tabBookmarks}</button
 				>
 			{/if}
 		</div>
 
 		{#if results}
 			{#if searching && results.length === 0}
-				<p class="msg">検索中…</p>
+				<p class="msg">{t.common.searching}</p>
 			{:else if results.length === 0}
-				<p class="msg">見つかりませんでした</p>
+				<p class="msg">{t.common.notFound}</p>
 			{/if}
 			{#each results as event (event.id)}
 				<Note {event} />
@@ -695,8 +694,8 @@
 		{:else}
 			{@const shown = current.feed}
 			{#if tab === 'notes' && pinnedShown.length > 0}
-				<section class="pinned" aria-label="ピン留め">
-					<h3 class="pin-head"><Icon name="pin" size="1em" /> ピン留め</h3>
+				<section class="pinned" aria-label={t.profile.pinned}>
+					<h3 class="pin-head"><Icon name="pin" size="1em" /> {t.profile.pinned}</h3>
 					{#each pinnedShown as p, i (p.id)}
 						<!-- 2つ目からは、文字なしでピンのマークだけ出す（どこまでがピン留めか分かるように） -->
 						{#if i > 0}
@@ -705,16 +704,17 @@
 						{#if p.event}
 							<Note event={p.event} />
 						{:else}
-							<p class="msg">ピン留めした投稿を読み込み中…</p>
+							<p class="msg">{t.profile.pinnedLoading}</p>
 						{/if}
 					{/each}
 				</section>
 			{/if}
 			{#if tab === 'tl' && contactsReady}
 				<p class="tl-note">
-					{#if contacts}フォローしている{theirFollows.length}人と本人の投稿{:else}フォロー一覧（kind:3）を取得できないため、本人の投稿のみ{/if}を、{theirReadRelays.length
-						? 'このアカウントの読み込みリレー'
-						: 'このアカウントのリレーリストが見つからないため、自分の読み込みリレー'}から読んでいます
+					{t.profile.tlNote(
+						contacts ? t.profile.tlFollows(theirFollows.length) : t.profile.tlNoFollows,
+						theirReadRelays.length ? t.profile.tlTheirRelays : t.profile.tlMyRelays
+					)}
 				</p>
 			{/if}
 			<!-- 読み込みを始める前（書き込みリレーを調べている間）も「読み込み中」にする -->
@@ -751,22 +751,22 @@
 <!-- プロフィール画面でも（どのタブでも）投稿ボタンを出す。押したときはホームと同じふつうの新規投稿
      （この人へのリプライ・メンションなどは入れない） -->
 {#if auth.pubkey}
-	<PostButton hidden={composer.open} label="投稿" layer={21} onclick={() => openNewPost()} />
+	<PostButton hidden={composer.open} label={t.profile.post} layer={21} onclick={() => openNewPost()} />
 {/if}
 
-<Sheet bind:open={relaysOpen} title="{displayName(pubkey)} のリレー">
+<Sheet bind:open={relaysOpen} title={t.profile.relaysOf(displayName(pubkey))}>
 	{#if !relayListChecked}
-		<p class="sheet-note">読み込み中…</p>
+		<p class="sheet-note">{t.common.loading}</p>
 	{:else if !relayListEvent}
-		<p class="sheet-note">リレーリスト（NIP-65 kind:10002）が見つかりませんでした。</p>
+		<p class="sheet-note">{t.profile.relayListNotFound}</p>
 	{:else}
 		{#if theirRelays.length === 0}
-			<p class="sheet-note">リレーリスト（kind:10002）が空です。</p>
+			<p class="sheet-note">{t.profile.relayListEmpty}</p>
 		{:else}
 			<ul class="relay-list">
 				{#each theirRelays as r (r.url)}
 					<li>
-						<button type="button" class="relay-row" onclick={() => openRelay(r.url)} title="このリレーのタイムラインを表示">
+						<button type="button" class="relay-row" onclick={() => openRelay(r.url)} title={t.note.eventInfoOpenRelay}>
 							<Icon name="relay" size="1.05em" />
 							<span class="relay-url">{r.url}</span>
 							<span class="relay-mode">{relayMode(r)}</span>
@@ -776,15 +776,15 @@
 			</ul>
 		{/if}
 		<p class="sheet-note">
-			リレーリスト（NIP-65 kind:10002）の一覧です。選択すると、該当リレーのタイムラインを表示します。
+			{t.profile.relayListNote}
 		</p>
 		<button
 			type="button"
 			class="sheet-link"
 			onclick={() => {
 				relaysOpen = false;
-				if (relayListEvent) showEventInfo(relayListEvent, 'リレーリスト（kind:10002）');
-			}}><Icon name="code" size="1em" />JSON・リレー（kind:10002）</button
+				if (relayListEvent) showEventInfo(relayListEvent, t.profile.relayListJsonTitle);
+			}}><Icon name="code" size="1em" />{t.profile.relayListJson}</button
 		>
 	{/if}
 	{#if isMe}
@@ -795,7 +795,7 @@
 			onclick={() => {
 				relaysOpen = false;
 				openView({ type: 'settings', section: 'relays' });
-			}}><Icon name="relay" size="1em" />リレーを設定</button
+			}}><Icon name="relay" size="1em" />{t.profile.relaySettings}</button
 		>
 	{/if}
 </Sheet>

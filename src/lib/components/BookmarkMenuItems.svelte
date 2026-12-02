@@ -5,6 +5,7 @@
 	import type { NostrEvent } from '../nostr/types';
 	import { errorText, toast } from '../stores/ui.svelte';
 	import MenuItem from './MenuItem.svelte';
+	import { t } from '../i18n';
 
 	let { event }: { event: NostrEvent } = $props();
 
@@ -14,7 +15,7 @@
 	async function run(add: boolean, priv = false) {
 		try {
 			await setBookmarked(event, add, priv);
-			toast(add ? (priv ? 'ブックマークしました（非公開）' : 'ブックマークしました') : 'ブックマークを解除しました');
+			toast(add ? (priv ? t.lists.toastBookmarkedPrivate : t.lists.toastBookmarked) : t.lists.toastUnbookmarked);
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -23,9 +24,9 @@
 
 {#if saved}
 	<MenuItem icon="bookmark" disabled={bookmarks.busy} onclick={() => run(false)}
-		>ブックマークを解除{savedPrivate ? '（非公開）' : ''}</MenuItem
+		>{savedPrivate ? t.lists.unbookmarkPrivate : t.lists.unbookmark}</MenuItem
 	>
 {:else}
-	<MenuItem icon="bookmark" disabled={bookmarks.busy} onclick={() => run(true)}>ブックマーク（公開）</MenuItem>
-	<MenuItem icon="bookmark" disabled={bookmarks.busy} onclick={() => run(true, true)}>ブックマーク（非公開）</MenuItem>
+	<MenuItem icon="bookmark" disabled={bookmarks.busy} onclick={() => run(true)}>{t.lists.bookmarkPublic}</MenuItem>
+	<MenuItem icon="bookmark" disabled={bookmarks.busy} onclick={() => run(true, true)}>{t.lists.bookmarkPrivate}</MenuItem>
 {/if}

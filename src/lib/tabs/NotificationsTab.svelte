@@ -12,6 +12,7 @@
 	} from '../nostr/notifications';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
+	import { t } from '../i18n';
 
 	let { active }: { active: boolean } = $props();
 
@@ -39,7 +40,7 @@
 	);
 </script>
 
-<div class="filters" role="group" aria-label="通知の種類">
+<div class="filters" role="group" aria-label={t.nav.notificationFilters}>
 	{#each NOTIFICATION_FILTERS as t (t)}
 		<button
 			type="button"
@@ -60,7 +61,7 @@
 	loading={notificationFeed.loading}
 	exhausted={notificationFeed.exhausted}
 	onmore={() => notificationFeed.loadMore()}
-	empty="まだ通知がありません"
+	empty={t.nav.noNotifications}
 >
 	{#snippet item(event: NostrEvent)}
 		<NotificationItem {event} me={session.pubkey ?? ''} />

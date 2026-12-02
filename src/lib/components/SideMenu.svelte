@@ -14,6 +14,7 @@
 	import type { TabDef } from '../stores/tabs.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
+	import { t } from '../i18n';
 
 	let {
 		tabs,
@@ -119,7 +120,7 @@
 		document.querySelector<HTMLElement>('header.side .side-toggle')?.focus();
 	}
 
-	const sideLabel = $derived(layout.side === 'left' ? 'メニューを右へ動かす' : 'メニューを左へ動かす');
+	const sideLabel = $derived(layout.side === 'left' ? t.nav.moveMenuRight : t.nav.moveMenuLeft);
 
 	// 真ん中の列の位置は、このメニューの幅から決める（app.css の --col-left）
 	let width = $state(0);
@@ -131,8 +132,8 @@
 
 	const saverTitle = $derived(
 		settings.dataSaver
-			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}${settings.showStatus && !settings.showStatusInDataSaver ? '・ステータス' : ''}を停止しています（クリックで FULL に切替）`
-			: 'FULL：すべて表示しています（クリックでモバイル用に切替）'
+			? t.nav.saverOnTip(!showCustomEmoji(), settings.showStatus && !settings.showStatusInDataSaver)
+			: t.nav.saverOffTip
 	);
 </script>
 
@@ -140,7 +141,7 @@
 <header class="side" class:compact class:right={layout.side === 'right'} bind:offsetWidth={width} bind:this={root}>
 	<div class="top">
 		<h1>
-			<button type="button" class="item home" title="ホームへ" onclick={home}
+			<button type="button" class="item home" title={t.nav.toHome} onclick={home}
 				><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="26" height="26" /><span class="label"
 					>okra</span
 				></button
@@ -151,7 +152,7 @@
 		>
 	</div>
 
-	<nav aria-label="タブ（ホイール・上下キーで切り替え）" bind:this={tablist}>
+	<nav aria-label={t.nav.sideTabs} bind:this={tablist}>
 		{#each tabs as tab (tab.key)}
 			<button
 				type="button"
@@ -168,19 +169,19 @@
 	</nav>
 
 	<div class="foot">
-	<button type="button" class="item" title={compact ? '検索' : undefined} onclick={() => openView({ type: 'search' })}
-		><Icon name="search" size="1.3em" /><span class="label">検索</span></button
+	<button type="button" class="item" title={compact ? t.nav.search : undefined} onclick={() => openView({ type: 'search' })}
+		><Icon name="search" size="1.3em" /><span class="label">{t.nav.search}</span></button
 	>
-	<button type="button" class="item" title={compact ? '設定' : undefined} onclick={() => openView({ type: 'settings' })}
-		><Icon name="settings" size="1.3em" /><span class="label">設定</span></button
+	<button type="button" class="item" title={compact ? t.nav.settings : undefined} onclick={() => openView({ type: 'settings' })}
+		><Icon name="settings" size="1.3em" /><span class="label">{t.nav.settings}</span></button
 	>
 	{#if auth.pubkey}
 		<button
 			type="button"
 			class="item"
-			title={compact ? '自分のプロフィール' : undefined}
+			title={compact ? t.nav.myProfile : undefined}
 			onclick={() => auth.pubkey && openView({ type: 'profile', pubkey: auth.pubkey })}
-			><span class="me"><Avatar pubkey={auth.pubkey} size={26} /></span><span class="label">自分のプロフィール</span></button
+			><span class="me"><Avatar pubkey={auth.pubkey} size={26} /></span><span class="label">{t.nav.myProfile}</span></button
 		>
 	{/if}
 
@@ -193,12 +194,12 @@
 		title={saverTitle}
 		onclick={toggleDataSaver}
 		><Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.3em" /><span class="label"
-			>{settings.dataSaver ? 'モバイル用' : 'FULL'}</span
+			>{settings.dataSaver ? t.nav.saverOn : t.nav.saverOff}</span
 		></button
 	>
 
 	<button type="button" class="post" aria-label={postLabel} title={compact ? postLabel : undefined} disabled={postHidden} onclick={onpost}
-		><Icon name="pencil" size="1.25em" /><span class="label" aria-hidden="true">投稿</span></button
+		><Icon name="pencil" size="1.25em" /><span class="label" aria-hidden="true">{t.nav.post}</span></button
 	>
 	</div>
 </header>
