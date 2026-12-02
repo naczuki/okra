@@ -35,6 +35,15 @@ export function isUsableMuteTag(t: string[]): boolean {
 	return false;
 }
 
+/**
+ * ミュートの項目ではなく、リストそのものに付いた説明書きのタグか。
+ * alt（NIP-31。対応していないクライアント向けの説明文）と client（NIP-89。作ったクライアント）。
+ * 「このアプリでは使わない項目」には数えない（保存するときはほかのタグと同じく残す）
+ */
+export function isMuteListMetaTag(tag: unknown): boolean {
+	return Array.isArray(tag) && (tag[0] === 'alt' || tag[0] === 'client');
+}
+
 /** このアプリで使わない項目を、設定画面で見せる形にする */
 export function describeOtherMuteTag(tag: unknown): { kind: string; values: string[]; reason?: string } {
 	const s = t.settings;

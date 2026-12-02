@@ -8,6 +8,7 @@ import {
 	addMuteItem,
 	hasMutedText,
 	isMutedBy,
+	isMuteListMetaTag,
 	isUsableMuteTag,
 	MUTE_LIST_KIND,
 	muteItemsOf,
@@ -106,9 +107,11 @@ function rebuild() {
 	for (const id of priv.threads) privateKeys.add(`e:${id}`);
 	for (const tag of priv.hashtags) privateKeys.add(`t:${tag}`);
 	for (const word of priv.words) privateKeys.add(`word:${word}`);
+	// 説明書きのタグ（alt・client）はミュートの項目ではないので数えない
+	const unused = (t: string[]) => !isUsableMuteTag(t) && !isMuteListMetaTag(t);
 	muteState.others = [
-		...publicTags.filter((t) => !isUsableMuteTag(t)).map((tag) => ({ tag, private: false })),
-		...privateTags.filter((t) => !isUsableMuteTag(t)).map((tag) => ({ tag, private: true }))
+		...publicTags.filter(unused).map((tag) => ({ tag, private: false })),
+		...privateTags.filter(unused).map((tag) => ({ tag, private: true }))
 	];
 	muteState.otherCount = muteState.others.length;
 }
