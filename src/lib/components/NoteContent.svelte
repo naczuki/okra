@@ -116,6 +116,7 @@
 					relays={t.pointer.relays}
 					author={t.pointer.author}
 					depth={depth + 1}
+					actions={depth === 0}
 				/>{:else if t.pointer.type === 'address' && depth < 2}<NaddrEmbed
 					pointer={t.pointer}
 				/>{:else}<a
