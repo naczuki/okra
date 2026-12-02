@@ -1,3 +1,4 @@
+import type { HomeNotificationGroup } from "../nostr/notifications";
 import { loadJson, saveJson } from "./storage";
 import {
   DEFAULT_UPLOAD_SERVER,
@@ -71,6 +72,10 @@ export interface Settings {
   indexRelays: string[];
   /** ホームTLに自分宛ての通知を混ぜる */
   mixNotificationsInHome: boolean;
+  /** ホームTLに混ぜない通知のまとまり（空なら全部混ぜる） */
+  homeNotificationsOff: HomeNotificationGroup[];
+  /** ホームTLにフォローしている人のチャンネル（NIP-28）の書き込み kind:42 を出す */
+  channelInHome: boolean;
   /** リストタブで選んでいるフォローセット（kind:30000 の d タグ） */
   selectedList: string;
   /** グローバルタブで見るリレー（空なら読み込みリレー全部） */
@@ -148,6 +153,8 @@ const defaults: Settings = {
   fallbackRelays: DEFAULT_FALLBACK_RELAYS,
   indexRelays: DEFAULT_INDEX_RELAYS,
   mixNotificationsInHome: true,
+  homeNotificationsOff: [],
+  channelInHome: true,
   selectedList: "",
   globalRelays: [],
   globalExtraRelays: [],
