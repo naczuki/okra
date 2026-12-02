@@ -8,7 +8,7 @@
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote, openReply } from '../stores/composer.svelte';
 	import { openView } from '../stores/nav.svelte';
-	import { clock, errorText, fullTime, absoluteTime, openPicker, toast } from '../stores/ui.svelte';
+	import { clock, errorText, fullTime, absoluteTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import BridgeBadge from './BridgeBadge.svelte';
@@ -20,6 +20,7 @@
 	import NoteContent from './NoteContent.svelte';
 	import Collapsible from './Collapsible.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
+	import ActivityActions from './ActivityActions.svelte';
 	import UserName from './UserName.svelte';
 	import Note from './Note.svelte';
 	import CommentTarget from './CommentTarget.svelte';
@@ -156,6 +157,8 @@
 	}
 
 	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiOf(event) : undefined);
+	// リポスト・リアクションのカードの「その他」の「リアクション・リポスト一覧」（そのリポスト・リアクションそのものへの反応）
+	let activityOpen = $state(false);
 	// リアクションの対象（最後の e タグ。NIP-25）。取れたら、ふつうの投稿と同じ形（ボタン付き）で出す。
 	// 記事など（a タグ）・リアクションやリポストへのリアクション・取れないもの・削除やミュートしたものは引用の枠で出す
 	const reactedTag = $derived(
@@ -265,6 +268,13 @@
 	{#if via}<p class="via-line" title="via {via}">via {via}</p>{/if}
 {/snippet}
 
+<!-- リポスト・リアクションのカードの「その他」の先頭：そのリポスト・リアクションへの反応の一覧を開け閉めする -->
+{#snippet activityMenuItem()}
+	<MenuItem icon={activityOpen ? 'chevron-up' : 'chevron-down'} onclick={() => (activityOpen = !activityOpen)}
+		>{activityOpen ? t.note.activityListClose : t.note.activityList}</MenuItem
+	>
+{/snippet}
+
 <!-- ログインしていないとき（URL で開いて読むだけのとき）は「その他」の読むだけの項目だけ出す -->
 {#snippet guestFooter()}
 	<footer>
@@ -300,9 +310,12 @@
 			{#if mine}
 				<button type="button" class="undo" onclick={remove}>{t.common.undo}</button>
 			{/if}
-			<!-- リポスト（kind:6／16）そのものの ID と JSON -->
-			<EventMenu {event} size={16} />
+			<!-- リポスト（kind:6／16）そのものへのリポスト・リアクション。自分のリポストには出さない -->
+			<ActivityActions {event} />
+			<!-- リポスト（kind:6／16）そのものの ID と JSON・反応の一覧 -->
+			<EventMenu {event} size={16} top={activityMenuItem} />
 		</div>
+		{#if activityOpen}<div class="activity-list"><ReactionSummary {event} part="list" bind:expanded={activityOpen} /></div>{/if}
 		{#if inner}
 			<Note event={inner} />
 		{:else if innerArticle}
@@ -327,7 +340,8 @@
 {:else if event.kind === 7}
 	<!-- リアクション（kind:7）。リアクションのリポスト（kind:16）の中身・プロフィールの「リアクション」タブ・スレッド画面で出る。
 	     リポストと同じく「誰が何でリアクションしたか」の行の下に対象の投稿を出し、対象の投稿のボタンはその投稿に効くようにする。
-	     リアクションそのもののリポスト・リアクション・取り消しは、上の行の「その他」から（対象の投稿のボタンと取り違えないように） -->
+	     リアクションそのもののリポスト・リアクションは、上の行の右の枠つきのボタンから（対象の投稿のボタンと形で見分ける）。
+	     そのリアクションへの反応の一覧と取り消しは「その他」から -->
 	<article class="note repost reaction-card" class:highlight>
 		<div class="repost-head">
 			<span class="reaction-mark"
@@ -344,12 +358,9 @@
 			<span class="visually-hidden">{t.note.reactedRead}</span>
 			{#if via}<span class="via" title="via {via}">via {via}</span>{/if}
 			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
-			<EventMenu {event} size={16}>
+			<ActivityActions {event} />
+			<EventMenu {event} size={16} top={activityMenuItem}>
 				{#if auth.pubkey}
-					<MenuItem icon="repost" onclick={doRepost}
-						>{reposted ? t.note.repostThisReactionDone : t.note.repostThisReaction}</MenuItem
-					>
-					<MenuItem icon="smile-plus" onclick={() => openPicker(event)}>{t.note.reactToThisReaction}</MenuItem>
 					{#if mine}
 						<!-- 取り消しは線で区切って一番下に（よく使う項目から離す） -->
 						<MenuSection><MenuItem icon="trash" danger onclick={remove}>{t.common.undo}</MenuItem></MenuSection>
@@ -361,6 +372,7 @@
 				{/if}
 			</EventMenu>
 		</div>
+		{#if activityOpen}<div class="activity-list"><ReactionSummary {event} part="list" bind:expanded={activityOpen} /></div>{/if}
 		{#if reactedNote}
 			<Note event={reactedNote} />
 		{:else}
@@ -550,6 +562,10 @@
 		font-size: 0.85rem;
 		color: var(--muted);
 		min-width: 0;
+	}
+	/* リポスト・リアクションそのものへの反応の一覧（「その他」から開く）。名前の行と同じ左右の余白 */
+	.activity-list {
+		padding: 0 1rem 0.4rem;
 	}
 	.repost-head time {
 		margin-left: auto;

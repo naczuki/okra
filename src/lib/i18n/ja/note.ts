@@ -8,6 +8,7 @@ export const note = {
 	quote: '引用',
 	toastReposted: 'リポストしました',
 	toastReactionReposted: 'リアクションをリポストしました',
+	toastRepostReposted: 'リポストをリポストしました',
 
 	// 削除・取り消し。what は「投稿」「リポスト」「リアクション」
 	whatNote: '投稿',
@@ -32,7 +33,11 @@ export const note = {
 	reactedRead: 'がリアクション',
 	repostThisReaction: 'このリアクションをリポスト',
 	repostThisReactionDone: 'このリアクションをリポスト（リポスト済み）',
-	reactToThisReaction: 'このリアクションにリアクション',
+	repostThisRepost: 'このリポストをリポスト',
+	repostThisRepostDone: 'このリポストをリポスト（リポスト済み）',
+	// リアクション・リポストの行の「その他」：そのリアクション・リポストへのリアクション・リポスト・引用・zap の一覧を開く
+	activityList: 'リアクション・リポスト一覧',
+	activityListClose: 'リアクション・リポスト一覧を閉じる',
 
 	// 引用の中のリアクション：「（名前）が 🎉 でリアクション」
 
