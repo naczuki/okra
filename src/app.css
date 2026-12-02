@@ -186,6 +186,12 @@ html.composer-open {
 .spec-link:hover {
 	text-decoration: underline;
 }
+/* コード（` `）の箱と形でも見分けられるよう、外に開く印を付ける（読み上げでは読まない） */
+.spec-link::after {
+	content: '↗' / '';
+	margin-left: 0.15em;
+	font-size: 0.85em;
+}
 
 .visually-hidden {
 	position: absolute;
