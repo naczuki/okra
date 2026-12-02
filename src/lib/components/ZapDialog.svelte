@@ -19,6 +19,7 @@
 	import Icon from './Icon.svelte';
 	import QrCode from './QrCode.svelte';
 	import UserName from './UserName.svelte';
+	import { t } from '../i18n';
 
 	const PRESETS = [21, 100, 500, 1000, 5000];
 
@@ -43,19 +44,19 @@
 	const maxSats = $derived(plan ? Math.floor(plan.pay.maxSendable / 1000) : Infinity);
 	const sats = $derived(custom.trim() ? Number(custom.trim().replace(/[,，]/g, '')) : amount);
 	const amountError = $derived.by(() => {
-		if (sats === undefined || !Number.isInteger(sats) || sats <= 0) return '金額（sats）を整数で入力してください';
+		if (sats === undefined || !Number.isInteger(sats) || sats <= 0) return t.zap.errorAmountInteger;
 		if (plan && (sats < minSats || sats > maxSats)) {
-			return `送信先のウォレットが受け付けるのは ${minSats.toLocaleString()}〜${maxSats.toLocaleString()} sats です`;
+			return t.zap.errorAmountRange(minSats.toLocaleString(), maxSats.toLocaleString());
 		}
 		return '';
 	});
 	const commentMax = $derived(plan ? (plan.pay.allowsNostr ? 280 : plan.pay.commentAllowed) : 0);
 	const targetLabel = $derived.by(() => {
-		const t = zapDialog.target;
-		if (!t) return '';
-		if (t.kind === 30023) return `記事「${articleMeta(t).title}」`;
-		const text = t.content.replace(/\s+/g, ' ').trim();
-		return text ? `「${[...text].slice(0, 40).join('')}${[...text].length > 40 ? '…' : ''}」` : 'この投稿';
+		const target = zapDialog.target;
+		if (!target) return '';
+		if (target.kind === 30023) return t.zap.targetArticle(articleMeta(target).title);
+		const text = target.content.replace(/\s+/g, ' ').trim();
+		return text ? t.zap.targetNote(`${[...text].slice(0, 40).join('')}${[...text].length > 40 ? '…' : ''}`) : t.zap.targetNoteEmpty;
 	});
 
 	$effect(() => {
@@ -85,8 +86,7 @@
 		const my = ++session;
 		if (zapDialog.split) {
 			step = 'error';
-			errorMessage =
-				'この投稿は、zap の受け取り手が複数指定されています（分割 zap、NIP-57）。分割 zap には対応していません。';
+			errorMessage = t.zap.splitUnsupported;
 			return;
 		}
 		step = 'preparing';
@@ -141,7 +141,7 @@
 		stopWatch?.();
 		stopWatch = undefined;
 		step = 'done';
-		toast(`${sats?.toLocaleString()} sats の zap を送りました`);
+		toast(t.zap.sent(sats?.toLocaleString() ?? ''));
 		const my = session;
 		setTimeout(() => {
 			if (my === session && zapDialog.open) closeZap();
@@ -156,7 +156,7 @@
 			paidByWebLN = true;
 			if (!plan?.pay.allowsNostr) {
 				step = 'done';
-				toast('送金しました');
+				toast(t.zap.toastPaid);
 			}
 		} catch (e) {
 			toast(errorText(e), true);
@@ -168,9 +168,9 @@
 	async function copyInvoice() {
 		try {
 			await navigator.clipboard.writeText(invoice);
-			toast('LNコードをコピーしました');
+			toast(t.zap.toastCodeCopied);
 		} catch {
-			toast('コピーできませんでした', true);
+			toast(t.common.toastCopyFailed, true);
 		}
 	}
 
@@ -214,24 +214,24 @@
 				</div>
 			</div>
 			{#if targetLabel}
-				<p class="target">{targetLabel} へ</p>
+				<p class="target">{t.zap.targetTo(targetLabel)}</p>
 			{/if}
 
 			{#if step === 'preparing'}
-				<p class="muted">送信先のウォレットに問い合わせています…</p>
+				<p class="muted">{t.zap.asking}</p>
 			{:else if step === 'error'}
 				<p class="error">{errorMessage}</p>
 				{#if !zapDialog.split}
-					<button type="button" onclick={start}>再試行</button>
+					<button type="button" onclick={start}>{t.common.retry}</button>
 				{/if}
 			{:else if step === 'form' || step === 'invoicing'}
 				{#if plan && !plan.pay.allowsNostr}
 					<p class="warn">
-						送信先のウォレットは zap（NIP-57）に対応していないため、通常の送金になります。Nostr 上には記録が残りません。
+						{t.zap.notZapWallet}
 					</p>
 				{/if}
 				<form onsubmit={getInvoice}>
-					<div class="presets" role="group" aria-label="金額">
+					<div class="presets" role="group" aria-label={t.zap.amountLabel}>
 						{#each PRESETS as n (n)}
 							<button
 								type="button"
@@ -242,52 +242,52 @@
 						{/each}
 					</div>
 					<label class="field">
-						<span>ほかの金額（sats）</span>
-						<input type="text" inputmode="numeric" pattern="[0-9]*" bind:value={custom} placeholder="例：210" />
+						<span>{t.zap.customAmount}</span>
+						<input type="text" inputmode="numeric" pattern="[0-9]*" bind:value={custom} placeholder={t.zap.customAmountPlaceholder} />
 					</label>
 					{#if commentMax > 0}
 						<label class="field">
-							<span>コメント（任意）</span>
-							<input type="text" bind:value={comment} maxlength={commentMax} placeholder="ひとこと" />
+							<span>{t.zap.comment}</span>
+							<input type="text" bind:value={comment} maxlength={commentMax} placeholder={t.zap.commentPlaceholder} />
 						</label>
 					{/if}
 					{#if amountError && (custom.trim() || amount !== undefined)}
 						<small class="error">{amountError}</small>
 					{/if}
 					<button type="submit" class="ok" disabled={!!amountError || step === 'invoicing'}>
-						{step === 'invoicing' ? 'LNコード作成中…' : 'zap'}
+						{step === 'invoicing' ? t.zap.creatingCode : t.zap.send}
 					</button>
 				</form>
 			{:else if step === 'invoice'}
-				<p class="amount">LNコード（{sats?.toLocaleString()} sats）</p>
+				<p class="amount">{t.zap.codeTitle(sats?.toLocaleString() ?? '')}</p>
 				<!-- BOLT 11：QR コードには大文字を使う（SHOULD）。大文字だと英数字モードになり、QR も小さくなる -->
 				<!-- QR をタップしてもウォレットアプリが開く。下の「ウォレットアプリで開く」と同じなので、読み上げとキーボードでは飛ばす -->
 				<div class="qr-box">
 					<a class="qr-link" href="lightning:{invoice}" tabindex="-1" aria-hidden="true">
-						<QrCode text={invoice.toUpperCase()} size={240} label="LNコード（{sats?.toLocaleString()} sats）の QR コード" />
+						<QrCode text={invoice.toUpperCase()} size={240} label={t.zap.codeQrLabel(sats?.toLocaleString() ?? '')} />
 					</a>
 				</div>
 				<!-- WoS などのアプリで開く・コピーする人が多いので、WebLN は強調せず一番下に置く -->
 				<div class="pay">
-					<a class="button" href="lightning:{invoice}"><Icon name="external" />ウォレットアプリで開く</a>
-					<button type="button" onclick={copyInvoice}><Icon name="copy" />LNコードをコピー</button>
+					<a class="button" href="lightning:{invoice}"><Icon name="external" />{t.zap.openWallet}</a>
+					<button type="button" onclick={copyInvoice}><Icon name="copy" />{t.zap.copyCode}</button>
 					{#if hasWebLN()}
 						<button type="button" disabled={paying || paidByWebLN} onclick={payByWebLN}>
 							{#if paidByWebLN}<Icon name="check" />{:else}<Icon name="zap" />{/if}
-							{paying ? '送金中…' : paidByWebLN ? '送金しました' : 'WebLN（拡張機能）で送金'}
+							{paying ? t.zap.paying : paidByWebLN ? t.zap.paid : t.zap.payWebLN}
 						</button>
 					{/if}
 				</div>
 				<code class="invoice" title={invoice}>{invoice}</code>
 				{#if plan?.pay.allowsNostr}
 					<p class="muted">
-						{paidByWebLN ? '送金しました。zap の受取確認（kind:9735）を待っています…' : '受取確認（kind:9735）後、自動で閉じられます。'}
+						{paidByWebLN ? t.zap.waitingReceipt : t.zap.autoClose}
 					</p>
 				{:else}
-					<p class="muted">この送信先からは受取確認（kind:9735）が届かないため、送金後ポップアップを閉じてください。</p>
+					<p class="muted">{t.zap.noReceipt}</p>
 				{/if}
 			{:else if step === 'done'}
-				<p class="done"><Icon name="check" />{sats?.toLocaleString()} sats の zap を送りました</p>
+				<p class="done"><Icon name="check" />{t.zap.sent(sats?.toLocaleString() ?? '')}</p>
 			{/if}
 		</div>
 	{/if}

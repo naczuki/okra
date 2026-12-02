@@ -12,6 +12,7 @@
 	import Icon from './Icon.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
 	import UserName from './UserName.svelte';
+	import { t } from '../i18n';
 
 	let { event, depth = 1 }: { event: NostrEvent; depth?: number } = $props();
 
@@ -30,7 +31,7 @@
 </script>
 
 {#if muted}
-	<span class="muted">ミュートしているユーザーの zap です</span>
+	<span class="muted">{t.zap.cardMuted}</span>
 {:else}
 	<div class="zap">
 		<div class="line">
@@ -50,12 +51,12 @@
 			{/if}
 			<!-- 「が ○○ に ○ sats zap」は画面には出さない（⚡と矢印で分かる）。読み上げ用に残す -->
 			<span class="visually-hidden"
-				>{isRequest ? 'が zap リクエスト' : `が ${sats !== undefined ? `${sats.toLocaleString()} sats ` : ''}zap`}</span
+				>{isRequest ? t.zap.cardRequestRead : t.zap.cardZapRead(sats?.toLocaleString())}</span
 			>
 			{#if isRequest}
-				<span class="pill request">リクエスト</span>
+				<span class="pill request">{t.zap.cardRequest}</span>
 			{:else if bad}
-				<span class="pill warn" title="署名か金額が一致しません"><span aria-hidden="true">⚠ </span>不一致<span class="visually-hidden">（署名か金額が一致しません）</span></span>
+				<span class="pill warn" title={t.zap.cardMismatchTip}><span aria-hidden="true">⚠ </span>{t.zap.cardMismatch}<span class="visually-hidden">（{t.zap.cardMismatchTip}）</span></span>
 			{/if}
 			<span class="end">
 				<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
