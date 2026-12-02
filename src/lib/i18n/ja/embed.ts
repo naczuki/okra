@@ -1,5 +1,15 @@
 // 投稿に貼られた（nostr: で引用された）イベントのカード：リスト・暗号化されたもの・プロフィールなど
 export const embed = {
+	// 引用カードの名前の行のボタン（引用先の投稿に直接リアクション・リポストする）。
+	// 外側の投稿のボタンと聞き分けられるよう、読み上げ名は「引用先」で始める
+	quotedRepostQuote: '引用先をリポスト・引用',
+	quotedRepostQuoteDone: '引用先をリポスト・引用（リポスト済み）',
+	quotedMenuHead: '引用先の投稿', // リポスト・引用のメニューの見出し
+	quotedSendDefault: '引用先にデフォルトのリアクションを送信',
+	quotedUndo: '引用先に付けたリアクションを取り消す',
+	quotedPickOther: '引用先にほかのリアクションを選択',
+	toastQuotedReposted: '引用先をリポストしました',
+
 	// 種類の名前（カードの上の小さな印の字）
 	kindFollows: 'フォローリスト',
 	kindDm: 'ダイレクトメッセージ',
