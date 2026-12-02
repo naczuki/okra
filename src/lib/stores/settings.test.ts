@@ -8,17 +8,25 @@ import {
 } from "./settings.svelte";
 
 describe("upgradeSearchRelays", () => {
-  it("初期値に r.kojira.io が入っている", () => {
+  it("初期値に r.kojira.io と cagliostr が入っている", () => {
     expect(DEFAULT_SEARCH_RELAYS).toEqual([
       "wss://search.nos.today",
       "wss://nostr.wine",
       "wss://r.kojira.io",
+      "wss://cagliostr.compile-error.net",
     ]);
   });
 
-  it("前の初期値のままなら今の初期値にする", () => {
+  it("前の初期値のままなら今の初期値にする（どの版の初期値でも）", () => {
     expect(
       upgradeSearchRelays(["wss://search.nos.today", "wss://nostr.wine"]),
+    ).toEqual(DEFAULT_SEARCH_RELAYS);
+    expect(
+      upgradeSearchRelays([
+        "wss://search.nos.today",
+        "wss://nostr.wine",
+        "wss://r.kojira.io",
+      ]),
     ).toEqual(DEFAULT_SEARCH_RELAYS);
   });
 
@@ -39,13 +47,20 @@ describe("upgradedSearchRelays", () => {
   it("版の無い（前の）保存なら置き換えて版を覚える", () => {
     expect(upgradedSearchRelays(saved({ searchRelays: OLD }))).toEqual({
       searchRelays: DEFAULT_SEARCH_RELAYS,
-      searchRelaysRev: 2,
+      searchRelaysRev: 3,
     });
+  });
+
+  it("版2で r.kojira.io までの初期値のままなら、cagliostr を足した初期値にする", () => {
+    const v2 = ["wss://search.nos.today", "wss://nostr.wine", "wss://r.kojira.io"];
+    expect(
+      upgradedSearchRelays(saved({ searchRelays: v2, searchRelaysRev: 2 })),
+    ).toEqual({ searchRelays: DEFAULT_SEARCH_RELAYS, searchRelaysRev: 3 });
   });
 
   it("置き換えたあとに自分で前と同じ並びに戻したものは、もう置き換えない", () => {
     expect(
-      upgradedSearchRelays(saved({ searchRelays: OLD, searchRelaysRev: 2 }))
+      upgradedSearchRelays(saved({ searchRelays: OLD, searchRelaysRev: 3 }))
         .searchRelays,
     ).toEqual(OLD);
   });

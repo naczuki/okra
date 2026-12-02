@@ -12,23 +12,25 @@ import {
 } from "../fonts/webFonts";
 import { validTheme, type Theme } from "../theme";
 
-/** 検索リレーの初期値（仕様：search.nos.today・nostr.wine・r.kojira.io） */
+/** 検索リレーの初期値（仕様：search.nos.today・nostr.wine・r.kojira.io・cagliostr.compile-error.net） */
 export const DEFAULT_SEARCH_RELAYS = [
   "wss://search.nos.today",
   "wss://nostr.wine",
   "wss://r.kojira.io",
+  "wss://cagliostr.compile-error.net",
 ];
 
 /**
- * 前の初期値（2026-12-02 に r.kojira.io を足す前）。
+ * 前の初期値（2026-12-02 に r.kojira.io を足す前と、同日に cagliostr.compile-error.net を足す前）。
  * 設定は開いたときに丸ごと端末に保存されるので、検索リレーを変えていない人の端末にもこの並びが残っている。
  */
 const OLD_DEFAULT_SEARCH_RELAYS = [
   ["wss://search.nos.today", "wss://nostr.wine"],
+  ["wss://search.nos.today", "wss://nostr.wine", "wss://r.kojira.io"],
 ];
 
 /** 検索リレーの初期値の版。初期値を変えたら1つ上げ、OLD_DEFAULT_SEARCH_RELAYS に前の並びを足す */
-const SEARCH_RELAYS_REV = 2;
+const SEARCH_RELAYS_REV = 3;
 
 /** 端末に残っている検索リレーが前の初期値のままなら、今の初期値に置き換える（自分で変えた人のものはそのまま） */
 export function upgradeSearchRelays(saved: string[]): string[] {
