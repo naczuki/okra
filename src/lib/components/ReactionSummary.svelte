@@ -102,7 +102,8 @@
 	);
 	const afterTried = $derived(repostList.some((r) => afterReposts.has(r.id)));
 
-	// ザップ（NIP-57 の受領書）。受け取り手の LNURL サーバーの nostrPubkey と照合して、正しいものだけ出す
+	// ザップ（NIP-57 の受領書）。受け取り手の LNURL サーバーの nostrPubkey と照合する。
+	// 合わないもの・確かめられないものも隠さず、印を付けて一覧の下に出す（合計と件数には入れない）
 	const zapList = $derived(
 		expanded ? (zapReceipts.get(key) ?? []).filter((e) => !mutedPubkeys.has(receiptInfo(e).sender)) : []
 	);
@@ -112,7 +113,7 @@
 	const zapChecked = $derived(zapList.map((e) => ({ event: e, verdict: zapVerdict(e) })));
 	const validZaps = $derived(zapChecked.filter((z) => z.verdict === 'ok').map((z) => z.event));
 	const zapPending = $derived(zapChecked.filter((z) => z.verdict === 'pending').length);
-	const zapHidden = $derived(zapChecked.filter((z) => z.verdict === 'bad' || z.verdict === 'unknown').length);
+	const flaggedZaps = $derived(zapChecked.filter((z) => z.verdict === 'bad' || z.verdict === 'unknown'));
 	const zapTotal = $derived(
 		validZaps.reduce((sum, e) => sum + Math.floor((receiptInfo(e).msats ?? 0) / 1000), 0)
 	);
@@ -397,7 +398,7 @@
 					{#if validZaps.length > 0}<span class="total">（合計 {zapTotal.toLocaleString()} sats）</span>{/if}
 				</h4>
 				{#if !zapsLoaded.has(key) || zapPending > 0}
-					<p class="muted">{zapsLoaded.has(key) ? '受領書を確認しています…' : '読み込み中…'}</p>
+					<p class="muted">読み込み中…</p>
 				{/if}
 			</div>
 			<ul>
@@ -412,10 +413,25 @@
 					</li>
 				{/each}
 			</ul>
-			{#if zapHidden > 0}
-				<p class="muted small-note">
-					受領書を確認できなかった項目・発行元が一致しなかった項目 {zapHidden} 件は非表示です
-				</p>
+			{#if flaggedZaps.length > 0}
+				<ul class="flagged">
+					{#each flaggedZaps as { event: z, verdict } (z.id)}
+						{@const info = receiptInfo(z)}
+						<li class="zap">
+							<Avatar pubkey={info.sender} size={20} link />
+							<UserName pubkey={info.sender} />
+							<span class="sats"><Icon name="zap" size="1em" />{Math.floor((info.msats ?? 0) / 1000).toLocaleString()}</span>
+							<!-- 色だけに頼らず、記号と文字で区別する -->
+							{#if verdict === 'bad'}
+								<span class="flag bad"><span aria-hidden="true">⚠ </span>内容が合わない zap</span>
+							{:else}
+								<span class="flag"><span aria-hidden="true">? </span>確認できなかった zap</span>
+							{/if}
+							{#if info.comment}<span class="zap-comment">{info.comment}</span>{/if}
+							<time class="muted">{absoluteTime(z.created_at, clock.now)}</time>
+						</li>
+					{/each}
+				</ul>
 			{/if}
 		</section>
 	</div>
@@ -593,9 +609,23 @@
 		color: var(--text);
 		font-size: 0.85rem;
 	}
-	.small-note {
-		margin-top: 0.3rem;
-		font-size: 0.78rem;
+	/* 確かめられなかった・合わなかった zap。金額は合計に入れないので色を落とす */
+	.flagged .sats {
+		color: var(--muted);
+	}
+	.flag {
+		flex: none;
+		font-size: 0.72rem;
+		border-radius: 999px;
+		padding: 0 0.45rem;
+		border: 1px solid var(--border-strong);
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	.flag.bad {
+		border-color: var(--warn);
+		background: var(--warn-soft);
+		color: var(--warn-text);
 	}
 	/* 引用：1行目に名前と時刻、2行目に本文の抜粋（押すとその投稿を開く） */
 	.quote {

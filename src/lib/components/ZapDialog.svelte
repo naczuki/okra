@@ -44,7 +44,7 @@
 	const amountError = $derived.by(() => {
 		if (sats === undefined || !Number.isInteger(sats) || sats <= 0) return '金額（sats）を整数で入力してください';
 		if (plan && (sats < minSats || sats > maxSats)) {
-			return `相手のウォレットが受け付けるのは ${minSats.toLocaleString()}〜${maxSats.toLocaleString()} sats です`;
+			return `送信先のウォレットが受け付けるのは ${minSats.toLocaleString()}〜${maxSats.toLocaleString()} sats です`;
 		}
 		return '';
 	});
@@ -85,7 +85,7 @@
 		if (zapDialog.split) {
 			step = 'error';
 			errorMessage =
-				'この投稿は、zap の受け取り手が複数指定されています（分割 zap／zap タグ）。分割 zap にはまだ対応していません。';
+				'この投稿は、zap の受け取り手が複数指定されています（分割 zap、NIP-57）。分割 zap には対応していません。';
 			return;
 		}
 		step = 'preparing';
@@ -140,7 +140,7 @@
 		stopWatch?.();
 		stopWatch = undefined;
 		step = 'done';
-		toast(`${sats?.toLocaleString()} sats の zap が届きました`);
+		toast(`${sats?.toLocaleString()} sats の zap を送りました`);
 		const my = session;
 		setTimeout(() => {
 			if (my === session && zapDialog.open) closeZap();
@@ -155,7 +155,7 @@
 			paidByWebLN = true;
 			if (!plan?.pay.allowsNostr) {
 				step = 'done';
-				toast('支払いました');
+				toast('送金しました');
 			}
 		} catch (e) {
 			toast(errorText(e), true);
@@ -167,7 +167,7 @@
 	async function copyInvoice() {
 		try {
 			await navigator.clipboard.writeText(invoice);
-			toast('請求書をコピーしました');
+			toast('LNコードをコピーしました');
 		} catch {
 			toast('コピーできませんでした', true);
 		}
@@ -217,7 +217,7 @@
 			{/if}
 
 			{#if step === 'preparing'}
-				<p class="muted">相手のウォレットに問い合わせています…</p>
+				<p class="muted">送信先のウォレットに問い合わせています…</p>
 			{:else if step === 'error'}
 				<p class="error">{errorMessage}</p>
 				{#if !zapDialog.split}
@@ -226,7 +226,7 @@
 			{:else if step === 'form' || step === 'invoicing'}
 				{#if plan && !plan.pay.allowsNostr}
 					<p class="warn">
-						相手のウォレットは zap（NIP-57）に非対応のため、通常の送金となり zap の受領書は残りません。
+						送信先のウォレットは zap（NIP-57）に対応していないため、通常の送金になります。Nostr 上には記録が残りません。
 					</p>
 				{/if}
 				<form onsubmit={getInvoice}>
@@ -254,38 +254,39 @@
 						<small class="error">{amountError}</small>
 					{/if}
 					<button type="submit" class="ok" disabled={!!amountError || step === 'invoicing'}>
-						{step === 'invoicing' ? '請求書を発行しています…' : `${sats && !amountError ? sats.toLocaleString() + ' sats ' : ''}の請求書を発行`}
+						{step === 'invoicing' ? 'LNコード作成中…' : 'zap'}
 					</button>
 				</form>
 			{:else if step === 'invoice'}
-				<p class="amount">{sats?.toLocaleString()} sats の請求書を発行しました</p>
+				<p class="amount">LNコード（{sats?.toLocaleString()} sats）</p>
 				<!-- BOLT 11：QR コードには大文字を使う（SHOULD）。大文字だと英数字モードになり、QR も小さくなる -->
+				<!-- QR をタップしてもウォレットアプリが開く。下の「ウォレットアプリで開く」と同じなので、読み上げとキーボードでは飛ばす -->
 				<div class="qr-box">
-					<QrCode text={invoice.toUpperCase()} size={240} label="{sats?.toLocaleString()} sats の請求書の QR コード" />
-					<small>ほかの端末のウォレットアプリで読み取って、支払うこともできます。</small>
+					<a class="qr-link" href="lightning:{invoice}" tabindex="-1" aria-hidden="true">
+						<QrCode text={invoice.toUpperCase()} size={240} label="LNコード（{sats?.toLocaleString()} sats）の QR コード" />
+					</a>
 				</div>
+				<!-- WoS などのアプリで開く・コピーする人が多いので、WebLN は強調せず一番下に置く -->
 				<div class="pay">
+					<a class="button" href="lightning:{invoice}"><Icon name="external" />ウォレットアプリで開く</a>
+					<button type="button" onclick={copyInvoice}><Icon name="copy" />LNコードをコピー</button>
 					{#if hasWebLN()}
-						<button type="button" class="ok" disabled={paying || paidByWebLN} onclick={payByWebLN}>
+						<button type="button" disabled={paying || paidByWebLN} onclick={payByWebLN}>
 							{#if paidByWebLN}<Icon name="check" />{:else}<Icon name="zap" />{/if}
-							{paying ? '支払い中…' : paidByWebLN ? '支払いました' : 'WebLN（拡張機能）で支払う'}
+							{paying ? '送金中…' : paidByWebLN ? '送金しました' : 'WebLN（拡張機能）で送金'}
 						</button>
 					{/if}
-					<a class="button" class:ok={!hasWebLN()} href="lightning:{invoice}"
-						><Icon name="external" />ウォレットアプリで開く</a
-					>
-					<button type="button" onclick={copyInvoice}><Icon name="copy" />請求書をコピー</button>
 				</div>
 				<code class="invoice" title={invoice}>{invoice}</code>
 				{#if plan?.pay.allowsNostr}
 					<p class="muted">
-						{paidByWebLN ? '支払いました。受領書（kind:9735）が届くのを待っています…' : '支払い完了後、受領書（kind:9735）が届き次第、自動で閉じます。'}
+						{paidByWebLN ? '送金しました。zap の受取確認（kind:9735）を待っています…' : '受取確認（kind:9735）後、自動で閉じられます。'}
 					</p>
 				{:else}
-					<p class="muted">この相手からは受領書が届かないため、支払い完了後に閉じてください。</p>
+					<p class="muted">この送信先からは受取確認（kind:9735）が届かないため、送金後ポップアップを閉じてください。</p>
 				{/if}
 			{:else if step === 'done'}
-				<p class="done"><Icon name="check" />{sats?.toLocaleString()} sats を送信しました</p>
+				<p class="done"><Icon name="check" />{sats?.toLocaleString()} sats の zap を送りました</p>
 			{/if}
 		</div>
 	{/if}
@@ -330,9 +331,9 @@
 		justify-items: center;
 		gap: 0.3rem;
 	}
-	.qr-box small {
-		color: var(--muted);
-		font-size: 0.8rem;
+	.qr-link {
+		display: block;
+		line-height: 0;
 	}
 	.who {
 		display: flex;
