@@ -423,9 +423,9 @@
 							<span class="sats"><Icon name="zap" size="1em" />{Math.floor((info.msats ?? 0) / 1000).toLocaleString()}</span>
 							<!-- 色だけに頼らず、記号と文字で区別する -->
 							{#if verdict === 'bad'}
-								<span class="flag bad"><span aria-hidden="true">⚠ </span>署名不一致</span>
+								<span class="flag bad" title="署名か金額が一致しません"><span aria-hidden="true">⚠ </span>不一致<span class="visually-hidden">（署名か金額が一致しません）</span></span>
 							{:else}
-								<span class="flag"><span aria-hidden="true">? </span>照会不能</span>
+								<span class="flag" title="受け取り手のウォレットサーバーに問い合わせできませんでした"><span aria-hidden="true">? </span>照会不能<span class="visually-hidden">（受け取り手のウォレットサーバーに問い合わせできませんでした）</span></span>
 							{/if}
 							{#if info.comment}<span class="zap-comment">{info.comment}</span>{/if}
 							<time class="muted">{absoluteTime(z.created_at, clock.now)}</time>
