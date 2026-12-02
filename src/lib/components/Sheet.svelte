@@ -2,7 +2,7 @@
 	// 画面の上に重ねて出すダイアログの枠（見出し・閉じるボタン・中身）。
 	// 枠の外をタップしても Esc でも閉じる（closedby="any"。未対応の Safari では onclick で同じことをする）
 	import type { Snippet } from 'svelte';
-	import { t } from '../i18n';
+	import CloseButton from './CloseButton.svelte';
 
 	let {
 		open = $bindable(false),
@@ -47,7 +47,7 @@
 	{#if open}
 		<div class="head">
 			<h2 id="{uid}-title">{title}</h2>
-			<button type="button" class="close" onclick={() => (open = false)}>{t.common.close}</button>
+			<CloseButton onclick={() => (open = false)} />
 		</div>
 		<div class="content">
 			{@render children()}
@@ -95,18 +95,6 @@
 		-webkit-line-clamp: 3;
 		line-clamp: 3;
 		overflow: hidden;
-	}
-	.close {
-		font: inherit;
-		font-size: 0.85rem;
-		padding: 0.3rem 0.9rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-strong);
-		background: var(--surface);
-		color: var(--text);
-		cursor: pointer;
-		min-height: 34px;
-		flex: none;
 	}
 	.content {
 		overflow-y: auto;

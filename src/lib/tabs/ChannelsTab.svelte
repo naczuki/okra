@@ -2,6 +2,7 @@
 	import { confirmNsec } from '../stores/nsecGuard';
 	import { isBroken, markBroken, watchStall } from '../components/brokenImages.svelte';
 	import ChannelActions from '../components/ChannelActions.svelte';
+	import CloseButton from '../components/CloseButton.svelte';
 	import { channels, loadChannel, loadChannels, searchChannels } from '../nostr/channels.svelte';
 	import { decodePointer } from '../nostr/nip19';
 	import { session } from '../nostr/session.svelte';
@@ -130,7 +131,7 @@
 	<section aria-label={t.nav.searchResults}>
 		<div class="head">
 			<h3>{t.nav.searchResultsCount(results.length)}</h3>
-			<button type="button" class="ghost" onclick={clearSearch}>{t.common.close}</button>
+			<CloseButton label={t.nav.closeSearchResults} onclick={clearSearch} />
 		</div>
 		{#if results.length === 0}
 			<p class="msg">{t.common.notFound}</p>
@@ -200,15 +201,6 @@
 		margin: 0;
 		font-size: 0.85rem;
 		color: var(--muted);
-	}
-	.ghost {
-		font: inherit;
-		font-size: 0.85rem;
-		background: none;
-		border: none;
-		color: var(--link);
-		cursor: pointer;
-		padding: 0.25rem 0.5rem;
 	}
 	ul {
 		list-style: none;

@@ -70,6 +70,7 @@ export const nav = {
 	channelSearch: 'チャンネルを検索',
 	searchResults: '検索結果',
 	searchResultsCount: (n: number) => `検索結果（${n}件）`,
+	closeSearchResults: '検索結果を閉じる',
 	channelList: 'チャンネル一覧',
 	channelListCount: (n: number) => `チャンネル一覧（${n}）`,
 	channelListEmpty: '参加中のチャンネル（kind:10005）はありません。検索から追加できます。',

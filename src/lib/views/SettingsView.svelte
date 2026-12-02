@@ -386,7 +386,7 @@
 				<input type="checkbox" bind:checked={settings.mixNotificationsInHome} />
 				<span>
 					ホームTLに通知を流す
-					<small>自分宛てのリアクション・リプライ・メンション・リポスト・引用・zap を、ホームTLの投稿に混ぜて表示します。</small>
+					<small>自分宛てのリアクション・リプライ・メンション・リポスト・引用・zap 通知をホームTLにも表示します。</small>
 				</span>
 			</label>
 			<label class="check">
