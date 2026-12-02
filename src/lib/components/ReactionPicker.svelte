@@ -119,7 +119,11 @@
 						{:else if isPost}
 							{t.reaction.pickerTitleInsert}
 						{:else}
-							{picker.target?.kind === 7 ? t.reaction.pickerTitleToReaction : t.reaction.pickerTitle}
+							{picker.target?.kind === 7
+								? t.reaction.pickerTitleToReaction
+								: picker.target?.kind === 6 || picker.target?.kind === 16
+									? t.reaction.pickerTitleToRepost
+									: t.reaction.pickerTitle}
 						{/if}
 					</strong>
 					<CloseButton onclick={closePicker} />

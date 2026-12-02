@@ -53,6 +53,8 @@
 		event,
 		zap = false,
 		open = false,
+		part = 'all',
+		expanded = $bindable(false),
 		quoted = false
 	}: {
 		event: NostrEvent;
@@ -60,6 +62,13 @@
 		zap?: boolean;
 		/** 一覧を最初から開いておく（スレッド画面で開いた投稿） */
 		open?: boolean;
+		/**
+		 * 出す部分。all：ボタンと ▽ と一覧。buttons：リアクションのボタンだけ（▽ と一覧は出さない）。
+		 * list：一覧だけ（開くのは expanded。リアクション・リポストの行の「その他」の「リアクション・リポスト一覧」から）
+		 */
+		part?: 'all' | 'buttons' | 'list';
+		/** 一覧を開いているか（part="list" のとき、外から開け閉めする） */
+		expanded?: boolean;
 		/** 引用カードの名前の行に出す小さい形（▽ と zap は出さず、読み上げ名を「引用先に〜」にする） */
 		quoted?: boolean;
 	} = $props();
@@ -76,7 +85,6 @@
 		if (me) trackMine(key, me);
 	});
 
-	let expanded = $state(false);
 	let sending = $state(false);
 
 	const list = $derived((reactions.get(key) ?? []).filter((e) => !isDeleted(e)));
@@ -146,13 +154,15 @@
 
 	function setExpanded(value: boolean) {
 		expanded = value;
-		if (value) {
-			trackReactions(key);
-			void loadReposts(event);
-			void loadQuotes(event);
-			void loadZaps(event);
-		}
 	}
+	// 一覧を開いたら取りに行く（外から開いたときも）
+	$effect(() => {
+		if (!expanded) return;
+		trackReactions(key);
+		void loadReposts(event);
+		void loadQuotes(event);
+		void loadZaps(event);
+	});
 
 	// スレッド画面で開いた投稿は、一覧を最初から開いて取りに行く
 	onMount(() => {
@@ -202,6 +212,7 @@
 	}
 </script>
 
+{#if part !== 'list'}
 <div class="summary" class:quoted>
 	<span class="react-group" class:mine={myShown.length > 0}>
 		<button
@@ -225,7 +236,7 @@
 		>
 	</span>
 	{#if zap && !quoted}<ZapButton {event} />{/if}
-	{#if !quoted}
+	{#if part === 'all' && !quoted}
 		<button
 			type="button"
 			class="toggle"
@@ -236,8 +247,9 @@
 		>
 	{/if}
 </div>
+{/if}
 
-{#if expanded}
+{#if expanded && part !== 'buttons'}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="breakdown" onclick={(e) => e.stopPropagation()}>
 		<section>

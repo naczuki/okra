@@ -1,20 +1,20 @@
 <script lang="ts">
 	import { classify, NOTIFICATION_LABEL, type NotificationType } from '../nostr/notifications';
 	import { reactionEmoji as reactionEmojiOf } from '../nostr/tags';
-	import { repostReaction } from '../stores/reactionRepost';
 	import type { NostrEvent } from '../nostr/types';
 	import { clock, fullTime, absoluteTime } from '../stores/ui.svelte';
+	import ActivityActions from './ActivityActions.svelte';
 	import Avatar from './Avatar.svelte';
 	import BadgeAwardCard from './BadgeAwardCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import EventMenu from './EventMenu.svelte';
+	import MenuItem from './MenuItem.svelte';
 	import Icon, { type IconName } from './Icon.svelte';
 	import Note from './Note.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import UserName from './UserName.svelte';
 	import { requestZapVerification, zapVerdict } from '../nostr/zaps.svelte';
-	import { reactionKey, repostedByMe } from '../nostr/reactions.svelte';
 	import { eventCache } from '../nostr/cache.svelte';
 	import { parsePoll, responseChoices } from '../nostr/poll';
 	import { t } from '../i18n';
@@ -28,8 +28,9 @@
 	const verified = $derived(event.kind !== 9735 || zapVerdict(event) === 'ok');
 	const info = $derived(verified ? classify(event, me) : undefined);
 	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiOf(event) : undefined);
-	// 自分がリポストしたリアクションは、リポストのボタンに色を付ける
-	const reposted = $derived(event.kind === 7 && repostedByMe(reactionKey(event)));
+	// リアクション・リポストの行：それそのものへのリポスト・リアクションのボタンと、「その他」の反応の一覧
+	const activity = $derived(info?.type === 'reaction' || info?.type === 'repost');
+	let activityOpen = $state(false);
 	// 通知の種類ごとのアイコン（Icon.svelte）
 	const icon: Record<NotificationType, IconName> = {
 		reaction: 'okra',
@@ -52,6 +53,12 @@
 		return labels.length > 0 ? labels.map((l) => `「${l}」`).join('') : undefined;
 	});
 </script>
+
+{#snippet activityMenuItem()}
+	<MenuItem icon={activityOpen ? 'chevron-up' : 'chevron-down'} onclick={() => (activityOpen = !activityOpen)}
+		>{activityOpen ? t.note.activityListClose : t.note.activityList}</MenuItem
+	>
+{/snippet}
 
 {#if info}
 	{#if info.type === 'reply' || info.type === 'mention' || info.type === 'quote'}
@@ -110,10 +117,17 @@
 							>
 						</span>
 						<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
-						<!-- リアクション・リポスト・zap（受領書）そのものの ID と JSON -->
-						<EventMenu {event} size={16} />
+						{#if activity}
+							<!-- リアクション・リポストそのものへのリポストとリアクション（リアクションのカード・タイムラインのリポストと同じ場所） -->
+							<ActivityActions {event} />
+						{/if}
+						<!-- リアクション・リポスト・zap（受領書）そのものの ID と JSON。リアクション・リポストは、それへの反応の一覧も -->
+						<EventMenu {event} size={16} top={activity ? activityMenuItem : undefined} />
 					</span>
 				</div>
+				{#if activity && activityOpen}
+					<div class="activity-list"><ReactionSummary {event} part="list" bind:expanded={activityOpen} /></div>
+				{/if}
 				{#if info.comment}<p class="comment">{info.comment}</p>{/if}
 				{#if voteChoice}<p class="comment">{t.notification.votedFor(voteChoice)}</p>{/if}
 				{#if info.type === 'badge'}
@@ -121,20 +135,6 @@
 				{/if}
 				{#if info.targetId}
 					<EmbeddedNote id={info.targetId} relays={info.targetRelays} author={me} />
-				{/if}
-				{#if info.type === 'reaction'}
-					<!-- リアクション（kind:7）そのものへのリアクションと、リアクションのリポスト -->
-					<div class="react-to-reaction">
-						<button
-							type="button"
-							class="repost-reaction"
-							class:reposted
-							aria-label={reposted ? t.note.repostThisReactionDone : t.note.repostThisReaction}
-							title={reposted ? t.note.repostThisReactionDone : t.note.repostThisReaction}
-							onclick={() => repostReaction(event)}><Icon name="repost" /></button
-						>
-						<ReactionSummary {event} />
-					</div>
 				{/if}
 			</div>
 		</article>
@@ -259,31 +259,7 @@
 	.wrap :global(.note) {
 		padding-top: 0.35rem;
 	}
-	.react-to-reaction {
+	.activity-list {
 		margin-top: 0.15rem;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.25rem;
-	}
-	.repost-reaction {
-		display: inline-flex;
-		align-items: center;
-		font: inherit;
-		background: none;
-		border: 1px solid transparent;
-		border-radius: 999px;
-		padding: 0.15rem 0.55rem;
-		min-height: 32px;
-		cursor: pointer;
-		color: var(--muted);
-	}
-	.repost-reaction:hover {
-		background: var(--surface-2);
-	}
-	/* 自分がリポストしたリアクション */
-	.repost-reaction.reposted {
-		color: var(--accent);
-		border-color: var(--accent);
 	}
 </style>

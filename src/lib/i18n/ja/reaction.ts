@@ -16,6 +16,7 @@ export const reaction = {
 	picker: 'リアクション', // 画面の読み上げ名
 	pickerTitle: 'リアクション',
 	pickerTitleToReaction: 'リアクション（リアクションへ）', // リアクションにリアクションするとき
+	pickerTitleToRepost: 'リアクション（リポストへ）', // リポストにリアクションするとき
 	pickerTitleDefault: 'デフォルトのリアクションを選択',
 	pickerTitleInsert: '本文にカスタム絵文字を挿入',
 	pickerCurrentDefault: '今のデフォルト：',
