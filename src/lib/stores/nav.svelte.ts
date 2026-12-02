@@ -13,7 +13,11 @@ export type View =
 	| { type: 'profile'; pubkey: string; relays?: string[] }
 	/** author は投稿の作者（分かれば。見つからないときに作者の書き込みリレーも探す） */
 	| { type: 'thread'; id: string; relays?: string[]; author?: string }
-	| { type: 'search'; query?: string }
+	/**
+	 * entry は検索ごとの見分け（その検索の入力・結果を searchState に取っておく）。steps はこの検索画面の中で積んだ検索の数。
+	 * 別の条件で検索し直すたびに履歴に積み、「戻る」で前の検索に戻す（2026-12-02 にユーザーと決めた）
+	 */
+	| { type: 'search'; query?: string; entry?: number; steps?: number }
 	| { type: 'article'; address: string; relays?: string[] }
 	/** アプリのリリース（kind:30063） */
 	| { type: 'release'; address: string; relays?: string[] }
@@ -156,6 +160,12 @@ export function openView(view: View) {
 	void goto(pathOfStack(stack), { shallow: true, state: { stack, depth: depth() + 1 } });
 }
 
+/** 一番上の画面を入れ替えて、履歴に積む（「戻る」で入れ替える前に戻る。検索をし直したとき） */
+export function pushView(view: View) {
+	const stack = [...viewStack().slice(0, -1), view];
+	void goto(pathOfStack(stack), { shallow: true, state: { stack, depth: depth() + 1 } });
+}
+
 /** 一番上の画面を入れ替える（履歴は増やさない） */
 export function replaceView(view: View) {
 	const stack = [...viewStack().slice(0, -1), view];
@@ -167,10 +177,17 @@ function replaceWithHome() {
 	void goto('/', { shallow: true, replace: true, state: { stack: [], depth: 0 } });
 }
 
-export function closeView() {
+/**
+ * 一番上の画面を閉じる（1つ戻る）。whole なら、その画面の中で積んだ履歴（検索画面で検索し直した分）もまとめて戻って、
+ * 画面ごと閉じる（ヘッダーの検索アイコンで閉じたとき）
+ */
+export function closeView(whole = false) {
 	if (goingBack()) return;
-	if (depth() > 0) {
-		goBack(1);
+	const d = depth();
+	if (d > 0) {
+		const top = viewStack().at(-1);
+		const steps = whole && top?.type === 'search' ? (top.steps ?? 0) : 0;
+		goBack(Math.min(1 + steps, d));
 	} else if (viewStack().length > 0) {
 		replaceWithHome();
 	}

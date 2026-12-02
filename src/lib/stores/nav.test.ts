@@ -38,7 +38,7 @@ vi.mock('$app/navigation', () => ({
 vi.mock('../nostr/client', () => ({ relayHint: () => '' }));
 vi.mock('../nostr/cache.svelte', () => ({ eventCache: new Map() }));
 
-const { closeAllViews, closeView, openView, pathOfStack, viewOfPointer } = await import('./nav.svelte');
+const { closeAllViews, closeView, openView, pathOfStack, pushView, viewOfPointer } = await import('./nav.svelte');
 const { pointerFromPath } = await import('../nostr/links');
 
 const PK = '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e';
@@ -187,5 +187,50 @@ describe('naddr で開く画面', () => {
 		expect(path).toMatch(/^\/naddr1/);
 		const back = pointerFromPath(path);
 		expect(back && viewOfPointer(back)).toEqual(view);
+	});
+});
+
+describe('検索し直して積んだ履歴', () => {
+	/** 検索画面を開いて、2回検索し直したところ（検索3回分） */
+	function searchTwice() {
+		start();
+		openView({ type: 'search' });
+		pushView({ type: 'search', entry: 1, steps: 1 });
+		pushView({ type: 'search', entry: 2, steps: 2 });
+	}
+
+	it('戻るボタン（closeView）は1つ前の検索に戻る', async () => {
+		searchTwice();
+		closeView();
+		await settle();
+		expect(h.page.state.stack).toEqual([{ type: 'search', entry: 1, steps: 1 }]);
+	});
+
+	it('ヘッダーの検索アイコン（closeView(true)）は、検索し直した分もまとめて閉じる', async () => {
+		searchTwice();
+		closeView(true);
+		closeView(true);
+		await settle();
+		expect(left()).toBe(false);
+		expect(current().path).toBe('/');
+		expect(h.page.state.stack ?? []).toEqual([]);
+	});
+
+	it('下に別の画面があれば、その画面に戻る', async () => {
+		start();
+		openView({ type: 'profile', pubkey: PK });
+		openView({ type: 'search' });
+		pushView({ type: 'search', entry: 1, steps: 1 });
+		closeView(true);
+		await settle();
+		expect(h.page.state.stack?.map((v) => v.type)).toEqual(['profile']);
+	});
+
+	it('アプリ名（closeAllViews）は全部閉じる', async () => {
+		searchTwice();
+		closeAllViews();
+		await settle();
+		expect(left()).toBe(false);
+		expect(h.page.state.stack ?? []).toEqual([]);
 	});
 });

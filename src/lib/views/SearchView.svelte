@@ -25,10 +25,21 @@
 	import { followSetDecrypted, followSetError, followSetLabel, followSetMembers, listedFollowSets } from '../nostr/followSets.svelte';
 	import { dTag, eventTitle } from '../nostr/tags';
 	import { searchState as s } from '../stores/search.svelte';
+	import { pushView } from '../stores/nav.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 	import { t } from '../i18n';
 
-	let { query: initial = '' }: { query?: string } = $props();
+	let {
+		query: initial = '',
+		entry,
+		steps = 0
+	}: {
+		query?: string;
+		/** 履歴の検索の見分け（検索し直して積んだもの）。開いたときの最初の検索は無し */
+		entry?: number;
+		/** この画面の中で検索し直して積んだ数 */
+		steps?: number;
+	} = $props();
 
 	// 開いたときの値だけを使う。検索語を渡されて開いた（ハッシュタグを押したなど）ときは、前の検索を消してそれで探す。
 	// 何も渡されずに開いたときは、設定「直近の検索結果を保持」がオンなら前の検索（入力・絞り込み・結果）をそのまま出し、
@@ -39,6 +50,37 @@
 		s.query = start;
 		if (start.startsWith('#')) s.scope = 'all';
 	}
+
+	// ---- 前の検索に戻る ----
+	// 別の条件で検索し直すたびに履歴に積み（pushView）、「戻る」で前の検索の入力・絞り込み・結果を出し直す。
+	// 結果は探し直さずに取っておいたものを出す（スクロール位置も）。途中で戻った検索だけは探し直す
+
+	/** 開いたときの最初の検索（entry 無し）の見分け */
+	const firstEntry = s.newEntry();
+	/** 今出している検索 */
+	let shown = untrack(() => entry ?? firstEntry);
+	let root = $state<HTMLDivElement>();
+	/** 結果をスクロールしている欄（ViewFrame の中身） */
+	const scroller = () => root?.closest<HTMLElement>('.body') ?? undefined;
+
+	// 戻る・進むで entry が変わったら、今の検索を取っておいて、その検索を出し直す
+	$effect(() => {
+		const next = entry ?? firstEntry;
+		untrack(() => {
+			if (next === shown) return;
+			s.save(shown, scroller()?.scrollTop ?? 0);
+			shown = next;
+			const back = s.restore(next);
+			if (!back) return;
+			fromText = '';
+			setSuggest(null);
+			requestAnimationFrame(() => {
+				const el = scroller();
+				if (el) el.scrollTop = back.scrollTop;
+			});
+			if (back.unfinished) void run();
+		});
+	});
 
 	// ---- 絞り込み（from・kind・期間） ----
 	const today = todayInput();
@@ -301,11 +343,22 @@
 			}
 		}
 		if (!(await confirmNsec('search', keyword))) return;
+		// 前の検索が終わっていて、条件を変えて検索し直すときは、前の検索を取っておいて履歴に積む（「戻る」で戻れるように）。
+		// 同じ条件で探し直す（引っ張って更新）・検索中に条件を変えて探し直すときは積まない
+		if (s.searched && !s.searching && s.resultKey && s.resultKey !== conditionKey) {
+			s.save(shown, scroller()?.scrollTop ?? 0);
+			shown = s.newEntry();
+			pushView({ type: 'search', entry: shown, steps: steps + 1 });
+			const el = scroller();
+			if (el) el.scrollTop = 0;
+		}
 		// 実行中の検索があれば、リレーへの購読（送りきれていない分も）を閉じて、新しい条件で探し直す
 		const { id, signal } = s.begin(conditionKey);
 		s.searching = true;
 		s.error = '';
 		s.results = [];
+		s.resultKey = conditionKey;
+		s.markRan();
 		s.lastQuery = s.query.trim();
 		try {
 			// ユーザーを選んでいれば、その人たちの投稿だけ（プロフィール画面の検索と同じ）。いなければリスト・フォロー内・全体
@@ -377,7 +430,7 @@
 
 <!-- 検索したあとは、引っ張って更新で同じ検索をやり直す（「検索」を押したのと同じ） -->
 <ViewFrame {title} onrefresh={s.searched ? () => run() : undefined}>
-	<div>
+	<div bind:this={root}>
 		<!-- 期間の前後などは run() で確かめて文字で知らせる（折りたたんだ欄はブラウザの吹き出しが出せないため） -->
 		<form onsubmit={run} novalidate>
 			<div class="bar">
