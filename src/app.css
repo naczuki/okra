@@ -173,24 +173,49 @@ html.composer-open {
 /* 本文の「NIP-01」「kind:1」から GitHub の仕様書へのリンク（NoteContent・MarkdownBody）。
    本人が貼った URL と見分けられるよう、等幅の字を枠で囲んだ札にする（色だけに頼らない） */
 .spec-link {
+	position: relative;
 	color: var(--link);
 	text-decoration: none;
 	font-family: ui-monospace, Menlo, Consolas, monospace;
 	font-size: 0.86em;
-	border: 1px solid var(--border-strong);
 	border-radius: 6px;
 	padding: 0 0.3em;
+	margin-right: 0.3em;
 	background: var(--surface-2);
 	white-space: nowrap;
 }
 .spec-link:hover {
 	text-decoration: underline;
 }
-/* コード（` `）の箱と形でも見分けられるよう、外に開く印を付ける（読み上げでは読まない） */
+/* 札の枠を「外に開く」アイコンの四角に見立て、右上の角を切ってそこから矢印が外へ出る形にする（2026-12-02 B案）。
+   コード（` `）の箱と形でも見分けられる。印は飾りなので読み上げでは読まない（名前は aria-label） */
+.spec-link::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border: 1px solid var(--border-strong);
+	border-radius: inherit;
+	pointer-events: none;
+	-webkit-mask:
+		linear-gradient(#000 0 0),
+		linear-gradient(#000 0 0) top right / 0.62em 0.62em no-repeat;
+	-webkit-mask-composite: xor;
+	mask:
+		linear-gradient(#000 0 0),
+		linear-gradient(#000 0 0) top right / 0.62em 0.62em no-repeat;
+	mask-composite: exclude;
+}
 .spec-link::after {
-	content: '↗' / '';
-	margin-left: 0.15em;
-	font-size: 0.85em;
+	content: '';
+	position: absolute;
+	top: -0.36em;
+	right: -0.36em;
+	width: 0.78em;
+	height: 0.78em;
+	background: currentColor;
+	-webkit-mask: var(--spec-arrow) center / contain no-repeat;
+	mask: var(--spec-arrow) center / contain no-repeat;
+	--spec-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4h11v11M20 4L8 16'/%3E%3C/svg%3E");
 }
 
 .visually-hidden {
