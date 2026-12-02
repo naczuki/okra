@@ -7,6 +7,8 @@ export const nav = {
 	tabChannels: 'チャンネル',
 	tabGlobal: 'グローバル',
 	tabList: 'リスト',
+	// ピン留めしたリストのタブ。頭にリストの印を出し、読み上げではこの言葉を名前の前に付ける
+	tabListPrefix: 'リスト ',
 
 	// 上のバー・横のメニュー
 	toHome: 'ホームへ',

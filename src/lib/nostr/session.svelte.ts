@@ -27,6 +27,8 @@ import { t } from '../i18n';
 
 /** NIP-78 アプリ専用データの d タグ（チャンネルのピン留め） */
 export const PINNED_CHANNELS_D = 'okra/pinned-channels';
+/** NIP-78 アプリ専用データの d タグ（リストのピン留め。中身は自分のリスト（kind:30000）の d の並び） */
+export const PINNED_LISTS_D = 'okra/pinned-lists';
 /** NIP-78 アプリ専用データの d タグ（端末間で同期する設定。今はデフォルトのリアクション） */
 export const APP_SETTINGS_D = 'okra/settings';
 
@@ -59,6 +61,8 @@ export const session = $state({
 	publicChats: [] as string[],
 	/** kind:30078 に保存したピン留めチャンネル */
 	pinnedChannels: [] as PinnedChannel[],
+	/** kind:30078 に保存したピン留めリスト（自分のリスト kind:30000 の d） */
+	pinnedLists: [] as string[],
 	/** kind:30000 フォローセット */
 	followSets: [] as NostrEvent[],
 	/** kind:30078 に保存した、端末間で同期する設定 */
@@ -81,6 +85,7 @@ interface SessionCache {
 	myEmojiSets: NostrEvent[];
 	publicChats: string[];
 	pinnedChannels: PinnedChannel[];
+	pinnedLists?: string[];
 	followSets: NostrEvent[];
 	appSettings: AppSettings;
 }
@@ -116,6 +121,7 @@ function saveCache(pubkey: string) {
 		myEmojiSets: $state.snapshot(session.myEmojiSets),
 		publicChats: $state.snapshot(session.publicChats),
 		pinnedChannels: $state.snapshot(session.pinnedChannels),
+		pinnedLists: $state.snapshot(session.pinnedLists),
 		followSets: $state.snapshot(session.followSets),
 		appSettings: $state.snapshot(session.appSettings)
 	};
@@ -139,6 +145,7 @@ function applyCache(c: SessionCache) {
 	session.myEmojiSets = c.myEmojiSets ?? [];
 	session.publicChats = c.publicChats ?? [];
 	session.pinnedChannels = c.pinnedChannels ?? [];
+	session.pinnedLists = c.pinnedLists ?? [];
 	// 前の版で覚えた分には、今はリストとして出さないもの（d が "mute" など）が入っていることがある
 	session.followSets = (c.followSets ?? []).filter(isFollowSet);
 	session.appSettings = c.appSettings ?? { defaultReaction: DEFAULT_REACTION };
@@ -175,6 +182,18 @@ function latestPerD(events: NostrEvent[], kind: number): NostrEvent[] {
 		if (!cur || cur.created_at < e.created_at) map.set(key, e);
 	}
 	return [...map.values()];
+}
+
+/** ピン留めしたリストの d の並び（同じものは最初の1つ） */
+export function parsePinnedLists(event: NostrEvent | undefined): string[] {
+	if (!event) return [];
+	try {
+		const json = JSON.parse(event.content) as { lists?: unknown };
+		if (!Array.isArray(json.lists)) return [];
+		return [...new Set(json.lists.filter((d): d is string => typeof d === 'string' && d !== ''))];
+	} catch {
+		return [];
+	}
 }
 
 export function parsePinned(event: NostrEvent | undefined): PinnedChannel[] {
@@ -304,7 +323,7 @@ export async function startSession(pubkey: string) {
 	const events = await fetchEvents(
 		[
 			{ kinds: [FOLLOW_LIST_KIND, MUTE_LIST_KIND, PIN_LIST_KIND, BOOKMARK_LIST_KIND, 10030, 10005], authors: [pubkey] },
-			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D, APP_SETTINGS_D] },
+			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D, PINNED_LISTS_D, APP_SETTINGS_D] },
 			{ kinds: [30000, 30030], authors: [pubkey] },
 			{
 				kinds: [KIND_MUTE_SET_KIND],
@@ -332,6 +351,8 @@ export async function startSession(pubkey: string) {
 	if (chats) session.publicChats = tagValues(chats, 'e');
 	const pinned = latestWithD(events, 30078, PINNED_CHANNELS_D);
 	if (pinned) session.pinnedChannels = parsePinned(pinned);
+	const pinnedLists = latestWithD(events, 30078, PINNED_LISTS_D);
+	if (pinnedLists) session.pinnedLists = parsePinnedLists(pinnedLists);
 	const appSettings = latestWithD(events, 30078, APP_SETTINGS_D);
 	if (appSettings) session.appSettings = parseAppSettings(appSettings);
 	// 非公開の人だけのリスト（公開の p タグが無く、content に暗号文があるもの）も入れる。
@@ -450,6 +471,7 @@ export function endSession() {
 	session.myEmojiSets = [];
 	session.publicChats = [];
 	session.pinnedChannels = [];
+	session.pinnedLists = [];
 	session.followSets = [];
 	clearFollowSetSecrets();
 	session.appSettings = { defaultReaction: DEFAULT_REACTION };
@@ -480,6 +502,32 @@ export async function updatePinnedChannels(
 		created_at: replaceableCreatedAt(latest)
 	});
 	session.pinnedChannels = next;
+	saveCache(pubkey);
+}
+
+// ---- リストのピン留め（NIP-78 kind:30078） ----
+
+/** リストのピン留めを足す／外す。最新版を取り直してから変更を当てて保存する（別端末での変更を消さないため） */
+export async function setListPinned(d: string, pin: boolean): Promise<void> {
+	const pubkey = session.pubkey;
+	if (!pubkey) throw new Error(t.errors.notLoggedIn);
+	const latest = await fetchLatest(
+		{ kinds: [30078], authors: [pubkey], '#d': [PINNED_LISTS_D] },
+		{ ...ownDataRelays(), timeout: 6000 }
+	);
+	if (!latest && session.pinnedLists.length > 0) {
+		throw new Error(t.errors.savedListPinsFailed);
+	}
+	const cur = parsePinnedLists(latest);
+	const next = pin ? (cur.includes(d) ? cur : [...cur, d]) : cur.filter((x) => x !== d);
+	await publish({
+		kind: 30078,
+		content: JSON.stringify({ version: 1, lists: next }),
+		tags: [['d', PINNED_LISTS_D]],
+		created_at: replaceableCreatedAt(latest)
+	});
+	if (session.pubkey !== pubkey) return;
+	session.pinnedLists = next;
 	saveCache(pubkey);
 }
 

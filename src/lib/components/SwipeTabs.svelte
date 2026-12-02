@@ -4,6 +4,7 @@
 	import type { TabDef } from '../stores/tabs.svelte';
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import ToTopButton from './ToTopButton.svelte';
+	import Icon from './Icon.svelte';
 	import { t } from '../i18n';
 	import { settings } from '../stores/settings.svelte';
 	import { wheelStepper } from '../wheelTabs';
@@ -214,7 +215,7 @@
 		ontouchcancel={() => (touch = null)}
 	>
 		{#each tabs as tab, i (tab.key)}
-			<section class="panel" aria-label={tab.label} hidden={i !== index} bind:this={panelEls[i]}>
+			<section class="panel" aria-label={tab.list ? t.nav.tabListPrefix + tab.label : tab.label} hidden={i !== index} bind:this={panelEls[i]}>
 				{@render panel(tab, !!visited[tab.key])}
 			</section>
 		{/each}
@@ -228,7 +229,10 @@
 				type="button"
 				class:active={i === index}
 				aria-current={i === index ? 'page' : undefined}
-				onclick={() => show(tab.key)}>{tab.label}</button
+				onclick={() => show(tab.key)}
+				>{#if tab.list}<!-- ピン留めしたリストの印。読み上げでは「リスト」と添える --><span class="mark"
+						><Icon name="list" size="1em" /></span
+					><span class="visually-hidden">{t.nav.tabListPrefix}</span>{/if}{tab.label}</button
 			>
 		{/each}
 	</nav>
@@ -281,6 +285,11 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.tabbar .mark {
+		display: inline-block;
+		vertical-align: -0.125em;
+		margin-right: 0.2em;
 	}
 	.tabbar button:hover {
 		color: var(--text);

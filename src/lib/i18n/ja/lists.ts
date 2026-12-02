@@ -14,6 +14,14 @@ export const lists = {
 	optionPrivate: '・非公開',
 	optionMixed: '・非公開あり',
 	option: (title: string, count: string, mode: string) => `${title}（${count}${mode}）`,
+	// ピン留めしたリストの印（選ぶ欄の頭に付ける。選ぶ欄の中には絵が置けないので絵文字）
+	optionPinned: '📌 ',
+
+	// リストのピン留め（ピン留めすると、そのリストだけのタブが増える）
+	pin: 'ピン留めしてタブに表示',
+	unpin: 'ピン留めを外す',
+	toastPinned: 'ピン留めしました',
+	toastUnpinned: 'ピン留めを外しました',
 
 	// リストの編集
 	confirmDeleteTitle: 'このリストを削除しますか？',

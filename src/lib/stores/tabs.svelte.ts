@@ -1,5 +1,6 @@
 import { channels } from '../nostr/channels.svelte';
 import { session } from '../nostr/session.svelte';
+import { dTag, eventTitle } from '../nostr/tags';
 import { settings } from './settings.svelte';
 import { moveKey, orderTabs } from './tabOrder';
 import { t } from '../i18n';
@@ -7,9 +8,22 @@ import { t } from '../i18n';
 export interface TabDef {
 	key: string;
 	label: string;
+	/** ピン留めしたリストのタブ（頭にリストの印を出し、読み上げでは「リスト」と添える） */
+	list?: boolean;
 }
 
-/** もとのタブの並び：ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ チャンネル一覧 → グローバル → リスト */
+/** ピン留めしたリストのうち、今もあるもの（削除したリストのタブは出さない） */
+export function pinnedListSets() {
+	return session.pinnedLists.flatMap((d) => {
+		const set = session.followSets.find((e) => dTag(e) === d);
+		return set ? [set] : [];
+	});
+}
+
+/**
+ * もとのタブの並び：ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ チャンネル一覧 → グローバル
+ * → ピン留めリスト（1リスト1タブ）→ リスト
+ */
 function defaultTabs(): TabDef[] {
 	return [
 		{ key: 'home', label: t.nav.tabHome },
@@ -20,6 +34,7 @@ function defaultTabs(): TabDef[] {
 		})),
 		{ key: 'channels', label: t.nav.tabChannels },
 		{ key: 'global', label: t.nav.tabGlobal },
+		...pinnedListSets().map((e) => ({ key: `list:${dTag(e)}`, label: eventTitle(e), list: true })),
 		{ key: 'list', label: t.nav.tabList }
 	];
 }

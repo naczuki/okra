@@ -31,6 +31,8 @@
 	import GlobalTab from '#lib/tabs/GlobalTab.svelte';
 	import HomeTab from '#lib/tabs/HomeTab.svelte';
 	import ListTab from '#lib/tabs/ListTab.svelte';
+	import PinnedListTab from '#lib/tabs/PinnedListTab.svelte';
+	import { dTag } from '#lib/nostr/tags.js';
 	import NotificationsTab from '#lib/tabs/NotificationsTab.svelte';
 	import { t } from './i18n';
 
@@ -211,6 +213,9 @@
 						<GlobalTab active={visited} />
 					{:else if tab.key === 'list'}
 						<ListTab active={visited} />
+					{:else if tab.key.startsWith('list:')}
+						{@const set = session.followSets.find((e) => `list:${dTag(e)}` === tab.key)}
+						{#if set}<PinnedListTab {set} active={visited} />{/if}
 					{:else if tab.key.startsWith('channel:')}
 						{@const pin = session.pinnedChannels.find((p) => `channel:${p.id}` === tab.key)}
 						{#if pin}<ChannelTab {pin} active={visited} />{/if}
