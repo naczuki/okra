@@ -151,8 +151,25 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 	}
 	pushText(content.slice(last));
 	flushText();
+	// 画像・動画の投稿（NIP-68 kind:20、NIP-71 kind:21・22）は、画像・動画が本文ではなく imeta タグにある。
+	// 本文に無いものを本文の後ろに足す（前は本文の字だけが出て、画像が出なかった）
+	if (MEDIA_KINDS.has(event.kind)) {
+		const inContent = new Set(tokens.flatMap((t) => (t.type === 'image' || t.type === 'video' ? [t.url] : [])));
+		for (const [url, fields] of imeta) {
+			if (inContent.has(url) || !/^https?:\/\//i.test(url)) continue;
+			const media = mediaType(url, imeta) ?? (event.kind === 20 ? 'image' : 'video');
+			if (tokens.length > 0 && tokens.at(-1)?.type !== 'image' && tokens.at(-1)?.type !== 'video') {
+				tokens.push({ type: 'text', text: '\n' });
+			}
+			tokens.push({ type: media, url, ...(fields.alt ? { alt: fields.alt } : {}) });
+			inContent.add(url);
+		}
+	}
 	return tokens;
 }
+
+/** 画像・動画が imeta タグにある投稿の種類（NIP-68・NIP-71） */
+const MEDIA_KINDS = new Set([20, 21, 22]);
 
 /** 本文の部品。gallery はタイムラインで横に並べる画像のまとまり */
 export type ContentPart = Token | { type: 'gallery'; urls: string[] };

@@ -7,6 +7,7 @@
 	import ArticleCard from './ArticleCard.svelte';
 	import ReleaseCard from './ReleaseCard.svelte';
 	import KindSummaryCard from './KindSummaryCard.svelte';
+	import LiveCard from './LiveCard.svelte';
 	import { summarizeKind } from '../nostr/kindSummary';
 	import { t } from '../i18n';
 
@@ -32,6 +33,9 @@
 	<ArticleCard {event} compact relays={pointer.relays} />
 {:else if event && event.kind === RELEASE_KIND}
 	<ReleaseCard {event} relays={pointer.relays} />
+{:else if event && event.kind === 30311}
+	<!-- ライブ配信（NIP-53）：題名・配信している人・状態。押すと njump -->
+	<LiveCard {event} relays={pointer.relays} />
 {:else if event && summary}
 	<!-- リストなど：種類と件数 -->
 	<KindSummaryCard {event} {summary} />
