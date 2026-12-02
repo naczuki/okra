@@ -17,6 +17,11 @@
 	import Icon from './Icon.svelte';
 	import ZapCard from './ZapCard.svelte';
 	import ChannelCard from './ChannelCard.svelte';
+	import { repostedEvent } from '../nostr/actions';
+	import { summarizeKind } from '../nostr/kindSummary';
+	import KindSummaryCard from './KindSummaryCard.svelte';
+	import ProfileCard from './ProfileCard.svelte';
+	import EmbeddedNote from './EmbeddedNote.svelte';
 	import { t } from '../i18n';
 
 	let {
@@ -32,6 +37,9 @@
 		if (!given) requestEvent(id, relays, author);
 	});
 	const event = $derived(given ?? eventCache.get(id));
+	const repostInner = $derived(event?.kind === 6 || event?.kind === 16 ? repostedEvent(event) : undefined);
+	/** リスト・暗号化されたものなど、本文をそのまま出さないもの */
+	const summary = $derived(event ? summarizeKind(event) : undefined);
 	const reactionEmoji = $derived(event?.kind === 7 ? reactionEmojiOf(event) : undefined);
 	/** 中身（名前・本文）を出しているか。出していないとき（読み込み中・削除・ミュートなど）は、枠全体を1つのリンクにする */
 	const shown = $derived(!!event && !isDeleted(event) && !mutedPubkeys.has(event.pubkey));
@@ -63,21 +71,45 @@
 {#if event?.kind === 30023 && !isDeleted(event)}
 	<ArticleCard {event} compact {relays} />
 {:else if event?.kind === 7 && !isDeleted(event) && !mutedPubkeys.has(event.pubkey)}
-	<!-- リアクション（kind:7）の引用：誰が何でリアクションしたかと、その対象 -->
+	<!-- リアクション（kind:7）の引用：タイムラインと同じく「絵文字・アイコン・名前・時刻」の行と、その下に対象。
+	     「がリアクション」は画面には出さない（左の絵文字で分かる）。読み上げ用に残す -->
 	<div class="embed reaction">
 		<div class="head">
-			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
-			<UserName pubkey={event.pubkey} seenIn={event.id} />
-			<span class="muted what">{t.note.embedReactedBefore} <ReactionContent
+			<span class="mark"
+				><ReactionContent
 					content={event.content}
 					emojiUrl={reactionEmoji?.url}
 					emojiSet={reactionEmoji?.address}
 					tappable
-				/> {t.note.embedReactedAfter}</span>
-			<time>{absoluteTime(event.created_at, clock.now)}</time>
+				/></span
+			>
+			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
+			<UserName pubkey={event.pubkey} seenIn={event.id} />
+			<span class="visually-hidden">{t.note.reactedRead}</span>
+			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
 		</div>
 		{#if depth < 2}
 			<ReactionTarget {event} depth={depth + 1} />
+		{/if}
+	</div>
+{:else if (event?.kind === 6 || event?.kind === 16) && !isDeleted(event) && !mutedPubkeys.has(event.pubkey)}
+	<!-- リポスト（kind:6・16）の引用：タイムラインと同じく「リポストの印・アイコン・名前・時刻」の行と、その下にリポストされたもの。
+	     前は中身の JSON をそのまま本文に出していた。「がリポスト」は画面には出さない（左の印で分かる）。読み上げ用に残す -->
+	<div class="embed reaction">
+		<div class="head">
+			<span class="mark"><Icon name="repost" size="1.1em" /></span>
+			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
+			<UserName pubkey={event.pubkey} seenIn={event.id} />
+			<span class="visually-hidden">{t.note.repostedRead}</span>
+			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
+		</div>
+		{#if depth < 2}
+			{#if repostInner}
+				<EmbeddedNote id={repostInner.id} event={repostInner} depth={depth + 1} />
+			{:else}
+				<!-- 中身が無い・壊れているときは e タグ（記事などは a タグ）から読み込む -->
+				<ReactionTarget {event} depth={depth + 1} />
+			{/if}
 		{/if}
 	</div>
 {:else if event?.kind === 9735 || event?.kind === 9734}
@@ -87,6 +119,12 @@
 {:else if (event?.kind === 40 || event?.kind === 41) && shown}
 	<!-- チャンネル（NIP-28）の作成・情報の更新の引用：中身の JSON ではなく、チャンネルの画像・名前・説明のカード -->
 	<ChannelCard {event} {relays} />
+{:else if event?.kind === 0 && shown}
+	<!-- プロフィール（kind:0）の引用：JSON ではなく、アイコン・名前・自己紹介のカード -->
+	<ProfileCard {event} />
+{:else if shown && event && summary}
+	<!-- リスト・暗号化されたメッセージなど：中身の代わりに種類と件数 -->
+	<KindSummaryCard {event} {summary} />
 {:else if shown && event}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (キーボードでは時刻のボタンで開く) -->
 	<div class="embed" onclick={onEmbedClick}>
@@ -183,7 +221,16 @@
 	.zap {
 		cursor: default;
 	}
-	.what {
-		white-space: nowrap;
+	/* リポストの印・付けたリアクション。タイムラインと同じく、アイコンの左に出す */
+	.mark {
+		display: inline-flex;
+		align-items: center;
+		flex: none;
+		max-width: 40%;
+		color: var(--muted);
+	}
+	.mark :global(.custom-emoji) {
+		height: 1.3em;
+		max-width: 100%;
 	}
 </style>
