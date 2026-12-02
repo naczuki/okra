@@ -78,11 +78,21 @@ export const profile = {
 	// 詳しい情報（もっと見る）
 	petname: '呼び名（petname）',
 	birthday: '誕生日',
+	birthdayText: (year?: number, month?: number, day?: number) =>
+		`${year !== undefined ? `${year}年` : ''}${month !== undefined ? `${month}月` : ''}${day !== undefined ? `${day}日` : ''}`,
 	pubkey: '公開鍵',
 	lightning: 'Lightning アドレス',
 	identities: 'ほかのサービスのアカウント（NIP-39）',
 	badges: 'バッジ',
 	manageBadges: 'バッジを管理',
+	badgesShown: 'プロフィールに表示中',
+	badgesShownNone: '表示しているバッジはありません',
+	badgesHidden: '非表示',
+	badgesHiddenNone: '非表示のバッジはありません',
+	badgeUp: '前へ',
+	badgeDown: '後ろへ',
+	badgeHide: '外す',
+	badgeShow: '表示',
 
 	// プロフィールの編集
 	editTitle: 'プロフィールを編集',

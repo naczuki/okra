@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // フォローセット（NIP-51 kind:30000）の書き換え。公開の項目（タグ）と、復号した非公開の項目を受け取り、
 // 名前・ユーザーの足し外し・入れ方（公開／非公開）の変更を当てる。ほかのタグや、p 以外の非公開の項目はそのまま残す
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -65,7 +66,7 @@ export function applyFollowSetChange(
 	const present = new Set([...pub, ...priv].filter(isUser).map((t) => t[1]));
 	for (const pk of change.add ?? []) {
 		const v = pk.toLowerCase();
-		if (!HEX64.test(v)) throw new Error('公開鍵の形式が正しくありません');
+		if (!HEX64.test(v)) throw new Error(t.errors.badPubkey);
 		if (present.has(v)) continue;
 		present.add(v);
 		(target === 'private' ? priv : pub).push(['p', v]);
@@ -73,7 +74,7 @@ export function applyFollowSetChange(
 
 	if (change.title !== undefined) {
 		const title = change.title.trim();
-		if (!title) throw new Error('リストの名前を入れてください');
+		if (!title) throw new Error(t.errors.needListName);
 		const i = pub.findIndex((t) => t[0] === 'title');
 		if (i >= 0) pub[i] = ['title', title];
 		else {

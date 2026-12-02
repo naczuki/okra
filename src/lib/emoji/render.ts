@@ -2,6 +2,7 @@
 // 表示は小さいので、高さは EMOJI_HEIGHT（128px）までにし、PNG と WebP のうち小さい方で書き出す。
 
 import { isAnimatedImage } from './imageFormat';
+import { t } from '../i18n';
 import {
 	EMOJI_HEIGHT,
 	MAX_WIDE,
@@ -48,7 +49,7 @@ async function fetchStylesheet(): Promise<void> {
 		style.textContent = renameFontFamilies(await res.text());
 		document.head.append(style);
 	} catch {
-		throw new Error('フォントを読み込めませんでした');
+		throw new Error(t.emoji.errorFont);
 	} finally {
 		clearTimeout(timer);
 	}
@@ -75,7 +76,7 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
 
 function context(c: HTMLCanvasElement): CanvasRenderingContext2D {
 	const ctx = c.getContext('2d');
-	if (!ctx) throw new Error('この端末では画像を作れません（canvas が使えません）');
+	if (!ctx) throw new Error(t.emoji.errorCanvas);
 	return ctx;
 }
 
@@ -186,7 +187,7 @@ export async function encodeSmallest(c: HTMLCanvasElement, lossy: boolean): Prom
 		if (isOpaque(c)) tries.push(toBlob(c, 'image/jpeg', 0.9));
 	}
 	const blobs = (await Promise.all(tries)).filter((b): b is Blob => !!b);
-	if (blobs.length === 0) throw new Error('画像を書き出せませんでした');
+	if (blobs.length === 0) throw new Error(t.emoji.errorExport);
 	return blobs.reduce((a, b) => (b.size < a.size ? b : a));
 }
 
@@ -212,7 +213,7 @@ function decodeImage(url: string): Promise<HTMLImageElement> {
 		const img = new Image();
 		img.decoding = 'async';
 		img.onload = () => resolve(img);
-		img.onerror = () => reject(new Error('画像を読み込めませんでした'));
+		img.onerror = () => reject(new Error(t.emoji.errorLoadImage));
 		img.src = url;
 	});
 }

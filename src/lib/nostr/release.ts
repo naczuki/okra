@@ -4,6 +4,7 @@ import { parseAddress } from './article';
 import { isNip44Payload } from './mutelist';
 import { dTag, firstTag, isSafeUrl } from './tags';
 import type { NostrEvent } from './types';
+import { t } from '../i18n';
 
 export const RELEASE_KIND = 30063;
 export const APP_KIND = 32267;
@@ -66,5 +67,5 @@ export function isEncryptedContent(content: string): boolean {
 export function releaseTitle(event: NostrEvent, app?: NostrEvent): string {
 	const info = releaseInfo(event);
 	const name = appMeta(app).name || info.appId;
-	return [name, info.version].filter(Boolean).join(' ') || dTag(event) || '(無題のリリース)';
+	return [name, info.version].filter(Boolean).join(' ') || dTag(event) || t.common.untitledRelease;
 }

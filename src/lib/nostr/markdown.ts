@@ -8,6 +8,7 @@
 import { Marked, type Token, type Tokens, type TokensList } from 'marked';
 import * as nip19 from 'nostr-tools/nip19';
 import { isSafeUrl } from './tags';
+import { t } from '../i18n';
 
 export type MdBlock = { type: 'html'; html: string } | { type: 'embed'; ref: string };
 
@@ -54,11 +55,11 @@ function nostrLink(bech32: string, label?: string): string {
 		case 'note':
 		case 'nevent':
 			// アイコンは MarkdownBody の CSS で付ける（md-ref-note など）
-			return `<a ${attrs} class="md-ref md-ref-note">${label ?? '投稿'}</a>`;
+			return `<a ${attrs} class="md-ref md-ref-note">${label ?? t.note.mdNote}</a>`;
 		case 'naddr':
 			return decoded.data.kind === 30023
-				? `<a ${attrs} class="md-ref md-ref-article">${label ?? '記事'}</a>`
-				: `<a ${attrs} class="md-ref md-ref-link">${label ?? 'リンク'}</a>`;
+				? `<a ${attrs} class="md-ref md-ref-article">${label ?? t.note.mdArticle}</a>`
+				: `<a ${attrs} class="md-ref md-ref-link">${label ?? t.note.mdLink}</a>`;
 		default:
 			return escapeHtml(label ?? `nostr:${bech32}`);
 	}
@@ -100,7 +101,7 @@ function createMarked(opts: MarkdownOptions): Marked {
 			image({ href, text }) {
 				if (!isSafeUrl(href)) return escapeHtml(text);
 				if (opts.dataSaver) {
-					return `<button type="button" class="md-image-placeholder" data-src="${escapeHtml(href)}" data-alt="${escapeHtml(text)}">画像を読み込む</button>`;
+					return `<button type="button" class="md-image-placeholder" data-src="${escapeHtml(href)}" data-alt="${escapeHtml(text)}">${t.note.loadImage}</button>`;
 				}
 				return false;
 			}

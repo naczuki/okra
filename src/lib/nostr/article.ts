@@ -3,6 +3,7 @@ import { relayHint } from './client';
 import { plainExcerpt } from './markdown';
 import { addressOf, dTag, firstTag, isSafeUrl, tagValues } from './tags';
 import type { NostrEvent } from './types';
+import { t } from '../i18n';
 
 /** NIP-23 の記事の見出し情報（title / summary / image / published_at / t） */
 export interface ArticleMeta {
@@ -16,7 +17,7 @@ export interface ArticleMeta {
 }
 
 export function articleMeta(event: NostrEvent): ArticleMeta {
-	const title = firstTag(event, 'title')?.[1]?.trim() || dTag(event) || '(無題)';
+	const title = firstTag(event, 'title')?.[1]?.trim() || dTag(event) || t.common.untitled;
 	const summary = firstTag(event, 'summary')?.[1]?.trim() || plainExcerpt(event.content);
 	const image = firstTag(event, 'image')?.[1];
 	const published = Number(firstTag(event, 'published_at')?.[1]);

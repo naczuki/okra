@@ -9,6 +9,7 @@ import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
 import { dTag } from './tags';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
+import { t } from '../i18n';
 
 export const KIND_MUTE_SET_KIND = 30007;
 
@@ -98,8 +99,8 @@ function ownDataRelays() {
  */
 export async function setGroupMuted(pubkey: string, group: KindMuteGroup, mute: boolean): Promise<void> {
 	const me = kindMuteState.pubkey;
-	if (!me) throw new Error('ログインしていません');
-	if (kindMuteState.busy) throw new Error('ほかの変更を保存中です');
+	if (!me) throw new Error(t.errors.notLoggedIn);
+	if (kindMuteState.busy) throw new Error(t.errors.busy);
 	kindMuteState.busy = true;
 	try {
 		const ds = KIND_MUTE_GROUPS[group];
@@ -114,7 +115,7 @@ export async function setGroupMuted(pubkey: string, group: KindMuteGroup, mute: 
 			const local = entries.get(d);
 			if (!fetched && local) {
 				throw new Error(
-					`保存済みの種類ごとのミュート（kind:30007）を取得できませんでした。しばらくしてから再度お試しください`
+					t.errors.savedKindMutesFailed
 				);
 			}
 			const base = local && fetched && local.event.created_at > fetched.created_at ? local.event : fetched;
@@ -130,7 +131,7 @@ export async function setGroupMuted(pubkey: string, group: KindMuteGroup, mute: 
 				}
 				continue;
 			}
-			const content = await encryptPrivateTags(next.privateTags, me, '非公開でミュート');
+			const content = await encryptPrivateTags(next.privateTags, me, t.errors.whatMutePrivate);
 			const event = await publish({
 				kind: KIND_MUTE_SET_KIND,
 				content,

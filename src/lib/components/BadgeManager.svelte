@@ -22,6 +22,7 @@
 	import Icon from './Icon.svelte';
 	import Sheet from './Sheet.svelte';
 	import UserName from './UserName.svelte';
+	import { t } from '../i18n';
 
 	let { open = $bindable(false), me }: { open?: boolean; me: string } = $props();
 
@@ -53,35 +54,35 @@
 	}
 </script>
 
-<Sheet bind:open title="バッジを管理">
+<Sheet bind:open title={t.profile.manageBadges}>
 	{#if !myBadges.loaded}
-		<p class="note">読み込み中…</p>
+		<p class="note">{t.common.loading}</p>
 	{:else}
-		<h3>プロフィールに表示中</h3>
+		<h3>{t.profile.badgesShown}</h3>
 		{#if shown.length === 0}
-			<p class="note">表示しているバッジはありません</p>
+			<p class="note">{t.profile.badgesShownNone}</p>
 		{:else}
 			<ul>
 				{#each shown as b, i (b.ref.e)}
 					<li class="item">
 						<BadgeImage src={b.info?.thumb} size={36} />
 						<span class="text">
-							<b>{b.info?.name ?? '読み込み中…'}</b>
+							<b>{b.info?.name ?? t.common.loading}</b>
 							<small><UserName pubkey={b.issuer} /></small>
 						</span>
 						<button
 							type="button"
 							class="icon"
-							aria-label="前へ"
-							title="前へ"
+							aria-label={t.profile.badgeUp}
+							title={t.profile.badgeUp}
 							disabled={myBadges.busy || i === 0}
 							onclick={() => run(() => moveMyBadge(b.ref.e, -1))}><Icon name="arrow-up" size="1em" /></button
 						>
 						<button
 							type="button"
 							class="icon"
-							aria-label="後ろへ"
-							title="後ろへ"
+							aria-label={t.profile.badgeDown}
+							title={t.profile.badgeDown}
 							disabled={myBadges.busy || i === shown.length - 1}
 							onclick={() => run(() => moveMyBadge(b.ref.e, 1))}><Icon name="arrow-down" size="1em" /></button
 						>
@@ -89,16 +90,16 @@
 							type="button"
 							class="pill"
 							disabled={myBadges.busy}
-							onclick={() => run(() => setBadgeShown(b.ref, false))}>外す</button
+							onclick={() => run(() => setBadgeShown(b.ref, false))}>{t.profile.badgeHide}</button
 						>
 					</li>
 				{/each}
 			</ul>
 		{/if}
 
-		<h3>非表示</h3>
+		<h3>{t.profile.badgesHidden}</h3>
 		{#if hidden.length === 0}
-			<p class="note">非表示のバッジはありません</p>
+			<p class="note">{t.profile.badgesHiddenNone}</p>
 		{:else}
 			<ul>
 				{#each hidden as a (a.id)}
@@ -106,11 +107,11 @@
 					<li class="item">
 						<BadgeImage src={info?.thumb} size={36} />
 						<span class="text">
-							<b>{info?.name ?? '読み込み中…'}</b>
+							<b>{info?.name ?? t.common.loading}</b>
 							<small><UserName pubkey={a.pubkey} /></small>
 						</span>
 						<button type="button" class="pill on" disabled={myBadges.busy || !info} onclick={() => show(a)}
-							>表示</button
+							>{t.profile.badgeShow}</button
 						>
 					</li>
 				{/each}

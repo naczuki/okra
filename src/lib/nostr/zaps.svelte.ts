@@ -19,6 +19,7 @@ import {
 	type ZapReceiptInfo
 } from './zap';
 import { settings } from '../stores/settings.svelte';
+import { t } from '../i18n';
 
 // ---- LNURL-pay の最初の応答（URL ごとに覚える） ----
 
@@ -39,8 +40,8 @@ async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
 	} catch {
 		throw new Error(
 			ctrl.signal.aborted
-				? 'ウォレットサーバーから応答がありませんでした'
-				: 'ウォレットサーバーに接続できませんでした（通信エラーか、ブラウザからのアクセスが拒否されている可能性があります）'
+				? t.errors.walletNoAnswer
+				: t.errors.walletUnreachable
 		);
 	} finally {
 		clearTimeout(timer);
@@ -49,13 +50,13 @@ async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
 	try {
 		json = await res.json();
 	} catch {
-		throw new Error(`ウォレットサーバーの応答を読み取れませんでした（HTTP ${res.status}）`);
+		throw new Error(t.errors.walletBadResponse(res.status));
 	}
 	// LUD-01：HTTP の状態コードには意味がないので見ずに、中身の JSON で判断する。
 	// エラーは {"status":"ERROR","reason":…}（LUD-06）
 	const j = json as { status?: unknown; reason?: unknown };
 	if (j?.status === 'ERROR') {
-		throw new Error(`ウォレットサーバーがエラーを返しました：${typeof j.reason === 'string' ? j.reason : '理由不明'}`);
+		throw new Error(t.errors.walletError(typeof j.reason === 'string' ? j.reason : undefined));
 	}
 	return json;
 }
@@ -182,7 +183,7 @@ export interface ZapPlan {
 export async function prepareZap(recipient: string, target?: NostrEvent, relay?: string): Promise<ZapPlan> {
 	const profile = await ensureProfile(recipient, relay);
 	const url = payUrlOf(profile);
-	if (!url) throw new Error('送信先が Lightning アドレス（lud16・lud06）を設定していないため、zap を送れません');
+	if (!url) throw new Error(t.errors.noLightningAddress);
 	const [pay, theirs] = await Promise.all([fetchPayInfo(url, { retry: true }), readRelaysOf(recipient).catch(() => [])]);
 	const wss = (rs: string[]) => rs.filter((r) => /^wss:\/\//i.test(r));
 	const relays = [...new Set([...wss(readRelays()).slice(0, 5), ...wss(theirs).slice(0, 4)])];
@@ -202,7 +203,7 @@ export async function requestInvoice(
 ): Promise<{ invoice: string; request?: NostrEvent }> {
 	const { pay } = plan;
 	if (!Number.isInteger(msats) || msats < pay.minSendable || msats > pay.maxSendable) {
-		throw new Error('指定した金額が、送信先のウォレットが受け付ける範囲を超えています');
+		throw new Error(t.errors.amountOutOfRange);
 	}
 	let url: string;
 	let request: NostrEvent | undefined;
@@ -230,9 +231,9 @@ export async function requestInvoice(
 	}
 	const json = (await fetchJson(url, 15_000)) as { pr?: unknown };
 	const invoice = typeof json?.pr === 'string' ? json.pr.trim() : '';
-	if (!invoice) throw new Error('ウォレットサーバーから LNコードが返ってきませんでした');
+	if (!invoice) throw new Error(t.errors.noLnCode);
 	if (bolt11Msats(invoice) !== msats) {
-		throw new Error('LNコードの金額が指定した額と違うため、送金を止めました');
+		throw new Error(t.errors.lnCodeAmountMismatch);
 	}
 	return { invoice, request };
 }
@@ -262,7 +263,7 @@ export function hasWebLN(): boolean {
 /** WebLN（Alby などの拡張機能）で払う */
 export async function payWithWebLN(invoice: string): Promise<void> {
 	const webln = window.webln;
-	if (!webln) throw new Error('WebLN（Alby などの拡張機能）が見つかりませんでした');
+	if (!webln) throw new Error(t.errors.noWebLN);
 	await webln.enable();
 	await webln.sendPayment(invoice);
 }

@@ -23,6 +23,7 @@ import { BOOKMARK_LIST_KIND } from './bookmarklist';
 import { MUTE_LIST_KIND } from './mutelist';
 import { FOLLOW_LIST_KIND, followsOf } from './followlist';
 import { clearFollowSetSecrets, decryptFollowSets, isFollowSet } from './followSets.svelte';
+import { t } from '../i18n';
 
 /** NIP-78 アプリ専用データの d タグ（チャンネルのピン留め） */
 export const PINNED_CHANNELS_D = 'okra/pinned-channels';
@@ -463,13 +464,13 @@ export async function updatePinnedChannels(
 	change: (current: PinnedChannel[]) => PinnedChannel[]
 ): Promise<void> {
 	const pubkey = session.pubkey;
-	if (!pubkey) throw new Error('ログインしていません');
+	if (!pubkey) throw new Error(t.errors.notLoggedIn);
 	const latest = await fetchLatest(
 		{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D] },
 		{ ...ownDataRelays(), timeout: 6000 }
 	);
 	if (!latest && session.pinnedChannels.length > 0) {
-		throw new Error('保存済みのピン留め（kind:10001）を取得できませんでした。しばらくしてから再度お試しください');
+		throw new Error(t.errors.savedPinsFailed);
 	}
 	const next = change(parsePinned(latest));
 	await publish({
@@ -494,14 +495,14 @@ export async function updatePublicChats(change: {
 	remove?: string;
 }): Promise<void> {
 	const pubkey = session.pubkey;
-	if (!pubkey) throw new Error('ログインしていません');
+	if (!pubkey) throw new Error(t.errors.notLoggedIn);
 	const latest = await fetchLatest(
 		{ kinds: [10005], authors: [pubkey] },
 		{ ...ownDataRelays(), timeout: 6000 }
 	);
 	if (!latest && session.publicChats.length > 0) {
 		// 取得に失敗した可能性があるので、上書きして消してしまわないよう止める
-		throw new Error('保存済みのチャンネル一覧（kind:10005）を取得できませんでした。しばらくしてから再度お試しください');
+		throw new Error(t.errors.savedChannelsFailed);
 	}
 	let tags = latest ? latest.tags.map((t) => [...t]) : [];
 	const remove = change.remove;
@@ -528,21 +529,21 @@ export async function updatePublicChats(change: {
  */
 export async function updateRelayList(next: RelayConfig[]): Promise<void> {
 	const pubkey = session.pubkey;
-	if (!pubkey) throw new Error('ログインしていません');
+	if (!pubkey) throw new Error(t.errors.notLoggedIn);
 	if (!next.some((r) => r.read) || !next.some((r) => r.write)) {
-		throw new Error('読み込み用と書き込み用のリレーを、それぞれ1つ以上設定してください');
+		throw new Error(t.errors.needReadWriteRelays);
 	}
 	const latest = await fetchLatest(
 		{ kinds: [10002], authors: [pubkey] },
 		{ ...ownDataRelays(), timeout: 6000 }
 	);
 	if (!latest && session.relaysFromList) {
-		throw new Error('保存済みのリレーリスト（kind:10002）を取得できませんでした。しばらくしてから再度お試しください');
+		throw new Error(t.errors.savedRelaysFailed);
 	}
 	if (latest && applyRelayListEvent(latest)) {
 		saveCache(pubkey);
 		throw new Error(
-			'ほかの端末でリレーリストが更新されていたので、読み込み直しました。確認してから再度保存してください'
+			t.errors.relaysUpdatedElsewhere
 		);
 	}
 	const others = latest ? latest.tags.filter((t) => t[0] !== 'r').map((t) => [...t]) : [];
@@ -570,7 +571,7 @@ export async function updateRelayList(next: RelayConfig[]): Promise<void> {
 /** 最新版を取り直してから変更を当てて保存する（暗号化はしない） */
 export async function updateAppSettings(change: (current: AppSettings) => AppSettings): Promise<void> {
 	const pubkey = session.pubkey;
-	if (!pubkey) throw new Error('ログインしていません');
+	if (!pubkey) throw new Error(t.errors.notLoggedIn);
 	const latest = await fetchLatest(
 		{ kinds: [30078], authors: [pubkey], '#d': [APP_SETTINGS_D] },
 		{ ...ownDataRelays(), timeout: 6000 }
@@ -626,16 +627,16 @@ export function emojiInDestination(dest: EmojiDestination, shortcode: string): b
  */
 export async function addEmojiSetRef(address: string, relayHint = ''): Promise<NostrEvent> {
 	const pubkey = session.pubkey;
-	if (!pubkey) throw new Error('ログインしていません');
-	if (!address.startsWith('30030:')) throw new Error('指定されたものは絵文字セット（kind:30030）ではありません');
+	if (!pubkey) throw new Error(t.errors.notLoggedIn);
+	if (!address.startsWith('30030:')) throw new Error(t.errors.notEmojiSet);
 	const latest = await fetchLatest({ kinds: [10030], authors: [pubkey] }, { ...ownDataRelays(), timeout: 8000 });
 	if (!latest && session.emojiList) {
 		// 取得に失敗した可能性があるので、上書きして消してしまわないよう止める
-		throw new Error('絵文字リストの最新版を取得できませんでした。しばらくしてから再度お試しください');
+		throw new Error(t.errors.latestEmojiListFailed);
 	}
 	const tags = latest ? latest.tags.map((t) => [...t]) : [];
 	if (tags.some((t) => t[0] === 'a' && t[1] === address)) {
-		throw new Error('この絵文字セットはすでに追加されています');
+		throw new Error(t.errors.emojiSetAlreadyAdded);
 	}
 	tags.push(relayHint ? ['a', address, relayHint] : ['a', address]);
 	const event = await publish({
@@ -658,7 +659,7 @@ export async function addEmojiSetRef(address: string, relayHint = ''): Promise<N
  */
 export async function addEmojiTo(dest: EmojiDestination, emoji: CustomEmoji): Promise<NostrEvent> {
 	const pubkey = session.pubkey;
-	if (!pubkey) throw new Error('ログインしていません');
+	if (!pubkey) throw new Error(t.errors.notLoggedIn);
 	const filter =
 		dest.kind === 10030
 			? { kinds: [10030], authors: [pubkey] }
@@ -669,12 +670,12 @@ export async function addEmojiTo(dest: EmojiDestination, emoji: CustomEmoji): Pr
 		dest.kind === 10030 ? !!session.emojiList : session.myEmojiSets.some((e) => dTag(e) === dest.d);
 	if (!latest && known) {
 		// 取得に失敗した可能性があるので、上書きして消してしまわないよう止める
-		throw new Error('追加先の最新版を取得できませんでした。しばらくしてから再度お試しください');
+		throw new Error(t.errors.latestEmojiTargetFailed);
 	}
 
 	const tags = latest ? latest.tags.map((t) => [...t]) : dest.kind === 30030 ? [['d', dest.d]] : [];
 	if (tags.some((t) => t[0] === 'emoji' && t[1] === emoji.shortcode)) {
-		throw new Error(`:${emoji.shortcode}: はすでに登録されています`);
+		throw new Error(t.errors.emojiAlreadyRegistered(emoji.shortcode));
 	}
 	tags.push(emojiTagFor(dest, emoji));
 

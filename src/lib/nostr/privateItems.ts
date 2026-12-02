@@ -2,6 +2,7 @@
 // 書くときは NIP-44、読むときは NIP-04 の暗号文（"?iv=" を含む）も読む（NIP-51）
 import { isNip04Ciphertext, isNip44Payload, parsePrivateTags } from './mutelist';
 import { askSigner } from './signerQueue';
+import { t } from '../i18n';
 
 /**
  * キーストアの応答を待つ時間。nostr-login の NIP-46 の待ち時間（60秒）より少し長くして、
@@ -37,17 +38,17 @@ function oneAtATime<T>(ask: () => Promise<T>, message: string): Promise<T> {
 export async function decryptPrivateTags(content: string, me: string): Promise<string[][]> {
 	if (!content.trim()) return [];
 	const n = window.nostr;
-	const timeout = '非公開の項目の復号がタイムアウトしました';
+	const timeout = t.errors.decryptTimeout;
 	let plain: string;
 	if (isNip04Ciphertext(content)) {
 		const nip04 = n?.nip04;
-		if (!nip04) throw new Error('この署名方法は NIP-04 の復号に対応していません');
+		if (!nip04) throw new Error(t.errors.noNip04Decrypt);
 		plain = await oneAtATime(() => nip04.decrypt(me, content), timeout);
 	} else {
 		// 暗号文の形でないものは署名アプリに依頼せずに「読めない」とする（無いものとはしない。保存すると消えてしまうので）
-		if (!isNip44Payload(content)) throw new Error('非公開の項目が暗号文の形になっていません');
+		if (!isNip44Payload(content)) throw new Error(t.errors.notCiphertext);
 		const nip44 = n?.nip44;
-		if (!nip44) throw new Error('この署名方法は NIP-44 の復号に対応していません');
+		if (!nip44) throw new Error(t.errors.noNip44Decrypt);
 		plain = await oneAtATime(() => nip44.decrypt(me, content), timeout);
 	}
 	return parsePrivateTags(plain);
@@ -65,6 +66,6 @@ export async function encryptPrivateTags(
 ): Promise<string> {
 	if (tags.length === 0 && !keepEmpty) return '';
 	const nip44 = window.nostr?.nip44;
-	if (!nip44) throw new Error(`この署名方法は NIP-44 の暗号化に対応していないため、${what}できません`);
-	return oneAtATime(() => nip44.encrypt(me, JSON.stringify(tags)), '暗号化がタイムアウトしました');
+	if (!nip44) throw new Error(t.errors.noNip44Encrypt(what));
+	return oneAtATime(() => nip44.encrypt(me, JSON.stringify(tags)), t.errors.encryptTimeout);
 }

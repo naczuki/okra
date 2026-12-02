@@ -1,4 +1,5 @@
 import type { CustomEmoji, NostrEvent } from './types';
+import { t } from '../i18n';
 
 export const SHORTCODE_RE = /^[a-zA-Z0-9_-]+$/;
 
@@ -141,7 +142,7 @@ export function addressOf(event: NostrEvent): string {
 }
 
 export function eventTitle(event: NostrEvent): string {
-	return firstTag(event, 'title')?.[1] || dTag(event) || '(名前なし)';
+	return firstTag(event, 'title')?.[1] || dTag(event) || t.common.unnamed;
 }
 
 /** NIP-22 コメント（kind:1111）の参照先。大文字＝スレッドの元（root）、小文字＝直接の返信先（parent） */

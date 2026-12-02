@@ -6,6 +6,7 @@ import { customEmojis, session } from './session.svelte';
 import { generalStatusTags, parseStatus, STATUS_KIND, STATUS_TYPES, type StatusType, type UserStatus } from './status';
 import type { NostrEvent } from './types';
 import { showStatuses } from '../stores/settings.svelte';
+import { t } from '../i18n';
 
 /** pubkey -> 種類（general / music）ごとの最新のステータス（消したもの・期限切れも含む） */
 export const statuses = new SvelteMap<string, Partial<Record<StatusType, UserStatus>>>();
@@ -103,7 +104,7 @@ export async function setMyStatus(opts: {
 	expiration?: number;
 }): Promise<string[] | undefined> {
 	const pubkey = session.pubkey;
-	if (!pubkey) throw new Error('ログインしていません');
+	if (!pubkey) throw new Error(t.errors.notLoggedIn);
 	const content = opts.content.trim();
 	const write = writeRelays();
 	const latest = await fetchLatest(
@@ -115,7 +116,7 @@ export async function setMyStatus(opts: {
 		only = await relaysSupporting(write, 40);
 		if (only.length === 0) {
 			throw new Error(
-				'書き込みリレーに、期限（NIP-40）に対応しているリレーがないため送信できません。期限を「なし」にしてください'
+				t.errors.noExpiryRelays
 			);
 		}
 	}

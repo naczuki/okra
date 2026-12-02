@@ -2,6 +2,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { fetchEvents } from './client';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
+import { t } from '../i18n';
 
 /** NIP-28 公開チャット */
 export interface ChannelInfo {
@@ -51,7 +52,7 @@ function buildInfo(create: NostrEvent, updates: NostrEvent[], relayHints: string
 	return {
 		id: create.id,
 		creator: create.pubkey,
-		name: meta.name || '(名前なしチャンネル)',
+		name: meta.name || t.common.unnamedChannel,
 		about: meta.about ?? '',
 		picture: meta.picture,
 		relays: [...new Set([...(meta.relays ?? []), ...relayHints])],

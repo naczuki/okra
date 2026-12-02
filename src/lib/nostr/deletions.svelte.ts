@@ -4,6 +4,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { publish, relayHint, subscribe, type Subscription } from './client';
 import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
+import { t } from '../i18n';
 
 /** イベント ID -> 削除要求を出した pubkey */
 const deletedIds = new SvelteMap<string, string>();
@@ -37,7 +38,7 @@ export function isDeleted(event: NostrEvent): boolean {
 
 /** 自分のイベントの削除要求を送る（記事など置き換えられるものは a タグも付ける） */
 export async function deleteEvents(targets: NostrEvent[], reason = ''): Promise<NostrEvent> {
-	if (targets.length === 0) throw new Error('削除するものがありません');
+	if (targets.length === 0) throw new Error(t.errors.nothingToDelete);
 	const tags: string[][] = [];
 	const kinds = new Set<number>();
 	for (const t of targets) {

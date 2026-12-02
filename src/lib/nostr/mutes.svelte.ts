@@ -19,6 +19,7 @@ import type { NostrEvent } from './types';
 import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
 import { settings } from '../stores/settings.svelte';
 import { isKindMuted } from './kindMutes.svelte';
+import { t } from '../i18n';
 
 export const mutedPubkeys = new SvelteSet<string>();
 export const mutedThreads = new SvelteSet<string>();
@@ -155,7 +156,7 @@ function decryptOnce(event: NostrEvent, me: string): Promise<string[][]> {
 }
 
 function encryptPrivate(tags: string[][], me: string): Promise<string> {
-	return encryptPrivateTags(tags, me, '非公開でミュート');
+	return encryptPrivateTags(tags, me, t.errors.whatMutePrivate);
 }
 
 // ---- 読み込み ----
@@ -233,8 +234,8 @@ function ownDataRelays() {
  */
 export async function setMuted(type: MuteType, value: string, mute: boolean): Promise<void> {
 	const me = muteState.pubkey;
-	if (!me) throw new Error('ログインしていません');
-	if (muteState.busy) throw new Error('ほかの変更を保存中です');
+	if (!me) throw new Error(t.errors.notLoggedIn);
+	if (muteState.busy) throw new Error(t.errors.busy);
 	muteState.busy = true;
 	try {
 		const latest = await fetchLatest(
@@ -242,7 +243,7 @@ export async function setMuted(type: MuteType, value: string, mute: boolean): Pr
 			{ ...ownDataRelays(), timeout: 6000 }
 		);
 		if (!latest && muteState.event) {
-			throw new Error('保存済みのミュートリスト（kind:10000）を取得できませんでした。しばらくしてから再度お試しください');
+			throw new Error(t.errors.savedMutesFailed);
 		}
 		const base = latest && muteState.event && muteState.event.created_at > latest.created_at ? muteState.event : latest;
 		// 非公開の項目が読めないまま保存すると消えてしまうので、必ず復号してから変える

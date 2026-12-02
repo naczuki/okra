@@ -25,6 +25,7 @@ import {
 import { mutedPubkeys } from './mutes.svelte';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
+import { t } from '../i18n';
 
 /** プロフィールバッジ（kind:10008 と古い kind:30008）を探すフィルタ */
 const listFilters = (pubkey: string) => [
@@ -179,14 +180,14 @@ function ownDataRelays() {
  */
 async function editMyList(edit: (tags: string[][]) => { tags: string[][]; changed: boolean }): Promise<void> {
 	const me = myBadges.pubkey;
-	if (!me) throw new Error('ログインしていません');
-	if (myBadges.busy) throw new Error('ほかの変更を保存中です');
+	if (!me) throw new Error(t.errors.notLoggedIn);
+	if (myBadges.busy) throw new Error(t.errors.busy);
 	myBadges.busy = true;
 	try {
 		const events = await fetchEvents(listFilters(me), { ...ownDataRelays(), timeout: 6000 });
 		const latest = newestProfileBadges(events.filter((e) => e.pubkey === me));
 		if (!latest && myBadges.list) {
-			throw new Error('保存済みのプロフィールバッジ（kind:10008）を取得できませんでした。しばらくしてから再度お試しください');
+			throw new Error(t.errors.savedBadgesFailed);
 		}
 		const base = newestProfileBadges([latest, myBadges.list]);
 		const next = edit(migrateTags(base));

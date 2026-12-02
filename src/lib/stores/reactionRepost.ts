@@ -4,17 +4,18 @@ import { displayName } from '../nostr/cache.svelte';
 import type { NostrEvent } from '../nostr/types';
 import { confirmAction } from './confirm.svelte';
 import { errorText, toast } from './ui.svelte';
+import { t } from '../i18n';
 
 export async function repostReaction(reaction: NostrEvent) {
 	const ok = await confirmAction({
-		title: `${displayName(reaction.pubkey)} のリアクションをリポストしますか？`,
-		message: 'リアクション（kind:7）を、リポスト（NIP-18 の kind:16）としてフォロワーに表示します。',
-		okLabel: 'リポストする'
+		title: t.actions.confirmRepostReactionTitle(displayName(reaction.pubkey)),
+		message: t.actions.confirmRepostReactionMessage,
+		okLabel: t.actions.confirmRepostReactionOk
 	});
 	if (!ok) return;
 	try {
 		await repost(reaction);
-		toast('リアクションをリポストしました');
+		toast(t.note.toastReactionReposted);
 	} catch (e) {
 		toast(errorText(e), true);
 	}

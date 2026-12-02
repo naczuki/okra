@@ -11,6 +11,7 @@
 	import { rememberReaction } from '../stores/recentReactions.svelte';
 	import { closePicker, errorText, toast } from '../stores/ui.svelte';
 	import { drawTextEmoji, loadEmojiFont, shrinkEmojiImage, textEmojiFile } from '../emoji/render';
+	import { t } from '../i18n';
 	import {
 		FONTS,
 		MAX_CHARS,
@@ -48,7 +49,7 @@
 	/** 投稿に入れるために作る（リアクションしない） */
 	const forPost = $derived(!!onpost);
 	/** 「送る」の代わりの言葉 */
-	const usePhrase = $derived(forPost ? '作成して本文に挿入しました' : '作成して送信しました');
+	const created = $derived(forPost ? t.emoji.toastCreatedInserted : t.emoji.toastCreatedSent);
 
 	// ---- 前回使った見た目（端末ごと） ----
 	const STYLE_KEY = 'okra.emojiMaker.v1';
@@ -67,7 +68,7 @@
 	const sets = $derived(session.myEmojiSets);
 
 	// ---- 文字から ----
-	const PLACEHOLDER = 'カスタム';
+	const PLACEHOLDER = t.emoji.previewPlaceholder;
 	// svelte-ignore state_referenced_locally
 	let text = $state(initialText);
 	let autoBreak = $state(true);
@@ -187,7 +188,7 @@
 
 	// 設定の「投稿」のアップロード先に送る（前は eHagaki の uploadFile() だった。Lite には無い）
 	async function upload(f: File): Promise<string> {
-		message = 'アップロード中…';
+		message = t.emoji.uploading;
 		return (await uploadFile(f, settings.uploadServer)).url;
 	}
 
@@ -199,7 +200,7 @@
 		if (onpost) {
 			let saveError: unknown;
 			if (dest) {
-				message = '絵文字を追加中…';
+				message = t.emoji.adding;
 				try {
 					await addEmojiTo(dest, emoji);
 				} catch (err) {
@@ -207,37 +208,37 @@
 				}
 			}
 			onpost(emoji);
-			if (saveError) toast(`絵文字の追加に失敗しました：${errorText(saveError)}`, true);
+			if (saveError) toast(t.emoji.toastAddFailed(errorText(saveError)), true);
 			return;
 		}
-		if (!target) throw new Error('リアクションする投稿がありません');
-		message = 'リアクションを送信中…';
+		if (!target) throw new Error(t.emoji.noReactionTarget);
+		message = t.emoji.reacting;
 		const choice = { content: `:${emoji.shortcode}:`, emoji };
 		await react(target, choice);
 		rememberReaction(choice);
 		if (!dest) return;
-		message = '絵文字を追加中…';
+		message = t.emoji.adding;
 		try {
 			await addEmojiTo(dest, emoji);
 		} catch (err) {
-			throw new Error(`リアクションは成功しましたが、絵文字の追加に失敗しました：${errorText(err)}`);
+			throw new Error(t.emoji.reactedButAddFailed(errorText(err)));
 		}
 	}
 
 	async function submitText() {
 		if (isEmpty || problem) {
-			message = problem ?? '文字を入力してください';
+			message = problem ?? t.emoji.needText;
 			return;
 		}
 		// 打ちかけの文字で決めた名前が残らないよう、送るときに決め直す
 		const code = shortcode.trim() || (await defaultShortcode(spec));
 		if (!SHORTCODE_RE.test(code)) {
-			message = '半角英数字・ハイフン・アンダースコアのみ使用できます';
+			message = t.emoji.badShortcode;
 			return;
 		}
 		const dest = parseDestination();
 		if (dest && inDestination(dest, code)) {
-			message = `:${code}: は追加先にすでに登録されています。ショートコードを変更してください`;
+			message = t.emoji.shortcodeTaken(code);
 			return;
 		}
 		if (!(await confirmNsec('publish', text, code))) return;
@@ -245,12 +246,12 @@
 		message = '';
 		try {
 			const s = $state.snapshot(spec) as EmojiSpec;
-			message = '画像を生成中…';
+			message = t.emoji.drawing;
 			const imageUrl = await upload(await textEmojiFile(s, code));
 			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
 			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest);
 			saveJson(STYLE_KEY, { style: $state.snapshot(style) });
-			toast(dest ? `:${code}: を追加しました` : `:${code}: を${usePhrase}`);
+			toast(dest ? t.emoji.toastAdded(code) : created(code));
 			closePicker();
 		} catch (err) {
 			message = errorText(err);
@@ -262,16 +263,16 @@
 	async function submitImage() {
 		const code = shortcode.trim();
 		if (!SHORTCODE_RE.test(code)) {
-			message = '半角英数字・ハイフン・アンダースコアのみ使用できます';
+			message = t.emoji.badShortcode;
 			return;
 		}
 		if (!file && !/^https:\/\//.test(url.trim())) {
-			message = '画像ファイルを選択するか、URLを入力してください';
+			message = t.emoji.needImage;
 			return;
 		}
 		const dest = parseDestination();
 		if (dest && inDestination(dest, code)) {
-			message = `:${code}: は追加先にすでに登録されています。ショートコードを変更してください`;
+			message = t.emoji.shortcodeTaken(code);
 			return;
 		}
 		if (!(await confirmNsec('publish', code, file ? undefined : url))) return;
@@ -280,12 +281,12 @@
 		try {
 			let imageUrl = url.trim();
 			if (file) {
-				message = '画像を縮小しています…';
+				message = t.emoji.shrinking;
 				imageUrl = await upload(await shrinkEmojiImage(file));
 			}
 			const address = dest?.kind === 30030 ? `30030:${session.pubkey}:${dest.d}` : undefined;
 			await sendAndSave({ shortcode: code, url: imageUrl, address }, dest);
-			toast(dest ? `:${code}: を追加しました` : `:${code}: を${usePhrase}`);
+			toast(dest ? t.emoji.toastAdded(code) : created(code));
 			closePicker();
 		} catch (err) {
 			message = errorText(err);
@@ -304,52 +305,52 @@
 
 <form class="creator" onsubmit={submit}>
 	<div class="row head">
-		<button type="button" class="ghost back" onclick={onback}><Icon name="arrow-left" size="1.1em" />戻る</button>
-		<strong>絵文字を作成</strong>
+		<button type="button" class="ghost back" onclick={onback}><Icon name="arrow-left" size="1.1em" />{t.emoji.back}</button>
+		<strong>{t.emoji.title}</strong>
 	</div>
 
-	<div class="tabs" role="group" aria-label="作成方法">
+	<div class="tabs" role="group" aria-label={t.emoji.method}>
 		<button type="button" aria-pressed={tab === 'text'} onclick={() => ((tab = 'text'), (message = ''))}>
-			文字から
+			{t.emoji.fromText}
 		</button>
 		<button type="button" aria-pressed={tab === 'image'} onclick={() => ((tab = 'image'), (message = ''))}>
-			画像から
+			{t.emoji.fromImage}
 		</button>
 	</div>
 
 	{#if tab === 'text'}
 		<label>
-			<span>文字（{visibleChars(text).length}/{MAX_CHARS}字）</span>
+			<span>{t.emoji.textCount(visibleChars(text).length, MAX_CHARS)}</span>
 			<textarea
 				bind:value={text}
 				oninput={onTextInput}
 				rows="2"
-				placeholder="例：えらい"
+				placeholder={t.emoji.textPlaceholder}
 				autocomplete="off"
 				spellcheck="false"
 			></textarea>
 		</label>
 		<label class="check">
 			<input type="checkbox" bind:checked={autoBreak} />
-			<span>自動で改行する</span>
+			<span>{t.emoji.autoBreak}</span>
 		</label>
 		{#if problem}<p class="warn">{problem}</p>{/if}
 
 		<div class="preview-row" class:placeholder={isEmpty}>
 			{#if previewUrl}
-				<div class="tile light"><img src={previewUrl} alt="プレビュー" /></div>
+				<div class="tile light"><img src={previewUrl} alt={t.emoji.preview} /></div>
 				<div class="tile dark"><img src={previewUrl} alt="" /></div>
 				<div class="actual">
-					<span>実際の大きさ</span>
-					<span>本文 <img class="custom-emoji" src={previewUrl} alt="" /> の中</span>
-					{#if !forPost}<span class="react">リアクション <img class="custom-emoji" src={previewUrl} alt="" /></span>{/if}
+					<span>{t.emoji.actualSize}</span>
+					<span>{t.emoji.inTextBefore} <img class="custom-emoji" src={previewUrl} alt="" /> {t.emoji.inTextAfter}</span>
+					{#if !forPost}<span class="react">{t.emoji.inReaction} <img class="custom-emoji" src={previewUrl} alt="" /></span>{/if}
 				</div>
 			{/if}
 		</div>
-		{#if fontFailed}<p class="note">フォントを読み込めなかったため、端末の標準フォントを使用しています</p>{/if}
+		{#if fontFailed}<p class="note">{t.emoji.fontFailed}</p>{/if}
 
 		<fieldset>
-			<legend>プリセット</legend>
+			<legend>{t.emoji.presets}</legend>
 			<div class="presets">
 				{#each PRESETS as p, i (p.id)}
 					<button
@@ -367,7 +368,7 @@
 		</fieldset>
 
 		<div class="row wrap">
-			<span class="label">書体</span>
+			<span class="label">{t.emoji.font}</span>
 			{#each Object.entries(FONTS) as [id, f] (id)}
 				<button
 					type="button"
@@ -380,21 +381,21 @@
 
 		<div class="row wrap">
 			<label class="inline">
-				<span>文字色</span>
+				<span>{t.emoji.color}</span>
 				<input type="color" bind:value={style.color} />
 			</label>
 			<label class="inline">
-				<span>縁取り</span>
+				<span>{t.emoji.outline}</span>
 				<select value={outlineMode} onchange={(e) => setOutlineMode(e.currentTarget.value)}>
-					<option value="auto">自動</option>
-					<option value="pick">色を選択</option>
-					<option value="none">なし</option>
+					<option value="auto">{t.emoji.auto}</option>
+					<option value="pick">{t.emoji.pickColor}</option>
+					<option value="none">{t.emoji.none}</option>
 				</select>
 			</label>
 			{#if outlineMode === 'pick'}
 				<input
 					type="color"
-					aria-label="縁取りの色"
+					aria-label={t.emoji.outlineColor}
 					bind:value={pickedOutline}
 					oninput={(e) => (style.outline = e.currentTarget.value)}
 				/>
@@ -402,39 +403,39 @@
 		</div>
 
 		<details>
-			<summary>配置・縁の太さを変更</summary>
+			<summary>{t.emoji.layout}</summary>
 			<div class="details">
 				<label class="inline">
-					<span>形</span>
+					<span>{t.emoji.shape}</span>
 					<select bind:value={shapeSel}>
-						<option value="auto">自動</option>
-						<option value="square">正方形</option>
-						<option value="wide">横長（2〜3倍）</option>
-						<option value="line">横長（1行）</option>
+						<option value="auto">{t.emoji.auto}</option>
+						<option value="square">{t.emoji.shapeSquare}</option>
+						<option value="wide">{t.emoji.shapeWide}</option>
+						<option value="line">{t.emoji.shapeLine}</option>
 					</select>
 				</label>
 				<label class="inline">
-					<span>字の形</span>
+					<span>{t.emoji.fit}</span>
 					<select bind:value={fitSel}>
-						<option value="auto">自動</option>
-						<option value="stretch">枠いっぱいに伸ばす</option>
-						<option value="keep">形を保つ</option>
+						<option value="auto">{t.emoji.auto}</option>
+						<option value="stretch">{t.emoji.fitStretch}</option>
+						<option value="keep">{t.emoji.fitKeep}</option>
 					</select>
 				</label>
 				{#if layout.fit === 'keep' && layout.lines.length > 1}
 					<label class="inline">
-						<span>揃え</span>
+						<span>{t.emoji.align}</span>
 						<select bind:value={alignSel}>
-							<option value="auto">自動</option>
-							<option value="left">左</option>
-							<option value="center">中央</option>
-							<option value="right">右</option>
+							<option value="auto">{t.emoji.auto}</option>
+							<option value="left">{t.emoji.alignLeft}</option>
+							<option value="center">{t.emoji.alignCenter}</option>
+							<option value="right">{t.emoji.alignRight}</option>
 						</select>
 					</label>
 				{/if}
 				{#if style.outline !== null}
 					<label class="inline">
-						<span>縁の太さ {style.outlineWidth}px</span>
+						<span>{t.emoji.outlineWidth(style.outlineWidth)}</span>
 						<input type="range" min="1" max="12" step="1" bind:value={style.outlineWidth} />
 					</label>
 				{/if}
@@ -442,7 +443,7 @@
 		</details>
 
 		<label>
-			<span>ショートコード</span>
+			<span>{t.emoji.shortcode}</span>
 			<input
 				type="text"
 				bind:value={shortcode}
@@ -455,11 +456,11 @@
 		</label>
 	{:else}
 		<label>
-			<span>ショートコード</span>
+			<span>{t.emoji.shortcode}</span>
 			<input
 				type="text"
 				bind:value={shortcode}
-				placeholder="例：okra_ok"
+				placeholder={t.emoji.shortcodePlaceholder}
 				autocomplete="off"
 				autocapitalize="off"
 				spellcheck="false"
@@ -469,9 +470,9 @@
 		</label>
 
 		<fieldset>
-			<legend>画像</legend>
+			<legend>{t.emoji.image}</legend>
 			<label class="file">
-				<span>ファイルをアップロード（高さ128px以内に縮小。アニメーションGIFなどはそのまま）</span>
+				<span>{t.emoji.uploadFile}</span>
 				<input
 					type="file"
 					accept="image/*"
@@ -482,7 +483,7 @@
 				/>
 			</label>
 			<label>
-				<span>または画像URL</span>
+				<span>{t.emoji.imageUrl}</span>
 				<input
 					type="url"
 					bind:value={url}
@@ -492,25 +493,25 @@
 				/>
 			</label>
 			{#if file}
-				<button type="button" class="ghost small" onclick={() => (file = null)}>ファイルの選択を解除</button>
+				<button type="button" class="ghost small" onclick={() => (file = null)}>{t.emoji.clearFile}</button>
 			{/if}
 		</fieldset>
 
 		{#if imagePreview}
 			<div class="image-preview">
-				<img src={imagePreview} alt="プレビュー" referrerpolicy="no-referrer" />
+				<img src={imagePreview} alt={t.emoji.preview} referrerpolicy="no-referrer" />
 				<code>:{shortcode || 'shortcode'}:</code>
 			</div>
 		{/if}
 	{/if}
 
 	<label>
-		<span>追加先</span>
+		<span>{t.emoji.destination}</span>
 		<select bind:value={destination}>
-			<option value="none">{forPost ? '追加しない（入力のみ）' : '追加しない（リアクションのみ）'}</option>
-			<option value="10030">自分の絵文字リスト（kind:10030）</option>
+			<option value="none">{forPost ? t.emoji.destNoneInsert : t.emoji.destNoneReact}</option>
+			<option value="10030">{t.emoji.destList}</option>
 			{#each sets as s (dTag(s))}
-				<option value="30030:{dTag(s)}">絵文字セット「{eventTitle(s)}」（kind:30030）</option>
+				<option value="30030:{dTag(s)}">{t.emoji.destSet(eventTitle(s))}</option>
 			{/each}
 		</select>
 	</label>
@@ -519,9 +520,9 @@
 
 	<button type="submit" class="primary" disabled={busy || (tab === 'text' && (isEmpty || !!problem))}>
 		{#if forPost}
-			{destination === 'none' ? '作成して入力' : '作成して入力、追加する'}
+			{destination === 'none' ? t.emoji.submitInsert : t.emoji.submitInsertAdd}
 		{:else}
-			{destination === 'none' ? '作成してリアクション' : '作成してリアクション、追加する'}
+			{destination === 'none' ? t.emoji.submitReact : t.emoji.submitReactAdd}
 		{/if}
 	</button>
 </form>

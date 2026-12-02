@@ -12,9 +12,13 @@
 // - 〜Placeholder: 入力欄の薄い字
 // - toast〜: 画面の下に一時的に出るお知らせ
 // - (x) => `…${x}…`: ${…} の所に数などが入る。${…} はそのまま残して、まわりの文字だけ直す
+import { actions } from './actions';
 import { common } from './common';
 import { composer } from './composer';
+import { emoji } from './emoji';
+import { errors } from './errors';
 import { lists } from './lists';
+import { login } from './login';
 import { nav } from './nav';
 import { note } from './note';
 import { notification } from './notification';
@@ -27,9 +31,13 @@ import { views } from './views';
 import { zap } from './zap';
 
 export const ja = {
+	actions,
 	common,
 	composer,
+	emoji,
+	errors,
 	lists,
+	login,
 	nav,
 	note,
 	notification,

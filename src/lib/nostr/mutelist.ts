@@ -3,6 +3,7 @@
 // このアプリが使うのはユーザー（p）・スレッド（e）・ハッシュタグ（t）・単語（word）。ほかの項目は触らずに残す。
 import { commentInfo, reactionTarget, replyInfo } from './tags';
 import type { NostrEvent } from './types';
+import { t } from '../i18n';
 
 export const MUTE_LIST_KIND = 10000;
 
@@ -80,7 +81,7 @@ export function isNip44Payload(content: string): boolean {
 /** 復号した非公開の項目（JSON）を読む。タグの形になっていないものは捨てる */
 export function parsePrivateTags(plain: string): string[][] {
 	const json = JSON.parse(plain) as unknown;
-	if (!Array.isArray(json)) throw new Error('非公開の項目を読み取れませんでした');
+	if (!Array.isArray(json)) throw new Error(t.errors.privateUnreadable);
 	return json.filter(
 		(t): t is string[] => Array.isArray(t) && t.length > 0 && t.every((x) => typeof x === 'string')
 	);
