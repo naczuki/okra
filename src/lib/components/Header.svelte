@@ -20,7 +20,8 @@
 	 */
 	const top = $derived(viewStack().at(-1)?.type);
 	function toggle(type: 'search' | 'settings') {
-		if (top === type) closeView();
+		// 検索画面は、中で検索し直した分（前の検索に戻るための履歴）もまとめて閉じる
+		if (top === type) closeView(true);
 		else openView({ type });
 	}
 
