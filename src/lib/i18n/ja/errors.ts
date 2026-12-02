@@ -27,6 +27,9 @@ export const errors = {
 	needReadWriteRelays: '読み込み用と書き込み用のリレーを、それぞれ1つ以上設定してください',
 	noExpiryRelays: '書き込みリレーに、期限（NIP-40）に対応しているリレーがないため送信できません。期限を「なし」にしてください',
 
+	// チャンネル
+	channelNotFound: 'チャンネルが見つかりませんでした',
+
 	// フォロー・リスト
 	cannotFollowSelf: '自分はフォローできません',
 	badPubkey: '公開鍵の形式が正しくありません',

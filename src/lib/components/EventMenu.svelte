@@ -10,6 +10,7 @@
 	import { toast } from '../stores/ui.svelte';
 	import Icon from './Icon.svelte';
 	import MenuItem from './MenuItem.svelte';
+	import MenuSection from './MenuSection.svelte';
 	import PopupMenu from './PopupMenu.svelte';
 	import { t } from '../i18n';
 
@@ -17,6 +18,7 @@
 		event,
 		title = '',
 		size = 18,
+		top,
 		children
 	}: {
 		event: NostrEvent;
@@ -24,6 +26,8 @@
 		title?: string;
 		/** ⋯ の大きさ */
 		size?: number;
+		/** ID のコピーより上に出す項目（チャンネルの「チャンネルを編集」など）。あると下と線で区切る */
+		top?: Snippet;
 		children?: Snippet;
 	} = $props();
 
@@ -42,6 +46,12 @@
 	}
 </script>
 
+{#snippet base()}
+	<MenuItem icon="copy" onclick={copyId}>{t.common.copyId(idType)}</MenuItem>
+	<MenuItem icon="code" onclick={() => showEventInfo(event, title)}>{t.common.eventInfo}</MenuItem>
+	{@render children?.()}
+{/snippet}
+
 <button
 	bind:this={button}
 	type="button"
@@ -53,9 +63,12 @@
 	onclick={(e) => e.stopPropagation()}><Icon name="more" {size} /></button
 >
 <PopupMenu id="{uid}-more" anchor={button} bind:open label={t.common.more}>
-	<MenuItem icon="copy" onclick={copyId}>{t.common.copyId(idType)}</MenuItem>
-	<MenuItem icon="code" onclick={() => showEventInfo(event, title)}>{t.common.eventInfo}</MenuItem>
-	{@render children?.()}
+	{#if top}
+		{@render top()}
+		<MenuSection>{@render base()}</MenuSection>
+	{:else}
+		{@render base()}
+	{/if}
 </PopupMenu>
 
 <style>
