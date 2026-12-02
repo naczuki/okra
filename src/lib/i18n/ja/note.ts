@@ -131,6 +131,16 @@ export const note = {
 	eventInfoRelays: (n: number) => `受け取ったリレー（${n}）`,
 	eventInfoNoRecord: '記録がありません。',
 	eventInfoOpenRelay: 'このリレーのタイムラインを表示',
-	eventInfoRelaysNote: 'イベントのあるリレー',
+	// ブロードキャスト（署名はそのままで、自分の書き込みリレーへ送り直す）
+	broadcast: 'ブロードキャスト',
+	broadcastProtected: '保護されたイベントです',
+	broadcastNoRelays: '送り先の書き込みリレーがありません',
+	broadcastSending: '送っています',
+	broadcastOk: '成功',
+	broadcastFailed: '失敗',
+	broadcastNoReply: '返事なし',
+	broadcastSummary: (total: number, ok: number) => `${total}個のうち${ok}個のリレーで成功しました`,
+	broadcastResultsLabel: 'ブロードキャストの結果',
+	broadcastJustSent: 'いま送った',
 	toastJsonCopied: 'JSON をコピーしました'
 };

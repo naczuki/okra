@@ -540,3 +540,38 @@ export async function publish(
 	if (!seenOn.has(event.id)) addSeen(event.id, (opts.only ? opts.relays?.[0] : writeRelays()[0]) ?? '');
 	return event;
 }
+
+/**
+ * 署名済みのイベントを、そのままリレーへ送る（ブロードキャスト。broadcast.ts）。
+ * リレーから返事が来るたびに onOk を呼び、全部の返事がそろうか timeout で終わる。
+ * 受け付けたリレーは「受け取ったリレー」にも足す
+ */
+export function resendEvent(
+	event: NostrEvent,
+	relays: string[],
+	onOk: (packet: { from: string; ok: boolean; notice?: string }) => void,
+	timeout = 20_000
+): Promise<void> {
+	if (relays.length === 0) return Promise.reject(new Error(t.errors.noRelaysToSend));
+	if (isDryRun()) {
+		console.warn('[resend] dry-run：送信しませんでした', event);
+		return Promise.resolve();
+	}
+	return new Promise<void>((resolve) => {
+		let sub: { unsubscribe(): void } | undefined;
+		const finish = () => {
+			clearTimeout(timer);
+			sub?.unsubscribe();
+			resolve();
+		};
+		const timer = setTimeout(finish, timeout);
+		sub = rxNostr.send(event as never, { on: { relays, defaultWriteRelays: false } }).subscribe({
+			next: (packet) => {
+				if (packet.ok) addSeen(event.id, packet.from);
+				onOk({ from: packet.from, ok: packet.ok, notice: packet.notice });
+			},
+			complete: finish,
+			error: finish
+		});
+	});
+}
