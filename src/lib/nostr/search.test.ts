@@ -5,17 +5,21 @@ import type { NostrEvent } from './types';
 const relay = vi.hoisted(() => ({
 	filters: [] as Record<string, unknown>[],
 	relays: undefined as string[] | undefined,
-	events: [] as NostrEvent[]
+	events: [] as NostrEvent[],
+	signal: undefined as AbortSignal | undefined,
+	beforeBatch: undefined as (() => void) | undefined
 }));
 
 vi.mock('./client', () => ({
 	streamEvents: async (
 		filters: Record<string, unknown>[],
 		onBatch: (events: NostrEvent[]) => void,
-		opts: { relays?: string[] }
+		opts: { relays?: string[]; signal?: AbortSignal }
 	) => {
 		relay.filters = filters;
 		relay.relays = opts.relays;
+		relay.signal = opts.signal;
+		relay.beforeBatch?.();
 		onBatch(relay.events);
 		return relay.events;
 	}
@@ -38,6 +42,8 @@ beforeEach(() => {
 	relay.filters = [];
 	relay.relays = undefined;
 	relay.events = [];
+	relay.signal = undefined;
+	relay.beforeBatch = undefined;
 });
 
 describe('parseKinds', () => {
@@ -93,6 +99,22 @@ describe('refineResults', () => {
 });
 
 describe('searchNotes', () => {
+	it('中止済みなら、リレーに何も送らない', async () => {
+		const ac = new AbortController();
+		ac.abort();
+		const out = await searchNotes('nostr', undefined, { signal: ac.signal });
+		expect(out).toEqual([]);
+		expect(relay.filters).toEqual([]);
+	});
+	it('中止の合図をリレーへの問い合わせに渡し、中止後に届いた分は知らせない', async () => {
+		const ac = new AbortController();
+		const onUpdate = vi.fn();
+		relay.events = [ev('1', 1, 100)];
+		relay.beforeBatch = () => ac.abort();
+		await searchNotes('nostr', undefined, { onUpdate, signal: ac.signal });
+		expect(relay.signal).toBe(ac.signal);
+		expect(onUpdate).not.toHaveBeenCalled();
+	});
 	it('kind ごとにフィルタを分け、期間を付けて検索リレーに送る', async () => {
 		relay.events = [ev('1', 1, 150), ev('2', 42, 160), ev('3', 1, 999)];
 		const updates: string[][] = [];

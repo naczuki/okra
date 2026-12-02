@@ -227,15 +227,38 @@
 
 	// ---- 検索 ----
 
+	/** 検索の条件（検索欄・ユーザー・範囲・種類・期間）。検索中にこれが変わったら「検索」をまた押せる */
+	const conditionKey = $derived(
+		JSON.stringify([
+			s.query.trim(),
+			fromUsers,
+			fromUsers.length ? '' : useList && selectedList ? `list:${dTag(selectedList)}` : s.scope,
+			[...allKinds].sort((a, b) => a - b),
+			s.sinceDate,
+			s.untilDate
+		])
+	);
+	/** 同じ条件で検索中なので、「検索」を押しても何もしない */
+	const busySame = $derived(s.searching && conditionKey === s.runKey);
+
+	/** 条件が正しくなくて検索し直せなかったときは、実行中の前の検索も止める（押したのは止めて探し直すため） */
+	function stopRunning() {
+		if (!s.searching) return;
+		s.cancel();
+		s.runId++;
+		s.searching = false;
+	}
+
 	async function run(e?: SubmitEvent) {
 		e?.preventDefault();
 		setSuggest(null);
+		if (e && busySame) return;
 		const { text: keyword } = extractMentions(s.query, s.mentions);
 		if (!s.query.trim()) return;
 		// ID（npub・nevent・note・naddr・16 進 64 桁、nostr: 付きや URL の中のものも）なら、検索せずにそれを開く。
 		const target = fromUsers.length === 0 ? parseInput(s.query) : undefined;
 		if (target) {
-			const id = ++s.runId;
+			const { id } = s.begin(conditionKey);
 			s.error = '';
 			s.searching = true;
 			try {
@@ -246,16 +269,19 @@
 			return;
 		}
 		if (!keyword) {
+			stopRunning();
 			s.error = t.search.errorNeedKeyword;
 			return;
 		}
 		const since = dateToUnix(s.sinceDate);
 		const until = dateToUnix(s.untilDate, true);
 		if (allKinds.length === 0) {
+			stopRunning();
 			s.error = t.search.errorNeedKind;
 			return;
 		}
 		if (since !== undefined && until !== undefined && since > until) {
+			stopRunning();
 			s.error = t.search.errorDateOrder;
 			return;
 		}
@@ -263,17 +289,20 @@
 		let listMembers: string[] | undefined;
 		if (useList && selectedList) {
 			if (!followSetDecrypted(selectedList) && !followSetError(selectedList)) {
+				stopRunning();
 				s.error = t.search.errorListLoading;
 				return;
 			}
 			listMembers = followSetMembers(selectedList);
 			if (listMembers.length === 0) {
+				stopRunning();
 				s.error = t.search.errorListEmpty;
 				return;
 			}
 		}
 		if (!(await confirmNsec('search', keyword))) return;
-		const id = ++s.runId;
+		// 実行中の検索があれば、リレーへの購読（送りきれていない分も）を閉じて、新しい条件で探し直す
+		const { id, signal } = s.begin(conditionKey);
 		s.searching = true;
 		s.error = '';
 		s.results = [];
@@ -291,6 +320,7 @@
 				kinds: allKinds,
 				since,
 				until,
+				signal,
 				onUpdate: (events) => {
 					if (id === s.runId) s.results = events;
 				}
@@ -367,7 +397,9 @@
 					onkeydown={onSuggestKey}
 					onblur={onBlur}
 				/>
-				<button type="submit" disabled={s.searching}>{t.common.search}</button>
+				<!-- 検索中でも、条件を変えたら押せる（押すと前の検索を中止して探し直す）。同じ条件のまま検索中のあいだは押せない。
+				     disabled にするとフォーカスが外れるので aria-disabled にして、押しても run() で何もしない -->
+				<button type="submit" aria-disabled={busySame ? 'true' : undefined}>{t.common.search}</button>
 				{#if s.dirty}
 					<button type="button" class="ghost clear" onclick={clearAll}>{t.common.clear}</button>
 				{/if}
@@ -459,6 +491,8 @@
 		</form>
 		<p class="relays">{t.search.relays(settings.searchRelays.join('、'))}</p>
 
+		<!-- 読み上げ用：検索を始めた・前の検索を中止して検索し直した、を知らせる -->
+		<p class="visually-hidden" role="status">{s.searching ? (s.restarted ? t.search.restarting : t.common.searching) : ''}</p>
 		{#if s.error}<p class="msg error">{s.error}</p>{/if}
 		{#if s.searching && s.results.length === 0}
 			<p class="msg">{t.common.searching}</p>
@@ -513,7 +547,8 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
-	button:disabled {
+	button:disabled,
+	button[aria-disabled='true'] {
 		opacity: 0.45;
 		cursor: default;
 	}

@@ -95,6 +95,8 @@ interface FetchOptions extends QueryOptions {
 	 * ID 指定の取得で、探していたものが全部届いたときに使う（ID が同じなら中身も同じなので、ほかを待つ意味が無い）
 	 */
 	done?: (received: ReadonlyMap<string, NostrEvent>) => boolean;
+	/** 中止したら、リレーへの購読を閉じて（送りきれていない条件も送らずに）、それまでに届いたものを返して終える */
+	signal?: AbortSignal;
 }
 
 function useOptions(opts: QueryOptions) {
@@ -187,11 +189,13 @@ export function fetchEventsWithStats(
 		const answered = new Set<string>();
 		const stopListening = onRelayFinished(id, (from) => answered.add(relayKey(from)));
 		let finished = false;
+		const onAbort = () => finish();
 		const finish = (timedOut = false) => {
 			if (finished) return;
 			finished = true;
 			clearTimeout(timer);
 			stopListening();
+			opts.signal?.removeEventListener('abort', onAbort);
 			sub?.unsubscribe();
 			const unanswered = askedRelays(opts).filter((r) => !answered.has(relayKey(r)));
 			resolve({ events: [...events.values()], stats, timedOut, unanswered });
@@ -215,6 +219,8 @@ export function fetchEventsWithStats(
 			complete: () => finish(),
 			error: () => finish()
 		});
+		if (opts.signal?.aborted) return finish();
+		opts.signal?.addEventListener('abort', onAbort);
 		req.emit(filters);
 		req.over();
 	});

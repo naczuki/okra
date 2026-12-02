@@ -42,6 +42,7 @@ export const search = {
 	untilAfter: 'まで',
 	clearDates: '期間をクリア',
 	datesHint: '期間は、この端末の時刻で開始日の0時から終了日の23時59分までです。片方のみの指定も可能です。',
+	restarting: '前の検索を中止して、検索し直しています',
 	relays: (relays: string) => `検索リレー：${relays}`,
 
 	// エラー
