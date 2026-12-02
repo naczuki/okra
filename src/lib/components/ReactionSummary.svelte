@@ -54,7 +54,8 @@
 		zap = false,
 		open = false,
 		part = 'all',
-		expanded = $bindable(false)
+		expanded = $bindable(false),
+		quoted = false
 	}: {
 		event: NostrEvent;
 		/** リアクションと ▽ の間に zap のボタンを出す（投稿のボタン列で使う） */
@@ -68,7 +69,13 @@
 		part?: 'all' | 'buttons' | 'list';
 		/** 一覧を開いているか（part="list" のとき、外から開け閉めする） */
 		expanded?: boolean;
+		/** 引用カードの名前の行に出す小さい形（▽ と zap は出さず、読み上げ名を「引用先に〜」にする） */
+		quoted?: boolean;
 	} = $props();
+
+	const undoLabel = $derived(quoted ? t.embed.quotedUndo : t.reaction.undo);
+	const sendLabel = $derived(quoted ? t.embed.quotedSendDefault : t.reaction.sendDefault);
+	const pickLabel = $derived(quoted ? t.embed.quotedPickOther : t.reaction.pickOther);
 
 	const key = $derived(reactionKey(event));
 	const me = $derived(session.pubkey);
@@ -206,30 +213,30 @@
 </script>
 
 {#if part !== 'list'}
-<div class="summary">
+<div class="summary" class:quoted>
 	<span class="react-group" class:mine={myShown.length > 0}>
 		<button
 			type="button"
 			class="react"
 			class:sent={myShown.length > 0}
-			aria-label={myShown.length > 0 ? t.reaction.undo : t.reaction.sendDefault}
-			title={myShown.length > 0 ? t.reaction.undo : t.reaction.sendDefault}
+			aria-label={myShown.length > 0 ? undoLabel : sendLabel}
+			title={myShown.length > 0 ? undoLabel : sendLabel}
 			disabled={sending}
 			onclick={sendDefault}
 			><ReactionContent content={shownReaction.content} emojiUrl={shownReaction.emojiUrl} /></button
 		><button
 			type="button"
 			class="pick"
-			aria-label={t.reaction.pickOther}
-			title={t.reaction.pickOther}
+			aria-label={pickLabel}
+			title={pickLabel}
 			onclick={(e) => {
 				e.stopPropagation();
 				openPicker(event);
 			}}><Icon name="plus" size={16} /></button
 		>
 	</span>
-	{#if zap}<ZapButton {event} />{/if}
-	{#if part === 'all'}
+	{#if zap && !quoted}<ZapButton {event} />{/if}
+	{#if part === 'all' && !quoted}
 		<button
 			type="button"
 			class="toggle"
@@ -509,6 +516,25 @@
 	}
 	.toggle {
 		font-size: 0.8rem;
+	}
+	/* 引用カードの名前の行：小さく、枠を濃くして外側の投稿のボタン（枠なし）と形で分ける */
+	.quoted {
+		flex: none;
+		font-size: 0.85rem;
+	}
+	.quoted button {
+		min-height: 28px;
+		min-width: 28px;
+		padding: 0 0.35rem;
+		justify-content: center;
+	}
+	.quoted .react-group {
+		border-color: var(--border-strong);
+		background: var(--surface);
+	}
+	.quoted .react-group.mine {
+		border-color: var(--accent);
+		background: var(--accent-soft);
 	}
 	.breakdown {
 		margin-top: 0.4rem;

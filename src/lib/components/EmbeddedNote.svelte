@@ -22,6 +22,8 @@
 	import KindSummaryCard from './KindSummaryCard.svelte';
 	import ProfileCard from './ProfileCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
+	import QuoteActions from './QuoteActions.svelte';
+	import { auth } from '../stores/auth.svelte';
 	import { t } from '../i18n';
 
 	let {
@@ -29,9 +31,17 @@
 		relays = [],
 		author,
 		depth = 1,
-		event: given
-	}: { id: string; relays?: string[]; author?: string; depth?: number; event?: NostrEvent } =
-		$props();
+		event: given,
+		actions = false
+	}: {
+		id: string;
+		relays?: string[];
+		author?: string;
+		depth?: number;
+		event?: NostrEvent;
+		/** 名前の行に、引用先へのリアクション・リポストのボタンを出す（投稿の本文の引用だけ。2段目の引用には出さない） */
+		actions?: boolean;
+	} = $props();
 
 	$effect(() => {
 		if (!given) requestEvent(id, relays, author);
@@ -143,6 +153,7 @@
 				onclick={openThread}
 				>{absoluteTime(event.created_at, clock.now)}</button
 			>
+			{#if actions && depth === 1 && auth.pubkey}<QuoteActions {event} />{/if}
 		</div>
 		<BridgeBadge {event} />
 		{#if mediaTitle}<p class="media-title">{mediaTitle}</p>{/if}
