@@ -37,7 +37,7 @@ function parseMeta(content: string) {
 }
 
 /** kind:41 が指しているチャンネル（kind:40 の ID） */
-function updateTarget(event: NostrEvent): string | undefined {
+export function updateTarget(event: NostrEvent): string | undefined {
 	const es = event.tags.filter((t) => t[0] === 'e' && t[1] && HEX64_RE.test(t[1]));
 	return (es.find((t) => t[3] === 'root') ?? es[0])?.[1];
 }

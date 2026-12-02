@@ -13,6 +13,7 @@
 // - toast〜: 画面の下に一時的に出るお知らせ
 // - (x) => `…${x}…`: ${…} の所に数などが入る。${…} はそのまま残して、まわりの文字だけ直す
 import { actions } from './actions';
+import { channel } from './channel';
 import { common } from './common';
 import { composer } from './composer';
 import { emoji } from './emoji';
@@ -34,6 +35,7 @@ import { zap } from './zap';
 
 export const ja = {
 	actions,
+	channel,
 	common,
 	composer,
 	emoji,
