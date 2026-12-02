@@ -1,6 +1,6 @@
 // 設定画面で見せる「このアプリで使わない項目」の書き方
 import { describe, expect, it } from 'vitest';
-import { describeOtherMuteTag } from './mutelist';
+import { describeOtherMuteTag, isMuteListMetaTag } from './mutelist';
 
 describe('describeOtherMuteTag', () => {
 	it('知っているタグは「言葉（タグ名）」にする', () => {
@@ -18,5 +18,14 @@ describe('describeOtherMuteTag', () => {
 	});
 	it('配列でないものは JSON で見せる', () => {
 		expect(describeOtherMuteTag('x')).toEqual({ kind: '知らない種類', values: ['"x"'] });
+	});
+});
+
+describe('isMuteListMetaTag', () => {
+	it('alt・client は説明書きとして数えない', () => {
+		expect(isMuteListMetaTag(['alt', 'Mute List'])).toBe(true);
+		expect(isMuteListMetaTag(['client', 'noStrudel'])).toBe(true);
+		expect(isMuteListMetaTag(['a', '30000:x:y'])).toBe(false);
+		expect(isMuteListMetaTag(['p', 'npub1abc'])).toBe(false);
 	});
 });
