@@ -1,6 +1,6 @@
 // 入力欄に貼り付けたものから、添付する画像・動画を取り出す
 import { describe, expect, it } from 'vitest';
-import { pastedMedia } from './paste';
+import { pastedImageUrl, pastedMedia } from './paste';
 
 const file = (name: string, type: string) => new File([new Uint8Array([1, 2, 3])], name, { type });
 const clip = (opts: { files?: File[]; items?: File[]; text?: string }) => ({
@@ -33,5 +33,21 @@ describe('pastedMedia', () => {
 	it('文字だけ・中身なしは何も返さない', () => {
 		expect(pastedMedia(clip({ text: 'hello' }))).toEqual([]);
 		expect(pastedMedia(null)).toEqual([]);
+	});
+});
+
+describe('pastedImageUrl', () => {
+	const html = (h: string) => ({ getData: (f: string) => (f === 'text/html' ? h : '') });
+	it('ブラウザでコピーした GIF・WebP・PNG の画像の URL を返す', () => {
+		expect(pastedImageUrl(html('<meta charset="utf-8"><img src="https://example.com/a/b.gif" alt="x">'))).toBe('https://example.com/a/b.gif');
+		expect(pastedImageUrl(html("<img alt='x' src='https://example.com/b.WEBP?x=1&amp;y=2'>"))).toBe('https://example.com/b.WEBP?x=1&y=2');
+		expect(pastedImageUrl(html('<img src="https://example.com/c.png">'))).toBe('https://example.com/c.png');
+	});
+	it('JPEG・data: URL・画像が2つ以上・HTML なしは取りにいかない', () => {
+		expect(pastedImageUrl(html('<img src="https://example.com/a.jpg">'))).toBeUndefined();
+		expect(pastedImageUrl(html('<img src="data:image/gif;base64,R0lGOD">'))).toBeUndefined();
+		expect(pastedImageUrl(html('<img src="https://e.com/a.gif"><img src="https://e.com/b.gif">'))).toBeUndefined();
+		expect(pastedImageUrl(html(''))).toBeUndefined();
+		expect(pastedImageUrl(null)).toBeUndefined();
 	});
 });
