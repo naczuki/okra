@@ -8,6 +8,7 @@
 	import ComposerForm from './ComposerForm.svelte';
 	import Icon from './Icon.svelte';
 	import ReactionPicker from './ReactionPicker.svelte';
+	import { t } from '../i18n';
 
 	let { win }: { win: Window } = $props();
 
@@ -31,19 +32,19 @@
 
 	// 窓の名前（タスクバーに出る）。リプライ中などはその説明にする
 	$effect(() => {
-		win.document.title = label ? `okra - ${label}` : 'okra - 投稿';
+		win.document.title = t.composer.windowTitle(label);
 	});
 </script>
 
-<main class="pop" aria-label="投稿">
-	<div class="bar" role="group" aria-label="投稿欄の窓の設定">
+<main class="pop" aria-label={t.composer.label}>
+	<div class="bar" role="group" aria-label={t.composer.windowSettings}>
 		{#if showOnTop}
 			<label
 				><input
 					type="checkbox"
 					checked={composerWindow.ontop}
 					onchange={(e) => setOnTop(e.currentTarget.checked)}
-				/>常に手前</label
+				/>{t.composer.alwaysOnTop}</label
 			>
 		{/if}
 		<label
@@ -51,14 +52,14 @@
 				type="checkbox"
 				checked={composerWindow.startup}
 				onchange={(e) => setStartup(e.currentTarget.checked)}
-			/>起動時に開く</label
+			/>{t.composer.openOnStartup}</label
 		>
-		<button type="button" class="dock" aria-label="ページに戻す" title="ページに戻す" onclick={dock}
+		<button type="button" class="dock" aria-label={t.composer.dock} title={t.composer.dock} onclick={dock}
 			><Icon name="dock" size="1.2em" /></button
 		>
 	</div>
 	{#if composerWindow.pinPending && composerWindow.open === 'window'}
-		<p class="note" role="status">okra の「投稿」を押すと、手前に出る窓に替わります</p>
+		<p class="note" role="status">{t.composer.pinPending}</p>
 	{/if}
 	{#if label}
 		<div class="label">{label}</div>

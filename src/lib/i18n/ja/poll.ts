@@ -12,6 +12,10 @@ export const poll = {
 	cancelRevote: 'やめる',
 	revote: '投票し直す',
 	total: (n: number) => `${n} ユーザーが投票`,
+	closingSoon: 'まもなく締め切り',
+	leftMinutes: (n: number) => `あと ${n} 分`,
+	leftHours: (n: number) => `あと ${n} 時間`,
+	leftDays: (n: number) => `あと ${n} 日`,
 	closed: (time: string) => `締め切りました（${time}）`,
 	toastVoted: '投票しました',
 	toastVoteFailed: (error: string) => `投票できませんでした：${error}`

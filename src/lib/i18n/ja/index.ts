@@ -13,17 +13,21 @@
 // - toast〜: 画面の下に一時的に出るお知らせ
 // - (x) => `…${x}…`: ${…} の所に数などが入る。${…} はそのまま残して、まわりの文字だけ直す
 import { common } from './common';
+import { composer } from './composer';
 import { note } from './note';
 import { notification } from './notification';
 import { poll } from './poll';
 import { reaction } from './reaction';
+import { status } from './status';
 import { zap } from './zap';
 
 export const ja = {
 	common,
+	composer,
 	note,
 	notification,
 	poll,
 	reaction,
+	status,
 	zap
 };

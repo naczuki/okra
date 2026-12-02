@@ -1,6 +1,7 @@
 import * as nip19 from 'nostr-tools/nip19';
 import { replyInfo } from './tags';
 import type { EventParams, NostrEvent } from './types';
+import { t } from '../i18n';
 
 /**
  * 投稿画面が作る投稿の材料（compose.ts の composeOutput）。形は、前に使っていた eHagaki（Host-owned Composer Lite）の
@@ -141,19 +142,19 @@ export function buildPost(output: ComposerOutput, opts: { replyTarget?: NostrEve
 	const inContent = new Set(inlineQuotes(content).map((q) => q.id));
 	const missing = quotes.filter((q) => !inContent.has(q.eventId)).map(quoteUri);
 	if (missing.length > 0) content = `${content.trimEnd()}\n${missing.join('\n')}`.trim();
-	if (!content.trim()) throw new PostBuildError('本文が空です');
+	if (!content.trim()) throw new PostBuildError(t.composer.errorEmpty);
 
 	const target = opts.replyTarget;
 	let kind = 1;
 	if (channel) kind = 42;
 	else if (reply) {
-		if (!target || target.id !== reply.eventId) throw new PostBuildError('リプライ先の投稿が見つかりませんでした');
+		if (!target || target.id !== reply.eventId) throw new PostBuildError(t.composer.errorReplyNotFound);
 		if (reply.authorPubkey && target.pubkey !== reply.authorPubkey) {
-			throw new PostBuildError('リプライ先の投稿が見つかりませんでした');
+			throw new PostBuildError(t.composer.errorReplyNotFound);
 		}
 		if (target.kind === 1) kind = 1;
 		else if (target.kind === 7 || target.kind === 1111 || target.kind === 1068) kind = 1111;
-		else throw new PostBuildError(`この種類（kind:${target.kind}）の投稿にはリプライできません`);
+		else throw new PostBuildError(t.composer.errorReplyKind(target.kind));
 	}
 
 	const tags: string[][] = [];
@@ -181,7 +182,7 @@ export function buildPost(output: ComposerOutput, opts: { replyTarget?: NostrEve
 			addP(author);
 		} else if (kind === 1111) {
 			const nip22 = commentReplyTags(target!, hint);
-			if (!nip22) throw new PostBuildError('リプライ先のコメントの形式が正しくないため、リプライできません');
+			if (!nip22) throw new PostBuildError(t.composer.errorReplyComment);
 			for (const t of nip22) {
 				if (t[0] === 'p') {
 					if (ps.has(t[1])) continue;

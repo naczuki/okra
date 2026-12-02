@@ -61,6 +61,7 @@
 	import { tokenize } from '../nostr/content';
 	import { tweetPost } from '../nostr/twitter';
 	import { youtubeVideo } from '../nostr/youtube';
+	import { t } from '../i18n';
 
 	let {
 		fill = false
@@ -506,7 +507,7 @@
 	}
 
 	// サムネイルの幅に収まる短い言葉にする（長い説明は title に出す）
-	const statusLabel = { processing: '縮小中', uploading: 'アップロード中', done: '', error: '失敗' } as const;
+	const statusLabel = { processing: t.composer.mediaShrinking, uploading: t.composer.mediaUploading, done: '', error: t.composer.mediaFailed } as const;
 </script>
 
 <form
@@ -542,8 +543,8 @@
 							<button
 								type="button"
 								class="grip"
-								aria-label="引用の並べ替え（↑↓で動かす）"
-								title="ドラッグで並べ替え"
+								aria-label={t.composer.quoteReorder}
+								title={t.composer.quoteReorderTip}
 								onpointerdown={(e) => startQuoteDrag(e, i)}
 								onkeydown={(e) => onGripKey(e, i)}><Icon name="grip" size={16} /></button
 							>
@@ -554,11 +555,11 @@
 							<span class="who">{displayName(event.pubkey)}</span>
 							<span class="text"><EmojiText text={summary(event)} emojis={emojiMap(event)} /></span>
 						{:else if missing}
-							<span class="text">投稿が見つかりませんでした</span>
+							<span class="text">{t.note.notFound}</span>
 						{:else}
-							<span class="text">読み込み中…</span>
+							<span class="text">{t.common.loading}</span>
 						{/if}
-						<button type="button" class="remove" aria-label="引用を外す" title="引用を外す" onclick={() => removeQuote(q.id)}
+						<button type="button" class="remove" aria-label={t.composer.quoteRemove} title={t.composer.quoteRemove} onclick={() => removeQuote(q.id)}
 							><Icon name="close" size={16} /></button
 						>
 					</div>
@@ -571,8 +572,8 @@
 				class="cw"
 				type="text"
 				bind:value={draft.contentWarningReason}
-				placeholder="理由（任意）"
-				aria-label="CWの理由"
+				placeholder={t.composer.cwReasonPlaceholder}
+				aria-label={t.composer.cwReason}
 				enterkeyhint="next"
 				onkeydown={(e) => noImplicitSubmit(e, () => textarea?.focus())}
 			/>
@@ -595,13 +596,13 @@
 			onclick={() => updateSuggest()}
 			onfocus={() => clearTimeout(blurTimer)}
 			onblur={onTextareaBlur}
-			placeholder="いまどうしてる？"
-			aria-label="本文"
+			placeholder={t.composer.textPlaceholder}
+			aria-label={t.composer.text}
 			rows="3"
 		></textarea>
 
 		{#if preview}
-			<p class="preview" aria-label="プレビュー">
+			<p class="preview" aria-label={t.composer.preview}>
 				{#each preview as t, i (i)}{#if t.type === 'emoji'}<EmojiImage
 							shortcode={t.name}
 							url={t.emoji.url}
@@ -612,15 +613,15 @@
 
 		{#if draft.poll}
 			<fieldset class="poll">
-				<legend class="visually-hidden">投票</legend>
+				<legend class="visually-hidden">{t.composer.poll}</legend>
 				{#each draft.poll!.options as _, i (i)}
 					<div class="poll-row">
 						<input
 							type="text"
 							id="poll-option-{i}"
 							bind:value={draft.poll!.options[i]}
-							placeholder="選択肢 {i + 1}"
-							aria-label="選択肢 {i + 1}"
+							placeholder={t.composer.pollOption(i + 1)}
+							aria-label={t.composer.pollOption(i + 1)}
 							maxlength="100"
 							enterkeyhint="next"
 							onkeydown={(e) => noImplicitSubmit(e)}
@@ -629,27 +630,27 @@
 							type="button"
 							class="poll-remove"
 							disabled={draft.poll!.options.length <= POLL_MIN_OPTIONS}
-							onclick={() => draft.poll!.options.splice(i, 1)}>外す</button
+							onclick={() => draft.poll!.options.splice(i, 1)}>{t.composer.pollRemoveOption}</button
 						>
 					</div>
 				{/each}
 				{#if draft.poll!.options.length < POLL_MAX_OPTIONS}
-					<button type="button" class="poll-add" onclick={() => draft.poll!.options.push('')}>＋ 選択肢を追加</button>
+					<button type="button" class="poll-add" onclick={() => draft.poll!.options.push('')}>{t.composer.pollAddOption}</button>
 				{/if}
 				<div class="poll-sub">
-					<label><input type="checkbox" id="poll-multiple" bind:checked={draft.poll!.multiple} /> 複数選択できる</label>
+					<label><input type="checkbox" id="poll-multiple" bind:checked={draft.poll!.multiple} /> {t.composer.pollMultiple}</label>
 					<label
-						>期限 <select id="poll-duration" bind:value={draft.poll!.duration}>
+						>{t.composer.pollDuration} <select id="poll-duration" bind:value={draft.poll!.duration}>
 							{#each POLL_DURATIONS as d (d.seconds)}<option value={d.seconds}>{d.label}</option>{/each}
 						</select></label
 					>
 				</div>
-				<button type="button" class="poll-off" onclick={togglePoll}>投票を外す</button>
+				<button type="button" class="poll-off" onclick={togglePoll}>{t.composer.pollOff}</button>
 			</fieldset>
 		{/if}
 
 		{#if links.length > 0}
-			<div class="links" aria-label="URL のプレビュー">
+			<div class="links" aria-label={t.composer.linkPreviews}>
 				{#each links as { url, video, tweet } (url)}
 					{#if video}<YouTube {video} />{:else if tweet}<Tweet post={tweet} />{:else}<LinkPreview {url} />{/if}
 				{/each}
@@ -657,7 +658,7 @@
 		{/if}
 
 		{#if draft.media.length > 0}
-			<ul class="media" aria-label="添付した画像・動画">
+			<ul class="media" aria-label={t.composer.media}>
 				{#each draft.media as a (a.id)}
 					{@const size = sizeChange(a.originalSize, a.processedSize)}
 					{@const hasAlt = altOf(a) !== ''}
@@ -665,14 +666,14 @@
 						class:error={a.status === 'error'}
 						title={a.error ??
 							(a.status === 'processing'
-								? '縮小中'
-								: `${a.name}（${size.long}${a.status === 'uploading' ? '・アップロード中' : ''}）`)}
+								? t.composer.mediaShrinking
+								: t.composer.mediaTip(a.name, size.long, a.status === 'uploading'))}
 					>
 						<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
 						<button
 							type="button"
 							class="open"
-							aria-label="{a.name} を大きく表示"
+							aria-label={t.composer.mediaOpen(a.name)}
 							onclick={() => viewAttachment(a.id)}
 						>
 							{#if a.kind === 'video'}
@@ -686,7 +687,7 @@
 						{#if a.status !== 'done'}
 							<span class="status" role="status"
 								>{a.status === 'processing' && a.progress !== undefined
-									? `縮小 ${Math.round(a.progress * 100)}%`
+									? t.composer.mediaShrinkProgress(Math.round(a.progress * 100))
 									: statusLabel[a.status]}</span
 							>
 						{:else}
@@ -698,11 +699,11 @@
 							type="button"
 							class="alt"
 							class:on={hasAlt}
-							aria-label={hasAlt ? `${a.name} の説明を直す（書いてあります）` : `${a.name} の説明を書く`}
-							title={hasAlt ? altOf(a) : '説明を書く'}
+							aria-label={hasAlt ? t.composer.altEdit(a.name) : t.composer.altWrite(a.name)}
+							title={hasAlt ? altOf(a) : t.composer.altWriteTip}
 							onclick={() => openAlt(a.id)}>{hasAlt ? 'ALT✓' : 'ALT'}</button
 						>
-						<button type="button" class="remove" aria-label="{a.name} を削除" onclick={() => removeAttachment(a.id)}
+						<button type="button" class="remove" aria-label={t.composer.mediaRemove(a.name)} onclick={() => removeAttachment(a.id)}
 							><Icon name="close" size={14} /></button
 						>
 					</li>
@@ -712,7 +713,7 @@
 	</div>
 
 	{#if suggest?.kind === 'emoji' && emojiCandidates.length > 0}
-		<div class="suggest" role="group" aria-label="絵文字の候補" bind:this={suggestList}>
+		<div class="suggest" role="group" aria-label={t.composer.emojiSuggest} bind:this={suggestList}>
 			{#each emojiCandidates as e, i (`${e.shortcode}|${e.url}`)}
 				<!-- 押しても入力欄からフォーカスを外さない（キーボードを閉じない） -->
 				<button
@@ -729,7 +730,7 @@
 			{/each}
 		</div>
 	{:else if suggest?.kind === 'mention' && mentionResults.length > 0}
-		<div class="suggest" role="group" aria-label="メンションの候補" bind:this={suggestList}>
+		<div class="suggest" role="group" aria-label={t.composer.mentionSuggest} bind:this={suggestList}>
 			{#each mentionResults as c, i (c.pubkey)}
 				<button
 					type="button"
@@ -753,8 +754,8 @@
 			<button
 				type="button"
 				class="tool"
-				aria-label="画像・動画を添付"
-				title="画像・動画を添付"
+				aria-label={t.composer.attach}
+				title={t.composer.attach}
 				disabled={draft.sending}
 				onclick={() => fileInput?.click()}><Icon name="image" size={20} /></button
 			>
@@ -763,15 +764,15 @@
 				class="tool cw-toggle"
 				class:on={draft.contentWarning}
 				aria-pressed={draft.contentWarning}
-				title="CW（閲覧注意）"
+				title={t.composer.cw}
 				onclick={() => (draft.contentWarning = !draft.contentWarning)}>CW</button
 			>
 		{/if}
 		<button
 			type="button"
 			class="tool"
-			aria-label="カスタム絵文字"
-			title="カスタム絵文字"
+			aria-label={t.composer.customEmoji}
+			title={t.composer.customEmoji}
 			disabled={draft.sending}
 			onclick={openPicker}><Icon name="smile" size={20} /></button
 		>
@@ -781,25 +782,25 @@
 				class="tool"
 				class:on={!!draft.poll}
 				aria-pressed={!!draft.poll}
-				aria-label="投票"
-				title="投票"
+				aria-label={t.composer.poll}
+				title={t.composer.poll}
 				disabled={draft.sending}
 				onclick={togglePoll}><Icon name="poll" size={20} /></button
 			>
 		{/if}
 		<span class="spacer"></span>
 		{#if failed}
-			<span class="hint error">失敗したファイルを削除してください</span>
+			<span class="hint error">{t.composer.removeFailed}</span>
 		{:else if pending}
-			<span class="hint">アップロード中…</span>
+			<span class="hint">{t.composer.uploading}</span>
 		{/if}
-		<button type="submit" class="send" disabled={!canSend}>{draft.sending ? '送信中…' : '投稿'}</button>
+		<button type="submit" class="send" disabled={!canSend}>{draft.sending ? t.common.sending : t.composer.send}</button>
 	</div>
 
 	<input bind:this={fileInput} type="file" accept="image/*,video/*" multiple hidden onchange={onFiles} />
 </form>
 
-<Sheet bind:open={altOpen} title={altTarget?.kind === 'video' ? '動画の説明' : '画像の説明'}>
+<Sheet bind:open={altOpen} title={altTarget?.kind === 'video' ? t.composer.altTitleVideo : t.composer.altTitleImage}>
 	{#if altTarget}
 		<div class="alt-edit">
 			<div class="alt-row">
@@ -811,10 +812,10 @@
 				<!-- svelte-ignore a11y_autofocus (開いたらすぐ書けるように) -->
 				<textarea
 					id="alt-text"
-					aria-label="{altTarget.name} の説明"
+					aria-label={t.composer.altOf(altTarget.name)}
 					aria-describedby="alt-hint"
 					maxlength={ALT_MAX}
-					placeholder={altTarget.kind === 'video' ? '例：川沿いを走る電車を橋の下から撮った動画' : '例：夕日で橙色に染まった川沿いの道'}
+					placeholder={altTarget.kind === 'video' ? t.composer.altPlaceholderVideo : t.composer.altPlaceholderImage}
 					autofocus
 					bind:value={altText}
 					onkeydown={(e) => {
@@ -827,10 +828,10 @@
 				></textarea>
 			</div>
 			<p class="alt-hint" id="alt-hint">
-				目が見えにくい人の読み上げで使われます。<span class="alt-count">{altText.length} / {ALT_MAX}</span>
+				{t.composer.altHint}<span class="alt-count">{altText.length} / {ALT_MAX}</span>
 			</p>
 			<div class="alt-buttons">
-				<button type="button" class="alt-save" onclick={saveAlt}>決定</button>
+				<button type="button" class="alt-save" onclick={saveAlt}>{t.composer.altSave}</button>
 			</div>
 		</div>
 	{/if}

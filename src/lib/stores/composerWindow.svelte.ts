@@ -19,6 +19,7 @@ import { composer, draft, resetDraft, setComposerWindowOpener, target } from './
 import { isDesktop } from './layout.svelte';
 import { loadJson, saveJson } from './storage';
 import { toast } from './ui.svelte';
+import { t } from '../i18n';
 
 const KEY = 'okra:composer-window';
 const WINDOW_NAME = 'okra-composer';
@@ -90,7 +91,7 @@ let closing: 'dock' | 'switch' | 'quiet' | null = null;
 /** 窓の中を okra と同じ見た目にする：スタイルシート・<html> の属性（テーマ・文字の設定）を写し、変わったら追う */
 function mirrorDocument(w: Window): () => void {
 	const doc = w.document;
-	doc.title = 'okra - 投稿';
+	doc.title = t.composer.windowTitle();
 	if (!doc.querySelector('meta[charset]')) {
 		const meta = doc.createElement('meta');
 		meta.setAttribute('charset', 'utf-8');
@@ -300,7 +301,7 @@ export function popOut() {
 	persist();
 	const opened = composerWindow.ontop && pipSupported() ? openPiP(pipFailed) : openNormal();
 	if (!opened) {
-		toast('窓を開けませんでした（ブラウザがポップアップを止めているかもしれません）', true);
+		toast(t.composer.toastWindowFailed, true);
 		return;
 	}
 	composer.open = false;
@@ -349,7 +350,7 @@ export function setOnTop(on: boolean) {
 		if (!ok) composerWindow.pinPending = true;
 	} else if (!on && composerWindow.open === 'pip') {
 		// ふつうの窓に替える。開けなければ手前の窓のまま
-		if (!openNormal()) toast('ふつうの窓を開けませんでした', true);
+		if (!openNormal()) toast(t.composer.toastNormalWindowFailed, true);
 	} else if (!on) {
 		composerWindow.pinPending = false;
 	}
@@ -365,7 +366,7 @@ export function setStartup(on: boolean) {
 export function openAtStartup() {
 	if (!composerWindow.popout || !composerWindow.startup || !canPopout() || win) return;
 	if (!openNormal()) {
-		toast('投稿欄の窓を開けませんでした。ブラウザで okra のポップアップを許可してください', true);
+		toast(t.composer.toastPopupBlocked, true);
 		return;
 	}
 	composerWindow.pinPending = composerWindow.ontop && pipSupported();

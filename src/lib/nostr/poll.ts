@@ -3,6 +3,7 @@
  * https://github.com/nostr-protocol/nips/blob/master/88.md
  */
 import type { EventParams, NostrEvent } from './types';
+import { t } from '../i18n';
 
 export const POLL_KIND = 1068;
 export const POLL_RESPONSE_KIND = 1018;
@@ -111,12 +112,12 @@ export function buildPollResponse(pollId: string, choices: string[], relayHint =
 
 /** 作るときの期限の選択肢（秒。0 は期限なし） */
 export const POLL_DURATIONS: { seconds: number; label: string }[] = [
-	{ seconds: 60 * 60, label: '1時間' },
-	{ seconds: 6 * 60 * 60, label: '6時間' },
-	{ seconds: 24 * 60 * 60, label: '1日' },
-	{ seconds: 3 * 24 * 60 * 60, label: '3日' },
-	{ seconds: 7 * 24 * 60 * 60, label: '7日' },
-	{ seconds: 0, label: 'なし' }
+	{ seconds: 60 * 60, label: t.composer.pollDuration1h },
+	{ seconds: 6 * 60 * 60, label: t.composer.pollDuration6h },
+	{ seconds: 24 * 60 * 60, label: t.composer.pollDuration1d },
+	{ seconds: 3 * 24 * 60 * 60, label: t.composer.pollDuration3d },
+	{ seconds: 7 * 24 * 60 * 60, label: t.composer.pollDuration7d },
+	{ seconds: 0, label: t.composer.pollDurationNone }
 ];
 
 /** 選択肢の ID（英数字。NIP-88 の OptionId） */
@@ -139,8 +140,8 @@ export class PollBuildError extends Error {}
 /** 入力から、投票の選択肢などのタグを作る（本文・ハッシュタグなどは呼ぶ側で） */
 export function pollTags(draft: PollDraft, makeId: () => string = newOptionId): string[][] {
 	const labels = draft.options.map((o) => o.trim()).filter(Boolean);
-	if (labels.length < POLL_MIN_OPTIONS) throw new PollBuildError(`選択肢を ${POLL_MIN_OPTIONS} つ以上入れてください`);
-	if (labels.length > POLL_MAX_OPTIONS) throw new PollBuildError(`選択肢は ${POLL_MAX_OPTIONS} 個までです`);
+	if (labels.length < POLL_MIN_OPTIONS) throw new PollBuildError(t.composer.pollTooFew(POLL_MIN_OPTIONS));
+	if (labels.length > POLL_MAX_OPTIONS) throw new PollBuildError(t.composer.pollTooMany(POLL_MAX_OPTIONS));
 	const ids = new Set<string>();
 	const tags: string[][] = [];
 	for (const label of labels) {
@@ -159,8 +160,8 @@ export function pollTags(draft: PollDraft, makeId: () => string = newOptionId): 
 export function remainingText(endsAt: number, now: number): string | undefined {
 	const left = endsAt - now;
 	if (left < 0) return undefined;
-	if (left < 60) return 'まもなく締め切り';
-	if (left < 60 * 60) return `あと ${Math.floor(left / 60)} 分`;
-	if (left < 24 * 60 * 60) return `あと ${Math.floor(left / 3600)} 時間`;
-	return `あと ${Math.floor(left / 86400)} 日`;
+	if (left < 60) return t.poll.closingSoon;
+	if (left < 60 * 60) return t.poll.leftMinutes(Math.floor(left / 60));
+	if (left < 24 * 60 * 60) return t.poll.leftHours(Math.floor(left / 3600));
+	return t.poll.leftDays(Math.floor(left / 86400));
 }

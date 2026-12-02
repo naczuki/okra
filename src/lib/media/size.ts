@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * 添付の大きさの表示（投稿画面のサムネイル）。
  * 短い形（サムネイルの下に重ねる）：1.7M・190K・950B。10 未満は小数点以下 1 桁、それ以上は整数
@@ -28,11 +29,11 @@ export function longBytes(bytes: number): string {
 /** 元の大きさと縮めたあとの大きさ。縮めなかったときは元の大きさだけ */
 export function sizeChange(original: number, processed: number | undefined): { short: string; long: string } {
 	if (processed === undefined || processed >= original) {
-		return { short: shortBytes(original), long: `${longBytes(original)}（元のまま）` };
+		return { short: shortBytes(original), long: t.composer.sizeAsIs(longBytes(original)) };
 	}
 	const saved = Math.round((1 - processed / original) * 100);
 	return {
 		short: `${shortBytes(original)}→${shortBytes(processed)}`,
-		long: `${longBytes(original)} → ${longBytes(processed)}（${saved}% 削減）`
+		long: t.composer.sizeShrunk(longBytes(original), longBytes(processed), saved)
 	};
 }

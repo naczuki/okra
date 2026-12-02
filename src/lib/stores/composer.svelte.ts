@@ -27,6 +27,7 @@ import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
 import { errorText, toast } from './ui.svelte';
 import { confirmNsec } from './nsecGuard';
+import { t } from '../i18n';
 
 export const composer = $state({
 	open: false,
@@ -155,7 +156,7 @@ function apply(label: string, next: { reply: NostrEvent | null; quotes: QuoteIte
 
 /** 新規投稿（チャンネルのタブからならそのチャンネルへ） */
 export function openNewPost(channel?: ChannelInfo) {
-	apply(channel ? `#${channel.name} に投稿` : '', { reply: null, quotes: [], channel: channel ?? null });
+	apply(channel ? t.composer.headingChannel(channel.name) : '', { reply: null, quotes: [], channel: channel ?? null });
 }
 
 /** 共有で受け取った文を書きかけの後ろに足し、画像・動画を添付して、新規投稿を開く */
@@ -166,7 +167,7 @@ export function openShared(text: string, files: File[] = []) {
 }
 
 export function openReply(event: NostrEvent, channel?: ChannelInfo) {
-	apply(`${displayName(event.pubkey)} へのリプライ`, { reply: event, quotes: [], channel: channel ?? null });
+	apply(t.composer.headingReply(displayName(event.pubkey)), { reply: event, quotes: [], channel: channel ?? null });
 }
 
 /**
@@ -191,10 +192,10 @@ function isQuoteMode(): boolean {
 /** 投稿画面の上の見出し。引用だけの投稿なら引用の件数・引用元から決める（外したり足したりで変わる） */
 export function composerLabel(): string {
 	if (!isQuoteMode()) return composer.label;
-	if (target.quotes.length > 1) return `${target.quotes.length}件の投稿を引用`;
+	if (target.quotes.length > 1) return t.composer.headingQuotes(target.quotes.length);
 	const event = quoteEvent(target.quotes[0]);
 	const author = event?.pubkey ?? target.quotes[0].author;
-	return author ? `${displayName(author)} の投稿を引用` : '投稿を引用';
+	return author ? t.composer.headingQuote(displayName(author)) : t.composer.headingQuoteNoName;
 }
 
 /** 本文に貼った投稿の ID を引用欄の最後に足し、中身を取りに行く（もう引用欄にあるものは足さない） */
@@ -257,7 +258,7 @@ export async function submitComposerPost(
 		putEvent(event);
 		return { eventId: event.id };
 	} catch (e) {
-		if (!signal.aborted) toast(`投稿に失敗しました：${errorText(e)}`, true);
+		if (!signal.aborted) toast(t.composer.toastPostFailed(errorText(e)), true);
 		throw e;
 	}
 }
@@ -284,7 +285,7 @@ async function submitPoll(output: ComposerOutput, input: PollInput): Promise<voi
 		putEvent(event);
 		addMyPoll(event);
 	} catch (e) {
-		toast(`投票を作れませんでした：${errorText(e)}`, true);
+		toast(t.composer.toastPollFailed(errorText(e)), true);
 		throw e;
 	}
 }
@@ -360,7 +361,7 @@ async function processAttachment(id: number, file: File, signal: AbortSignal) {
 	} catch (e) {
 		if (signal.aborted) return;
 		updateAttachment(id, { status: 'error', error: errorText(e) });
-		toast(`アップロードに失敗しました：${errorText(e)}`, true);
+		toast(t.composer.toastUploadFailed(errorText(e)), true);
 	} finally {
 		attachmentControllers.delete(id);
 	}
@@ -371,7 +372,7 @@ export function addFiles(files: Iterable<File>) {
 	for (const file of files) {
 		const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : null;
 		if (!kind) {
-			toast(`画像か動画を選択してください（${file.name}）`, true);
+			toast(t.composer.toastNotMedia(file.name), true);
 			continue;
 		}
 		const id = ++attachmentSeq;
@@ -436,7 +437,7 @@ export function composerEmojis(): ComposerEmoji[] {
 export async function submitDraft(): Promise<void> {
 	if (draft.sending) return;
 	if (draft.media.some((m) => m.status !== 'done' || !m.media)) {
-		toast('アップロードが終わっていないファイルがあります', true);
+		toast(t.composer.toastUploadPending, true);
 		return;
 	}
 	// 秘密鍵（nsec）が入っていたら、送る前に確かめる（投稿は誰でも読めて、取り消せないため）
@@ -458,7 +459,7 @@ export async function submitDraft(): Promise<void> {
 		});
 		if (draft.poll) await submitPoll(output, draft.poll);
 		else await submitComposerPost(output, { signal: new AbortController().signal });
-		toast(draft.poll ? '投票を作りました' : '投稿しました');
+		toast(draft.poll ? t.composer.toastPollCreated : t.composer.toastPosted);
 		resetDraft();
 		// eHagaki のときと同じく、返信先・引用は外す（チャンネルはそのまま）
 		target.reply = null;

@@ -8,6 +8,7 @@
 	import { canPopout, closeComposerWindow, composerWindow, popOut } from '../stores/composerWindow.svelte';
 	import ComposerForm from './ComposerForm.svelte';
 	import Icon from './Icon.svelte';
+	import { t } from '../i18n';
 
 	// ログアウトしたら閉じて、書きかけを消す（ほかのアカウントでログインし直したときに残らないように）
 	$effect(() => {
@@ -169,18 +170,18 @@
 	style:--viewport-top="{viewportTop}px"
 	role="dialog"
 	aria-modal="true"
-	aria-label="投稿"
+	aria-label={t.composer.label}
 	inert={!composer.open ? true : undefined}
 >
 	<div class="card">
 		<div class="head">
-			<span class="label">{composerLabel() || '投稿'}</span>
+			<span class="label">{composerLabel() || t.composer.label}</span>
 			{#if popoutable}
-				<button type="button" class="icon" aria-label="別ウィンドウで開く" title="別ウィンドウで開く" onclick={popOut}
+				<button type="button" class="icon" aria-label={t.composer.popOut} title={t.composer.popOut} onclick={popOut}
 					><Icon name="popout" size="1.2em" /></button
 				>
 			{/if}
-			<button type="button" onclick={closeComposer}>閉じる</button>
+			<button type="button" onclick={closeComposer}>{t.common.close}</button>
 		</div>
 		<!-- 別ウィンドウに出している間は、その窓の投稿画面だけを動かす -->
 		<div class="form-host">{#if !composerWindow.open}<ComposerForm />{/if}</div>
