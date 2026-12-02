@@ -13,6 +13,7 @@
 	import { drawTextEmoji, loadEmojiFont, shrinkEmojiImage, textEmojiFile } from '../emoji/render';
 	import {
 		FONTS,
+		MAX_CHARS,
 		PRESETS,
 		defaultShortcode,
 		layoutOf,
@@ -318,7 +319,7 @@
 
 	{#if tab === 'text'}
 		<label>
-			<span>文字（{visibleChars(text).length}字）</span>
+			<span>文字（{visibleChars(text).length}/{MAX_CHARS}字）</span>
 			<textarea
 				bind:value={text}
 				oninput={onTextInput}

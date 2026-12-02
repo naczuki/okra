@@ -12,6 +12,8 @@ export const MAX_WIDE = EMOJI_HEIGHT * 3;
 
 /** これより多い字は、自動では1行の横長（line）にする */
 export const MAX_AUTO_WRAP = 12;
+/** 絵文字にできる字数（空白は数えない） */
+export const MAX_CHARS = 30;
 /** 打った行のとおりに並べるときの行数 */
 export const MAX_LINES = 3;
 
@@ -244,6 +246,7 @@ export function withShape(layout: TextLayout, shape: Shape): TextLayout {
 export function textProblem(text: string, autoBreak: boolean): string | undefined {
 	const count = visibleChars(text).length;
 	if (count === 0) return '文字を入力してください';
+	if (count > MAX_CHARS) return `${MAX_CHARS}字までです（今は${count}字）`;
 	if (!autoBreak) {
 		const lines = text.split('\n').filter((l) => l.trim() !== '').length;
 		if (lines > MAX_LINES) return `${MAX_LINES}行までです（今は${lines}行）`;

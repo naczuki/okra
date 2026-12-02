@@ -86,9 +86,11 @@ describe('withShape', () => {
 });
 
 describe('textProblem', () => {
-	it('空・行数を確かめる（字数の上限はない）', () => {
+	it('空・字数（30字まで）・行数を確かめる', () => {
 		expect(textProblem('  ', true)).toBeDefined();
-		expect(textProblem('あいうえおかきくけこさしすせそたちつてと', true)).toBeUndefined();
+		expect(textProblem('あ'.repeat(30), true)).toBeUndefined();
+		expect(textProblem('あ'.repeat(31), true)).toContain('30字');
+		expect(textProblem('あ '.repeat(30), true)).toBeUndefined();
 		expect(textProblem('あ\nい\nう\nえ', true)).toBeUndefined();
 		expect(textProblem('あ\nい\nう\nえ', false)).toContain('3行');
 	});
