@@ -6,6 +6,7 @@
 	import { auth } from '../stores/auth.svelte';
 	import { openZapForEvent, openZapForUser } from '../stores/zap.svelte';
 	import Icon from './Icon.svelte';
+	import { t } from '../i18n';
 
 	let {
 		event,
@@ -39,8 +40,8 @@
 	<button
 		type="button"
 		class={variant}
-		aria-label={event ? 'この投稿に zap' : 'このアカウントに zap'}
-		title={event ? 'この投稿に zap' : 'このアカウントに zap'}
+		aria-label={event ? t.zap.buttonNoteLabel : t.zap.buttonAccountLabel}
+		title={event ? t.zap.buttonNoteLabel : t.zap.buttonAccountLabel}
 		onclick={open}><Icon name="zap" size={variant === 'pill' ? '1.15em' : 18} /></button
 	>
 {/if}
