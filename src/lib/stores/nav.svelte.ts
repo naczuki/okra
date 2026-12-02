@@ -24,6 +24,8 @@ export type View =
 	| { type: 'relay'; url: string }
 	/** 自分のプロフィール（kind:0）の編集 */
 	| { type: 'profile-edit' }
+	/** 自分が作ったチャンネル（NIP-28）の名前・説明・画像の編集 */
+	| { type: 'channel-edit'; id: string; relays?: string[] }
 	/** section は開いてそこまで送る設定の項目（自分のリレー一覧の「リレーを設定」から） */
 	| { type: 'settings'; section?: 'relays' };
 
@@ -111,6 +113,7 @@ export function viewKey(view: View): string {
 			return `profile:${view.pubkey}`;
 		case 'thread':
 		case 'channel':
+		case 'channel-edit':
 		case 'around':
 			return `${view.type}:${view.id}`;
 		case 'article':

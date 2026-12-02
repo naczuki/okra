@@ -1,6 +1,9 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
 	import EventMenu from './EventMenu.svelte';
+	import MenuItem from './MenuItem.svelte';
+	import { openView } from '../stores/nav.svelte';
+	import { t } from '../i18n';
 	import { channels } from '../nostr/channels.svelte';
 	import { session, updatePinnedChannels, updatePublicChats } from '../nostr/session.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
@@ -12,6 +15,7 @@
 	// チャンネルを作ったイベント（kind:40）。ID（nevent）と JSON を「その他」から
 	const createEvent = $derived(channels.get(id)?.createEvent);
 	const pinned = $derived(session.pinnedChannels.some((p) => p.id === id));
+	const isCreator = $derived(!!createEvent && !!session.pubkey && createEvent.pubkey === session.pubkey);
 	const joined = $derived(session.publicChats.includes(id));
 	let busy = $state(false);
 
@@ -59,6 +63,11 @@
 	}
 </script>
 
+<!-- 作ったユーザーにだけ「チャンネルを編集」（kind:41）。入口は「その他」の中（2026-12-02 にユーザーと決めた） -->
+{#snippet editItem()}
+	<MenuItem icon="pencil" onclick={() => openView({ type: 'channel-edit', id, relays })}>{t.channel.edit}</MenuItem>
+{/snippet}
+
 <div class="actions">
 	<button
 		type="button"
@@ -76,7 +85,9 @@
 		onclick={togglePin}><Icon name="pin" size="1.05em" />{pinned ? 'ピン留め中' : 'ピン留め'}</button
 	>
 	{#if createEvent}
-		<span class="more"><EventMenu event={createEvent} title="チャンネル（kind:40）" /></span>
+		<span class="more"
+			><EventMenu event={createEvent} title="チャンネル（kind:40）" top={isCreator ? editItem : undefined} /></span
+		>
 	{/if}
 </div>
 

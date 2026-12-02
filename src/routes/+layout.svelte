@@ -26,6 +26,7 @@
 	import SearchView from '#lib/views/SearchView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
 	import ProfileEditView from '#lib/views/ProfileEditView.svelte';
+	import ChannelEditView from '#lib/views/ChannelEditView.svelte';
 	import ThreadView from '#lib/views/ThreadView.svelte';
 	import { settings } from '#lib/stores/settings.svelte.js';
 	import { setFontLink } from '#lib/fonts/appFont.js';
@@ -107,6 +108,8 @@
 			<SearchView query={view.query} />
 		{:else if view.type === 'profile-edit'}
 			<ProfileEditView />
+		{:else if view.type === 'channel-edit'}
+			<ChannelEditView id={view.id} relays={view.relays} />
 		{:else if view.type === 'settings'}
 			<SettingsView section={view.section} />
 		{:else if view.type === 'article'}

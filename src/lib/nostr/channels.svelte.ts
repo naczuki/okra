@@ -1,7 +1,16 @@
 import { SvelteMap } from 'svelte/reactivity';
-import { fetchEvents } from './client';
+import { fetchEvents, publish, writeRelays } from './client';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
+import {
+	applyChannelForm,
+	changedChannelFields,
+	channelUpdateTags,
+	channelUpdateTarget,
+	currentChannelJson,
+	latestChannelUpdate,
+	type ChannelForm
+} from './channelEdit';
 
 /** NIP-28 公開チャット */
 export interface ChannelInfo {
@@ -36,17 +45,12 @@ function parseMeta(content: string) {
 }
 
 /** kind:41 が指しているチャンネル（kind:40 の ID） */
-export function updateTarget(event: NostrEvent): string | undefined {
-	const es = event.tags.filter((t) => t[0] === 'e' && t[1] && HEX64_RE.test(t[1]));
-	return (es.find((t) => t[3] === 'root') ?? es[0])?.[1];
-}
+export const updateTarget = channelUpdateTarget;
 
 /** kind:40 と、作成者による最新の kind:41 からチャンネル情報を作る（NIP-28：作成者以外の kind:41 は無視） */
 function buildInfo(create: NostrEvent, updates: NostrEvent[], relayHints: string[]): ChannelInfo {
 	const base = parseMeta(create.content);
-	const update = updates
-		.filter((e) => e.kind === 41 && e.pubkey === create.pubkey && updateTarget(e) === create.id)
-		.sort((a, b) => b.created_at - a.created_at)[0];
+	const update = latestChannelUpdate(create, updates);
 	const meta = update ? { ...base, ...stripUndefined(parseMeta(update.content)) } : base;
 	return {
 		id: create.id,
@@ -150,11 +154,55 @@ export async function searchChannels(query: string): Promise<string[]> {
 	);
 	const ids: string[] = [];
 	for (const e of events) {
-		const id = e.kind === 40 ? e.id : e.kind === 41 ? updateTarget(e) : undefined;
+		const id = e.kind === 40 ? e.id : e.kind === 41 ? channelUpdateTarget(e) : undefined;
 		if (id && !ids.includes(id)) ids.push(id);
 	}
 	await loadChannels(ids, { seed: events });
 	return ids.filter((id) => channels.has(id));
+}
+
+/** チャンネルの kind:40 と kind:41 をまとめて読み直す（編集の画面を開いたとき・保存の直前） */
+export async function fetchChannelEvents(
+	id: string,
+	relayHints: string[] = []
+): Promise<{ create?: NostrEvent; update?: NostrEvent }> {
+	const relays = [...new Set([...(channels.get(id)?.relays ?? []), ...relayHints])];
+	const events = await fetchEvents([{ ids: [id] }, { kinds: [41], '#e': [id] }], {
+		relays,
+		withDefault: true,
+		timeout: 8000
+	});
+	const create = events.find((e) => e.id === id && e.kind === 40) ?? channels.get(id)?.createEvent;
+	return { create, update: create && latestChannelUpdate(create, events) };
+}
+
+/**
+ * チャンネルの名前・説明・画像を保存する（kind:41。作成者だけ）。
+ * 開いたときの入力（initial）から変えた項目だけを、保存の直前に読み直した最新の JSON に書いて送る。
+ * 書き込みリレーと、チャンネルのリレーに送る
+ */
+export async function saveChannel(
+	id: string,
+	relayHints: string[],
+	initial: ChannelForm,
+	form: ChannelForm
+): Promise<NostrEvent> {
+	const { create, update } = await fetchChannelEvents(id, relayHints);
+	if (!create) throw new Error('チャンネルが見つかりませんでした');
+	const info = channels.get(id);
+	const relays = [...new Set([...(info?.relays ?? []), ...relayHints])].filter((r) => r.startsWith('wss://'));
+	const json = applyChannelForm(currentChannelJson(create, update), form, changedChannelFields(initial, form));
+	const event = await publish(
+		{
+			kind: 41,
+			content: JSON.stringify(json),
+			tags: channelUpdateTags(id, relays[0] ?? writeRelays()[0], update),
+			created_at: Math.max(Math.floor(Date.now() / 1000), (update?.created_at ?? 0) + 1)
+		},
+		{ relays }
+	);
+	channels.set(id, buildInfo(create, [event], info?.relays ?? relayHints));
+	return event;
 }
 
 function stripUndefined<T extends object>(o: T): Partial<T> {
