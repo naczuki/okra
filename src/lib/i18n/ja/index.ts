@@ -17,6 +17,7 @@ import { common } from './common';
 import { composer } from './composer';
 import { emoji } from './emoji';
 import { errors } from './errors';
+import { font } from './font';
 import { lists } from './lists';
 import { login } from './login';
 import { nav } from './nav';
@@ -26,6 +27,7 @@ import { poll } from './poll';
 import { profile } from './profile';
 import { reaction } from './reaction';
 import { search } from './search';
+import { settings } from './settings';
 import { status } from './status';
 import { views } from './views';
 import { zap } from './zap';
@@ -36,6 +38,7 @@ export const ja = {
 	composer,
 	emoji,
 	errors,
+	font,
 	lists,
 	login,
 	nav,
@@ -45,6 +48,7 @@ export const ja = {
 	profile,
 	reaction,
 	search,
+	settings,
 	status,
 	views,
 	zap
