@@ -126,6 +126,14 @@
 		text-decoration: underline;
 		word-break: break-all;
 	}
+	/* 「NIP-01」「kind:1」の札（app.css の .spec-link）。下線はマウスを乗せたときだけ */
+	.markdown :global(a.spec-link) {
+		text-decoration: none;
+		word-break: normal;
+	}
+	.markdown :global(a.spec-link:hover) {
+		text-decoration: underline;
+	}
 	.markdown :global(img) {
 		display: block;
 		max-width: 100%;

@@ -86,6 +86,11 @@ export const note = {
 	mdNote: '投稿', // 記事の中の nostr: リンクの名前
 	mdArticle: '記事',
 	mdLink: 'リンク',
+
+	// 本文の「NIP-01」「kind:1」を GitHub の仕様書へのリンクにしたもの（読み上げ名・ツールチップ）
+	specNip: (nip: string) => `NIP-${nip} を GitHub で開く`,
+	specKind: (nip: string, kind: number) => `kind:${kind} の NIP-${nip} を GitHub で開く`,
+	specKindTable: (kind: number) => `kind:${kind}、NIP の kind の表を GitHub で開く`,
 	emojiOpen: (name: string) => `${name} を見る`, // カスタム絵文字の読み上げ名
 
 	// ブリッジ（ほかの SNS から届いた投稿）

@@ -1,0 +1,68 @@
+// 本文の「NIP-01」「kind:1」などを、GitHub の仕様書（nostr-protocol/nips）へのリンクにする。
+// nostter は「NIP-01」（大文字・ハイフンあり）だけ。okra は「nip05」「NIP-1」「kind 1」「kind1」「kind：1」も拾う（2026-12-02 決定）。
+// URL・nostr:・ハッシュタグは content.ts / markdown.ts が先に取るので、ここに来るのはそれ以外の文字だけ。
+// ここでは ` ` で囲んだコードと :shortcode: の中を外す。
+import { nipOfKind } from './kindNips';
+import { t } from '../i18n';
+
+export interface SpecLink {
+	/** 本文に書かれていたままの文字 */
+	text: string;
+	url: string;
+	/** 読み上げ名・ツールチップ */
+	label: string;
+}
+
+const NIPS_BASE = 'https://github.com/nostr-protocol/nips/blob/master/';
+export const KIND_TABLE_URL = 'https://github.com/nostr-protocol/nips#event-kinds';
+
+// NIP の番号は 2 文字（01〜99、5A・7D・A0 など）。1 桁の数字は 0 を足す。kind は 0〜65535（5 桁まで）
+const SPEC = String.raw`(?<![0-9A-Za-z_])(?:(NIP-?)([0-9]{2}|[0-9][A-F]|[A-F][0-9A-F]|[0-9])|(kind)[ \u3000]?[:：]?[ \u3000]?([0-9]{1,5}))(?![0-9A-Za-z_])`;
+/** 先頭の ` ` で囲んだコード・:shortcode: は飛ばす（リンクにしない） */
+const SCAN_RE = new RegExp('(`[^`\\n]*`|:[a-zA-Z0-9_-]+:)|' + SPEC, 'giu');
+/** 文字列の先頭が NIP・kind の表記なら取る（Markdown の inline 拡張用） */
+export const SPEC_AT_START_RE = new RegExp('^' + SPEC.replace('(?<![0-9A-Za-z_])', ''), 'iu');
+/** 文字列の中で最初に NIP・kind の表記が始まる位置を探す（Markdown の inline 拡張の start 用） */
+const SPEC_FIND_RE = new RegExp(SPEC, 'iu');
+
+function linkOf(text: string, nipPrefix: string | undefined, nipId: string | undefined, kindStr: string | undefined): SpecLink {
+	if (nipPrefix !== undefined && nipId !== undefined) {
+		const id = nipId.length === 1 ? `0${nipId}` : nipId.toUpperCase();
+		return { text, url: `${NIPS_BASE}${id}.md`, label: t.note.specNip(id) };
+	}
+	const kind = Number(kindStr);
+	const nip = nipOfKind(kind);
+	return nip
+		? { text, url: `${NIPS_BASE}${nip}.md`, label: t.note.specKind(nip, kind) }
+		: { text, url: KIND_TABLE_URL, label: t.note.specKindTable(kind) };
+}
+
+/** 正規表現の一致から SpecLink を作る（グループの並びは SPEC と同じ） */
+export function specFromMatch(m: RegExpMatchArray, offset = 0): SpecLink {
+	return linkOf(m[0], m[1 + offset], m[2 + offset], m[4 + offset]);
+}
+
+/** 文字を、そのままの文字と仕様書へのリンクに分ける */
+export function splitSpecs(text: string): (string | SpecLink)[] {
+	const out: (string | SpecLink)[] = [];
+	let last = 0;
+	for (const m of text.matchAll(SCAN_RE)) {
+		if (m[1]) continue; // コード・:shortcode:
+		const index = m.index ?? 0;
+		if (index > last) out.push(text.slice(last, index));
+		out.push(specFromMatch(m, 1));
+		last = index + m[0].length;
+	}
+	if (last < text.length) out.push(text.slice(last));
+	return out;
+}
+
+/** 文字の中で、NIP・kind の表記が始まる最初の位置（無ければ -1） */
+export function findSpec(text: string): number {
+	return text.search(SPEC_FIND_RE);
+}
+
+/** 読み上げ名。画面の文字（例 nip05）が名前に含まれるように、違うときは前に付ける */
+export function specAriaLabel(link: SpecLink): string {
+	return link.label.startsWith(link.text) ? link.label : `${link.text}、${link.label}`;
+}

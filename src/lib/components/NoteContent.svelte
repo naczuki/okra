@@ -17,6 +17,7 @@
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import { contentWarning } from '../nostr/tags';
 	import { t } from '../i18n';
+	import { specAriaLabel } from '../nostr/specLinks';
 
 	let { event, depth = 0 }: { event: NostrEvent; depth?: number } = $props();
 
@@ -81,6 +82,14 @@
 				target="_blank"
 				rel="noopener noreferrer"
 				onclick={(e) => e.stopPropagation()}>{shortUrl(t.url)}</a
+			>{:else if t.type === 'spec'}<a
+				class="spec-link"
+				href={t.url}
+				target="_blank"
+				rel="noopener noreferrer"
+				title={t.label}
+				aria-label={specAriaLabel(t)}
+				onclick={(e) => e.stopPropagation()}>{t.text}</a
 			>{:else if t.type === 'gallery'}<div class="gallery">
 				{#each t.urls as url, j (j)}<Media {url} type="image" gallery={images} {alts} thumb />{/each}
 			</div>{:else if t.type === 'image' || t.type === 'video'}<Media

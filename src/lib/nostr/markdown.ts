@@ -3,12 +3,14 @@
 // - nostr: のリンク（NIP-27）はアプリ内で開けるリンクにする
 // - 本文中の nostr:note / nevent / naddr は、段落の途中にあってもその位置で引用カードにする（まとめたーと同じ）。
 //   段落はその前後で分ける。リスト・引用・表などの中にあるものはリンクのまま
+// - 「NIP-01」「kind:1」は GitHub の仕様書へのリンク（札）にする（specLinks.ts）。コード・リンクの文字の中はそのまま
 // - 通信量を抑えるモードでは、画像をタップで読み込むボタンにする
 // できた HTML は、表示する前に sanitize.ts の DOMPurify でもう一度消毒する。
 import { Marked, type Token, type Tokens, type TokensList } from 'marked';
 import * as nip19 from 'nostr-tools/nip19';
 import { isSafeUrl } from './tags';
 import { t } from '../i18n';
+import { findSpec, SPEC_AT_START_RE, specAriaLabel, specFromMatch, type SpecLink } from './specLinks';
 
 export type MdBlock = { type: 'html'; html: string } | { type: 'embed'; ref: string };
 
@@ -19,6 +21,17 @@ export interface MarkdownOptions {
 
 const NOSTR_RE = /^nostr:((?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)/;
 const EMBEDDABLE_RE = /^(?:note1|nevent1|naddr1)/;
+
+interface SpecToken {
+	type: 'spec';
+	raw: string;
+	link: SpecLink;
+}
+
+/** 仕様書へのリンクの HTML（NoteContent の札と同じ形） */
+function specHtml(link: SpecLink): string {
+	return `<a class="spec-link" href="${escapeHtml(link.url)}" title="${escapeHtml(link.label)}" aria-label="${escapeHtml(specAriaLabel(link))}">${escapeHtml(link.text)}</a>`;
+}
 
 interface NostrToken {
 	type: 'nostr';
@@ -83,6 +96,24 @@ function createMarked(opts: MarkdownOptions): Marked {
 				},
 				renderer(token) {
 					return nostrLink((token as unknown as NostrToken).bech32);
+				}
+			},
+			{
+				name: 'spec',
+				level: 'inline',
+				start(src: string) {
+					const i = findSpec(src);
+					return i < 0 ? undefined : i;
+				},
+				tokenizer(src: string): SpecToken | undefined {
+					// リンクの文字（[NIP-01](https://…)）の中ではリンクを重ねない
+					if (this.lexer.state.inLink) return undefined;
+					const m = SPEC_AT_START_RE.exec(src);
+					if (m) return { type: 'spec', raw: m[0], link: specFromMatch(m) };
+					return undefined;
+				},
+				renderer(token) {
+					return specHtml((token as unknown as SpecToken).link);
 				}
 			}
 		],
