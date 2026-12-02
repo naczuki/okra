@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CloseButton from './CloseButton.svelte';
 	import { confirmNsec } from '../stores/nsecGuard';
 	// ザップ（NIP-57）の画面：金額とコメントを選ぶ → 請求書をもらう → WebLN かウォレットアプリで払う → 受領書を待つ
 	import { untrack } from 'svelte';
@@ -202,7 +203,7 @@
 		<div class="inner">
 			<div class="head">
 				<h2 id="zap-title"><Icon name="zap" size="1.3em" /><span class="visually-hidden">zap</span></h2>
-				<button type="button" class="ghost" onclick={() => dialog?.close()}>閉じる</button>
+				<CloseButton onclick={() => dialog?.close()} />
 			</div>
 
 			<div class="who">
@@ -410,10 +411,6 @@
 	button:disabled {
 		opacity: 0.45;
 		cursor: default;
-	}
-	.ghost {
-		border-color: transparent;
-		min-height: 36px;
 	}
 	.ok {
 		background: var(--accent);

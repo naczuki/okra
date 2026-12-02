@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CloseButton from './CloseButton.svelte';
 	/**
 	 * 投稿シート（画面の上寄りに浮かぶ枠）。中身は okra の投稿画面（ComposerForm.svelte）。
 	 * 前は eHagaki（Host-owned Composer Lite）を埋め込んでいたが、2026-11-23 に外した
@@ -180,7 +181,7 @@
 					><Icon name="popout" size="1.2em" /></button
 				>
 			{/if}
-			<button type="button" onclick={closeComposer}>閉じる</button>
+			<CloseButton onclick={closeComposer} />
 		</div>
 		<!-- 別ウィンドウに出している間は、その窓の投稿画面だけを動かす -->
 		<div class="form-host">{#if !composerWindow.open}<ComposerForm />{/if}</div>
