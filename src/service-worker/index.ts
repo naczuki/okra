@@ -102,9 +102,14 @@ self.addEventListener('fetch', (event) => {
 	const cachedPaths = new Set(FILES.map((p) => new URL(p, self.location.origin).pathname));
 
 	if (request.mode === 'navigate') {
-		// 画面はネット優先、つながらなければキャッシュ
+		// 画面はネット優先、つながらなければキャッシュ（投稿欄の窓の入れ物 /compose.html はそれ自身、ほかは /）
 		event.respondWith(
-			fetch(request).catch(async () => (await caches.match('/')) ?? Response.error())
+			fetch(request).catch(
+				async () =>
+					(cachedPaths.has(url.pathname) ? await caches.match(request) : undefined) ??
+					(await caches.match('/')) ??
+					Response.error()
+			)
 		);
 		return;
 	}

@@ -5,6 +5,7 @@
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import ToTopButton from './ToTopButton.svelte';
 	import { t } from '../i18n';
+	import { wheelStepper } from '../wheelTabs';
 
 	let {
 		tabs,
@@ -140,6 +141,25 @@
 		}
 		return false;
 	}
+
+	// 下のタブの見出しの上でホイールを回すとタブを切り替える（横のメニューと同じ。2026-12-02 にユーザーから）。
+	// Shift＋ホイール・横のスクロールは、見出しの並びを横にスクロールする（ブラウザのまま）
+	const wheelStep = wheelStepper((dir) => {
+		const next = tabs[index + dir];
+		if (next) show(next.key);
+	});
+	$effect(() => {
+		const el = tabbar;
+		if (!el) return;
+		const onWheel = (e: WheelEvent) => {
+			if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+			e.preventDefault();
+			wheelStep(e);
+		};
+		// ホイールを止めるには passive でないリスナーが要る
+		el.addEventListener('wheel', onWheel, { passive: false });
+		return () => el.removeEventListener('wheel', onWheel);
+	});
 
 	function ontouchstart(e: TouchEvent) {
 		touch = null;

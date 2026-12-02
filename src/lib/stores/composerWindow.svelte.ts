@@ -3,7 +3,7 @@
  *
  * - ページの投稿欄の「別ウィンドウで開く」で外に出す。出した窓は投稿しても閉じない
  * - 一度外に出したら、窓を ✕ で閉じても次の「投稿」はまた窓で開く（書きかけは消す）。
- *   窓の「ページに戻す」で、書きかけのままページの投稿欄に戻し、次からもページで開く
+ *   窓の「画面内に戻す」で、書きかけのままページの投稿欄に戻し、次からもページで開く
  * - 窓のチェック「常に手前」：ほかのアプリより手前に出し続ける（Document Picture-in-Picture。Chrome・Edge 116〜。
  *   使えないブラウザではチェックを出さない）。位置と大きさはブラウザが覚える
  * - 窓のチェック「起動時に開く」：okra を開いたら窓も開く（ブラウザで okra のポップアップを許可しておく）。
@@ -20,9 +20,12 @@ import { isDesktop } from './layout.svelte';
 import { loadJson, saveJson } from './storage';
 import { toast } from './ui.svelte';
 import { t } from '../i18n';
+import { isDarkTheme } from '../theme';
 
 const KEY = 'okra:composer-window';
 const WINDOW_NAME = 'okra-composer';
+/** ふつうの窓で開く入れ物のページ（static/compose.html）。about:blank で開くとアドレス欄に about:blank と出るため */
+const WINDOW_URL = '/compose.html';
 
 interface Saved {
 	popout: boolean;
@@ -63,7 +66,12 @@ function persist() {
 }
 
 interface DocumentPiP {
-	requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
+	requestWindow(options?: {
+		width?: number;
+		height?: number;
+		/** Chrome の「タブに戻す」ボタンを出さない（Chrome 124〜。古いブラウザでは無視される） */
+		disallowReturnToOpener?: boolean;
+	}): Promise<Window>;
 	readonly window: Window | null;
 }
 function documentPiP(): DocumentPiP | undefined {
@@ -83,6 +91,8 @@ export function canPopout(): boolean {
 // ---- 開いている窓 ----
 
 let win: Window | null = null;
+/** 開いて、入れ物のページを読み込み中のふつうの窓 */
+let loading: Window | null = null;
 let app: ReturnType<typeof mount> | null = null;
 let stops: (() => void)[] = [];
 /** こちらから閉じるときの理由（✕ で閉じたときと分ける） */
@@ -120,23 +130,29 @@ function mirrorDocument(w: Window): () => void {
 	});
 	headObserver.observe(document.head, { childList: true });
 
-	// テーマ（data-theme）・文字の大きさや書体（style の変数）など。レイアウト用の class は写さない
+	// テーマ（data-theme）・文字の大きさや書体（style の変数）など。レイアウト用の class は写さない。
+	// テーマが「端末の設定」（data-theme なし）のときは、okra の本体でいま出ている明暗を決めて入れる。
+	// 常に手前の窓（Chrome）は、端末がライトでも prefers-color-scheme がダークになり、窓だけ真っ黒になったため（2026-12-02）
 	const LAYOUT_CLASSES = ['wide', 'nav-right', 'scroll-locked', 'composer-open'];
 	const syncRoot = () => {
 		const from = document.documentElement;
 		const to = doc.documentElement;
 		for (const a of [...to.attributes]) if (!from.hasAttribute(a.name)) to.removeAttribute(a.name);
 		for (const a of from.attributes) to.setAttribute(a.name, a.value);
+		if (!from.dataset.theme) to.dataset.theme = isDarkTheme() ? 'dark' : 'light';
 		to.classList.remove(...LAYOUT_CLASSES);
 		to.classList.add('composer-window');
 	};
 	syncRoot();
 	const rootObserver = new MutationObserver(syncRoot);
 	rootObserver.observe(document.documentElement, { attributes: true });
+	const media = window.matchMedia('(prefers-color-scheme: dark)');
+	media.addEventListener('change', syncRoot);
 
 	return () => {
 		headObserver.disconnect();
 		rootObserver.disconnect();
+		media.removeEventListener('change', syncRoot);
 	};
 }
 
@@ -222,18 +238,72 @@ function attach(w: Window, kind: 'window' | 'pip') {
 	stops.push(() => clearInterval(timer));
 }
 
-/** ふつうの窓を開く。開けなければ false（ポップアップが止められたなど） */
+/** 読み込み中の窓をやめる */
+function dropLoading() {
+	const w = loading;
+	loading = null;
+	if (!w) return;
+	if (!win) composerWindow.open = null;
+	try {
+		w.close();
+	} catch {
+		// 閉じられなくても続ける
+	}
+}
+
+/**
+ * ふつうの窓を開く。開けなければ false（ポップアップが止められたなど）。
+ * 入れ物のページ（WINDOW_URL）を読み込んでから描く。読み込めないまま 5 秒たったら、そのまま描く
+ */
 function openNormal(): boolean {
 	const features = [`popup`, `width=${bounds.w}`, `height=${bounds.h}`];
 	if (bounds.x !== null && bounds.y !== null) features.push(`left=${bounds.x}`, `top=${bounds.y}`);
 	let w: Window | null = null;
 	try {
-		w = window.open('', WINDOW_NAME, features.join(','));
+		w = window.open(WINDOW_URL, WINDOW_NAME, features.join(','));
 	} catch {
 		w = null;
 	}
 	if (!w) return false;
-	attach(w, 'window');
+	const opened = w;
+	loading = opened;
+	// ページの投稿欄を出さないよう、読み込み中も窓で開いていることにする
+	composerWindow.open = composerWindow.open ?? 'window';
+	const started = performance.now();
+	const check = () => {
+		if (loading !== opened) return;
+		if (opened.closed) {
+			loading = null;
+			if (!win) composerWindow.open = null;
+			return;
+		}
+		let ready = false;
+		try {
+			ready = opened.location.href !== 'about:blank' && opened.document.readyState === 'complete';
+		} catch {
+			// 読み込みの途中で見えないことがある
+		}
+		if (!ready && performance.now() - started < 5000) {
+			setTimeout(check, 50);
+			return;
+		}
+		loading = null;
+		try {
+			attach(opened, 'window');
+		} catch {
+			// 描けなかった：窓を閉じてページの投稿欄で開く
+			try {
+				opened.close();
+			} catch {
+				// 閉じられなくても続ける
+			}
+			if (!win) {
+				composerWindow.open = null;
+				composer.open = true;
+			}
+		}
+	};
+	check();
 	return true;
 }
 
@@ -245,7 +315,7 @@ function openPiP(onFail: () => void): boolean {
 	const pip = documentPiP();
 	if (!pip) return false;
 	try {
-		pip.requestWindow({ width: 480, height: 360 }).then(
+		pip.requestWindow({ width: 480, height: 360, disallowReturnToOpener: true }).then(
 			(w) => attach(w, 'pip'),
 			() => onFail()
 		);
@@ -258,7 +328,7 @@ function openPiP(onFail: () => void): boolean {
 /** 開いている窓を前に出し、入力欄へ */
 function focusWindow() {
 	try {
-		win?.focus();
+		(win ?? loading)?.focus();
 	} catch {
 		// 前に出せなくても続ける
 	}
@@ -279,6 +349,10 @@ function pipFailed() {
 function openFromClick(): boolean {
 	if (!composerWindow.popout || !canPopout()) return false;
 	const wantPiP = composerWindow.ontop && pipSupported();
+	if (loading && !win) {
+		focusWindow();
+		return true;
+	}
 	if (win) {
 		// 起動時にふつうの窓で開いていて、常に手前にしたい：今のクリックで手前の窓に替える
 		if (wantPiP && composerWindow.open === 'window') {
@@ -307,11 +381,12 @@ export function popOut() {
 	composer.open = false;
 }
 
-/** 窓の「ページに戻す」：書きかけのままページの投稿欄に戻す。次からもページで開く */
+/** 窓の「画面内に戻す」：書きかけのままページの投稿欄に戻す。次からもページで開く */
 export function dock() {
 	composerWindow.popout = false;
 	composerWindow.pinPending = false;
 	persist();
+	dropLoading();
 	const w = win;
 	closing = 'dock';
 	teardown();
@@ -374,6 +449,7 @@ export function openAtStartup() {
 
 /** ログアウトしたとき：窓を閉じる（書きかけは呼ぶ側で消す） */
 export function closeComposerWindow() {
+	dropLoading();
 	const w = win;
 	if (!w) return;
 	closing = 'quiet';
