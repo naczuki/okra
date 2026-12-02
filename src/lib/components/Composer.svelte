@@ -117,7 +117,56 @@
 		if (e.key === 'Escape' && composer.open && !e.isComposing && !e.defaultPrevented && !inDialog(e.target)) {
 			closeComposer();
 		}
+		if (e.key === 'Tab' && composer.open && !e.defaultPrevented && !inDialog(e.target)) keepFocusInside(e);
 	}
+
+	// キーボードのフォーカスはシートの中だけを回す（Tab で外のタイムラインやヘッダーへ出ないように）。
+	// <dialog> や背景の inert にすると、シートの外のスワイプで下の画面をスクロールできなくなるので、Tab キーだけを扱う
+	const FOCUSABLE =
+		'a[href], button, input, textarea, select, summary, iframe, audio[controls], video[controls], [contenteditable], [tabindex]';
+	function focusables(): HTMLElement[] {
+		if (!sheet) return [];
+		return [...sheet.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+			(el) =>
+				el.tabIndex >= 0 &&
+				!(el as HTMLButtonElement).disabled &&
+				!el.closest('[inert], dialog') &&
+				el.getClientRects().length > 0 &&
+				getComputedStyle(el).visibility !== 'hidden'
+		);
+	}
+	function keepFocusInside(e: KeyboardEvent) {
+		const list = focusables();
+		if (list.length === 0) return;
+		const first = list[0];
+		const last = list[list.length - 1];
+		const active = document.activeElement;
+		const inside = active instanceof Node && !!sheet?.contains(active);
+		if (!inside || (e.shiftKey ? active === first : active === last)) {
+			e.preventDefault();
+			(e.shiftKey ? last : first).focus();
+		}
+	}
+
+	// 閉じたら、開くときに押したボタン（投稿・リプライなど）へフォーカスを戻す（キーボードで閉じたときだけ）。
+	// タップ・クリックで閉じたときは、これまでどおりフォーカスを外すだけ（スマホでボタンに枠が出ないように）
+	let opener: HTMLElement | null = null;
+	let lastInputKey = false;
+	$effect(() => {
+		const onKey = () => (lastInputKey = true);
+		const onPointer = () => (lastInputKey = false);
+		window.addEventListener('keydown', onKey, true);
+		window.addEventListener('pointerdown', onPointer, true);
+		return () => {
+			window.removeEventListener('keydown', onKey, true);
+			window.removeEventListener('pointerdown', onPointer, true);
+		};
+	});
+	$effect(() => {
+		if (!composer.open) return;
+		const active = document.activeElement;
+		opener = active instanceof HTMLElement && active !== document.body && !sheet?.contains(active) ? active : null;
+	});
 
 	// 開いていても、シートの外のスワイプは下の画面（タイムライン・重ねた画面の中身）がそのままスクロールする。
 	// 暗い背景はタッチを素通しにして（pointer-events: none）、外を「タップ」したときだけ閉じる。
@@ -147,11 +196,16 @@
 		};
 	});
 
-	// 閉じたら入力欄からフォーカスを外す（キーボードを確実に閉じる）
+	// 閉じたら入力欄からフォーカスを外す（キーボードを確実に閉じる）。キーボードで閉じたときは開いたボタンへ戻す
 	$effect(() => {
 		if (composer.open || !sheet) return;
 		const active = document.activeElement;
-		if (active instanceof HTMLElement && sheet.contains(active)) active.blur();
+		const back = opener;
+		opener = null;
+		const lost = active === document.body || (active instanceof HTMLElement && sheet.contains(active));
+		if (!lost) return;
+		if (lastInputKey && back?.isConnected) back.focus({ preventScroll: true });
+		if (document.activeElement instanceof HTMLElement && sheet.contains(document.activeElement)) document.activeElement.blur();
 	});
 </script>
 
