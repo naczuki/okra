@@ -517,10 +517,18 @@
 		return r.read && r.write ? t.profile.relayReadWrite : r.read ? t.profile.relayRead : t.profile.relayWrite;
 	}
 
+	// 見出しのコピーボタンは、押したあと少しのあいだチェックの印に変える（色だけで伝えない）
+	let npubCopied = $state(false);
+	let npubCopiedTimer: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(npubCopiedTimer));
+
 	async function copyNpub() {
 		try {
 			await navigator.clipboard.writeText(npub);
 			toast(t.profile.toastNpubCopied);
+			npubCopied = true;
+			clearTimeout(npubCopiedTimer);
+			npubCopiedTimer = setTimeout(() => (npubCopied = false), 2000);
 		} catch {
 			toast(t.common.toastCopyFailed, true);
 		}
@@ -540,6 +548,15 @@
 				>{following ? t.profile.following : t.profile.follow}</button
 			>
 		{:else if auth.pubkey && isMe}
+			<!-- 自分の npub をすぐコピーできるように、編集の左にアイコンだけのボタン（2026-12-02 にユーザーと決めた。右端は編集のまま） -->
+			<button
+				type="button"
+				class="copy-npub"
+				class:done={npubCopied}
+				aria-label={npubCopied ? t.profile.npubCopied : t.profile.copyNpub}
+				title={npubCopied ? t.profile.npubCopied : t.profile.copyNpub}
+				onclick={copyNpub}><Icon name={npubCopied ? 'check' : 'copy'} size="1.25em" /></button
+			>
 			<!-- 自分のページはフォローの場所に「プロフィールを編集」（2026-12-01 にユーザーと決めた） -->
 			<button type="button" class="follow on" onclick={() => openView({ type: 'profile-edit' })}>{t.profile.edit}</button>
 		{/if}
@@ -884,6 +901,23 @@
 		color: var(--on-accent);
 		cursor: pointer;
 		min-height: 32px;
+	}
+	.copy-npub {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		border: none;
+		background: none;
+		color: var(--text);
+		cursor: pointer;
+	}
+	.copy-npub:hover {
+		background: var(--surface-2);
+	}
+	.copy-npub.done {
+		color: var(--accent);
 	}
 	.follow.on {
 		border-color: var(--border-strong);

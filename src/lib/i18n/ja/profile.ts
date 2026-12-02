@@ -23,6 +23,7 @@ export const profile = {
 	toastProfileNotFound: 'プロフィール（kind:0）が見つかりませんでした',
 	copyNpub: 'npub をコピー',
 	toastNpubCopied: 'npub をコピーしました',
+	npubCopied: 'コピーしました', // 自分のプロフィールの見出しのコピーボタンを押したあとの読み上げ名
 	addToList: 'リストに追加',
 	mute: 'ミュート',
 	muteReposts: 'リポストをミュート',
