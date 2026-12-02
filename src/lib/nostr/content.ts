@@ -4,6 +4,7 @@ import { splitHidden } from './hiddenText';
 import { emojiTags } from './tags';
 import type { NostrEvent } from './types';
 import { t } from '../i18n';
+import { splitSpecs, type SpecLink } from './specLinks';
 
 export type Token =
 	| { type: 'text'; text: string }
@@ -15,7 +16,9 @@ export type Token =
 	| { type: 'emoji'; shortcode: string; url: string; address?: string }
 	| { type: 'hashtag'; tag: string }
 	/** 見えない文字に埋め込まれた文（nokakoi の「セクシー餃子」）。visible は付けてある見える1文字（無ければ空） */
-	| { type: 'hidden'; visible: string; text: string };
+	| { type: 'hidden'; visible: string; text: string }
+	/** 「NIP-01」「kind:1」など。GitHub の仕様書へのリンク（specLinks.ts） */
+	| ({ type: 'spec' } & SpecLink);
 
 const IMAGE_EXT = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)$/i;
 const VIDEO_EXT = /\.(?:mp4|webm|mov|m4v|ogv)$/i;
@@ -116,7 +119,17 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 		pending += text;
 	};
 	const flushText = () => {
-		if (pending) tokens.push(...splitHidden(pending));
+		if (pending) {
+			for (const tok of splitHidden(pending)) {
+				if (tok.type !== 'text') {
+					tokens.push(tok);
+					continue;
+				}
+				for (const part of splitSpecs(tok.text)) {
+					tokens.push(typeof part === 'string' ? { type: 'text', text: part } : { type: 'spec', ...part });
+				}
+			}
+		}
 		pending = '';
 	};
 

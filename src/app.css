@@ -170,6 +170,23 @@ html.composer-open {
 	outline-offset: 1px;
 }
 
+/* 本文の「NIP-01」「kind:1」から GitHub の仕様書へのリンク（NoteContent・MarkdownBody）。
+   本人が貼った URL と見分けられるよう、等幅の字を枠で囲んだ札にする（色だけに頼らない） */
+.spec-link {
+	color: var(--link);
+	text-decoration: none;
+	font-family: ui-monospace, Menlo, Consolas, monospace;
+	font-size: 0.86em;
+	border: 1px solid var(--border-strong);
+	border-radius: 6px;
+	padding: 0 0.3em;
+	background: var(--surface-2);
+	white-space: nowrap;
+}
+.spec-link:hover {
+	text-decoration: underline;
+}
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;
