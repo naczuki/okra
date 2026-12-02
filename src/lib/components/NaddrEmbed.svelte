@@ -8,6 +8,7 @@
 	import ReleaseCard from './ReleaseCard.svelte';
 	import KindSummaryCard from './KindSummaryCard.svelte';
 	import LiveCard from './LiveCard.svelte';
+	import EmojiSetCard from './EmojiSetCard.svelte';
 	import { summarizeKind } from '../nostr/kindSummary';
 	import { t } from '../i18n';
 
@@ -33,6 +34,9 @@
 	<ArticleCard {event} compact relays={pointer.relays} />
 {:else if event && event.kind === RELEASE_KIND}
 	<ReleaseCard {event} relays={pointer.relays} />
+{:else if event && event.kind === 30030}
+	<!-- 絵文字セット：セット名・作った人・絵文字。全部を開く・セットごと追加 -->
+	<EmojiSetCard {event} relays={pointer.relays} />
 {:else if event && event.kind === 30311}
 	<!-- ライブ配信（NIP-53）：題名・配信している人・状態。押すと njump -->
 	<LiveCard {event} relays={pointer.relays} />
