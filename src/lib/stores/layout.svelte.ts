@@ -32,8 +32,10 @@ export const layout = $state({
 /** 今の画面の幅と文字の大きさから決め直す（文字サイズの設定を変えたときにも呼ぶ） */
 export function updateLayout() {
 	const root = document.documentElement;
-	// スクロールバーを除いた幅（100vw はスクロールバーを含むので、真ん中に置いた列とずれる）
-	const width = root.clientWidth;
+	// スクロールバー（の場所）を除いた幅（100vw はスクロールバーを含むので、真ん中に置いた列とずれる）。
+	// app.css で scrollbar-gutter: stable にしているので、スクロールバーが出ていなくても場所を空けた幅になる。
+	// root.clientWidth は Chromium ではスクロールバーが出ていないとき空けた場所を含んでしまうので使わない
+	const width = root.getBoundingClientRect().width;
 	const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
 	layout.wide = width >= WIDE_EM * rem;
 	layout.navFull = width >= NAV_FULL_EM * rem;
