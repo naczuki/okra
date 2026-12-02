@@ -527,46 +527,6 @@
 				<span class="text"><EmojiText text={summary(target.reply)} emojis={emojiMap(target.reply)} /></span>
 			</div>
 		{/if}
-		{#if target.quotes.length > 0}
-			<div class="quotes" bind:this={quoteList}>
-				{#each target.quotes as q, i (q.id)}
-					{@const event = quoteEvent(q)}
-					{@const missing = !event && missingEvents.has(q.id)}
-					<div
-						class="context"
-						class:missing
-						class:dragging={drag?.from === i}
-						class:shifting={drag !== null}
-						style:transform={quoteShift(i) ? `translateY(${quoteShift(i)}px)` : null}
-					>
-						{#if target.quotes.length > 1}
-							<button
-								type="button"
-								class="grip"
-								aria-label={t.composer.quoteReorder}
-								title={t.composer.quoteReorderTip}
-								onpointerdown={(e) => startQuoteDrag(e, i)}
-								onkeydown={(e) => onGripKey(e, i)}><Icon name="grip" size={16} /></button
-							>
-						{/if}
-						<Icon name="quote" size={16} />
-						{#if event}
-							<Avatar pubkey={event.pubkey} size={18} />
-							<span class="who">{displayName(event.pubkey)}</span>
-							<span class="text"><EmojiText text={summary(event)} emojis={emojiMap(event)} /></span>
-						{:else if missing}
-							<span class="text">{t.note.notFound}</span>
-						{:else}
-							<span class="text">{t.common.loading}</span>
-						{/if}
-						<button type="button" class="remove" aria-label={t.composer.quoteRemove} title={t.composer.quoteRemove} onclick={() => removeQuote(q.id)}
-							><Icon name="close" size={16} /></button
-						>
-					</div>
-				{/each}
-			</div>
-		{/if}
-
 		{#if draft.contentWarning}
 			<input
 				class="cw"
@@ -611,6 +571,47 @@
 			</p>
 		{/if}
 
+		<!-- 引用は送ると本文の下に付くので、本文の欄の下に出す（返信先は上のまま）。2026-12-02 -->
+		{#if target.quotes.length > 0}
+			<div class="quotes" bind:this={quoteList}>
+				{#each target.quotes as q, i (q.id)}
+					{@const event = quoteEvent(q)}
+					{@const missing = !event && missingEvents.has(q.id)}
+					<div
+						class="context"
+						class:missing
+						class:dragging={drag?.from === i}
+						class:shifting={drag !== null}
+						style:transform={quoteShift(i) ? `translateY(${quoteShift(i)}px)` : null}
+					>
+						{#if target.quotes.length > 1}
+							<button
+								type="button"
+								class="grip"
+								aria-label={t.composer.quoteReorder}
+								title={t.composer.quoteReorderTip}
+								onpointerdown={(e) => startQuoteDrag(e, i)}
+								onkeydown={(e) => onGripKey(e, i)}><Icon name="grip" size={16} /></button
+							>
+						{/if}
+						<Icon name="quote" size={16} />
+						{#if event}
+							<Avatar pubkey={event.pubkey} size={18} />
+							<span class="who">{displayName(event.pubkey)}</span>
+							<span class="text"><EmojiText text={summary(event)} emojis={emojiMap(event)} /></span>
+						{:else if missing}
+							<span class="text">{t.note.notFound}</span>
+						{:else}
+							<span class="text">{t.common.loading}</span>
+						{/if}
+						<button type="button" class="remove" aria-label={t.composer.quoteRemove} title={t.composer.quoteRemove} onclick={() => removeQuote(q.id)}
+							><Icon name="close" size={16} /></button
+						>
+					</div>
+				{/each}
+			</div>
+		{/if}
+
 		{#if draft.poll}
 			<fieldset class="poll">
 				<legend class="visually-hidden">{t.composer.poll}</legend>
@@ -650,7 +651,7 @@
 		{/if}
 
 		{#if links.length > 0}
-			<div class="links" aria-label={t.composer.linkPreviews}>
+			<div class="links" class:sep={target.quotes.length > 0} aria-label={t.composer.linkPreviews}>
 				{#each links as { url, video, tweet } (url)}
 					{#if video}<YouTube {video} />{:else if tweet}<Tweet post={tweet} />{:else}<LinkPreview {url} />{/if}
 				{/each}
@@ -658,7 +659,7 @@
 		{/if}
 
 		{#if draft.media.length > 0}
-			<ul class="media" aria-label={t.composer.media}>
+			<ul class="media" class:sep={target.quotes.length > 0 && links.length === 0} aria-label={t.composer.media}>
 				{#each draft.media as a (a.id)}
 					{@const size = sizeChange(a.originalSize, a.processedSize)}
 					{@const hasAlt = altOf(a) !== ''}
@@ -1030,6 +1031,14 @@
 	}
 	.fill textarea {
 		flex: 1 0 auto;
+	}
+	/* 引用と、画像・URL のプレビューの間の区切り（本文＋引用のまとまりと、添付のまとまりを分ける） */
+	.sep {
+		border-top: 1px solid var(--border-strong);
+		padding-top: 0.5rem;
+	}
+	.links.sep {
+		margin-top: 0.15rem;
 	}
 	.media {
 		display: flex;
