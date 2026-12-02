@@ -2,6 +2,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { fetchEvents, publish, writeRelays } from './client';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
+import { t } from '../i18n';
 import {
 	applyChannelForm,
 	changedChannelFields,
@@ -55,7 +56,7 @@ function buildInfo(create: NostrEvent, updates: NostrEvent[], relayHints: string
 	return {
 		id: create.id,
 		creator: create.pubkey,
-		name: meta.name || '(名前なしチャンネル)',
+		name: meta.name || t.common.unnamedChannel,
 		about: meta.about ?? '',
 		picture: meta.picture,
 		relays: [...new Set([...(meta.relays ?? []), ...relayHints])],
@@ -188,7 +189,7 @@ export async function saveChannel(
 	form: ChannelForm
 ): Promise<NostrEvent> {
 	const { create, update } = await fetchChannelEvents(id, relayHints);
-	if (!create) throw new Error('チャンネルが見つかりませんでした');
+	if (!create) throw new Error(t.errors.channelNotFound);
 	const info = channels.get(id);
 	const relays = [...new Set([...(info?.relays ?? []), ...relayHints])].filter((r) => r.startsWith('wss://'));
 	const json = applyChannelForm(currentChannelJson(create, update), form, changedChannelFields(initial, form));

@@ -12,20 +12,46 @@
 // - 〜Placeholder: 入力欄の薄い字
 // - toast〜: 画面の下に一時的に出るお知らせ
 // - (x) => `…${x}…`: ${…} の所に数などが入る。${…} はそのまま残して、まわりの文字だけ直す
+import { actions } from './actions';
 import { channel } from './channel';
 import { common } from './common';
+import { composer } from './composer';
+import { emoji } from './emoji';
+import { errors } from './errors';
+import { font } from './font';
+import { lists } from './lists';
+import { login } from './login';
+import { nav } from './nav';
 import { note } from './note';
 import { notification } from './notification';
 import { poll } from './poll';
+import { profile } from './profile';
 import { reaction } from './reaction';
+import { search } from './search';
+import { settings } from './settings';
+import { status } from './status';
+import { views } from './views';
 import { zap } from './zap';
 
 export const ja = {
+	actions,
 	channel,
 	common,
+	composer,
+	emoji,
+	errors,
+	font,
+	lists,
+	login,
+	nav,
 	note,
 	notification,
 	poll,
+	profile,
 	reaction,
+	search,
+	settings,
+	status,
+	views,
 	zap
 };

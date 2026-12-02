@@ -3,6 +3,7 @@
 // 描画（canvas）は render.ts。
 
 import { toRomaji } from './romaji';
+import { t } from '../i18n';
 
 /** 絵文字の高さ。表示は大きくても 32px なので、高解像度の画面（3倍）でも足りる大きさにする */
 export const EMOJI_HEIGHT = 128;
@@ -62,14 +63,14 @@ export interface FontInfo {
 
 export const FONTS: Record<FontId, FontInfo> = {
 	gothic: {
-		label: 'ゴシック',
+		label: t.emoji.fontGothic,
 		family: 'Noto Sans JP',
 		alias: 'okra-emoji-gothic',
 		weight: 900,
 		fallback: 'sans-serif'
 	},
 	rounded: {
-		label: '丸ゴシック',
+		label: t.emoji.fontRounded,
 		family: 'M PLUS Rounded 1c',
 		alias: 'okra-emoji-rounded',
 		weight: 800,
@@ -77,7 +78,7 @@ export const FONTS: Record<FontId, FontInfo> = {
 		fallback: '"okra-emoji-gothic", sans-serif'
 	},
 	serif: {
-		label: '明朝',
+		label: t.emoji.fontSerif,
 		family: 'Noto Serif JP',
 		alias: 'okra-emoji-serif',
 		weight: 900,
@@ -117,12 +118,12 @@ export interface Preset {
  * （赤は朱色寄り、緑は青寄りにして、赤と緑が同じに見えないようにする）。白い縁の2つは、明るい背景でも縁が細い色の線に負けないよう太めにする。書体と縁の色も変えて、色以外でも区別できるようにする
  */
 export const PRESETS: readonly Preset[] = [
-	{ id: 'gold', label: '金メダル', color: '#ffd500', outline: '#5a3a00', outlineWidth: 7, font: 'rounded' },
-	{ id: 'soda', label: 'ソーダ', color: '#1a73ff', outline: '#ffffff', outlineWidth: 6, font: 'rounded' },
-	{ id: 'strawberry', label: 'いちごミルク', color: '#ff8cc6', outline: '#7a1f4a', outlineWidth: 6, font: 'rounded' },
-	{ id: 'extra', label: 'はんこ', color: '#e03c00', outline: '#ffffff', outlineWidth: 9, font: 'serif' },
-	{ id: 'melon', label: '抹茶', color: '#00875f', outline: '#ffffff', outlineWidth: 9, font: 'gothic' },
-	{ id: 'game', label: '工事中', color: '#1b1b1f', outline: '#ffd500', outlineWidth: 7, font: 'gothic' }
+	{ id: 'gold', label: t.emoji.presetGold, color: '#ffd500', outline: '#5a3a00', outlineWidth: 7, font: 'rounded' },
+	{ id: 'soda', label: t.emoji.presetSoda, color: '#1a73ff', outline: '#ffffff', outlineWidth: 6, font: 'rounded' },
+	{ id: 'strawberry', label: t.emoji.presetStrawberry, color: '#ff8cc6', outline: '#7a1f4a', outlineWidth: 6, font: 'rounded' },
+	{ id: 'extra', label: t.emoji.presetStamp, color: '#e03c00', outline: '#ffffff', outlineWidth: 9, font: 'serif' },
+	{ id: 'melon', label: t.emoji.presetMatcha, color: '#00875f', outline: '#ffffff', outlineWidth: 9, font: 'gothic' },
+	{ id: 'game', label: t.emoji.presetConstruction, color: '#1b1b1f', outline: '#ffd500', outlineWidth: 7, font: 'gothic' }
 ];
 
 export function styleOfPreset(p: Preset): EmojiStyle {
@@ -245,11 +246,11 @@ export function withShape(layout: TextLayout, shape: Shape): TextLayout {
 /** 絵文字にできない入力なら、その理由。行数は打った行のとおりに並べるときだけ数える */
 export function textProblem(text: string, autoBreak: boolean): string | undefined {
 	const count = visibleChars(text).length;
-	if (count === 0) return '文字を入力してください';
-	if (count > MAX_CHARS) return `${MAX_CHARS}字までです（今は${count}字）`;
+	if (count === 0) return t.emoji.needText;
+	if (count > MAX_CHARS) return t.emoji.textTooLong(MAX_CHARS, count);
 	if (!autoBreak) {
 		const lines = text.split('\n').filter((l) => l.trim() !== '').length;
-		if (lines > MAX_LINES) return `${MAX_LINES}行までです（今は${lines}行）`;
+		if (lines > MAX_LINES) return t.emoji.tooManyLines(MAX_LINES, lines);
 	}
 	return undefined;
 }

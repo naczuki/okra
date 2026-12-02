@@ -2,6 +2,7 @@
 // 保存するときは最新の kind:0 を読み直し、この画面で変えた項目だけをその上に書く
 // （ほかのクライアントで変えた項目や、この画面に無い項目を消さないため）
 import type { Birthday } from './types';
+import { t } from '../i18n';
 
 /** 画面の入力欄。誕生日は数字の文字列のまま持つ（空なら書かない） */
 export interface ProfileForm {
@@ -79,9 +80,9 @@ export function birthdayError(f: Pick<ProfileForm, 'birthYear' | 'birthMonth' | 
 		if (!t) return false;
 		return !/^\d+$/.test(t) || Number(t) < min || Number(t) > max;
 	};
-	if (bad(f.birthYear, 1, 9999)) return '年は 1〜9999 の数字で入力してください';
-	if (bad(f.birthMonth, 1, 12)) return '月は 1〜12 の数字で入力してください';
-	if (bad(f.birthDay, 1, 31)) return '日は 1〜31 の数字で入力してください';
+	if (bad(f.birthYear, 1, 9999)) return t.errors.badYear;
+	if (bad(f.birthMonth, 1, 12)) return t.errors.badMonth;
+	if (bad(f.birthDay, 1, 31)) return t.errors.badDay;
 	return undefined;
 }
 

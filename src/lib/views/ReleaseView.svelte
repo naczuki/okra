@@ -13,6 +13,7 @@
 	import { settings } from '../stores/settings.svelte';
 	import { fullTime } from '../stores/ui.svelte';
 	import ViewFrame from './ViewFrame.svelte';
+	import { t } from '../i18n';
 
 	let { address, relays = [] }: { address: string; relays?: string[] } = $props();
 
@@ -46,12 +47,12 @@
 	}
 </script>
 
-<ViewFrame title={title ?? 'リリース'} onrefresh={refresh}>
+<ViewFrame title={title ?? t.views.release} onrefresh={refresh}>
 	<div class="release">
 		{#if event && isDeleted(event)}
-			<p class="msg">このリリースは削除されました</p>
+			<p class="msg">{t.views.releaseDeleted}</p>
 		{:else if event && title}
-			<p class="label">アプリのリリース</p>
+			<p class="label">{t.views.releaseLabel}</p>
 			<div class="heading">
 				{#if icon}
 					<img class="icon" src={icon} alt="" loading="lazy" referrerpolicy="no-referrer" />
@@ -69,15 +70,15 @@
 			{#if event.content.trim() && !isEncryptedContent(event.content)}
 				<MarkdownBody content={event.content} />
 			{:else}
-				<p class="msg">リリースノートはありません</p>
+				<p class="msg">{t.views.noReleaseNotes}</p>
 			{/if}
 
 			<!-- ボタンの行は投稿・記事の画面と同じ（ArticleActions）。記事の画面と同じく、一覧（▽）を最初から開く -->
 			<div class="actions"><ArticleActions {event} open /></div>
 		{:else if missingAddresses.has(address) || !parsed}
-			<p class="msg">リリースが見つかりませんでした</p>
+			<p class="msg">{t.views.releaseNotFound}</p>
 		{:else}
-			<p class="msg">リリースを読み込み中…</p>
+			<p class="msg">{t.views.releaseLoading}</p>
 		{/if}
 	</div>
 </ViewFrame>

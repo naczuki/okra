@@ -2,6 +2,7 @@
 // フォロー一覧は丸ごと置き換わる形式（新しいものが前のものを上書きする）なので、
 // 保存するときは最新版のタグをそのまま残し、p タグだけを足す・外す。content も触らない。
 import type { NostrEvent } from './types';
+import { t } from '../i18n';
 
 export const FOLLOW_LIST_KIND = 3;
 
@@ -55,7 +56,7 @@ export function editFollowList(
 	follow: boolean
 ): { tags: string[][]; changed: boolean } {
 	const v = pubkey.toLowerCase();
-	if (!HEX64.test(v)) throw new Error('公開鍵の形式が正しくありません');
+	if (!HEX64.test(v)) throw new Error(t.errors.badPubkey);
 	const copy = tags.map((t) => [...t]);
 	const present = copy.some((t) => isFollowTag(t, v));
 	if (follow) {

@@ -3,6 +3,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { toast } from '../stores/ui.svelte';
+	import { t } from '../i18n';
 	import {
 		clearFontCache,
 		fetchFontList,
@@ -96,7 +97,7 @@
 		const family = query.trim().replace(/\s+/g, ' ');
 		checkMessage = '';
 		if (!validFamily(family)) {
-			checkMessage = 'フォント名は半角英数字・スペース・ハイフンで入力してください（例：Zen Maru Gothic）';
+			checkMessage = t.font.badFamily;
 			return;
 		}
 		checking = true;
@@ -104,12 +105,12 @@
 		const ok = await fontExists(font);
 		checking = false;
 		if (ok) candidate = font;
-		else checkMessage = `「${family}」は Google Fonts に見つかりませんでした（大文字・小文字も正確に入力してください）`;
+		else checkMessage = t.font.notFound(family);
 	}
 
 	function apply() {
 		settings.appFont = previewFont ? { ...previewFont, weights: [...previewFont.weights] } : null;
-		toast(previewFont ? `フォントを ${previewFont.family} に変更しました` : 'フォントを端末のデフォルトに戻しました');
+		toast(previewFont ? t.font.toastChanged(previewFont.family) : t.font.toastReset);
 		void refreshCache();
 	}
 
@@ -126,7 +127,7 @@
 		clearing = true;
 		try {
 			await clearFontCache();
-			toast('フォントのキャッシュを削除しました');
+			toast(t.font.toastCacheCleared);
 		} finally {
 			clearing = false;
 			await refreshCache();
@@ -134,11 +135,11 @@
 	}
 </script>
 
-<p class="muted small">この端末のみの設定です。</p>
+<p class="muted small">{t.font.deviceOnly}</p>
 
-<h3 id="font-size-heading">大きさ</h3>
+<h3 id="font-size-heading">{t.font.size}</h3>
 <div class="size" role="group" aria-labelledby="font-size-heading">
-	<button type="button" aria-label="1px 小さくする" disabled={settings.fontSize <= FONT_SIZE_MIN} onclick={() => stepSize(-1)}
+	<button type="button" aria-label={t.font.smaller} disabled={settings.fontSize <= FONT_SIZE_MIN} onclick={() => stepSize(-1)}
 		>−</button
 	>
 	<input
@@ -146,55 +147,55 @@
 		min={FONT_SIZE_MIN}
 		max={FONT_SIZE_MAX}
 		step="1"
-		aria-label="文字の大きさ"
+		aria-label={t.font.sizeLabel}
 		aria-valuetext="{settings.fontSize}px"
 		bind:value={settings.fontSize}
 	/>
-	<button type="button" aria-label="1px 大きくする" disabled={settings.fontSize >= FONT_SIZE_MAX} onclick={() => stepSize(1)}
+	<button type="button" aria-label={t.font.larger} disabled={settings.fontSize >= FONT_SIZE_MAX} onclick={() => stepSize(1)}
 		>＋</button
 	>
 	<output>{settings.fontSize}px</output>
 </div>
 {#if settings.fontSize !== FONT_SIZE_DEFAULT}
 	<button type="button" class="ghost small-button" onclick={() => (settings.fontSize = FONT_SIZE_DEFAULT)}
-		>標準（{FONT_SIZE_DEFAULT}px）に戻す</button
+		>{t.font.resetSize(FONT_SIZE_DEFAULT)}</button
 	>
 {/if}
-<p class="muted small">文字の大きさは {FONT_SIZE_MIN}〜{FONT_SIZE_MAX}px の範囲で選択できます。変更はすぐに反映されます。</p>
+<p class="muted small">{t.font.sizeHint(FONT_SIZE_MIN, FONT_SIZE_MAX)}</p>
 
-<h3>フォント</h3>
+<h3>{t.font.font}</h3>
 <p class="muted small">
-	今のフォント：{current ? current.family : '端末のデフォルト'}{#if current && settings.dataSaver}（モバイル用モード中は端末のデフォルトで表示します）{/if}
+	{t.font.current(current ? current.family : t.font.system)}{#if current && settings.dataSaver}{t.font.currentInSaver}{/if}
 </p>
 <fieldset class="mode">
-	<legend class="visually-hidden">フォントの選び方</legend>
-	<label class="radio"><input type="radio" name="font-mode" value="system" bind:group={mode} /> 端末のデフォルト</label>
-	<label class="radio"><input type="radio" name="font-mode" value="google" bind:group={mode} /> Google Fonts から選択</label>
+	<legend class="visually-hidden">{t.font.mode}</legend>
+	<label class="radio"><input type="radio" name="font-mode" value="system" bind:group={mode} /> {t.font.system}</label>
+	<label class="radio"><input type="radio" name="font-mode" value="google" bind:group={mode} /> {t.font.google}</label>
 </fieldset>
 
 {#if mode === 'google'}
 	<input
 		type="search"
 		class="search"
-		placeholder="フォント名で検索（例：Zen Maru Gothic）"
+		placeholder={t.font.searchPlaceholder}
 		autocomplete="off"
 		autocapitalize="off"
 		spellcheck="false"
-		aria-label="フォント名"
+		aria-label={t.font.familyLabel}
 		bind:value={query}
 		oninput={() => (checkMessage = '')}
 	/>
 	{#if !list}
-		<p class="muted small">候補を読み込み中…</p>
+		<p class="muted small">{t.font.listLoading}</p>
 	{:else if listFailed}
-		<p class="muted small">フォント一覧を読み込めませんでした。フォント名を入力して「確認」を押してください。</p>
+		<p class="muted small">{t.font.listFailed}</p>
 		<button type="button" disabled={checking || !query.trim()} onclick={checkTyped}
-			>{checking ? '確認中…' : '確認'}</button
+			>{checking ? t.font.checking : t.font.check}</button
 		>
 		{#if checkMessage}<p class="error small" role="status">{checkMessage}</p>{/if}
 	{:else}
-		<p class="muted small">日本語に対応したフォント（全 {list.length} 件、よく使われている順）のうち {results.length} 件を表示しています。</p>
-		<ul class="fonts" aria-label="フォントの一覧" bind:this={listEl}>
+		<p class="muted small">{t.font.listCount(list.length, results.length)}</p>
+		<ul class="fonts" aria-label={t.font.list} bind:this={listEl}>
 			{#each results as f (f.family)}
 				<li>
 					<button
@@ -214,48 +215,48 @@
 					</button>
 				</li>
 			{:else}
-				<li class="muted small">見つかりませんでした</li>
+				<li class="muted small">{t.common.notFound}</li>
 			{/each}
 		</ul>
 	{/if}
 {/if}
 
 <div class="preview-label muted small">
-	見本（{previewFont ? previewFont.family : '端末のデフォルト'}・{settings.fontSize}px）
+	{t.font.sample(previewFont ? previewFont.family : t.font.system, settings.fontSize)}
 </div>
 <div
 	class="preview"
 	style:font-size="{settings.fontSize}px"
 	style:font-family={previewFont ? `${fontFamilyCss(previewFont.family)}, var(--font-system)` : 'var(--font-system)'}
 >
-	<p><b>okra</b> <span class="muted">@okra · 3分</span></p>
-	<p>こんにちは。ひらがな・カタカナ・漢字、English と 0123 も、この大きさとフォントで表示します。</p>
-	<p><b>太字はこう見えます。</b><span class="muted">薄い色の文字はこう見えます。</span></p>
+	<p><b>okra</b> <span class="muted">{t.font.sampleMeta}</span></p>
+	<p>{t.font.sampleText}</p>
+	<p><b>{t.font.sampleBold}</b><span class="muted">{t.font.sampleMuted}</span></p>
 </div>
 {#if mode === 'google' && !candidate}
-	<p class="muted small">フォントを選択すると見本が更新されます。</p>
+	<p class="muted small">{t.font.sampleHint}</p>
 {/if}
 {#if settings.dataSaver && previewFont}
-	<p class="muted small">モバイル用モード中も見本にはこのフォントを読み込みます。全体への反映は FULL 切替時です。</p>
+	<p class="muted small">{t.font.sampleInSaver}</p>
 {/if}
 <div class="actions">
 	<button type="button" class="primary" disabled={unchanged || (mode === 'google' && !candidate)} onclick={apply}
-		>{mode === 'google' ? 'このフォントを適用' : '端末のデフォルトに戻す'}</button
+		>{mode === 'google' ? t.font.apply : t.font.reset}</button
 	>
 </div>
 
-<h3>フォントのキャッシュ</h3>
+<h3>{t.font.cache}</h3>
 <p class="muted small">
-	読み込んだフォントのファイルは、この端末のブラウザに保存します。次からは通信せずに表示します。絵文字メーカーのフォントも同じです。
+	{t.font.cacheHint}
 </p>
 <p class="small">
 	{#if cacheInfo}
-		保存している量：{cacheInfo.files} ファイル・{formatBytes(cacheInfo.bytes)}
+		{t.font.cacheSize(cacheInfo.files, formatBytes(cacheInfo.bytes))}
 	{:else}
-		保存している量：確認できませんでした
+		{t.font.cacheUnknown}
 	{/if}
 </p>
-<button type="button" disabled={clearing || cacheInfo?.files === 0} onclick={clearCache}>フォントのキャッシュを削除</button>
+<button type="button" disabled={clearing || cacheInfo?.files === 0} onclick={clearCache}>{t.font.clearCache}</button>
 
 <style>
 	h3 {

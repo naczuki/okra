@@ -11,6 +11,7 @@
 	import Sheet from './Sheet.svelte';
 	import UserName from './UserName.svelte';
 	import Avatar from './Avatar.svelte';
+	import { t } from '../i18n';
 
 	let {
 		profile,
@@ -37,9 +38,9 @@
 	async function copy(text: string, what: string) {
 		try {
 			await navigator.clipboard.writeText(text);
-			toast(`${what}をコピーしました`);
+			toast(t.common.toastThingCopied(what));
 		} catch {
-			toast('コピーできませんでした', true);
+			toast(t.common.toastCopyFailed, true);
 		}
 	}
 
@@ -57,7 +58,7 @@
 {/snippet}
 
 {#snippet copyButton(text: string, what: string)}
-	<button type="button" class="copy" aria-label="{what}をコピー" title="{what}をコピー" onclick={() => copy(text, what)}
+	<button type="button" class="copy" aria-label={t.common.copyThing(what)} title={t.common.copyThing(what)} onclick={() => copy(text, what)}
 		><Icon name="copy" size="1em" /></button
 	>
 {/snippet}
@@ -65,29 +66,29 @@
 <dl class="details">
 	{#if petname}
 		<div class="row">
-			<dt>{@render head('name-tag', '呼び名（petname）')}</dt>
+			<dt>{@render head('name-tag', t.profile.petname)}</dt>
 			<dd>{petname}</dd>
 		</div>
 	{/if}
 	{#if profile?.birthday}
 		<div class="row">
-			<dt>{@render head('cake', '誕生日')}</dt>
+			<dt>{@render head('cake', t.profile.birthday)}</dt>
 			<dd>{birthdayText(profile.birthday)}</dd>
 		</div>
 	{/if}
 	<div class="row">
-		<dt>{@render head('key', '公開鍵')}</dt>
+		<dt>{@render head('key', t.profile.pubkey)}</dt>
 		<dd><span class="mono">{npub.slice(0, 12)}…{npub.slice(-4)}</span>{@render copyButton(npub, 'npub ')}</dd>
 	</div>
 	{#if lightning}
 		<div class="row">
-			<dt>{@render head('zap', 'Lightning アドレス')}</dt>
-			<dd><span class="mono">{lightning}</span>{@render copyButton(lightning, 'Lightning アドレス')}</dd>
+			<dt>{@render head('zap', t.profile.lightning)}</dt>
+			<dd><span class="mono">{lightning}</span>{@render copyButton(lightning, t.profile.lightning)}</dd>
 		</div>
 	{/if}
 	{#if identities.length > 0}
 		<div class="row">
-			<dt>{@render head('link', 'ほかのサービスのアカウント（NIP-39）')}</dt>
+			<dt>{@render head('link', t.profile.identities)}</dt>
 			<dd class="accounts">
 				{#each identities as id (id.label)}
 					{#if id.url}
@@ -103,11 +104,11 @@
 	{/if}
 	{#if badges.length > 0 || onmanage}
 		<div class="row">
-			<dt>{@render head('medal', 'バッジ')}</dt>
+			<dt>{@render head('medal', t.profile.badges)}</dt>
 			<dd>
 				<span class="count">{badges.length}</span>
 				{#if onmanage}
-					<button type="button" class="manage" onclick={onmanage}>バッジを管理</button>
+					<button type="button" class="manage" onclick={onmanage}>{t.profile.manageBadges}</button>
 				{/if}
 			</dd>
 		</div>
@@ -123,7 +124,7 @@
 							onclick={() => openBadge(b)}
 						>
 							<BadgeImage src={b.info?.thumb} size={44} />
-							<span class="name">{b.info?.name ?? '読み込み中…'}</span>
+							<span class="name">{b.info?.name ?? t.common.loading}</span>
 						</button>
 					</li>
 				{/each}
@@ -132,7 +133,7 @@
 	{/if}
 </dl>
 
-<Sheet bind:open={detailOpen} title={detail?.info?.name ?? 'バッジ'}>
+<Sheet bind:open={detailOpen} title={detail?.info?.name ?? t.profile.badges}>
 	{#if detail?.info}
 		<div class="detail">
 			<BadgeImage src={detail.info.image ?? detail.info.thumb} size={160} alt={detail.info.name} />

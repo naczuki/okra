@@ -15,6 +15,7 @@
 	import { provideTimelineSource, type TimelineSource } from '../stores/timelineSource';
 	import { absoluteTime, clock } from '../stores/ui.svelte';
 	import ViewFrame from './ViewFrame.svelte';
+	import { t } from '../i18n';
 
 	let { id, at, source }: { id: string; at: number; source: TimelineSource } = $props();
 
@@ -30,19 +31,19 @@
 	const sourceLabel = $derived.by(() => {
 		switch (source.type) {
 			case 'home':
-				return 'ホーム';
+				return t.views.sourceHome;
 			case 'global':
-				return `グローバル（${source.relays.length ? source.relays.map(short).join('、') : '読み込みリレー全部'}）`;
+				return t.views.sourceGlobal(source.relays.length ? source.relays.map(short).join('、') : undefined);
 			case 'list': {
 				const set = session.followSets.find((e) => dTag(e) === source.d);
-				return `リスト：${set ? eventTitle(set) : source.d}`;
+				return t.views.sourceList(set ? eventTitle(set) : source.d);
 			}
 			case 'profile':
-				return `${displayName(source.pubkey)} の投稿`;
+				return t.views.sourceProfile(displayName(source.pubkey));
 			case 'userHome':
-				return `${displayName(source.pubkey)} のTL`;
+				return t.views.sourceUserHome(displayName(source.pubkey));
 			case 'channel':
-				return `#${channels.get(source.id)?.name ?? 'チャンネル'}`;
+				return `#${channels.get(source.id)?.name ?? t.views.sourceChannelFallback}`;
 		}
 	});
 
@@ -207,28 +208,28 @@
 	});
 </script>
 
-<ViewFrame title="前後のタイムライン">
+<ViewFrame title={t.views.around}>
 	<div bind:this={root}>
 		<p class="info">
 			<Icon name="around" size="1.1em" />
-			<span>{sourceLabel}・{absoluteTime(at, clock.now)} の前後</span>
+			<span>{t.views.aroundOf(sourceLabel, absoluteTime(at, clock.now))}</span>
 		</p>
 
 		{#if unavailable}
-			<p class="msg">このタイムラインは読み込めません（リストが見つからないなど）</p>
+			<p class="msg">{t.views.aroundUnavailable}</p>
 		{:else}
 			<div class="edge" bind:this={topSentinel}>
 				{#if !timeline || timeline.newerLoading}
-					<span>読み込み中…</span>
+					<span>{t.common.loading}</span>
 				{:else if timeline.newerFailed}
-					<span>読み込めませんでした</span>
-					<button type="button" onclick={() => timeline?.loadNewer()}>再試行</button>
+					<span>{t.views.loadFailed}</span>
+					<button type="button" onclick={() => timeline?.loadNewer()}>{t.common.retry}</button>
 				{:else if timeline.newerDone}
-					<span>最新の投稿まで表示しています</span>
-					<button type="button" onclick={() => timeline?.loadNewer()}>新しい投稿を確認</button>
+					<span>{t.views.upToDate}</span>
+					<button type="button" onclick={() => timeline?.loadNewer()}>{t.views.checkNewer}</button>
 				{:else}
 					<button type="button" onclick={() => timeline?.loadNewer()}
-						><Icon name="arrow-up" size="1.1em" /> 新しい投稿を読み込む</button
+						><Icon name="arrow-up" size="1.1em" /> {t.views.loadNewer}</button
 					>
 				{/if}
 			</div>
@@ -239,17 +240,17 @@
 				</div>
 			{/each}
 			{#if !target}
-				<p class="msg">この投稿を取得しています…</p>
+				<p class="msg">{t.views.aroundTargetLoading}</p>
 			{/if}
 
 			<div class="edge bottom" bind:this={bottomSentinel}>
 				{#if !timeline || timeline.older.loading}
-					<span>読み込み中…</span>
+					<span>{t.common.loading}</span>
 				{:else if timeline.older.exhausted}
-					<span>これ以上はありません</span>
+					<span>{t.common.noMore}</span>
 				{:else}
 					<button type="button" onclick={() => timeline?.older.loadMore()}
-						><Icon name="arrow-down" size="1.1em" /> 古い投稿を読み込む</button
+						><Icon name="arrow-down" size="1.1em" /> {t.views.loadOlder}</button
 					>
 				{/if}
 			</div>

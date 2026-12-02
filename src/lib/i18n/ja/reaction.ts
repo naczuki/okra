@@ -51,6 +51,11 @@ export const reaction = {
 	afterFetching: '取得中…',
 	afterFetchTip: 'リポストしたアカウントが、リポスト後に最初に投稿した内容を取得します',
 	afterOpenTip: (time: string) => `リポストの直後の投稿を開く（${time}）`,
+	// 「3分後」など。リポストから直後の投稿までの間
+	afterSeconds: (n: number) => `${n}秒後`,
+	afterMinutes: (n: number) => `${n}分後`,
+	afterHours: (n: number) => `${n}時間後`,
+	afterDays: (n: number) => `${n}日後`,
 	afterSearching: '直後の投稿を取得しています…',
 	afterNotFound: 'リポスト後の投稿は見つかりませんでした',
 	afterNoAnswer: 'リレーから応答がありませんでした'

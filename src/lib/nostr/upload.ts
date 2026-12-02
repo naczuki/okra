@@ -2,6 +2,7 @@ import { getToken } from 'nostr-tools/nip98';
 import { signEvent } from './client';
 import type { NostrEvent } from './types';
 import { isHttpUrl, type UploadServer } from './uploadServers';
+import { t } from '../i18n';
 
 export { DEFAULT_UPLOAD_SERVER, isHttpUrl, NIP96_PRESETS, type UploadProtocol, type UploadServer } from './uploadServers';
 
@@ -102,7 +103,7 @@ async function failure(res: Response): Promise<Error> {
 			// JSON でなければ状態コードだけ出す
 		}
 	}
-	return new Error(`アップロード先が受け付けられませんでした（${res.status}${reason ? `：${reason}` : ''}）`);
+	return new Error(t.composer.errorUploadRejected(res.status, reason));
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -185,7 +186,7 @@ async function uploadNip96(file: File, configuredUrl: string, signal?: AbortSign
 	if (!res.ok) throw await failure(res);
 	const json = (await res.json().catch(() => null)) as { status?: unknown; message?: unknown; processing_url?: unknown };
 	if (json?.status === 'error') {
-		throw new Error(`アップロードに失敗しました${typeof json.message === 'string' ? `：${json.message}` : ''}`);
+		throw new Error(t.composer.errorUploadFailed(typeof json.message === 'string' ? json.message : undefined));
 	}
 	const done = parseNip96Response(json);
 	if (done) return done;
@@ -199,14 +200,14 @@ async function uploadNip96(file: File, configuredUrl: string, signal?: AbortSign
 			if (!poll.ok) throw await failure(poll);
 			const body = (await poll.json().catch(() => null)) as { status?: unknown; message?: unknown };
 			if (body?.status === 'error') {
-				throw new Error(`アップロードしたファイルの処理に失敗しました${typeof body.message === 'string' ? `：${body.message}` : ''}`);
+				throw new Error(t.composer.errorUploadProcessing(typeof body.message === 'string' ? body.message : undefined));
 			}
 			const result = parseNip96Response(body);
 			if (result) return result;
 		}
-		throw new Error('アップロードしたファイルの処理が終わりませんでした');
+		throw new Error(t.composer.errorUploadProcessingTimeout);
 	}
-	throw new Error('アップロード先の応答に URL がありませんでした');
+	throw new Error(t.composer.errorUploadNoUrl);
 }
 
 async function uploadBlossom(file: File, serverUrl: string, signal?: AbortSignal): Promise<UploadResult> {
@@ -236,9 +237,9 @@ async function uploadBlossom(file: File, serverUrl: string, signal?: AbortSignal
 	});
 	if (!res.ok) throw await failure(res);
 	const result = parseBlobDescriptor(await res.json().catch(() => null), file.type);
-	if (!result) throw new Error('アップロード先の応答に URL がありませんでした');
+	if (!result) throw new Error(t.composer.errorUploadNoUrl);
 	// BUD-02：サーバーはファイルを変えてはいけないので、ハッシュが違えば受け取った内容が違う
-	if (result.imeta.x && result.imeta.x !== sha256) throw new Error('アップロードしたファイルとサーバーのファイルが一致しませんでした');
+	if (result.imeta.x && result.imeta.x !== sha256) throw new Error(t.composer.errorUploadMismatch);
 	return result;
 }
 
@@ -248,7 +249,7 @@ export async function uploadFile(
 	server: UploadServer,
 	opts: { signal?: AbortSignal } = {}
 ): Promise<UploadResult> {
-	if (!isHttpUrl(server.url)) throw new Error('アップロード先 URL が不正です（設定の「投稿」から変更できます）');
+	if (!isHttpUrl(server.url)) throw new Error(t.composer.errorUploadBadServer);
 	return server.protocol === 'blossom'
 		? uploadBlossom(file, server.url, opts.signal)
 		: uploadNip96(file, server.url, opts.signal);

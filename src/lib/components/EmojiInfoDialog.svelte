@@ -21,6 +21,7 @@
 	import { errorText, toast } from '../stores/ui.svelte';
 	import Sheet from './Sheet.svelte';
 	import UserName from './UserName.svelte';
+	import { t } from '../i18n';
 
 	/** 選んでいる絵文字（押した絵文字。セットの一覧から選び直せる） */
 	let selected = $state<CustomEmoji | undefined>();
@@ -54,7 +55,7 @@
 	const mySet = $derived(!!parsed && parsed.pubkey === auth.pubkey);
 	const setAdded = $derived(!!address && hasEmojiSetRef(address));
 
-	const title = $derived(selected ? `:${selected.shortcode}:` : set ? eventTitle(set) : '絵文字セット');
+	const title = $derived(selected ? `:${selected.shortcode}:` : set ? eventTitle(set) : t.emoji.setFallback);
 
 	function parseDestination(value: string): EmojiDestination {
 		return value === '10030' ? { kind: 10030 } : { kind: 30030, d: value.slice('30030:'.length) };
@@ -78,7 +79,7 @@
 		busy = true;
 		try {
 			await addEmojiTo(dest, { ...selected, address: selected.address || address || undefined });
-			toast(`:${selected.shortcode}: を追加しました`);
+			toast(t.emoji.toastAdded(selected.shortcode));
 		} catch (err) {
 			toast(errorText(err), true);
 		} finally {
@@ -91,7 +92,7 @@
 		busy = true;
 		try {
 			await addEmojiSetRef(address, emojiInfo.relays.find((r) => r.startsWith('wss://')) ?? '');
-			toast(`絵文字セット「${set ? eventTitle(set) : (parsed?.identifier ?? '')}」を自分の絵文字リストに追加しました`);
+			toast(t.emoji.toastSetAdded(set ? eventTitle(set) : (parsed?.identifier ?? '')));
 		} catch (err) {
 			toast(errorText(err), true);
 		} finally {
@@ -109,20 +110,20 @@
 		{#if auth.pubkey}
 			<div class="add">
 				<label>
-					<span>この絵文字を追加</span>
+					<span>{t.emoji.addThis}</span>
 					<select bind:value={destination} disabled={busy}>
-						<option value="10030">絵文字リスト</option>
+						<option value="10030">{t.emoji.destEmojiList}</option>
 						{#each session.myEmojiSets as s (dTag(s))}
-							<option value="30030:{dTag(s)}">絵文字セット「{eventTitle(s)}」（kind:30030）</option>
+							<option value="30030:{dTag(s)}">{t.emoji.destSet(eventTitle(s))}</option>
 						{/each}
 					</select>
 				</label>
 				<button type="button" class="primary" disabled={busy || alreadyAdded} onclick={addOne}>
-					{alreadyAdded ? (sameImage ? '追加済み' : '同じ名前があります') : '追加'}
+					{alreadyAdded ? (sameImage ? t.emoji.added : t.emoji.sameName) : t.emoji.add}
 				</button>
 			</div>
 			{#if alreadyAdded && !sameImage}
-				<p class="note">追加先に、同じショートコード（:{selected.shortcode}:）の別の絵文字があります。</p>
+				<p class="note">{t.emoji.sameNameNote(selected.shortcode)}</p>
 			{/if}
 		{/if}
 	{/if}
@@ -130,26 +131,26 @@
 	<section class="set">
 		{#if !address}
 			<p class="note">
-				この絵文字には絵文字セットの情報（NIP-30 emoji タグの4番目の要素）がありません。この絵文字単体で追加できます。
+				{t.emoji.noSetInfo}
 			</p>
 		{:else if set}
 			<div class="set-head">
 				<div class="set-title">
 					<strong>{eventTitle(set)}</strong>
-					<span class="by"><UserName pubkey={set.pubkey} /> の絵文字セット（{setEmojis.length}個）</span>
+					<span class="by"><UserName pubkey={set.pubkey} /> {t.emoji.setBy(setEmojis.length)}</span>
 				</div>
 				{#if auth.pubkey && !mySet}
 					<button type="button" class="primary" disabled={busy || setAdded} onclick={addSet}>
-						{setAdded ? 'セットを追加済み' : 'セットごと追加'}
+						{setAdded ? t.emoji.setAdded : t.emoji.addSet}
 					</button>
 				{/if}
 			</div>
 			{#if auth.pubkey && !mySet}
 				<p class="note">
-					セットごと追加すると、自分の絵文字リスト（kind:10030）にこのセットを登録します。セットを作った人が更新すると、リストの絵文字も変わります。
+					{t.emoji.addSetNote}
 				</p>
 			{/if}
-			<div class="grid" role="group" aria-label="絵文字セットの絵文字（押すと選択します）">
+			<div class="grid" role="group" aria-label={t.emoji.setGrid}>
 				{#each setEmojis as e (e.shortcode)}
 					<button
 						type="button"
@@ -163,15 +164,15 @@
 				{/each}
 			</div>
 			{#if setEmojis.length > 0}
-				<p class="note">選択すると、上で選択中の絵文字が切り替わります。追加は1つずつ行えます。</p>
+				<p class="note">{t.emoji.setGridNote}</p>
 			{/if}
 		{:else if setMissing}
-			<p class="note">絵文字セット（kind:30030）が見つかりませんでした。</p>
+			<p class="note">{t.emoji.setNotFound}</p>
 		{:else}
-			<p class="note">絵文字セットを読み込み中…</p>
+			<p class="note">{t.emoji.setLoading}</p>
 		{/if}
 		{#if !auth.pubkey}
-			<p class="note">ログインすると、自分の絵文字リストに追加できます。</p>
+			<p class="note">{t.emoji.loginToAdd}</p>
 		{/if}
 	</section>
 </Sheet>

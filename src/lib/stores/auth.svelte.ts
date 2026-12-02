@@ -2,6 +2,7 @@
 import { setupNostrLoginUi } from './nostrLoginUi';
 import { useLiveSocketForNip46 } from '../nostr/liveSocket';
 import { isDarkTheme, onThemeChange } from '../theme';
+import { t } from '../i18n';
 interface AuthDetail {
 	type: 'login' | 'signup' | 'logout';
 	pubkey?: string;
@@ -77,7 +78,7 @@ export async function initAuth() {
 			// まとめたーと同じ。1.16.1 は methods に関係なく nsec のボタンを出す
 			methods: ['connect', 'extension', 'nsec'],
 			title: 'okra',
-			description: '拡張機能・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインします',
+			description: t.login.description,
 			// 投稿・フォロー（NIP-02 kind:3）・リポスト・リアクション・チャンネルの編集（kind:41）・チャンネル投稿・コメント（NIP-22 kind:1111）・削除・ミュート・
 			// リレーリスト・チャンネル一覧・絵文字・ピン留めと、画像のアップロードの認証（Blossom kind:24242 / NIP-98 kind:27235）。
 			// 投稿とアップロードも okra が署名する。

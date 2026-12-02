@@ -4,6 +4,13 @@ export const common = {
 	retry: '再試行',
 	loading: '読み込み中…',
 	cancel: 'キャンセル',
+	save: '保存',
+	saving: '保存中…',
+	search: '検索',
+	searching: '検索中…',
+	clear: 'クリア',
+	reload: '再読み込み',
+	uploading: 'アップロード中…',
 	send: '送信',
 	sending: '送信中…',
 	copy: 'コピー',
@@ -14,12 +21,18 @@ export const common = {
 	toTop: '一番上に戻る',
 	tabs: 'タブ', // 下のタブの並びの読み上げ名
 	toastCopyFailed: 'コピーできませんでした',
-	noText: '（本文なし）', // 本文の無い投稿の代わりに出す
+	noText: '（本文なし）',
+	untitled: '(無題)', // 名前の無い記事など
+	untitledRelease: '(無題のリリース)',
+	unnamed: '(名前なし)', // 名前の無いリスト
+	unnamedChannel: '(名前なしチャンネル)', // 本文の無い投稿の代わりに出す
 
 	// 投稿・記事などの「その他」（点3つのアイコン）
 	more: 'その他',
 	copyId: (idType: string) => `${idType} をコピー`, // idType は nevent・naddr
 	toastIdCopied: (idType: string) => `${idType} をコピーしました`,
+	copyThing: (what: string) => `${what}をコピー`, // 「Lightning アドレスをコピー」など
+	toastThingCopied: (what: string) => `${what}をコピーしました`,
 	eventInfo: 'JSON・リレー',
 	openNjump: 'njump で開く',
 

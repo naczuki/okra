@@ -13,6 +13,7 @@
 	import { birthdayError, changedFields, formOf, profileJson, type ProfileForm } from '../nostr/profileEdit';
 	import { isSafeUrl } from '../nostr/tags';
 	import { uploadFile } from '../nostr/upload';
+	import { t } from '../i18n';
 
 	const pubkey = $derived(auth.pubkey);
 
@@ -50,8 +51,8 @@
 		if (
 			dirty &&
 			!(await confirmAction({
-				title: '変更を破棄しますか？',
-				okLabel: '破棄する',
+				title: t.profile.confirmDiscardTitle,
+				okLabel: t.profile.confirmDiscardOk,
 				danger: true
 			}))
 		)
@@ -69,7 +70,7 @@
 		busy = true;
 		try {
 			await saveMyProfile(pubkey, initial, $state.snapshot(form));
-			toast('プロフィールを保存しました');
+			toast(t.profile.toastSaved);
 			initial = { ...form };
 			closeView();
 		} catch (err) {
@@ -100,24 +101,24 @@
 
 {#snippet imageField(field: 'picture' | 'banner', label: string)}
 	<div class="img-row">
-		<input type="url" bind:value={form[field]} placeholder="https://…" aria-label="{label}の URL" inputmode="url" autocapitalize="off" />
+		<input type="url" bind:value={form[field]} placeholder="https://…" aria-label={t.profile.urlOf(label)} inputmode="url" autocapitalize="off" />
 		<label class="btn" class:disabled={!!uploading}>
 			<input type="file" accept="image/*" disabled={!!uploading} onchange={(e) => pick(field, e)} />
-			{uploading === field ? 'アップロード中…' : '画像を選ぶ'}
+			{uploading === field ? t.common.uploading : t.profile.pickImage}
 		</label>
 	</div>
 {/snippet}
 
-<ViewFrame title="プロフィールを編集" onback={back}>
+<ViewFrame title={t.profile.editTitle} onback={back}>
 	{#snippet actions()}
 		<button type="button" class="save" disabled={loading || busy || !dirty || !!uploading} onclick={save}
-			>{busy ? '保存中…' : '保存'}</button
+			>{busy ? t.common.saving : t.common.save}</button
 		>
 	{/snippet}
 	{#if !pubkey}
-		<p class="note">ログインすると編集できます。</p>
+		<p class="note">{t.profile.editLoginRequired}</p>
 	{:else if loading}
-		<p class="note">読み込み中…</p>
+		<p class="note">{t.common.loading}</p>
 	{:else}
 		<form
 			class="form"
@@ -127,32 +128,32 @@
 			}}
 		>
 			<div class="field">
-				<span class="label">バナー</span>
+				<span class="label">{t.profile.banner}</span>
 				{#if bannerPreview}
 					<img class="banner" src={bannerPreview} alt="" referrerpolicy="no-referrer" />
 				{:else}
 					<div class="banner empty"></div>
 				{/if}
-				{@render imageField('banner', 'バナー')}
+				{@render imageField('banner', t.profile.banner)}
 			</div>
 			<div class="field">
-				<span class="label">アイコン</span>
+				<span class="label">{t.profile.picture}</span>
 				<div class="icon-row">
 					{#if picturePreview}
 						<img class="avatar" src={picturePreview} alt="" referrerpolicy="no-referrer" />
 					{:else}
 						<Avatar {pubkey} size={48} />
 					{/if}
-					{@render imageField('picture', 'アイコン')}
+					{@render imageField('picture', t.profile.picture)}
 				</div>
 			</div>
-			<label class="field"><span class="label">表示名</span><input type="text" bind:value={form.display_name} /></label>
+			<label class="field"><span class="label">{t.profile.displayName}</span><input type="text" bind:value={form.display_name} /></label>
 			<label class="field"
-				><span class="label">ユーザー名（@ の後ろ）</span><input type="text" bind:value={form.name} autocapitalize="off" /></label
+				><span class="label">{t.profile.name}</span><input type="text" bind:value={form.name} autocapitalize="off" /></label
 			>
-			<label class="field"><span class="label">自己紹介</span><textarea rows="4" bind:value={form.about}></textarea></label>
+			<label class="field"><span class="label">{t.profile.about}</span><textarea rows="4" bind:value={form.about}></textarea></label>
 			<label class="field"
-				><span class="label">ウェブサイト</span><input type="url" bind:value={form.website} inputmode="url" autocapitalize="off" /></label
+				><span class="label">{t.profile.website}</span><input type="url" bind:value={form.website} inputmode="url" autocapitalize="off" /></label
 			>
 			<label class="field"
 				><span class="label">NIP-05</span><input
@@ -164,7 +165,7 @@
 				/></label
 			>
 			<label class="field"
-				><span class="label">Lightning アドレス（zap の受け取り先）</span><input
+				><span class="label">{t.profile.lud16}</span><input
 					type="text"
 					bind:value={form.lud16}
 					inputmode="email"
@@ -173,15 +174,15 @@
 				/></label
 			>
 			<fieldset class="field">
-				<legend class="label">誕生日（年は任意です）</legend>
+				<legend class="label">{t.profile.birthdayField}</legend>
 				<div class="bday">
-					<input class="y" type="text" inputmode="numeric" bind:value={form.birthYear} aria-label="年" />年
-					<input type="text" inputmode="numeric" bind:value={form.birthMonth} aria-label="月" />月
-					<input type="text" inputmode="numeric" bind:value={form.birthDay} aria-label="日" />日
+					<input class="y" type="text" inputmode="numeric" bind:value={form.birthYear} aria-label={t.profile.year} />{t.profile.year}
+					<input type="text" inputmode="numeric" bind:value={form.birthMonth} aria-label={t.profile.month} />{t.profile.month}
+					<input type="text" inputmode="numeric" bind:value={form.birthDay} aria-label={t.profile.day} />{t.profile.day}
 				</div>
 				{#if bdayError}<p class="error">{bdayError}</p>{/if}
 			</fieldset>
-			<p class="note">ここに無い項目（ほかのクライアントで入れたもの）は、そのまま保存します。</p>
+			<p class="note">{t.profile.keepOthers}</p>
 		</form>
 	{/if}
 </ViewFrame>

@@ -16,6 +16,7 @@
 	import { errorText, toast } from '../stores/ui.svelte';
 	import Icon from './Icon.svelte';
 	import Note from './Note.svelte';
+	import { t } from '../i18n';
 
 	const wsHint = (r: string | undefined) => (r?.startsWith('wss://') ? [r] : []);
 
@@ -41,7 +42,7 @@
 	async function remove(it: BookmarkItem) {
 		try {
 			await removeBookmarkItem(it);
-			toast('ブックマークを解除しました');
+			toast(t.lists.toastUnbookmarked);
 		} catch (e) {
 			toast(errorText(e), true);
 		}
@@ -49,30 +50,30 @@
 </script>
 
 {#if bookmarks.privateError}
-	<p class="msg warn">非公開ブックマークを読み込めませんでした（{bookmarks.privateError}）。公開ブックマークのみ表示しています。</p>
+	<p class="msg warn">{t.lists.bookmarksPrivateFailed(bookmarks.privateError)}</p>
 {:else if !bookmarks.privateReady}
-	<p class="msg">非公開ブックマークを読み込み中…</p>
+	<p class="msg">{t.lists.bookmarksPrivateLoading}</p>
 {/if}
 {#each bookmarks.items as it (`${it.type}:${it.value}`)}
 	{@const e = found(it)}
 	<div class="item">
-		{#if it.private}<span class="private"><Icon name="lock" size="0.95em" /> 非公開</span>{/if}
+		{#if it.private}<span class="private"><Icon name="lock" size="0.95em" /> {t.lists.bookmarkPrivateMark}</span>{/if}
 		{#if e && !isDeleted(e)}
 			<!-- 記事（kind:30023）も Note が投稿と同じ形で出す（ArticleCard） -->
 			<Note event={e} />
 		{:else}
 			<p class="msg row">
 				<span
-					>{e ? '削除済みの' : missing(it) ? '見つからない' : '読み込み中の'}{it.type === 'a' ? '記事' : '投稿'}</span
+					>{e ? t.lists.bookmarkDeleted : missing(it) ? t.lists.bookmarkMissing : t.lists.bookmarkLoading}{it.type === 'a' ? t.lists.bookmarkArticle : t.lists.bookmarkNote}</span
 				>
 				{#if e || missing(it)}
-					<button type="button" disabled={bookmarks.busy} onclick={() => remove(it)}>解除</button>
+					<button type="button" disabled={bookmarks.busy} onclick={() => remove(it)}>{t.lists.bookmarkRemove}</button>
 				{/if}
 			</p>
 		{/if}
 	</div>
 {:else}
-	<p class="msg">ブックマークがありません</p>
+	<p class="msg">{t.lists.noBookmarks}</p>
 {/each}
 
 <style>

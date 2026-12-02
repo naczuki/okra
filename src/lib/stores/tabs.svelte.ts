@@ -1,6 +1,7 @@
 import { channels } from '../nostr/channels.svelte';
 import { session } from '../nostr/session.svelte';
 import { settings } from './settings.svelte';
+import { t } from '../i18n';
 
 export interface TabDef {
 	key: string;
@@ -10,15 +11,15 @@ export interface TabDef {
 /** タブの並び：ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ チャンネル一覧 → グローバル → リスト */
 export function allTabs(): TabDef[] {
 	return [
-		{ key: 'home', label: 'ホーム' },
-		{ key: 'notifications', label: '通知' },
+		{ key: 'home', label: t.nav.tabHome },
+		{ key: 'notifications', label: t.nav.tabNotifications },
 		...session.pinnedChannels.map((p) => ({
 			key: `channel:${p.id}`,
-			label: `#${channels.get(p.id)?.name ?? 'チャンネル'}`
+			label: `#${channels.get(p.id)?.name ?? t.nav.tabChannelFallback}`
 		})),
-		{ key: 'channels', label: 'チャンネル' },
-		{ key: 'global', label: 'グローバル' },
-		{ key: 'list', label: 'リスト' }
+		{ key: 'channels', label: t.nav.tabChannels },
+		{ key: 'global', label: t.nav.tabGlobal },
+		{ key: 'list', label: t.nav.tabList }
 	];
 }
 

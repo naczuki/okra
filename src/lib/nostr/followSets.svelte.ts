@@ -9,6 +9,7 @@ import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
 import { settings } from '../stores/settings.svelte';
 import { dTag, tagValues } from './tags';
 import type { NostrEvent } from './types';
+import { t } from '../i18n';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -118,7 +119,7 @@ function ownDataRelays() {
 }
 
 async function withBusy<T>(fn: () => Promise<T>): Promise<T> {
-	if (followSetEdit.busy) throw new Error('ほかの変更を保存中です');
+	if (followSetEdit.busy) throw new Error(t.errors.busy);
 	followSetEdit.busy = true;
 	try {
 		return await fn();
@@ -139,7 +140,7 @@ export function editFollowSet(set: NostrEvent, change: FollowSetChange): Promise
 			{ ...ownDataRelays(), timeout: 6000 }
 		);
 		if (!latest)
-			throw new Error('保存済みのリスト（kind:30000）を取得できませんでした。しばらくしてから再度お試しください');
+			throw new Error(t.errors.savedListFailed);
 		const base = latest.created_at >= set.created_at ? latest : set;
 		const container = hasPrivateItems(base);
 		// 非公開の項目が読めないまま書き換えると、そこにいるユーザーが分からないので必ず復号する
@@ -149,7 +150,7 @@ export function editFollowSet(set: NostrEvent, change: FollowSetChange): Promise
 		if (!next.publicChanged && !next.privateChanged && !containerChanged) return base;
 		const content =
 			next.privateChanged || containerChanged
-				? await encryptPrivateTags(next.privateTags, me, '非公開のリストに保存', next.privateContainer)
+				? await encryptPrivateTags(next.privateTags, me, t.errors.whatSaveList, next.privateContainer)
 				: base.content;
 		return await publish({
 			kind: 30000,
@@ -175,7 +176,7 @@ export function createFollowSet(
 	return withBusy(async () => {
 		const d = crypto.randomUUID();
 		const next = applyFollowSetChange([['d', d]], [], { title, add: members, mode }, false);
-		const content = await encryptPrivateTags(next.privateTags, me, '非公開のリストを作成', next.privateContainer);
+		const content = await encryptPrivateTags(next.privateTags, me, t.errors.whatCreateList, next.privateContainer);
 		return await publish({ kind: 30000, content, tags: next.publicTags });
 	});
 }

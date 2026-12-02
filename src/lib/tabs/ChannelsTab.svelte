@@ -10,6 +10,7 @@
 	import { openView } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { errorText } from '../stores/ui.svelte';
+	import { t } from '../i18n';
 
 	// チャンネル一覧：ピン留め（ピン留めの順）＋ 参加中（公開チャットリスト kind:10005 の順）。
 	// 検索（NIP-50）で探して、一覧に追加・ピン留めできる
@@ -103,7 +104,7 @@
 				{:else}#{/if}
 			</span>
 			<span class="text">
-				<strong>{info?.name ?? (loadingList ? '読み込み中…' : `見つかりませんでした（${id.slice(0, 8)}…）`)}</strong>
+				<strong>{info?.name ?? (loadingList ? t.common.loading : t.nav.channelNotFound(id.slice(0, 8)))}</strong>
 				{#if info?.about}<small>{info.about}</small>{/if}
 			</span>
 		</button>
@@ -115,25 +116,25 @@
 	<input
 		type="search"
 		bind:value={query}
-		placeholder="名前・nevent・ID で検索"
-		aria-label="チャンネルを検索"
+		placeholder={t.nav.channelSearchPlaceholder}
+		aria-label={t.nav.channelSearch}
 		enterkeyhint="search"
 	/>
-	<button type="submit" disabled={searching || !query.trim()}>検索</button>
+	<button type="submit" disabled={searching || !query.trim()}>{t.common.search}</button>
 </form>
 
 {#if searching}
-	<p class="msg">検索中…</p>
+	<p class="msg">{t.common.searching}</p>
 {:else if error}
 	<p class="msg error">{error}</p>
 {:else if results}
-	<section aria-label="検索結果">
+	<section aria-label={t.nav.searchResults}>
 		<div class="head">
-			<h3>検索結果（{results.length}件）</h3>
-			<CloseButton label="検索結果を閉じる" onclick={clearSearch} />
+			<h3>{t.nav.searchResultsCount(results.length)}</h3>
+			<CloseButton label={t.nav.closeSearchResults} onclick={clearSearch} />
 		</div>
 		{#if results.length === 0}
-			<p class="msg">見つかりませんでした</p>
+			<p class="msg">{t.common.notFound}</p>
 		{:else}
 			<ul>
 				{#each results as id (id)}
@@ -144,12 +145,12 @@
 	</section>
 {/if}
 
-<section class="list" aria-label="チャンネル一覧">
+<section class="list" aria-label={t.nav.channelList}>
 	<div class="head">
-		<h3>チャンネル一覧（{listIds.length}）</h3>
+		<h3>{t.nav.channelListCount(listIds.length)}</h3>
 	</div>
 	{#if listIds.length === 0}
-		<p class="msg">参加中のチャンネル（kind:10005）はありません。検索から追加できます。</p>
+		<p class="msg">{t.nav.channelListEmpty}</p>
 	{:else}
 		<ul>
 			{#each listIds as id (id)}

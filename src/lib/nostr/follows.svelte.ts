@@ -8,32 +8,33 @@ import { editFollowList, FOLLOW_LIST_KIND } from './followlist';
 import { applyOwnContacts, ownContactsInfo, ownDataRelays, session } from './session.svelte';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
+import { t } from '../i18n';
 
 export const followState = $state({ busy: false });
 
 /** pubkey をフォローする（follow が true）・フォローを外す。変えなくてよかったときは false を返す */
 export async function setFollowing(pubkey: string, follow: boolean): Promise<boolean> {
 	const me = session.pubkey;
-	if (!me) throw new Error('ログインしていません');
-	if (pubkey === me) throw new Error('自分はフォローできません');
-	if (followState.busy) throw new Error('ほかの変更を保存中です');
+	if (!me) throw new Error(t.errors.notLoggedIn);
+	if (pubkey === me) throw new Error(t.errors.cannotFollowSelf);
+	if (followState.busy) throw new Error(t.errors.busy);
 	followState.busy = true;
 	try {
 		const fetched = await fetchLatest(
 			{ kinds: [FOLLOW_LIST_KIND], authors: [me] },
 			{ ...ownDataRelays(), timeout: 6000 }
 		);
-		if (session.pubkey !== me) throw new Error('ログイン中のアカウントが変わりました');
+		if (session.pubkey !== me) throw new Error(t.errors.accountChanged);
 		const latest = fetched && fetched.pubkey === me && fetched.kind === FOLLOW_LIST_KIND ? fetched : undefined;
 		const local = ownContactsInfo();
 		if (!latest && (local.event || local.at > 0 || session.follows.length > 0)) {
-			throw new Error('保存済みのフォロー一覧（kind:3）を取得できませんでした。しばらくしてから再度お試しください');
+			throw new Error(t.errors.savedFollowsFailed);
 		}
 		// 手元に取得済みの一覧の方が新しければ、そちらを元にする（取れた版が古いリレーのものだったとき）
 		const base = latest && local.event && local.event.created_at > latest.created_at ? local.event : latest;
 		if (base && base.created_at < local.at) {
 			// 前に開いたときにはもっと新しい一覧があった（中身は手元に無い）。古い一覧で上書きしない
-			throw new Error('最新のフォロー一覧（kind:3）を取得できませんでした。しばらくしてから再度お試しください');
+			throw new Error(t.errors.latestFollowsFailed);
 		}
 		const next = editFollowList(base?.tags ?? [], pubkey, follow);
 		if (!next.changed) {

@@ -36,6 +36,7 @@
 	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
 	import FontSettings from '../components/FontSettings.svelte';
 	import type { Theme } from '../theme';
+	import { t } from '../i18n';
 
 	let { section }: { section?: 'relays' } = $props();
 	let relaysSection = $state<HTMLDetailsElement>();
@@ -48,22 +49,22 @@
 		void tick().then(() => el.scrollIntoView({ block: 'start' }));
 	});
 
-	// ---- 画像・動画の圧縮（前に使っていた eHagaki の画面と同じ4段階・同じ名前） ----
+	// ---- {t.settings.compress}（前に使っていた eHagaki の画面と同じ4段階・同じ名前） ----
 	const qualityOptions: { value: QualityLevel; label: string }[] = [
-		{ value: 'none', label: 'オリジナル' },
-		{ value: 'high', label: '高' },
-		{ value: 'medium', label: '中' },
-		{ value: 'low', label: '低' }
+		{ value: 'none', label: t.settings.qualityNone },
+		{ value: 'high', label: t.settings.qualityHigh },
+		{ value: 'medium', label: t.settings.qualityMedium },
+		{ value: 'low', label: t.settings.qualityLow }
 	];
 
 	// ---- テーマ ----
 	const themeOptions: { value: Theme; label: string; icon: 'monitor' | 'sun' | 'moon' }[] = [
-		{ value: 'system', label: '端末の設定', icon: 'monitor' },
-		{ value: 'light', label: 'ライト', icon: 'sun' },
-		{ value: 'dark', label: 'ダーク', icon: 'moon' }
+		{ value: 'system', label: t.settings.themeSystem, icon: 'monitor' },
+		{ value: 'light', label: t.settings.themeLight, icon: 'sun' },
+		{ value: 'dark', label: t.settings.themeDark, icon: 'moon' }
 	];
 
-	// ---- 画像・動画のアップロード先 ----
+	// ---- {t.settings.upload} ----
 	let uploadProtocol = $state<UploadProtocol>(untrack(() => settings.uploadServer.protocol));
 	let uploadUrl = $state(untrack(() => settings.uploadServer.url));
 	let uploadInvalid = $state(false);
@@ -86,7 +87,7 @@
 		uploadInvalid = false;
 		uploadUrl = url;
 		settings.uploadServer = { protocol: uploadProtocol, url };
-		toast('アップロード先を保存しました');
+		toast(t.settings.toastUploadSaved);
 	}
 
 	// ---- 項目の折りたたみ（開いている項目をこの端末に覚えておく） ----
@@ -125,7 +126,7 @@
 		searchText = relaysToText(settings.searchRelays);
 		fallbackText = relaysToText(settings.fallbackRelays);
 		indexText = relaysToText(settings.indexRelays);
-		toast('リレー設定を保存しました');
+		toast(t.settings.toastRelaySettingsSaved);
 	}
 
 	function resetRelays() {
@@ -161,12 +162,12 @@
 	function pin(id: string, relays: string[] = []) {
 		return change(
 			(cur) => (cur.some((c) => c.id === id) ? cur : [...cur, { id, relays }]),
-			'ピン留めしました'
+			t.settings.toastPinned
 		);
 	}
 
 	function unpin(id: string) {
-		return change((cur) => cur.filter((c) => c.id !== id), 'ピン留めを解除しました');
+		return change((cur) => cur.filter((c) => c.id !== id), t.settings.toastUnpinned);
 	}
 
 	function move(id: string, delta: number) {
@@ -177,7 +178,7 @@
 			const next = [...cur];
 			[next[i], next[j]] = [next[j], next[i]];
 			return next;
-		}, '並べ替えました');
+		}, t.settings.toastMoved);
 	}
 
 	async function addFromInput(e: SubmitEvent) {
@@ -194,12 +195,12 @@
 			}
 		}
 		if (!id) {
-			toast('nevent / note / 16進数64桁の ID を入力してください', true);
+			toast(t.settings.toastNeedChannelId, true);
 			return;
 		}
 		const info = await loadChannel(id, relays);
 		if (!info) {
-			toast('チャンネル（kind:40）が見つかりませんでした', true);
+			toast(t.settings.toastChannelNotFound, true);
 			return;
 		}
 		await pin(id, relays.filter((r) => r.startsWith('wss://')));
@@ -219,7 +220,7 @@
 		const tag = normalizeMuteValue('t', hashtagInput);
 		if (!tag) return;
 		if (/\s/.test(tag)) {
-			toast('ハッシュタグには空白を入れられません', true);
+			toast(t.settings.toastHashtagSpace, true);
 			return;
 		}
 		if (await muteHashtag(tag)) hashtagInput = '';
@@ -238,7 +239,7 @@
 		const e = eventCache.get(id);
 		if (!e) return `${id.slice(0, 12)}…`;
 		const text = e.content.replace(/\s+/g, ' ').trim();
-		return text.length > 60 ? `${text.slice(0, 60)}…` : text || '（本文なし）';
+		return text.length > 60 ? `${text.slice(0, 60)}…` : text || t.common.noText;
 	}
 
 	// ---- タブの表示・非表示（この端末だけ） ----
@@ -246,7 +247,7 @@
 	const hiddenTabs = $derived(new Set(settings.hiddenTabs));
 	const shownCount = $derived(tabList.filter((t) => !hiddenTabs.has(t.key)).length);
 
-	// ---- リレーリスト（NIP-65 kind:10002）の編集 ----
+	// ---- {t.settings.relayList}の編集 ----
 	const cloneRelays = (rs: RelayConfig[]) => rs.map((r) => ({ url: r.url, read: r.read, write: r.write }));
 	let relayDraft = $state<RelayConfig[]>(cloneRelays(session.relays));
 	let relaysEdited = $state(false);
@@ -266,11 +267,11 @@
 		e.preventDefault();
 		const url = normalizeRelayUrl(relayInput);
 		if (!url) {
-			toast('wss:// で始まる URL を入力してください', true);
+			toast(t.settings.toastNeedWss, true);
 			return;
 		}
 		if (relayDraft.some((r) => relayKey(r.url) === relayKey(url))) {
-			toast('既にリストにあるリレーです', true);
+			toast(t.settings.toastRelayExists, true);
 			return;
 		}
 		if (!(await confirmNsec('publish', url))) return;
@@ -292,11 +293,9 @@
 	async function saveRelayList() {
 		const next = relayDraft.filter((r) => r.read || r.write);
 		const ok = await confirmAction({
-			title: 'リレーリストを保存しますか？',
-			message: `リレーリスト（kind:10002）を送信します（読み込み ${next.filter((r) => r.read).length} 件・書き込み ${next.filter((r) => r.write).length} 件）。${
-				session.relaysFromList ? '' : 'リレーリスト（kind:10002）が見つからないため、新規作成します。'
-			}`,
-			okLabel: '保存する'
+			title: t.settings.confirmRelaysTitle,
+			message: t.settings.confirmRelaysMessage(next.filter((r) => r.read).length, next.filter((r) => r.write).length, !session.relaysFromList),
+			okLabel: t.settings.confirmRelaysOk
 		});
 		if (!ok) return;
 		savingRelays = true;
@@ -306,7 +305,7 @@
 			relayDraft = cloneRelays(session.relays);
 			relaysEdited = false;
 			restartStartedFeeds();
-			toast('リレーリストを保存しました');
+			toast(t.settings.toastRelayListSaved);
 		} catch (err) {
 			// ほかの端末で変わっていて読み込み直したときは、編集中の内容をそれに合わせる
 			if (JSON.stringify(session.relays) !== before) {
@@ -330,16 +329,16 @@
 	}
 </script>
 
-<ViewFrame title="設定" onrefresh={reloadApp}>
+<ViewFrame title={t.settings.title} onrefresh={reloadApp}>
 	<div class="settings">
 		<details
 			class="disclosure section"
 			open={openSections.has('display')}
 			ontoggle={(e) => setSectionOpen('display', e.currentTarget.open)}
 		>
-			<summary>表示</summary>
+			<summary>{t.settings.display}</summary>
 			<fieldset class="protocol">
-				<legend>テーマ</legend>
+				<legend>{t.settings.theme}</legend>
 				{#each themeOptions as o (o.value)}
 					<label class="radio"
 						><input type="radio" name="theme" value={o.value} bind:group={settings.theme} />
@@ -350,50 +349,50 @@
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
-					モバイル用（通信量を抑える）
-					<small>画像・動画は押したときだけ読み込み、アイコンとリンクプレビューは読み込みません。カスタム絵文字とステータスは、下の2つの設定で決まります。ヘッダーのボタンでも切り替えられます。</small>
+					{t.settings.dataSaver}
+					<small>{t.settings.dataSaverHint}</small>
 				</span>
 			</label>
 			<label class="check sub">
 				<input type="checkbox" bind:checked={settings.customEmojiInDataSaver} />
 				<span>
-					モバイル用でもカスタム絵文字を表示する
-					<small>オフにすると、モバイル用モード中はカスタム絵文字を「:name:」のショートコードで表示します。絵文字を選択する画面も同じです。</small>
+					{t.settings.emojiInSaver}
+					<small>{t.settings.emojiInSaverHint}</small>
 				</span>
 			</label>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.showStatus} />
 				<span>
-					タイムラインにステータスを表示する
-					<small>名前の下に、その人のステータス（NIP-38。<Icon name="status" size="1em" /> はひとこと、<Icon name="music" size="1em" /> は聴いている曲）を表示します。オフにすると取得もしません。プロフィール画面には、この設定にかかわらず表示します。</small>
+					{t.settings.showStatus}
+					<small>{t.settings.showStatusHint1}<Icon name="status" size="1em" />{t.settings.showStatusHint2}<Icon name="music" size="1em" />{t.settings.showStatusHint3}</small>
 				</span>
 			</label>
 			<label class="check sub">
 				<input type="checkbox" bind:checked={settings.showStatusInDataSaver} disabled={!settings.showStatus} />
 				<span>
-					モバイル用でもステータスを表示する
-					<small>オフにすると、モバイル用モード中はステータスの取得と表示を停止します。</small>
+					{t.settings.statusInSaver}
+					<small>{t.settings.statusInSaverHint}</small>
 				</span>
 			</label>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.showBirthday} />
 				<span>
-					タイムラインに誕生日のケーキを表示する
-					<small>誕生日（NIP-24）が今日のユーザーのアイコンの右下に、<Icon name="cake" size="1em" /> を重ねて表示します。プロフィール画面には、この設定にかかわらず表示します。</small>
+					{t.settings.showBirthday}
+					<small>{t.settings.showBirthdayHint1}<Icon name="cake" size="1em" />{t.settings.showBirthdayHint2}</small>
 				</span>
 			</label>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.mixNotificationsInHome} />
 				<span>
-					ホームTLに通知を流す
-					<small>自分宛てのリアクション・リプライ・メンション・リポスト・引用・zap 通知をホームTLにも表示します。</small>
+					{t.settings.homeNotifications}
+					<small>{t.settings.homeNotificationsHint}</small>
 				</span>
 			</label>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.keepSearch} />
 				<span>
-					直近の検索結果を保持
-					<small>検索画面を閉じても、検索ワード・絞り込み・結果を残し、次に開いたときにそのまま表示します。ページを再読み込みすると消えます。</small>
+					{t.settings.keepSearch}
+					<small>{t.settings.keepSearchHint}</small>
 				</span>
 			</label>
 		</details>
@@ -403,7 +402,7 @@
 			open={openSections.has('text')}
 			ontoggle={(e) => setSectionOpen('text', e.currentTarget.open)}
 		>
-			<summary>文字</summary>
+			<summary>{t.settings.text}</summary>
 			{#if openSections.has('text')}<FontSettings />{/if}
 		</details>
 
@@ -412,8 +411,8 @@
 			open={openSections.has('tabs')}
 			ontoggle={(e) => setSectionOpen('tabs', e.currentTarget.open)}
 		>
-			<summary>タブ</summary>
-			<p class="muted small">表示するタブを選択します。1つ以上表示する必要があります。この端末のみの設定です。</p>
+			<summary>{t.settings.tabs}</summary>
+			<p class="muted small">{t.settings.tabsHint}</p>
 			<ul class="list tabs">
 				{#each tabList as t (t.key)}
 					{@const shown = !hiddenTabs.has(t.key)}
@@ -437,22 +436,22 @@
 			open={openSections.has('reaction')}
 			ontoggle={(e) => setSectionOpen('reaction', e.currentTarget.open)}
 		>
-			<summary>リアクション</summary>
+			<summary>{t.settings.reaction}</summary>
 			{#if !auth.pubkey}
-				<p class="muted">ログインすると使えます。</p>
+				<p class="muted">{t.settings.loginRequired}</p>
 			{:else}
 				<div class="row default-reaction">
-					<span>デフォルトのリアクション</span>
+					<span>{t.settings.defaultReaction}</span>
 					<span class="current"
 						><ReactionContent
 							content={session.appSettings.defaultReaction.content}
 							emojiUrl={session.appSettings.defaultReaction.emoji?.url}
 						/></span
 					>
-					<button type="button" onclick={openDefaultReactionPicker}>変更</button>
+					<button type="button" onclick={openDefaultReactionPicker}>{t.settings.change}</button>
 				</div>
 				<p class="muted small">
-					リアクションボタンを押すと、ここで選択した絵文字を送信します（もう一度押すと取り消します）。横の <Icon name="plus" size="1em" /> でほかの絵文字を選択でき、<Icon name="chevron-down" size="1em" /> でリアクション・リポスト・引用・zap の一覧を開けます。この設定はアプリ専用データ（NIP-78 kind:30078）として保存され、端末間で同期されます。
+					{t.settings.defaultReactionHint1}<Icon name="plus" size="1em" />{t.settings.defaultReactionHint2}<Icon name="chevron-down" size="1em" />{t.settings.defaultReactionHint3}
 				</p>
 			{/if}
 		</details>
@@ -462,20 +461,20 @@
 			open={openSections.has('post')}
 			ontoggle={(e) => setSectionOpen('post', e.currentTarget.open)}
 		>
-			<summary>投稿</summary>
-			<p class="muted small">投稿画面では、「:」に続けて文字を打つとカスタム絵文字、「@」に続けて打つとメンションの候補が出ます。Ctrl＋Enter（Mac は ⌘＋Enter）でも投稿できます。</p>
+			<summary>{t.settings.post}</summary>
+			<p class="muted small">{t.settings.postHint}</p>
 
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.clientTag} />
 				<span>
-					投稿にクライアント名を付ける
-					<small>投稿・リプライ・引用・リポスト・リアクションに、クライアント名「okra」（NIP-89 の client タグ）を付けます。対応しているクライアントでは「via okra」と表示されます。この端末のみの設定です。</small>
+					{t.settings.clientTag}
+					<small>{t.settings.clientTagHint}</small>
 				</span>
 			</label>
 
-			<h3>画像・動画の圧縮</h3>
-			<p class="muted small">アップロードの前に、画像・動画を縮小するサイズを選択します。「オリジナル」は縮小せずにそのまま送信します。この端末のみの設定です。</p>
-			{#each [{ key: 'imageQuality', legend: '画像', hint: '「高」は短い辺 2048px、「中」は 1024px、「低」は 800px の WebP に変換します。20KB 以下のファイルと GIF は、縮小せずにそのまま送信します。' }, { key: 'videoQuality', legend: '動画', hint: '「高」は長い辺 1280px、「中」は 640px、「低」は 320px の MP4（H.264・AAC）に変換します。200KB 以下のファイルは、縮小せずにそのまま送信します。' }] as group (group.key)}
+			<h3>{t.settings.compress}</h3>
+			<p class="muted small">{t.settings.compressHint}</p>
+			{#each [{ key: 'imageQuality', legend: t.settings.compressImage, hint: t.settings.compressImageHint }, { key: 'videoQuality', legend: t.settings.compressVideo, hint: t.settings.compressVideoHint }] as group (group.key)}
 				<fieldset class="protocol" aria-describedby={group.hint ? `${group.key}-hint` : undefined}>
 					<legend>{group.legend}</legend>
 					{#each qualityOptions as o (o.value)}
@@ -495,10 +494,10 @@
 			{/each}
 
 			<form class="upload" aria-labelledby="upload-heading" onsubmit={saveUploadServer} novalidate>
-				<h3 id="upload-heading">画像・動画のアップロード先</h3>
-				<p class="muted small">投稿に添付する画像・動画（圧縮後）と、絵文字メーカーで作った絵文字をアップロードするサーバーです。この端末のみの設定です。</p>
+				<h3 id="upload-heading">{t.settings.upload}</h3>
+				<p class="muted small">{t.settings.uploadHint}</p>
 				<fieldset class="protocol">
-					<legend>方式</legend>
+					<legend>{t.settings.uploadProtocol}</legend>
 					<label class="radio"
 						><input type="radio" name="upload-protocol" value="nip96" bind:group={uploadProtocol} /> NIP-96</label
 					>
@@ -507,7 +506,7 @@
 					>
 				</fieldset>
 				<label for="upload-url" class="field-label"
-					>{uploadProtocol === 'nip96' ? 'アップロードの API の URL' : 'Blossom サーバーの URL'}</label
+					>{uploadProtocol === 'nip96' ? t.settings.uploadNip96Url : t.settings.uploadBlossomUrl}</label
 				>
 				<input
 					bind:this={uploadInput}
@@ -531,12 +530,12 @@
 					{#each NIP96_PRESETS as p (p.url)}<option value={p.url}>{p.label}</option>{/each}
 				</datalist>
 				<p id="upload-url-help" class="small" class:error={uploadInvalid} class:muted={!uploadInvalid} aria-live="polite">
-					{#if uploadInvalid}https:// で始まる URL を入力してください。{:else if uploadProtocol === 'nip96'}URL を入力するか、入力欄の候補から選択できます（{NIP96_PRESETS.map((p) => p.label).join('・')}）。{:else}Blossom（BUD-02）サーバーの URL を入力してください（例：https://blossom.primal.net）。{/if}
+					{#if uploadInvalid}{t.settings.uploadInvalid}{:else if uploadProtocol === 'nip96'}{t.settings.uploadNip96Hint(NIP96_PRESETS.map((p) => p.label).join('・'))}{:else}{t.settings.uploadBlossomHint}{/if}
 				</p>
 				<div class="row">
-					<button type="submit">保存</button>
+					<button type="submit">{t.common.save}</button>
 				</div>
-				<p class="muted small">現在の設定：{settings.uploadServer.protocol === 'nip96' ? 'NIP-96' : 'Blossom'}　{settings.uploadServer.url}</p>
+				<p class="muted small">{t.settings.uploadCurrent(settings.uploadServer.protocol === 'nip96' ? 'NIP-96' : 'Blossom', settings.uploadServer.url)}</p>
 			</form>
 		</details>
 
@@ -545,16 +544,16 @@
 			open={openSections.has('mute')}
 			ontoggle={(e) => setSectionOpen('mute', e.currentTarget.open)}
 		>
-			<summary>ミュート</summary>
+			<summary>{t.settings.mute}</summary>
 			{#if !auth.pubkey}
-				<p class="muted">ログインすると使えます。</p>
+				<p class="muted">{t.settings.loginRequired}</p>
 			{:else}
 				<p class="muted small">
-					ミュートの一覧です（NIP-51 kind:10000）。このアプリで追加したものは、暗号化（NIP-44）して非公開で保存します。
+					{t.settings.muteHint}
 				</p>
 				{#if muteState.privateError}
 					<p class="error small">
-						非公開の項目を読み込めませんでした：{muteState.privateError}。読み込めるまでは、ミュートの変更を保存しません。
+						{t.settings.mutePrivateFailed(muteState.privateError)}
 					</p>
 				{/if}
 				<details
@@ -562,17 +561,17 @@
 					open={openSections.has('mute-users')}
 					ontoggle={(e) => setSectionOpen('mute-users', e.currentTarget.open)}
 				>
-					<summary>ユーザー<span class="count">（{mutedUserList.length}）</span></summary>
+					<summary>{t.settings.muteUsers}<span class="count">（{mutedUserList.length}）</span></summary>
 					<ul class="list">
 						{#each mutedUserList as pk (pk)}
 							<li>
 								<Avatar pubkey={pk} size={24} link />
 								<span class="name"><UserName pubkey={pk} full /></span>
-								<span class="badge">{isPrivateMute('p', pk) ? '非公開' : '公開'}</span>
-								<button type="button" disabled={muteState.busy} onclick={() => unmuteUser(pk)}>解除</button>
+								<span class="badge">{isPrivateMute('p', pk) ? t.settings.mutePrivate : t.settings.mutePublic}</span>
+								<button type="button" disabled={muteState.busy} onclick={() => unmuteUser(pk)}>{t.settings.unmute}</button>
 							</li>
 						{:else}
-							<li class="muted">ミュートしているユーザーはいません</li>
+							<li class="muted">{t.settings.muteUsersNone}</li>
 						{/each}
 					</ul>
 				</details>
@@ -581,18 +580,18 @@
 					open={openSections.has('mute-threads')}
 					ontoggle={(e) => setSectionOpen('mute-threads', e.currentTarget.open)}
 				>
-					<summary>スレッド<span class="count">（{mutedThreadList.length}）</span></summary>
+					<summary>{t.settings.muteThreads}<span class="count">（{mutedThreadList.length}）</span></summary>
 					<ul class="list">
 						{#each mutedThreadList as id (id)}
 							<li>
 								<button type="button" class="link name" onclick={() => openView({ type: 'thread', id })}
 									>{threadPreview(id)}</button
 								>
-								<span class="badge">{isPrivateMute('e', id) ? '非公開' : '公開'}</span>
-								<button type="button" disabled={muteState.busy} onclick={() => unmuteThread(id)}>解除</button>
+								<span class="badge">{isPrivateMute('e', id) ? t.settings.mutePrivate : t.settings.mutePublic}</span>
+								<button type="button" disabled={muteState.busy} onclick={() => unmuteThread(id)}>{t.settings.unmute}</button>
 							</li>
 						{:else}
-							<li class="muted">ミュートしているスレッドはありません</li>
+							<li class="muted">{t.settings.muteThreadsNone}</li>
 						{/each}
 					</ul>
 				</details>
@@ -601,21 +600,21 @@
 					open={openSections.has('mute-hashtags')}
 					ontoggle={(e) => setSectionOpen('mute-hashtags', e.currentTarget.open)}
 				>
-					<summary>ハッシュタグ<span class="count">（{mutedHashtagList.length}）</span></summary>
+					<summary>{t.settings.muteHashtags}<span class="count">（{mutedHashtagList.length}）</span></summary>
 					<ul class="list">
 						{#each mutedHashtagList as tag (tag)}
 							<li>
 								<span class="name">#{tag}</span>
-								<span class="badge">{isPrivateMute('t', tag) ? '非公開' : '公開'}</span>
-								<button type="button" disabled={muteState.busy} onclick={() => unmuteHashtag(tag)}>解除</button>
+								<span class="badge">{isPrivateMute('t', tag) ? t.settings.mutePrivate : t.settings.mutePublic}</span>
+								<button type="button" disabled={muteState.busy} onclick={() => unmuteHashtag(tag)}>{t.settings.unmute}</button>
 							</li>
 						{:else}
-							<li class="muted">ミュートしているハッシュタグはありません</li>
+							<li class="muted">{t.settings.muteHashtagsNone}</li>
 						{/each}
 					</ul>
 					<form class="row" onsubmit={addMutedHashtag}>
-						<input type="text" bind:value={hashtagInput} placeholder="#なしで入力" aria-label="ミュートするハッシュタグ" autocapitalize="off" />
-						<button type="submit" disabled={muteState.busy || !hashtagInput.trim()}>追加</button>
+						<input type="text" bind:value={hashtagInput} placeholder={t.settings.hashtagPlaceholder} aria-label={t.settings.hashtagLabel} autocapitalize="off" />
+						<button type="submit" disabled={muteState.busy || !hashtagInput.trim()}>{t.settings.add}</button>
 					</form>
 				</details>
 				<details
@@ -623,27 +622,27 @@
 					open={openSections.has('mute-words')}
 					ontoggle={(e) => setSectionOpen('mute-words', e.currentTarget.open)}
 				>
-					<summary>単語<span class="count">（{mutedWordList.length}）</span></summary>
+					<summary>{t.settings.muteWords}<span class="count">（{mutedWordList.length}）</span></summary>
 					<ul class="list">
 						{#each mutedWordList as word (word)}
 							<li>
 								<span class="name">{word}</span>
-								<span class="badge">{isPrivateMute('word', word) ? '非公開' : '公開'}</span>
-								<button type="button" disabled={muteState.busy} onclick={() => unmuteWord(word)}>解除</button>
+								<span class="badge">{isPrivateMute('word', word) ? t.settings.mutePrivate : t.settings.mutePublic}</span>
+								<button type="button" disabled={muteState.busy} onclick={() => unmuteWord(word)}>{t.settings.unmute}</button>
 							</li>
 						{:else}
-							<li class="muted">ミュートしている単語はありません</li>
+							<li class="muted">{t.settings.muteWordsNone}</li>
 						{/each}
 					</ul>
 					<form class="row" onsubmit={addMutedWord}>
-						<input type="text" bind:value={wordInput} placeholder="単語を入力" aria-label="ミュートする単語" autocapitalize="off" />
-						<button type="submit" disabled={muteState.busy || !wordInput.trim()}>追加</button>
+						<input type="text" bind:value={wordInput} placeholder={t.settings.wordPlaceholder} aria-label={t.settings.wordLabel} autocapitalize="off" />
+						<button type="submit" disabled={muteState.busy || !wordInput.trim()}>{t.settings.add}</button>
 					</form>
-					<p class="muted small">本文とカスタム絵文字（ショートコード・画像の URL）に含まれていれば隠します。リアクションにも効きます。</p>
+					<p class="muted small">{t.settings.muteWordsHint}</p>
 				</details>
 				{#if muteState.otherCount > 0}
 					<p class="muted small">
-						ほかのクライアントで登録した項目のうち {muteState.otherCount} 件は、このアプリでは使いません。保存しても消えずに残ります。
+						{t.settings.muteOthers(muteState.otherCount)}
 					</p>
 				{/if}
 			{/if}
@@ -654,36 +653,36 @@
 			open={openSections.has('channels')}
 			ontoggle={(e) => setSectionOpen('channels', e.currentTarget.open)}
 		>
-			<summary>ピン留めチャンネル</summary>
+			<summary>{t.settings.pinnedChannels}</summary>
 			{#if !auth.pubkey}
-				<p class="muted">ログインすると使えます。</p>
+				<p class="muted">{t.settings.loginRequired}</p>
 			{:else}
-				<p class="muted">ピン留めしたチャンネルは、1つにつき1つのタブとして表示します。この設定はアプリ専用データ（NIP-78 kind:30078）として保存され、端末間で同期されます。</p>
+				<p class="muted">{t.settings.pinnedChannelsHint}</p>
 				<ul class="list">
 					{#each session.pinnedChannels as p, i (p.id)}
 						<li>
 							<span class="name">{channels.get(p.id)?.name ?? p.id.slice(0, 12) + '…'}</span>
-							<button type="button" disabled={busy || i === 0} aria-label="上へ" onclick={() => move(p.id, -1)}><Icon name="arrow-up" size={16} /></button>
+							<button type="button" disabled={busy || i === 0} aria-label={t.settings.moveUp} onclick={() => move(p.id, -1)}><Icon name="arrow-up" size={16} /></button>
 							<button
 								type="button"
 								disabled={busy || i === session.pinnedChannels.length - 1}
-								aria-label="下へ"
+								aria-label={t.settings.moveDown}
 								onclick={() => move(p.id, 1)}><Icon name="arrow-down" size={16} /></button
 							>
-							<button type="button" disabled={busy} onclick={() => unpin(p.id)}>解除</button>
+							<button type="button" disabled={busy} onclick={() => unpin(p.id)}>{t.settings.unpin}</button>
 						</li>
 					{:else}
-						<li class="muted">ピン留めしたチャンネルはまだありません</li>
+						<li class="muted">{t.settings.pinnedNone}</li>
 					{/each}
 				</ul>
 
 				{#if candidates.length > 0}
-					<h3>参加中のチャンネル（kind:10005）から追加</h3>
+					<h3>{t.settings.pinFromJoined}</h3>
 					<ul class="list">
 							{#each candidates as id (id)}
 								<li>
 									<span class="name">{channels.get(id)?.name ?? id.slice(0, 12) + '…'}</span>
-									<button type="button" disabled={busy} onclick={() => pin(id, channels.get(id)?.relays ?? [])}>ピン留め</button>
+									<button type="button" disabled={busy} onclick={() => pin(id, channels.get(id)?.relays ?? [])}>{t.settings.pin}</button>
 								</li>
 							{/each}
 						</ul>
@@ -693,12 +692,12 @@
 						<input
 							type="text"
 							bind:value={channelInput}
-							placeholder="チャンネルの nevent / note / ID"
-							aria-label="チャンネルの nevent / note / ID"
+							placeholder={t.settings.pinPlaceholder}
+							aria-label={t.settings.pinPlaceholder}
 						/>
-						<button type="submit" disabled={busy}>追加</button>
+						<button type="submit" disabled={busy}>{t.settings.add}</button>
 					</form>
-					<p class="muted small">このアプリが扱うのは NIP-28 のチャンネルです。NIP-28 の仕様には「NIP-29 を推奨」という注記があります。</p>
+					<p class="muted small">{t.settings.pinNip28Note}</p>
 				{/if}
 			</details>
 
@@ -708,64 +707,64 @@
 				open={openSections.has('relays')}
 				ontoggle={(e) => setSectionOpen('relays', e.currentTarget.open)}
 			>
-				<summary>リレー</summary>
+				<summary>{t.settings.relays}</summary>
 				{#if auth.pubkey && session.ready}
-					<h3>リレーリスト（NIP-65 kind:10002）</h3>
+					<h3>{t.settings.relayList}</h3>
 					<p class="muted small">
 						{session.relaysFromList
-							? '保存済みのリレーリストを使用しています。'
-							: 'リレーリスト（kind:10002）が見つからないため、代替リレーを使用しています。保存すると新しく作成されます。'}
+							? t.settings.relayListSaved
+							: t.settings.relayListFallback}
 					</p>
 					<ul class="list relay-list">
 						{#each relayDraft as r, i (r.url)}
 							<li>
 								<span class="url">{r.url}</span>
 								<span class="modes">
-									<label><input type="checkbox" bind:checked={r.read} onchange={() => (relaysEdited = true)} /> 読み込み</label>
-									<label><input type="checkbox" bind:checked={r.write} onchange={() => (relaysEdited = true)} /> 書き込み</label>
-									<button type="button" disabled={savingRelays} onclick={() => removeRelay(i)}>削除</button>
+									<label><input type="checkbox" bind:checked={r.read} onchange={() => (relaysEdited = true)} /> {t.settings.relayRead}</label>
+									<label><input type="checkbox" bind:checked={r.write} onchange={() => (relaysEdited = true)} /> {t.settings.relayWrite}</label>
+									<button type="button" disabled={savingRelays} onclick={() => removeRelay(i)}>{t.settings.relayRemove}</button>
 								</span>
 							</li>
 						{:else}
-							<li class="muted">リレーがありません</li>
+							<li class="muted">{t.settings.relaysNone}</li>
 						{/each}
 					</ul>
 					<form class="row" onsubmit={addRelay}>
-						<input type="text" bind:value={relayInput} placeholder="wss://…" aria-label="追加するリレーの URL" inputmode="url" autocapitalize="off" />
-						<button type="submit" disabled={savingRelays || !relayInput.trim()}>追加</button>
+						<input type="text" bind:value={relayInput} placeholder="wss://…" aria-label={t.settings.relayAddLabel} inputmode="url" autocapitalize="off" />
+						<button type="submit" disabled={savingRelays || !relayInput.trim()}>{t.settings.add}</button>
 					</form>
 					<div class="row">
 						<button
 							type="button"
 							class="primary"
 							disabled={savingRelays || !relaysEdited || draftRead === 0 || draftWrite === 0}
-							onclick={saveRelayList}>{savingRelays ? '保存中…' : 'リレーリストを保存'}</button
+							onclick={saveRelayList}>{savingRelays ? t.common.saving : t.settings.relayListSave}</button
 						>
-						<button type="button" class="ghost" disabled={savingRelays || !relaysEdited} onclick={revertRelays}>元に戻す</button>
+						<button type="button" class="ghost" disabled={savingRelays || !relaysEdited} onclick={revertRelays}>{t.settings.revert}</button>
 					</div>
 					<p class="muted small">
-						読み込み {draftRead} 件・書き込み {draftWrite} 件。{#if draftRead === 0 || draftWrite === 0}読み込み・書き込みのリレーがそれぞれ1つ以上必要です。{/if}{#if draftRead > 4 || draftWrite > 4}NIP-65 では、それぞれ2〜4個に抑えるよう勧めています。{/if}保存の前に最新のリレーリストを取り直して、リレーの部分だけを書き換えます。保存すると、プロフィール・フォロー・リレーリストを新しい書き込みリレーにも送信します。
+						{t.settings.relayCount(draftRead, draftWrite)}{#if draftRead === 0 || draftWrite === 0}{t.settings.relayNeedBoth}{/if}{#if draftRead > 4 || draftWrite > 4}{t.settings.relayTooMany}{/if}{t.settings.relaySaveNote}
 					</p>
-					<h3>その他のリレー（この端末のみ）</h3>
+					<h3>{t.settings.otherRelays}</h3>
 				{/if}
 				<form class="relays" onsubmit={saveRelays}>
 					<label>
-						検索に使うリレー（NIP-50。1行に1つ）
+						{t.settings.searchRelays}
 						<textarea rows="3" bind:value={searchText}></textarea>
 					</label>
 					<label>
-						リレーリスト（kind:10002）が見つからないときに使うリレー
+						{t.settings.fallbackRelays}
 						<textarea rows="3" bind:value={fallbackText}></textarea>
 					</label>
 					<label>
-						プロフィール・フォロー・リレーリストを検索するリレー
+						{t.settings.indexRelays}
 						<textarea rows="2" bind:value={indexText}></textarea>
 					</label>
 					<div class="row">
-						<button type="submit">保存</button>
-						<button type="button" class="ghost" onclick={resetRelays}>初期値に戻す</button>
+						<button type="submit">{t.common.save}</button>
+						<button type="button" class="ghost" onclick={resetRelays}>{t.settings.resetRelays}</button>
 					</div>
-					<p class="muted small">「リレーリスト（kind:10002）が見つからないときに使うリレー」の変更は次回ログイン時から反映されます。</p>
+					<p class="muted small">{t.settings.fallbackRelaysNote}</p>
 				</form>
 			</details>
 
@@ -774,13 +773,13 @@
 				open={openSections.has('account')}
 				ontoggle={(e) => setSectionOpen('account', e.currentTarget.open)}
 			>
-				<summary>アカウント</summary>
+				<summary>{t.settings.account}</summary>
 				{#if auth.pubkey}
 					<p class="npub">{npubOf(auth.pubkey)}</p>
-					<p class="muted small">ログイン方法：{auth.method || '不明'}（nostr-login）</p>
-					<button type="button" onclick={logout}>ログアウト</button>
+					<p class="muted small">{t.settings.loginMethod(auth.method || t.settings.loginMethodUnknown)}</p>
+					<button type="button" onclick={logout}>{t.settings.logout}</button>
 				{:else}
-					<button type="button" onclick={login}>ログイン</button>
+					<button type="button" onclick={login}>{t.nav.login}</button>
 				{/if}
 			</details>
 
@@ -789,7 +788,7 @@
 						href="https://github.com/naczuki/okra/commit/{__APP_COMMIT__}"
 						target="_blank"
 						rel="noopener noreferrer"
-						aria-label="コミット {__APP_COMMIT__} を GitHub で見る">{__APP_COMMIT__}</a
+						aria-label={t.settings.commitLink(__APP_COMMIT__)}>{__APP_COMMIT__}</a
 					>）{/if}
 			</p>
 		</div>

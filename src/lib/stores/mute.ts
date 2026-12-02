@@ -4,9 +4,9 @@ import { setMuted } from '../nostr/mutes.svelte';
 import type { MuteType } from '../nostr/mutelist';
 import { confirmAction } from './confirm.svelte';
 import { errorText, toast } from './ui.svelte';
+import { t } from '../i18n';
 
-const NOTE =
-	'ミュートリスト（NIP-51 kind:10000）に非公開（暗号化）で追加し、ほかの端末やクライアントとも共有します。';
+const NOTE = t.actions.muteNote;
 
 async function save(type: MuteType, value: string, mute: boolean, done: string) {
 	try {
@@ -20,45 +20,45 @@ async function save(type: MuteType, value: string, mute: boolean, done: string) 
 export async function muteUser(pubkey: string) {
 	const name = displayName(pubkey);
 	const ok = await confirmAction({
-		title: `${name} をミュートしますか？`,
-		message: `このアカウントの投稿・リポスト・リアクション・通知を表示しなくなります。${NOTE}`,
-		okLabel: 'ミュートする'
+		title: t.actions.confirmMuteUserTitle(name),
+		message: t.actions.confirmMuteUserMessage(NOTE),
+		okLabel: t.actions.confirmMuteOk
 	});
-	if (ok) await save('p', pubkey, true, `${name} をミュートしました`);
+	if (ok) await save('p', pubkey, true, t.actions.toastUserMuted(name));
 }
 
 export async function unmuteUser(pubkey: string) {
-	await save('p', pubkey, false, `${displayName(pubkey)} のミュートを解除しました`);
+	await save('p', pubkey, false, t.actions.toastUserUnmuted(displayName(pubkey)));
 }
 
 export async function muteThread(rootId: string) {
 	const ok = await confirmAction({
-		title: 'このスレッドをミュートしますか？',
-		message: `このスレッドの投稿・リプライと、そこへのリアクションなどの通知を表示しなくなります。${NOTE}`,
-		okLabel: 'ミュートする'
+		title: t.actions.confirmMuteThreadTitle,
+		message: t.actions.confirmMuteThreadMessage(NOTE),
+		okLabel: t.actions.confirmMuteOk
 	});
-	if (ok) await save('e', rootId, true, 'スレッドをミュートしました');
+	if (ok) await save('e', rootId, true, t.actions.toastThreadMuted);
 }
 
 export async function unmuteThread(rootId: string) {
-	await save('e', rootId, false, 'スレッドのミュートを解除しました');
+	await save('e', rootId, false, t.actions.toastThreadUnmuted);
 }
 
 export async function unmuteHashtag(tag: string) {
-	await save('t', tag, false, `#${tag} のミュートを解除しました`);
+	await save('t', tag, false, t.actions.toastTagUnmuted(tag));
 }
 
 export async function unmuteWord(word: string) {
-	await save('word', word, false, `「${word}」のミュートを解除しました`);
+	await save('word', word, false, t.actions.toastWordUnmuted(word));
 }
 
 /** 設定画面から足す。保存できたら true（入力欄を空にするため） */
 export async function muteHashtag(tag: string): Promise<boolean> {
-	return saveOk('t', tag, `#${tag} をミュートしました`);
+	return saveOk('t', tag, t.actions.toastTagMuted(tag));
 }
 
 export async function muteWord(word: string): Promise<boolean> {
-	return saveOk('word', word, `「${word}」をミュートしました`);
+	return saveOk('word', word, t.actions.toastWordMuted(word));
 }
 
 async function saveOk(type: MuteType, value: string, done: string): Promise<boolean> {

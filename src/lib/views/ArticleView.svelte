@@ -17,6 +17,7 @@
 	import { isTextMuted, mutedPubkeys } from '../nostr/mutes.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { NostrEvent } from '../nostr/types';
+	import { t } from '../i18n';
 
 	let { address, relays = [] }: { address: string; relays?: string[] } = $props();
 
@@ -62,10 +63,10 @@
 	}
 </script>
 
-<ViewFrame title={meta?.title ?? '記事'} onrefresh={refresh}>
+<ViewFrame title={meta?.title ?? t.views.article} onrefresh={refresh}>
 	<div class="article">
 		{#if event && isDeleted(event)}
-			<p class="msg">この記事は削除されました</p>
+			<p class="msg">{t.views.articleDeleted}</p>
 		{:else if event && meta}
 			<h1>{meta.title}</h1>
 			<div class="byline">
@@ -73,13 +74,13 @@
 				<div class="who">
 					<UserName pubkey={event.pubkey} seenIn={event.id} full />
 					<span class="date">
-						{fullTime(meta.publishedAt)}{#if updated}（更新 {fullTime(event.created_at)}）{/if}
+						{fullTime(meta.publishedAt)}{#if updated}{t.views.articleUpdated(fullTime(event.created_at))}{/if}
 					</span>
 				</div>
 				<!-- 目立たせない：名前の行の右端に小さく置く -->
 				{#if matometr}
 					<a class="matometr" href={matometr} target="_blank" rel="noopener noreferrer"
-						>まとめたーで開く<Icon name="external" size={14} /></a
+						>{t.views.openInMatometr}<Icon name="external" size={14} /></a
 					>
 				{/if}
 			</div>
@@ -91,24 +92,24 @@
 				</p>
 			{/if}
 			{#if meta.image}
-				<div class="hero"><Media url={meta.image} type="image" alts={{ [meta.image]: '見出しの画像' }} /></div>
+				<div class="hero"><Media url={meta.image} type="image" alts={{ [meta.image]: t.views.articleImage }} /></div>
 			{/if}
 			<MarkdownBody content={event.content} />
 
 			<!-- ボタンの行は投稿と同じ（ArticleActions）。スレッド画面で開いた投稿と同じく、一覧（▽）を最初から開く -->
 			<div class="actions"><ArticleActions {event} open /></div>
-			<section class="comments" aria-label="コメント">
-				<h2>コメント {commentList.length > 0 ? commentList.length : ''}</h2>
+			<section class="comments" aria-label={t.views.comments}>
+				<h2>{t.views.comments} {commentList.length > 0 ? commentList.length : ''}</h2>
 				{#each commentList as c (c.id)}
 					<Note event={c} />
 				{:else}
-					<p class="note">{comments.loading ? '読み込み中…' : 'まだコメントがありません'}</p>
+					<p class="note">{comments.loading ? t.common.loading : t.views.noComments}</p>
 				{/each}
 			</section>
 		{:else if missingAddresses.has(address) || !parsed}
-			<p class="msg">記事が見つかりませんでした</p>
+			<p class="msg">{t.views.articleNotFound}</p>
 		{:else}
-			<p class="msg">記事を読み込み中…</p>
+			<p class="msg">{t.views.articleLoading}</p>
 		{/if}
 	</div>
 </ViewFrame>

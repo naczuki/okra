@@ -13,6 +13,7 @@
 	import { threadRootOf } from '../nostr/mutelist';
 	import { unmuteThread } from '../stores/mute';
 	import { provideThreadView } from '../stores/threadView';
+	import { t } from '../i18n';
 
 	let { id, relays = [], author }: { id: string; relays?: string[]; author?: string } = $props();
 
@@ -184,13 +185,13 @@
 	}
 </script>
 
-<ViewFrame title="スレッド" onrefresh={refresh}>
+<ViewFrame title={t.views.thread} onrefresh={refresh}>
 	<div>
 		{#if mutedRoot}
 			<div class="muted-thread">
-				<span>このスレッドはミュート中です</span>
+				<span>{t.views.threadMuted}</span>
 				<button type="button" disabled={muteState.busy} onclick={() => mutedRoot && unmuteThread(mutedRoot)}>
-					ミュート解除
+					{t.profile.unmute}
 				</button>
 			</div>
 		{/if}
@@ -198,22 +199,22 @@
 			{#if a.event}
 				<Note event={a.event} />
 			{:else}
-				<p class="msg">リプライ元を読み込み中…</p>
+				<p class="msg">{t.views.threadParentsLoading}</p>
 			{/if}
 		{/each}
 		{#if event}
 			<Note {event} highlight full />
 		{:else if missingEvents.has(id)}
-			<p class="msg">投稿が見つかりませんでした</p>
+			<p class="msg">{t.note.notFound}</p>
 		{:else}
-			<p class="msg">投稿を読み込み中…</p>
+			<p class="msg">{t.note.loading}</p>
 		{/if}
 		<!-- 見出しはリプライのアイコンと件数（読み上げ用に「リプライ」を残す）。取っている間は同じ行に「読み込み中…」 -->
 		{#if descendants.length > 0 || repliesLoading}
 			<h3>
-				<Icon name="reply" size="1.1em" /><span class="visually-hidden">リプライ</span>
+				<Icon name="reply" size="1.1em" /><span class="visually-hidden">{t.views.replies}</span>
 				{#if descendants.length > 0}<span>{descendants.length}</span>{/if}
-				{#if repliesLoading}<span class="loading">読み込み中…</span>{/if}
+				{#if repliesLoading}<span class="loading">{t.common.loading}</span>{/if}
 			</h3>
 		{/if}
 		{#each descendants as d (d.event.id)}

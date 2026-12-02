@@ -19,6 +19,7 @@
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import Sheet from './Sheet.svelte';
+	import { t } from '../i18n';
 
 	let { open = $bindable(false), pubkey, name }: { open?: boolean; pubkey: string; name: string } = $props();
 
@@ -45,7 +46,7 @@
 		try {
 			const saved = await createFollowSet(me, newTitle, newMode, [pubkey]);
 			remember(saved);
-			toast(`「${eventTitle(saved)}」を作って追加しました`);
+			toast(t.lists.toastCreatedAndAdded(eventTitle(saved)));
 			creating = false;
 			newTitle = '';
 		} catch (err) {
@@ -60,7 +61,7 @@
 		try {
 			const saved = await setInFollowSet(set, pubkey, include);
 			remember(saved);
-			toast(`「${eventTitle(saved)}」${include ? 'に追加しました' : 'から外しました'}`);
+			toast(include ? t.lists.toastAddedTo(eventTitle(saved)) : t.lists.toastRemovedFrom(eventTitle(saved)));
 		} catch (err) {
 			toast(errorText(err), true);
 		}
@@ -68,13 +69,13 @@
 </script>
 
 <!-- 見出しは固定にして、ユーザーは中の1行に省略して出す（とても長い名前で見出しが画面を埋めないように。2026-12-01） -->
-<Sheet bind:open title="リストに追加">
+<Sheet bind:open title={t.lists.addTo}>
 	<div class="target">
 		<Avatar {pubkey} size={28} />
 		<span class="target-name">{name}</span>
 	</div>
 	{#if sets.length === 0}
-		<p class="note">リストがありません。</p>
+		<p class="note">{t.lists.none}</p>
 	{/if}
 		<ul>
 			{#each sets as set (dTag(set))}
@@ -87,7 +88,7 @@
 						class="row"
 						aria-pressed={inList}
 						disabled={followSetEdit.busy || unknown}
-						title={unknown ? '非公開の人を読めていないため変更できません' : undefined}
+						title={unknown ? t.lists.privateUnknown : undefined}
 						onclick={() => toggle(set)}
 					>
 						<span class="box" class:on={inList}>{#if inList}<Icon name="check" size="0.9em" />{/if}</span>
@@ -106,27 +107,27 @@
 							void create();
 						}}
 					>
-						<input type="text" bind:value={newTitle} maxlength="100" placeholder="リストの名前" aria-label="リストの名前" />
-						<div class="seg" role="radiogroup" aria-label="入れ方">
+						<input type="text" bind:value={newTitle} maxlength="100" placeholder={t.lists.namePlaceholder} aria-label={t.lists.namePlaceholder} />
+						<div class="seg" role="radiogroup" aria-label={t.lists.mode}>
 							<button type="button" role="radio" aria-checked={newMode === 'public'} onclick={() => (newMode = 'public')}
-								>公開</button
+								>{t.lists.public}</button
 							>
 							<button
 								type="button"
 								role="radio"
 								aria-checked={newMode === 'private'}
-								onclick={() => (newMode = 'private')}><Icon name="lock" size="0.95em" />非公開</button
+								onclick={() => (newMode = 'private')}><Icon name="lock" size="0.95em" />{t.lists.private}</button
 							>
 						</div>
 						<div class="foot">
-							<span class="who">このユーザーを入れて作ります</span>
-							<button type="button" class="btn" onclick={() => (creating = false)}>やめる</button>
-							<button type="submit" class="btn pri" disabled={!newTitle.trim() || followSetEdit.busy}>作成</button>
+							<span class="who">{t.lists.createWithUser}</span>
+							<button type="button" class="btn" onclick={() => (creating = false)}>{t.lists.cancel}</button>
+							<button type="submit" class="btn pri" disabled={!newTitle.trim() || followSetEdit.busy}>{t.lists.createOk}</button>
 						</div>
 					</form>
 				{:else}
 					<button type="button" class="row new" onclick={() => (creating = true)}
-						><Icon name="plus" size="1em" /><span class="title">新しいリストを作る</span></button
+						><Icon name="plus" size="1em" /><span class="title">{t.lists.create}</span></button
 					>
 				{/if}
 			</li>

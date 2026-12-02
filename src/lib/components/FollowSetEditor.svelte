@@ -29,6 +29,7 @@
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import Sheet from './Sheet.svelte';
+	import { t } from '../i18n';
 
 	let {
 		open = $bindable(false),
@@ -122,8 +123,8 @@
 		looking = true;
 		try {
 			const pk = await lookupNip05(query);
-			if (!pk) toast(`${nip05Query.display} のユーザーが見つかりませんでした`, true);
-			else if (present.has(pk) && !removed.includes(pk)) toast('もうリストに入っています');
+			if (!pk) toast(t.lists.toastNip05NotFound(nip05Query.display), true);
+			else if (present.has(pk) && !removed.includes(pk)) toast(t.lists.toastAlreadyIn);
 			else add(pk);
 		} finally {
 			looking = false;
@@ -153,14 +154,14 @@
 				const saved = await createFollowSet(me, title, mode ?? 'public', added);
 				remember(saved);
 				settings.selectedList = dTag(saved);
-				toast(`「${eventTitle(saved)}」を作りました`);
+				toast(t.lists.toastCreated(eventTitle(saved)));
 			} else {
 				const change: FollowSetChange = { add: added, remove: removed };
 				if (title.trim() !== eventTitle(set)) change.title = title;
 				if (mode && mode !== initialMode) change.mode = mode;
 				const saved = await editFollowSet(set, change);
 				remember(saved);
-				toast(`「${eventTitle(saved)}」を保存しました`);
+				toast(t.lists.toastSaved(eventTitle(saved)));
 			}
 			open = false;
 		} catch (err) {
@@ -174,7 +175,7 @@
 			await deleteFollowSet(set);
 			const d = dTag(set);
 			session.followSets = session.followSets.filter((s) => dTag(s) !== d);
-			toast('リストを削除しました');
+			toast(t.lists.toastDeleted);
 			open = false;
 		} catch (err) {
 			toast(errorText(err), true);
@@ -190,55 +191,55 @@
 	</span>
 {/snippet}
 
-<Sheet bind:open title={set ? 'リストを編集' : '新しいリスト'}>
+<Sheet bind:open title={set ? t.lists.edit : t.lists.new}>
 	{#if confirmDelete && set}
 		<div class="warn" role="alert">
 			<!-- 文面は投稿・記事の削除（Note・ArticleActions）とそろえる（2026-12-01 にユーザーと決めた） -->
-			<b>このリストを削除しますか？</b>
-			<span>削除要求（NIP-09）を送信します。リレーやほかのクライアントによっては残ることがあります。</span>
+			<b>{t.lists.confirmDeleteTitle}</b>
+			<span>{t.common.deleteRequestMessage}</span>
 		</div>
 		<div class="foot">
 			<span class="sp"></span>
-			<button type="button" class="btn" onclick={() => (confirmDelete = false)}>やめる</button>
-			<button type="button" class="btn danger fill" disabled={followSetEdit.busy} onclick={remove}>削除する</button>
+			<button type="button" class="btn" onclick={() => (confirmDelete = false)}>{t.lists.cancel}</button>
+			<button type="button" class="btn danger fill" disabled={followSetEdit.busy} onclick={remove}>{t.lists.deleteOk}</button>
 		</div>
 	{:else}
 		<div class="form">
 			<label class="field">
-				<span>名前</span>
-				<input type="text" bind:value={title} maxlength="100" placeholder="リストの名前" />
+				<span>{t.lists.name}</span>
+				<input type="text" bind:value={title} maxlength="100" placeholder={t.lists.namePlaceholder} />
 			</label>
 
 			<div class="field">
-				<span id="{uid}-mode">入れ方</span>
+				<span id="{uid}-mode">{t.lists.mode}</span>
 				<div class="seg" role="radiogroup" aria-labelledby="{uid}-mode">
 					<button type="button" role="radio" aria-checked={mode === 'public'} onclick={() => (mode = 'public')}
-						>公開</button
+						>{t.lists.public}</button
 					>
 					<button type="button" role="radio" aria-checked={mode === 'private'} onclick={() => (mode = 'private')}
-						><Icon name="lock" size="0.95em" />非公開</button
+						><Icon name="lock" size="0.95em" />{t.lists.private}</button
 					>
 				</div>
 				{#if mixed && !mode}
-					<small>公開と非公開が混在しています。どちらかを選んで保存すると、リスト内のユーザー全員をそちらにそろえます。</small>
+					<small>{t.lists.modeMixed}</small>
 				{:else if mode === 'private'}
-					<small>非公開は暗号化して入れるので、誰が入っているかは自分にしか見えません。</small>
+					<small>{t.lists.modePrivateHint}</small>
 				{/if}
 			</div>
 
 			{#if !decrypted}
 				<p class="note">
 					{decryptError
-						? `非公開のユーザーを読めないため、編集できません（${decryptError}）`
-						: '非公開のユーザーを読み込み中…'}
+						? t.lists.privateUnreadable(decryptError)
+						: t.lists.privateMembersLoading}
 				</p>
 			{:else}
 				<div class="sub">
-					<span>リスト内のユーザー</span>
-					<small>{set ? `${members.length}人 → ${count}人` : `${count}人`}</small>
+					<span>{t.lists.members}</span>
+					<small>{set ? t.lists.memberCountChange(members.length, count) : t.lists.memberCount(count)}</small>
 				</div>
 				{#if members.length + added.length === 0}
-					<p class="note">まだ誰もいません。下で探して追加するか、あとでプロフィールの「リストに追加」から入れられます。</p>
+					<p class="note">{t.lists.noMembers}</p>
 				{:else}
 					<ul class="members">
 						{#each members as pk (pk)}
@@ -247,29 +248,29 @@
 								{@render person(pk)}
 								{#if gone}
 									<button type="button" class="btn" onclick={() => (removed = removed.filter((x) => x !== pk))}
-										>戻す</button
+										>{t.lists.restore}</button
 									>
 								{:else}
-									<button type="button" class="btn" onclick={() => (removed = [...removed, pk])}>外す</button>
+									<button type="button" class="btn" onclick={() => (removed = [...removed, pk])}>{t.lists.remove}</button>
 								{/if}
 							</li>
 						{/each}
 						{#each added as pk (pk)}
 							<li class="new">
 								{@render person(pk)}
-								<span class="chip">追加</span>
-								<button type="button" class="btn" onclick={() => (added = added.filter((x) => x !== pk))}>外す</button>
+								<span class="chip">{t.lists.added}</span>
+								<button type="button" class="btn" onclick={() => (added = added.filter((x) => x !== pk))}>{t.lists.remove}</button>
 							</li>
 						{/each}
 					</ul>
 				{/if}
 
 				<label class="field">
-					<span class="sub">ユーザーを追加</span>
+					<span class="sub">{t.lists.addUser}</span>
 					<input
 						type="search"
 						bind:value={query}
-						placeholder="名前・npub・NIP-05 で探す"
+						placeholder={t.lists.searchPlaceholder}
 						autocomplete="off"
 						onfocus={requestFollowProfiles}
 						onkeydown={(e) => {
@@ -285,14 +286,14 @@
 						{#each candidates as c (c.pubkey)}
 							<li>
 								{@render person(c.pubkey)}
-								<button type="button" class="btn pri" onclick={() => add(c.pubkey)}>追加</button>
+								<button type="button" class="btn pri" onclick={() => add(c.pubkey)}>{t.lists.add}</button>
 							</li>
 						{/each}
 						{#if nip05Query}
 							<li>
-								<span class="who"><b>{nip05Query.display}</b><small>NIP-05 で探します</small></span>
+								<span class="who"><b>{nip05Query.display}</b><small>{t.lists.nip05Search}</small></span>
 								<button type="button" class="btn pri" disabled={looking} onclick={findNip05}
-									>{looking ? '探しています…' : '探す'}</button
+									>{looking ? t.lists.finding : t.lists.find}</button
 								>
 							</li>
 						{/if}
@@ -303,12 +304,12 @@
 			<div class="foot">
 				{#if set}
 					<button type="button" class="btn danger" onclick={() => (confirmDelete = true)}
-						><Icon name="trash" size="1em" />削除</button
+						><Icon name="trash" size="1em" />{t.lists.delete}</button
 					>
 				{/if}
 				<span class="sp"></span>
 				<button type="button" class="btn pri lg" disabled={!canSave} onclick={save}
-					>{followSetEdit.busy ? '保存中…' : set ? '保存' : '作成'}</button
+					>{followSetEdit.busy ? t.common.saving : set ? t.common.save : t.lists.createOk}</button
 				>
 			</div>
 		</div>

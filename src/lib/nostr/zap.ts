@@ -2,6 +2,7 @@
 import * as nip19 from 'nostr-tools/nip19';
 import { addressOf, isAddressable } from './tags';
 import type { EventParams, NostrEvent } from './types';
+import { t } from '../i18n';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -124,15 +125,15 @@ export interface PayInfo {
 export function parsePayInfo(url: string, json: unknown): PayInfo {
 	const j = (json ?? {}) as Record<string, unknown>;
 	if (j.status === 'ERROR') {
-		throw new Error(`ウォレットサーバーがエラーを返しました：${typeof j.reason === 'string' ? j.reason : '理由不明'}`);
+		throw new Error(t.errors.walletError(typeof j.reason === 'string' ? j.reason : undefined));
 	}
-	if (j.tag !== 'payRequest') throw new Error('ウォレットサーバーの応答が LNURL-pay の形式ではありません');
+	if (j.tag !== 'payRequest') throw new Error(t.errors.walletNotLnurlPay);
 	const callback = typeof j.callback === 'string' ? j.callback : '';
-	if (!isPayUrl(callback)) throw new Error('ウォレットサーバーの応答に callback の URL が含まれていません');
+	if (!isPayUrl(callback)) throw new Error(t.errors.walletNoCallback);
 	const min = Number(j.minSendable);
 	const max = Number(j.maxSendable);
 	if (!Number.isFinite(min) || !Number.isFinite(max) || min < 1 || max < min) {
-		throw new Error('ウォレットサーバーが受け付ける金額の範囲を取得できませんでした');
+		throw new Error(t.errors.walletNoRange);
 	}
 	const nostrPubkey = typeof j.nostrPubkey === 'string' && HEX64.test(j.nostrPubkey) ? j.nostrPubkey : undefined;
 	const comment = Number(j.commentAllowed);

@@ -79,6 +79,15 @@ export const note = {
 	hiddenClose: 'セクシー餃子を閉じる',
 	naddrFallback: (kind: number) => `kind:${kind} のイベント`,
 	naddrOpen: '（njump で開く）',
+	emojiName: (words: string) => `絵文字 ${words}`, // カスタム絵文字の読み上げ名（「絵文字 kusa wa」）
+	mediaImage: '画像', // 画像・動画の読み上げ名
+	mediaVideo: '動画',
+	mediaPos: (word: string, n: number, total: number, video: boolean) => `${word} ${n}${video ? '本' : '枚'}目（全${total}${video ? '本' : '枚'}）`,
+	mediaAltPos: (alt: string, word: string, n: number, total: number, video: boolean) =>
+		`${alt}（${word} ${n}${video ? '本' : '枚'}目、全${total}${video ? '本' : '枚'}）`,
+	mdNote: '投稿', // 記事の中の nostr: リンクの名前
+	mdArticle: '記事',
+	mdLink: 'リンク',
 	emojiOpen: (name: string) => `${name} を見る`, // カスタム絵文字の読み上げ名
 
 	// ブリッジ（ほかの SNS から届いた投稿）

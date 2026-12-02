@@ -9,6 +9,7 @@
 	import type { NostrEvent } from '../nostr/types';
 	import { provideTimelineSource } from '../stores/timelineSource';
 	import ViewFrame from './ViewFrame.svelte';
+	import { t } from '../i18n';
 
 	let { url }: { url: string } = $props();
 
@@ -49,7 +50,7 @@
 			<p class="url">{url}</p>
 			{#if info?.name && info.name !== short}<p class="name">{info.name}</p>{/if}
 			{#if info?.description}<p class="desc">{info.description}</p>{/if}
-			<p class="note">このリレーだけに問い合わせています（投稿・リポスト・コメント・長文記事）。</p>
+			<p class="note">{t.views.relayOnly}</p>
 		</div>
 		<FeedList
 			{feed}

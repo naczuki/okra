@@ -3,6 +3,7 @@ import { decodePointer, type Pointer } from './nip19';
 import { splitHidden } from './hiddenText';
 import { emojiTags } from './tags';
 import type { NostrEvent } from './types';
+import { t } from '../i18n';
 
 export type Token =
 	| { type: 'text'; text: string }
@@ -187,7 +188,7 @@ export function groupImages(tokens: Token[]): ContentPart[] {
  */
 export function emojiLabel(shortcode: string): string {
 	const words = shortcode.replace(/[_-]+/g, ' ').trim();
-	return `絵文字 ${words || shortcode}`;
+	return t.note.emojiName(words || shortcode);
 }
 
 /**
@@ -195,11 +196,11 @@ export function emojiLabel(shortcode: string): string {
  * 説明が無いときは「画像 2枚目（全3枚）」のように（1つだけなら「画像」「動画」）。n は 1 から
  */
 export function mediaName(type: 'image' | 'video', n: number, total: number, alt?: string): string {
-	const word = type === 'image' ? '画像' : '動画';
-	const unit = type === 'image' ? '枚' : '本';
-	const pos = total > 1 ? `${word} ${n}${unit}目（全${total}${unit}）` : word;
+	const word = type === 'image' ? t.note.mediaImage : t.note.mediaVideo;
+	const video = type === 'video';
+	const pos = total > 1 ? t.note.mediaPos(word, n, total, video) : word;
 	if (!alt) return pos;
-	return total > 1 ? `${alt}（${word} ${n}${unit}目、全${total}${unit}）` : alt;
+	return total > 1 ? t.note.mediaAltPos(alt, word, n, total, video) : alt;
 }
 
 /** 本文に画像・動画があるか（表示のとき Media で出すものと同じ判定。プロフィールの「メディア」タブで使う） */

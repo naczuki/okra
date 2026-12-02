@@ -6,6 +6,7 @@
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
+	import { t } from '../i18n';
 
 	let { active }: { active: boolean } = $props();
 
@@ -33,7 +34,7 @@
 </script>
 
 {#if session.follows.length === 0 && session.ready}
-	<p class="hint">フォローリスト（kind:3）が見つかりませんでした</p>
+	<p class="hint">{t.nav.noFollowList}</p>
 {/if}
 
 <FeedList

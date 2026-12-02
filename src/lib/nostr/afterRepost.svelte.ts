@@ -9,6 +9,7 @@ import { MIN_SPAN, PAGE, readRange, type TimelineSpec } from './around.svelte';
 import { authorWriteRelays } from './cache.svelte';
 import { relayHint } from './client';
 import type { NostrEvent } from './types';
+import { t } from '../i18n';
 
 export type AfterRepost =
 	| { state: 'loading' }
@@ -120,8 +121,8 @@ export async function loadAfterReposts(reposts: NostrEvent[]): Promise<void> {
 /** リポストから直後の投稿までの間（「3分後」など） */
 export function elapsedLabel(seconds: number): string {
 	const s = Math.max(0, Math.floor(seconds));
-	if (s < 60) return `${s}秒後`;
-	if (s < 3600) return `${Math.floor(s / 60)}分後`;
-	if (s < 86_400) return `${Math.floor(s / 3600)}時間後`;
-	return `${Math.floor(s / 86_400)}日後`;
+	if (s < 60) return t.reaction.afterSeconds(s);
+	if (s < 3600) return t.reaction.afterMinutes(Math.floor(s / 60));
+	if (s < 86_400) return t.reaction.afterHours(Math.floor(s / 3600));
+	return t.reaction.afterDays(Math.floor(s / 86_400));
 }

@@ -5,6 +5,7 @@
 	import { closeView } from '../stores/nav.svelte';
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
+	import { t } from '../i18n';
 
 	let {
 		title,
@@ -158,7 +159,7 @@
 <!-- 重ねて開く画面。名前付きの区画にして、見出しの行がページ全体のヘッダー（banner）と重ならないようにする -->
 <section class="frame" aria-label={title}>
 	<header>
-		<button type="button" aria-label="戻る" onclick={() => (onback ? onback() : closeView())}><Icon name="arrow-left" size={22} /></button>
+		<button type="button" aria-label={t.views.back} onclick={() => (onback ? onback() : closeView())}><Icon name="arrow-left" size={22} /></button>
 		<h2 tabindex="-1" bind:this={heading}>{title}</h2>
 		{#if actions}
 			<div class="actions">{@render actions()}</div>
@@ -178,7 +179,7 @@
 			>
 				<Icon name="refresh" size={20} />
 			</div>
-			<span class="visually-hidden" role="status">{refreshing ? '再読み込みしています' : ''}</span>
+			<span class="visually-hidden" role="status">{refreshing ? t.views.refreshing : ''}</span>
 		{/if}
 		<div
 			class="body"

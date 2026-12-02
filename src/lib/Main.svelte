@@ -27,6 +27,7 @@
 	import HomeTab from '#lib/tabs/HomeTab.svelte';
 	import ListTab from '#lib/tabs/ListTab.svelte';
 	import NotificationsTab from '#lib/tabs/NotificationsTab.svelte';
+	import { t } from './i18n';
 
 	// ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ チャンネル一覧 → グローバル → リスト
 	// （設定で隠したタブは出さない）
@@ -70,16 +71,16 @@
 		untrack(() => {
 			const text = sharedText(params);
 			const id = params.get('share');
-			if (id === SHARE_LOST) toast('共有されたファイルを受け取れません', true);
+			if (id === SHARE_LOST) toast(t.nav.toastShareLost, true);
 			const files =
 				id && id !== SHARE_LOST
 					? takeSharedFiles(id).then(
 							(list) => {
-								if (list.length === 0) toast('共有されたファイルが見つかりません', true);
+								if (list.length === 0) toast(t.nav.toastShareNotFound, true);
 								return list;
 							},
 							() => {
-								toast('共有されたファイルを読み込めません', true);
+								toast(t.nav.toastShareFailed, true);
 								return [];
 							}
 						)
@@ -107,7 +108,7 @@
 		if (home) swipe?.show(home.key);
 	}
 
-	const postLabel = $derived(current?.key.startsWith('channel:') ? `${current.label} に投稿` : '投稿');
+	const postLabel = $derived(current?.key.startsWith('channel:') ? t.nav.postTo(current.label) : t.nav.post);
 
 	// 「起動時に開く」なら、ログインして読み込みが済んだら投稿欄の窓を開く（PC だけ）
 	let startupDone = false;
@@ -165,19 +166,19 @@
 			<!-- 右にはみ出す大きな星の線画（飾り）。文字より後ろに置く -->
 			<span class="mark" aria-hidden="true"><OkraStar size="100%" ring ridges /></span>
 			<h2>okra</h2>
-			<p class="lead">機能寄せあつめ系Nostrクライアント</p>
+			<p class="lead">{t.nav.lead}</p>
 			<!-- 本気の警告ではなく、お遊びの注意書き。黄色い札に太字で -->
-			<p class="note"><span aria-hidden="true">※</span>管理者が時たま破壊的変更を加えます。覚悟してご利用ください。</p>
+			<p class="note"><span aria-hidden="true">※</span>{t.nav.warning}</p>
 			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
-			<button type="button" onclick={login}>ログイン</button>
+			<button type="button" onclick={login}>{t.nav.login}</button>
 		</main>
 	{:else if !auth.pubkey || !session.ready}
 		<!-- 前回のログインを復元している間（auth.restoring）も、ログインの案内ではなくこちらを出す -->
 		<Header />
 		<main class="welcome loading" role="status">
 			<OkraStar size={40} ring ridges spin />
-			<p>読み込み中…</p>
+			<p>{t.common.loading}</p>
 		</main>
 	{:else}
 		{#if layout.wide && layout.side === 'left'}{@render sideMenu()}{/if}

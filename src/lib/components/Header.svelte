@@ -5,6 +5,7 @@
 	import { settings, showCustomEmoji, toggleDataSaver } from '../stores/settings.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
+	import { t } from '../i18n';
 
 	let {
 		onhome
@@ -92,7 +93,7 @@
 	<!-- アプリ名の前にアプリのアイコン（オクラの輪切り・背景透過版）。名前を書いてあるので画像の説明は空にする。
 	     押すとホームに戻る（重ねた画面を閉じてホームのタブへ。ホームを出していれば一番上へ） -->
 	<h1>
-		<button type="button" class="home" title="ホームへ" onclick={home}
+		<button type="button" class="home" title={t.nav.toHome} onclick={home}
 			><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="24" height="24" /><span
 				bind:this={wordEl}
 				class:visually-hidden={squeeze >= 1}>okra</span
@@ -107,20 +108,20 @@
 		class:on={settings.dataSaver}
 		aria-pressed={settings.dataSaver}
 		title={settings.dataSaver
-			? `モバイル用：画像・動画・アイコン・リンクプレビュー${showCustomEmoji() ? '' : '・カスタム絵文字'}${settings.showStatus && !settings.showStatusInDataSaver ? '・ステータス' : ''}を停止しています（クリックで FULL に切替）`
-			: 'FULL：すべて表示しています（クリックでモバイル用に切替）'}
+			? t.nav.saverOnTip(!showCustomEmoji(), settings.showStatus && !settings.showStatusInDataSaver)
+			: t.nav.saverOffTip}
 		onclick={toggleDataSaver}
 	>
 		<Icon name={settings.dataSaver ? 'phone' : 'wifi'} size="1.15em" /><span bind:this={labelEl} class:visually-hidden={squeeze >= 2}
-			>{settings.dataSaver ? 'モバイル用' : 'FULL'}</span
+			>{settings.dataSaver ? t.nav.saverOn : t.nav.saverOff}</span
 		>
 	</button>
 
 	<button
 		type="button"
 		class="icon"
-		aria-label={top === 'search' ? '検索を閉じる' : '検索'}
-		title={top === 'search' ? '検索を閉じる' : '検索'}
+		aria-label={top === 'search' ? t.nav.closeSearch : t.nav.search}
+		title={top === 'search' ? t.nav.closeSearch : t.nav.search}
 		aria-pressed={top === 'search'}
 		onclick={() => toggle('search')}
 	>
@@ -136,8 +137,8 @@
 	<button
 		type="button"
 		class="icon"
-		aria-label={top === 'settings' ? '設定を閉じる' : '設定'}
-		title={top === 'settings' ? '設定を閉じる' : '設定'}
+		aria-label={top === 'settings' ? t.nav.closeSettings : t.nav.settings}
+		title={top === 'settings' ? t.nav.closeSettings : t.nav.settings}
 		aria-pressed={top === 'settings'}
 		onclick={() => toggle('settings')}
 	>
@@ -161,13 +162,13 @@
 		<button
 			type="button"
 			class="icon me"
-			aria-label="自分のプロフィール"
+			aria-label={t.nav.myProfile}
 			onclick={() => auth.pubkey && openView({ type: 'profile', pubkey: auth.pubkey })}
 		>
 			<Avatar pubkey={auth.pubkey} size={30} />
 		</button>
 	{:else if !auth.restoring}
-		<button type="button" class="login" onclick={login}>ログイン</button>
+		<button type="button" class="login" onclick={login}>{t.nav.login}</button>
 	{/if}
 </header>
 

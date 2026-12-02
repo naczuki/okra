@@ -3,6 +3,7 @@ import { displayName } from '../nostr/cache.svelte';
 import { setFollowing } from '../nostr/follows.svelte';
 import { confirmAction } from './confirm.svelte';
 import { errorText, toast } from './ui.svelte';
+import { t } from '../i18n';
 
 async function save(pubkey: string, follow: boolean, done: string) {
 	try {
@@ -14,16 +15,16 @@ async function save(pubkey: string, follow: boolean, done: string) {
 }
 
 export async function followUser(pubkey: string) {
-	await save(pubkey, true, `${displayName(pubkey)} をフォローしました`);
+	await save(pubkey, true, t.actions.toastFollowed(displayName(pubkey)));
 }
 
 export async function unfollowUser(pubkey: string) {
 	const name = displayName(pubkey);
 	const ok = await confirmAction({
-		title: `${name} のフォローを解除しますか？`,
+		title: t.actions.confirmUnfollowTitle(name),
 		message:
-			'フォロー一覧（NIP-02 kind:3）から削除します。ホームのタイムラインにこのアカウントの投稿が表示されなくなります。ほかの端末やクライアントとも共有します。',
-		okLabel: 'フォロー解除する'
+			t.actions.confirmUnfollowMessage,
+		okLabel: t.actions.confirmUnfollowOk
 	});
-	if (ok) await save(pubkey, false, `${name} のフォローを解除しました`);
+	if (ok) await save(pubkey, false, t.actions.toastUnfollowed(name));
 }

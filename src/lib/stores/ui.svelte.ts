@@ -1,4 +1,5 @@
 import type { CustomEmoji, NostrEvent } from '../nostr/types';
+import { t } from '../i18n';
 
 // ---- 時刻表示用の時計（日付が変わったら表示を「月/日」付きに切り替える） ----
 export const clock = $state({ now: Math.floor(Date.now() / 1000) });
@@ -46,10 +47,10 @@ export function toast(text: string, error = false) {
 export function errorText(e: unknown): string {
 	if (!(e instanceof Error)) return String(e);
 	if (e.name === 'Nip46Error' && (e as Error & { code?: unknown }).code === 'TIMEOUT')
-		return 'キーストアから応答がありませんでした';
+		return t.errors.keystoreTimeout;
 	if (e.name === 'Nip46Error' && /no permission/i.test(e.message))
-		return 'キーストアにこの接続の許可がありません。ログアウトして、ログインし直してください';
-	if (e.message === 'Cancelled by user') return 'キャンセルしました';
+		return t.errors.keystoreNoPermission;
+	if (e.message === 'Cancelled by user') return t.errors.cancelled;
 	return e.message;
 }
 

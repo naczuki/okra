@@ -1,6 +1,7 @@
 // NIP-38 ユーザーステータス（kind:30315）の読み書きに使う、通信しない部分
 import { emojiSetsOf, emojiTags, isSafeUrl } from './tags';
 import type { CustomEmoji, NostrEvent } from './types';
+import { t } from '../i18n';
 
 export const STATUS_KIND = 30315;
 /** 表示するステータスの種類（NIP-38 で決まっている2つ） */
@@ -112,12 +113,12 @@ export function generalStatusTags(opts: {
 export type StatusExpiry = 'none' | '30m' | '1h' | '4h' | 'today' | '1w';
 
 export const STATUS_EXPIRY_LABEL: Record<StatusExpiry, string> = {
-	none: 'なし',
-	'30m': '30分',
-	'1h': '1時間',
-	'4h': '4時間',
-	today: '今日の終わりまで',
-	'1w': '1週間'
+	none: t.status.expiryNone,
+	'30m': t.status.expiry30m,
+	'1h': t.status.expiry1h,
+	'4h': t.status.expiry4h,
+	today: t.status.expiryToday,
+	'1w': t.status.expiry1w
 };
 
 export function expiryTime(choice: StatusExpiry, nowMs: number = Date.now()): number | undefined {

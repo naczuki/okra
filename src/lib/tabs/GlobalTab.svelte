@@ -10,6 +10,7 @@
 	import { settings } from '../stores/settings.svelte';
 	import { toast } from '../stores/ui.svelte';
 	import { provideTimelineSource } from '../stores/timelineSource';
+	import { t } from '../i18n';
 
 	let { active }: { active: boolean } = $props();
 
@@ -40,7 +41,7 @@
 	const readingKeys = $derived(new Set(reading.map(relayKey)));
 	const label = $derived(
 		settings.globalRelays.length === 0
-			? 'すべてのリレー'
+			? t.nav.globalAll
 			: settings.globalRelays.map(short).join('、')
 	);
 
@@ -73,7 +74,7 @@
 		const url = normalizeRelayUrl(/^[a-z]+:\/\//i.test(text) ? text : `wss://${text}`);
 		// 秘密鍵（nsec）を貼ったときに wss:// を補ってリレーとしてつながないよう、nsec が入っていたら弾く
 		if (!url || !url.startsWith('wss://') || hasNsec(text)) {
-			toast('リレーの URL（wss://…）を入力してください', true);
+			toast(t.nav.toastRelayUrl, true);
 			return;
 		}
 		const key = relayKey(url);
@@ -99,13 +100,13 @@
 
 <div class="relays">
 	<button type="button" class="summary" aria-expanded={open} onclick={() => (open = !open)}>
-		<span class="label">リレー：{label}</span>
+		<span class="label">{t.nav.globalLabel(label)}</span>
 		<Icon name={open ? 'chevron-up' : 'chevron-down'} size="1.1em" />
 	</button>
 	{#if open}
-		<div class="chips" role="group" aria-label="グローバルで見るリレー">
+		<div class="chips" role="group" aria-label={t.nav.globalRelays}>
 			<button type="button" class="chip" aria-pressed={settings.globalRelays.length === 0} onclick={selectAll}>
-				すべてのリレー
+				{t.nav.globalAll}
 			</button>
 			{#each candidates as url (relayKey(url))}
 				{@const extra = !readingKeys.has(relayKey(url))}
@@ -120,8 +121,8 @@
 						<button
 							type="button"
 							class="remove"
-							aria-label="{short(url)} を候補から除外"
-							title="候補から除外"
+							aria-label={t.nav.globalRemove(short(url))}
+							title={t.nav.globalRemoveTip}
 							onclick={() => removeExtra(url)}><Icon name="close" size="0.95em" /></button
 						>
 					{/if}
@@ -132,14 +133,14 @@
 			<input
 				type="text"
 				bind:value={input}
-				placeholder="ほかのリレー（例：wss://yabu.me）"
-				aria-label="ほかのリレーの URL"
+				placeholder={t.nav.globalOtherPlaceholder}
+				aria-label={t.nav.globalOtherLabel}
 				autocapitalize="off"
 				autocomplete="off"
 				spellcheck="false"
 				enterkeyhint="done"
 			/>
-			<button type="submit">追加</button>
+			<button type="submit">{t.nav.globalAdd}</button>
 		</form>
 	{/if}
 </div>

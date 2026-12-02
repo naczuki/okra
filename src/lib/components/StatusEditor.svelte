@@ -15,6 +15,7 @@
 	import { clock, errorText, toast } from '../stores/ui.svelte';
 	import EmojiText from './EmojiText.svelte';
 	import Icon from './Icon.svelte';
+	import { t } from '../i18n';
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -99,9 +100,9 @@
 					? { content: '' }
 					: { content, url: url.trim() || undefined, expiration: content.trim() ? expirationValue() : undefined }
 			);
-			if (clear || !content.trim()) toast('ステータスをクリアしました');
-			else if (sentTo) toast(`ステータスを変更しました。期限（NIP-40）に対応している${sentTo.length}個のリレーに送信しました`);
-			else toast('ステータスを変更しました');
+			if (clear || !content.trim()) toast(t.status.toastCleared);
+			else if (sentTo) toast(t.status.toastChangedSome(sentTo.length));
+			else toast(t.status.toastChanged);
 			open = false;
 		} catch (e) {
 			toast(errorText(e), true);
@@ -112,7 +113,7 @@
 
 	function expiryLabel(c: StatusExpiry | 'keep'): string {
 		if (c === 'keep' && current?.expiration) {
-			return `今の期限のまま（${new Date(current.expiration * 1000).toLocaleString('ja-JP')}）`;
+			return t.status.expiryKeep(new Date(current.expiration * 1000).toLocaleString('ja-JP'));
 		}
 		return STATUS_EXPIRY_LABEL[c as StatusExpiry];
 	}
@@ -131,10 +132,10 @@
 				void save();
 			}}
 		>
-			<h2 id="status-editor-title">ステータスを編集</h2>
+			<h2 id="status-editor-title">{t.status.title}</h2>
 
 			<div class="field">
-				<label for="status-editor-text">ステータス</label>
+				<label for="status-editor-text">{t.status.text}</label>
 				<div class="row">
 					<input
 						bind:this={input}
@@ -142,15 +143,15 @@
 						type="text"
 						bind:value={content}
 						maxlength="280"
-						placeholder="例：作業中、散歩中 :shortcode: も使えます"
+						placeholder={t.status.textPlaceholder}
 						enterkeyhint="done"
 					/>
 					<button
 						type="button"
 						class="ghost"
 						aria-expanded={emojiOpen}
-						title="カスタム絵文字を挿入"
-						aria-label="カスタム絵文字を挿入"
+						title={t.status.insertEmoji}
+						aria-label={t.status.insertEmoji}
 						onclick={() => (emojiOpen = !emojiOpen)}><Icon name="smile" size={20} /></button
 					>
 				</div>
@@ -158,7 +159,7 @@
 
 			{#if emojiOpen}
 				<div class="emoji-box">
-					<input type="search" bind:value={emojiQuery} placeholder="カスタム絵文字を検索" aria-label="カスタム絵文字を検索" />
+					<input type="search" bind:value={emojiQuery} placeholder={t.reaction.search} aria-label={t.reaction.search} />
 					<ul class="emoji-grid" class:codes={!showCustomEmoji()}>
 						{#each filteredEmojis as e (e.shortcode + e.url)}
 							<li>
@@ -172,7 +173,7 @@
 							</li>
 						{:else}
 							<li class="muted">
-								{emojis.length === 0 ? 'カスタム絵文字（kind:10030）が登録されていません' : '見つかりませんでした'}
+								{emojis.length === 0 ? t.reaction.noCustomEmoji : t.common.notFound}
 							</li>
 						{/each}
 					</ul>
@@ -184,28 +185,28 @@
 			{/if}
 
 			<label class="field">
-				<span>リンク（任意）</span>
+				<span>{t.status.link}</span>
 				<input type="url" bind:value={url} placeholder="https://…" inputmode="url" />
-				{#if urlError}<small class="error">http:// または https:// で始まる URL を入力してください</small>{/if}
+				{#if urlError}<small class="error">{t.status.linkError}</small>{/if}
 			</label>
 
 			<label class="field">
-				<span>期限</span>
+				<span>{t.status.expiry}</span>
 				<select bind:value={expiry}>
 					{#each expiryChoices as c (c)}
 						<option value={c}>{expiryLabel(c)}</option>
 					{/each}
 				</select>
-				<small>期限を設定すると、期限（NIP-40）に対応している書き込みリレーにのみ送信します。</small>
+				<small>{t.status.expiryHint}</small>
 			</label>
 
 			<div class="actions">
 				{#if current}
-					<button type="button" class="danger" disabled={busy} onclick={() => save(true)}>クリア</button>
+					<button type="button" class="danger" disabled={busy} onclick={() => save(true)}>{t.status.clear}</button>
 				{/if}
 				<span class="spacer"></span>
-				<button type="button" disabled={busy} onclick={() => (open = false)}>キャンセル</button>
-				<button type="submit" class="ok" disabled={busy || urlError}>{busy ? '送信中…' : '保存'}</button>
+				<button type="button" disabled={busy} onclick={() => (open = false)}>{t.common.cancel}</button>
+				<button type="submit" class="ok" disabled={busy || urlError}>{busy ? t.common.sending : t.status.save}</button>
 			</div>
 		</form>
 	{/if}

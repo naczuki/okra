@@ -14,6 +14,7 @@ import { cachedVerifier } from './verifyCache';
 import { firstThenNewer, type EarlyLatest } from './latest';
 import { askSigner } from './signerQueue';
 import { settings } from '../stores/settings.svelte';
+import { t } from '../i18n';
 
 export type { LazyFilter };
 
@@ -490,7 +491,7 @@ export async function publish(
 	params: EventParams,
 	opts: { relays?: string[]; only?: boolean } = {}
 ): Promise<NostrEvent> {
-	if (opts.only && !opts.relays?.length) throw new Error('送り先のリレーがありません');
+	if (opts.only && !opts.relays?.length) throw new Error(t.errors.noRelaysToSend);
 	const event = await signEvent(params);
 
 	if (isDryRun()) {
@@ -507,7 +508,7 @@ export async function publish(
 		let sub: { unsubscribe(): void } | undefined;
 		const timer = setTimeout(() => {
 			sub?.unsubscribe();
-			reject(new Error('送信がタイムアウトしました'));
+			reject(new Error(t.errors.sendTimeout));
 		}, 20_000);
 		// 署名済みイベントはrx-nostr側で再署名されない
 		sub = rxNostr.send(event as never, sendOpts).subscribe({
@@ -521,7 +522,7 @@ export async function publish(
 			},
 			complete: () => {
 				clearTimeout(timer);
-				if (!ok) reject(new Error('どのリレーも送信を受け付けませんでした'));
+				if (!ok) reject(new Error(t.errors.sendRejected));
 			},
 			error: (e) => {
 				clearTimeout(timer);

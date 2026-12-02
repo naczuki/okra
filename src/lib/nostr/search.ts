@@ -3,14 +3,15 @@ import { chunkAuthors } from './feed.svelte';
 import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
+import { t } from '../i18n';
 
 /** 検索画面で選べる kind（プロフィールは人の行、ほかは Note で表示する） */
 export const SEARCH_KINDS = [
-	{ kind: 1, label: '投稿' },
-	{ kind: 42, label: 'チャンネルの書き込み' },
-	{ kind: 1111, label: 'コメント' },
-	{ kind: 30023, label: '長文記事' },
-	{ kind: 0, label: 'プロフィール' }
+	{ kind: 1, label: t.search.kindNote },
+	{ kind: 42, label: t.search.kindChannel },
+	{ kind: 1111, label: t.search.kindComment },
+	{ kind: 30023, label: t.search.kindArticle },
+	{ kind: 0, label: t.search.kindProfile }
 ] as const;
 
 /** 置き換え可能イベント（NIP-01。kind:0・3・10000〜19999）：同じ人の同じ kind は最新版だけが有効 */

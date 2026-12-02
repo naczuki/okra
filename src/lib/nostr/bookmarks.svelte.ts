@@ -15,6 +15,7 @@ import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
 import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
+import { t } from '../i18n';
 
 export const bookmarks = $state({
 	pubkey: null as string | null,
@@ -106,13 +107,13 @@ export function removeBookmarkItem(item: BookmarkItem): Promise<void> {
 }
 
 async function save(
-	t: { type: BookmarkType; value: string; relay?: string },
+	item: { type: BookmarkType; value: string; relay?: string },
 	add: boolean,
 	priv: boolean
 ): Promise<void> {
 	const me = bookmarks.pubkey;
-	if (!me) throw new Error('ログインしていません');
-	if (bookmarks.busy) throw new Error('ほかの変更を保存中です');
+	if (!me) throw new Error(t.errors.notLoggedIn);
+	if (bookmarks.busy) throw new Error(t.errors.busy);
 	bookmarks.busy = true;
 	try {
 		const latest = await fetchLatest(
@@ -120,7 +121,7 @@ async function save(
 			{ ...ownDataRelays(), timeout: 6000 }
 		);
 		if (!latest && bookmarks.event) {
-			throw new Error('保存済みのブックマーク（kind:10003）を取得できませんでした。しばらくしてから再度お試しください');
+			throw new Error(t.errors.savedBookmarksFailed);
 		}
 		const base = latest && bookmarks.event && bookmarks.event.created_at > latest.created_at ? bookmarks.event : latest;
 		const basePub = base ? base.tags.map((t) => [...t]) : [];
@@ -128,7 +129,7 @@ async function save(
 		if (add && !priv && base?.content.trim()) {
 			const inState = bookmarks.event?.id === base.id && bookmarks.privateReady;
 			const known = inState ? privateTags : [];
-			const next = addBookmark(basePub, known, t, false);
+			const next = addBookmark(basePub, known, item, false);
 			if (!next.changed) return;
 			const event = await publish({
 				kind: BOOKMARK_LIST_KIND,
@@ -144,14 +145,14 @@ async function save(
 		// 非公開の項目が読めないまま保存すると消えてしまうので、必ず復号してから変える
 		const basePriv = base ? await decryptPrivateTags(base.content, me) : [];
 		const next = add
-			? addBookmark(basePub, basePriv, t, priv)
-			: removeBookmark(basePub, basePriv, t.type, t.value);
+			? addBookmark(basePub, basePriv, item, priv)
+			: removeBookmark(basePub, basePriv, item.type, item.value);
 		if (!next.changed) {
 			if (bookmarks.pubkey === me) apply(base, basePriv);
 			return;
 		}
 		// 非公開の項目は NIP-44 で暗号化し直す（NIP-04 だったものも NIP-44 になる。無くなったら content は空）
-		const content = await encryptPrivateTags(next.privateTags, me, '非公開でブックマーク');
+		const content = await encryptPrivateTags(next.privateTags, me, t.errors.whatBookmarkPrivate);
 		const event = await publish({
 			kind: BOOKMARK_LIST_KIND,
 			content,

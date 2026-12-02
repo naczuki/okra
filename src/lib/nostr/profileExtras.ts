@@ -1,12 +1,11 @@
 // プロフィール画面の「もっと見る」に出すものの、状態を持たない関数：
 // 誕生日（NIP-24）の書き方と、ほかのサービスのアカウント（NIP-39 kind:10011）
 import type { Birthday, NostrEvent } from './types';
+import { t } from '../i18n';
 
 /** 誕生日を「2000年3月14日」「3月14日」の形にする（無い部分は書かない） */
 export function birthdayText(b: Birthday): string {
-	return `${b.year !== undefined ? `${b.year}年` : ''}${b.month !== undefined ? `${b.month}月` : ''}${
-		b.day !== undefined ? `${b.day}日` : ''
-	}`;
+	return t.profile.birthdayText(b.year, b.month, b.day);
 }
 
 /**

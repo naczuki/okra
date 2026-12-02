@@ -24,6 +24,7 @@
 	import { requestFollowProfiles } from '../stores/composer.svelte';
 	import { searchState as s } from '../stores/search.svelte';
 	import ViewFrame from './ViewFrame.svelte';
+	import { t } from '../i18n';
 
 	let { query: initial = '' }: { query?: string } = $props();
 
@@ -52,15 +53,15 @@
 			...SEARCH_KINDS.filter((k) => s.kinds.includes(k.kind)).map((k) => k.label),
 			...otherKinds.filter((k) => !SEARCH_KINDS.some((x) => x.kind === k)).map((k) => `kind:${k}`)
 		];
-		const kindText = names.length ? names.join('・') : '種類なし';
+		const kindText = names.length ? names.join('・') : t.search.summaryNoKind;
 		const dateText =
 			s.sinceDate && s.untilDate
-				? `${s.sinceDate}〜${s.untilDate}`
+				? t.search.summaryRange(s.sinceDate, s.untilDate)
 				: s.sinceDate
-					? `${s.sinceDate}から`
+					? t.search.summarySince(s.sinceDate)
 					: s.untilDate
-						? `${s.untilDate}まで`
-						: '期間指定なし';
+						? t.search.summaryUntil(s.untilDate)
+						: t.search.summaryNoDate;
 		const fromText = s.from ? `from ${displayName(s.from)}／` : '';
 		return `${fromText}${kindText}／${dateText}`;
 	});
@@ -229,17 +230,17 @@
 			return;
 		}
 		if (!keyword) {
-			s.error = 'ユーザーのほかに、探すキーワードを入力してください';
+			s.error = t.search.errorNeedKeyword;
 			return;
 		}
 		const since = dateToUnix(s.sinceDate);
 		const until = dateToUnix(s.untilDate, true);
 		if (allKinds.length === 0) {
-			s.error = '種類を1つ以上選択してください';
+			s.error = t.search.errorNeedKind;
 			return;
 		}
 		if (since !== undefined && until !== undefined && since > until) {
-			s.error = '期間の始まりが終わりより後になっています';
+			s.error = t.search.errorDateOrder;
 			return;
 		}
 		if (!(await confirmNsec('search', keyword))) return;
@@ -289,13 +290,13 @@
 		if (start) void run();
 	});
 
-	const title = $derived(s.lastQuery ? `検索：${s.lastQuery}` : '検索');
+	const title = $derived(s.lastQuery ? t.search.titleWithQuery(s.lastQuery) : t.search.title);
 </script>
 
 {#snippet userSuggest(where: 'bar' | 'from')}
 	{#if suggest?.where === where && candidates.length > 0}
 		<!-- 押しても欄からフォーカスを外さない（キーボードを閉じない）。並びはリプライのメンションの候補と同じ -->
-		<div class="suggest" role="group" aria-label="ユーザーの候補">
+		<div class="suggest" role="group" aria-label={t.search.userSuggest}>
 			{#each candidates as c, i (c.pubkey)}
 				<button
 					type="button"
@@ -323,8 +324,8 @@
 					type="search"
 					bind:this={queryInput}
 					bind:value={s.query}
-					placeholder="キーワード・@ユーザー・npub など"
-					aria-label="キーワード・@ユーザー・npub など"
+					placeholder={t.search.placeholder}
+					aria-label={t.search.placeholder}
 					enterkeyhint="search"
 					autocapitalize="off"
 					autocomplete="off"
@@ -335,26 +336,26 @@
 					onkeydown={onSuggestKey}
 					onblur={onBlur}
 				/>
-				<button type="submit" disabled={s.searching}>検索</button>
+				<button type="submit" disabled={s.searching}>{t.common.search}</button>
 				{#if s.dirty}
-					<button type="button" class="ghost clear" onclick={clearAll}>クリア</button>
+					<button type="button" class="ghost clear" onclick={clearAll}>{t.common.clear}</button>
 				{/if}
 			</div>
 			{@render userSuggest('bar')}
-			<div class="scope" class:off={fromUsers.length > 0} role="radiogroup" aria-label="検索する範囲">
-				<label><input type="radio" bind:group={s.scope} value="follows" disabled={fromUsers.length > 0} /> フォロー内</label>
-				<label><input type="radio" bind:group={s.scope} value="all" disabled={fromUsers.length > 0} /> 全体</label>
-				{#if fromUsers.length > 0}<span class="why">ユーザーを選んでいるので、範囲は使いません</span>{/if}
+			<div class="scope" class:off={fromUsers.length > 0} role="radiogroup" aria-label={t.search.scope}>
+				<label><input type="radio" bind:group={s.scope} value="follows" disabled={fromUsers.length > 0} /> {t.search.scopeFollows}</label>
+				<label><input type="radio" bind:group={s.scope} value="all" disabled={fromUsers.length > 0} /> {t.search.scopeAll}</label>
+				{#if fromUsers.length > 0}<span class="why">{t.search.scopeIgnored}</span>{/if}
 			</div>
 			<details class="disclosure filters" bind:open={s.filtersOpen}>
-				<summary><span class="filters-title">絞り込み</span><span class="filters-summary">{filterSummary}</span></summary>
+				<summary><span class="filters-title">{t.search.filters}</span><span class="filters-summary">{filterSummary}</span></summary>
 				<fieldset>
 					<legend>from</legend>
 					{#if s.from}
 						<div class="from-user">
 							<Avatar pubkey={s.from} size={24} />
 							<span class="from-name">{displayName(s.from)}</span>
-							<button type="button" class="ghost" bind:this={fromRemove} aria-label="{displayName(s.from)} を外す" onclick={removeFrom}>外す</button>
+							<button type="button" class="ghost" bind:this={fromRemove} aria-label={t.search.removeFrom(displayName(s.from))} onclick={removeFrom}>{t.search.remove}</button>
 						</div>
 					{:else}
 						<input
@@ -362,8 +363,8 @@
 							class="from-input"
 							bind:this={fromInput}
 							bind:value={fromText}
-							placeholder="名前・npub で探す"
-							aria-label="from（名前・npub で探す）"
+							placeholder={t.search.fromPlaceholder}
+							aria-label={t.search.fromLabel}
 							autocomplete="off"
 							autocapitalize="off"
 							spellcheck="false"
@@ -375,46 +376,46 @@
 						/>
 						{@render userSuggest('from')}
 					{/if}
-					<p class="hint">選ぶと、そのユーザーの投稿だけを探します（プロフィール画面の検索と同じ）。</p>
+					<p class="hint">{t.search.fromHint}</p>
 				</fieldset>
 				<fieldset>
-					<legend>種類（kind）</legend>
+					<legend>{t.search.kinds}</legend>
 					<div class="kinds">
 						{#each SEARCH_KINDS as k (k.kind)}
 							<label><input type="checkbox" bind:group={s.kinds} value={k.kind} /> {k.label}<span class="no">{k.kind}</span></label>
 						{/each}
 					</div>
 					<label class="other">
-						<span>ほかの kind</span>
+						<span>{t.search.otherKinds}</span>
 						<input
 							type="text"
 							bind:value={s.otherKindsText}
-							placeholder="例：40 41"
+							placeholder={t.search.otherKindsPlaceholder}
 							inputmode="numeric"
 							autocomplete="off"
 							enterkeyhint="search"
 						/>
 					</label>
-					<p class="hint">空白かカンマで区切って複数入力できます。</p>
+					<p class="hint">{t.search.otherKindsHint}</p>
 				</fieldset>
 				<fieldset>
-					<legend>期間</legend>
+					<legend>{t.search.dates}</legend>
 					<div class="dates">
-						<label><input type="date" bind:value={s.sinceDate} max={s.untilDate || today} aria-label="この日から" /> から</label>
-						<label><input type="date" bind:value={s.untilDate} min={s.sinceDate || undefined} max={today} aria-label="この日まで" /> まで</label>
-						<button type="button" class="ghost" disabled={!s.sinceDate && !s.untilDate} onclick={clearDates}>期間をクリア</button>
+						<label><input type="date" bind:value={s.sinceDate} max={s.untilDate || today} aria-label={t.search.since} /> {t.search.sinceAfter}</label>
+						<label><input type="date" bind:value={s.untilDate} min={s.sinceDate || undefined} max={today} aria-label={t.search.until} /> {t.search.untilAfter}</label>
+						<button type="button" class="ghost" disabled={!s.sinceDate && !s.untilDate} onclick={clearDates}>{t.search.clearDates}</button>
 					</div>
-					<p class="hint">期間は、この端末の時刻で開始日の0時から終了日の23時59分までです。片方のみの指定も可能です。</p>
+					<p class="hint">{t.search.datesHint}</p>
 				</fieldset>
 			</details>
 		</form>
-		<p class="relays">検索リレー：{settings.searchRelays.join('、')}</p>
+		<p class="relays">{t.search.relays(settings.searchRelays.join('、'))}</p>
 
 		{#if s.error}<p class="msg error">{s.error}</p>{/if}
 		{#if s.searching && s.results.length === 0}
-			<p class="msg">検索中…</p>
+			<p class="msg">{t.common.searching}</p>
 		{:else if s.searched && s.results.length === 0}
-			<p class="msg">見つかりませんでした</p>
+			<p class="msg">{t.common.notFound}</p>
 		{/if}
 		{#each s.results as event (event.id)}
 			{#if isMuted(event)}

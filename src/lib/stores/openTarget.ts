@@ -6,6 +6,7 @@ import { openEmojiSet } from './emojiInfo.svelte';
 import { openView, viewOfPointer } from './nav.svelte';
 import { settings } from './settings.svelte';
 import { toast } from './ui.svelte';
+import { t } from '../i18n';
 
 /** ID の画面を開く。開けない種類なら知らせて false */
 export function openPointer(p: Pointer): boolean {
@@ -16,7 +17,7 @@ export function openPointer(p: Pointer): boolean {
 	}
 	const view = viewOfPointer(p);
 	if (!view) {
-		toast(`この種類（kind:${p.type === 'address' ? p.kind : '?'}）はまだ開けません`, true);
+		toast(t.actions.toastCannotOpenKind(p.type === 'address' ? String(p.kind) : '?'), true);
 		return false;
 	}
 	openView(view);
@@ -48,6 +49,6 @@ export async function openInput(target: InputTarget): Promise<boolean> {
 		putProfileEvent(profile);
 		return openPointer({ type: 'profile', pubkey: profile.pubkey, relays: seenRelays(profile.id) });
 	}
-	toast('その ID の投稿もプロフィールも見つかりませんでした', true);
+	toast(t.actions.toastIdNotFound, true);
 	return false;
 }
