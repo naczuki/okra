@@ -40,6 +40,8 @@
 
 	let { section }: { section?: 'relays' } = $props();
 	let relaysSection = $state<HTMLDetailsElement>();
+	/** マウスなどで操作している端末か（ホイールの設定はそのときだけ出す） */
+	const canHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 	// 項目を指定して開かれたら（自分のリレー一覧の「リレーを設定」）、その項目を開いてそこまで送る
 	$effect(() => {
 		if (section !== 'relays' || !relaysSection) return;
@@ -517,6 +519,16 @@
 						tabMoveNote = t.settings.tabOrderReset;
 					}}>{t.settings.tabOrderReset}</button
 				>
+			{/if}
+			<!-- ホイールはマウスなどで操作している端末（PC）だけ。スマホでは意味がないので出さない -->
+			{#if canHover}
+				<label class="check wheel">
+					<input type="checkbox" bind:checked={settings.wheelSwitchTabs} />
+					<span>
+						{t.settings.wheelSwitchTabs}
+						<small>{t.settings.wheelSwitchTabsHint}</small>
+					</span>
+				</label>
 			{/if}
 		</details>
 
@@ -1159,6 +1171,9 @@
 		}
 		.tabs .check input {
 			margin-top: 0;
+		}
+		.check.wheel {
+			margin-top: 0.8em;
 		}
 		.relay-list li {
 			display: grid;

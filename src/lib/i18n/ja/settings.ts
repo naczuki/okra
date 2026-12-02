@@ -36,6 +36,8 @@ export const settings = {
 	tabReorderTip: 'ドラッグで並べ替え',
 	tabMoved: (name: string, pos: number, total: number) => `${name}を${total}個中${pos}番目に動かしました`, // 読み上げ用
 	tabOrderReset: '元の並びに戻す',
+	wheelSwitchTabs: 'タブバーの上でホイールを回して、タブを切り替える',
+	wheelSwitchTabsHint: 'Shift を押しながら回すと、タブバーをスクロールします。',
 
 	// リアクション
 	reaction: 'リアクション',

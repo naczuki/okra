@@ -5,6 +5,7 @@
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import ToTopButton from './ToTopButton.svelte';
 	import { t } from '../i18n';
+	import { settings } from '../stores/settings.svelte';
 	import { wheelStepper } from '../wheelTabs';
 
 	let {
@@ -153,6 +154,7 @@
 		if (!el) return;
 		const onWheel = (e: WheelEvent) => {
 			if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+			if (!settings.wheelSwitchTabs) return; // 設定でオフにしているとき
 			e.preventDefault();
 			wheelStep(e);
 		};
