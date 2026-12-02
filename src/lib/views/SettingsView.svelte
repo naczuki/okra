@@ -653,7 +653,9 @@
 							onclick={() => (showMuteOthers = !showMuteOthers)}>{t.settings.muteOthersCount(muteState.otherCount)}</button
 						>{t.settings.muteOthersAfter}
 					</p>
-					<ul id="mute-others" class="list others" hidden={!showMuteOthers}>
+					<!-- hidden 属性は .list の display: grid に負けるので、#if で出し入れする -->
+					{#if showMuteOthers}
+					<ul id="mute-others" class="list others">
 						{#each muteState.others as item, i (i)}
 							{@const d = describeOtherMuteTag(item.tag)}
 							<li>
@@ -668,6 +670,7 @@
 							</li>
 						{/each}
 					</ul>
+					{/if}
 				{/if}
 			{/if}
 		</details>
