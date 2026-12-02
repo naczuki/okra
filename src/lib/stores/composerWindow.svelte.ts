@@ -7,7 +7,7 @@
  * - 窓のチェック「常に手前」：ほかのアプリより手前に出し続ける（Document Picture-in-Picture。Chrome・Edge 116〜。
  *   使えないブラウザではチェックを出さない）。位置と大きさはブラウザが覚える
  * - 窓のチェック「起動時に開く」：okra を開いたら窓も開く（ブラウザで okra のポップアップを許可しておく）。
- *   常に手前の窓はクリックしないと開けないので、起動時はふつうの窓で開き、okra の「投稿」を押したら手前の窓に替える
+ *   常に手前の窓はクリックしないと開けないので、起動時はふつうの窓で開き、okra の画面のどこかを押したら手前の窓に替える
  * - ふつうの窓（window.open）の位置と大きさは okra が覚える
  * - どちらの窓も、中身は okra のページから描く（Svelte の mount）。リレーへの接続は増えず、okra のタブを閉じると一緒に閉じる
  *
@@ -366,6 +366,21 @@ function openFromClick(): boolean {
 }
 
 setComposerWindowOpener(openFromClick);
+
+/**
+ * 常に手前にしたいが、ふつうの窓で開いている（起動時など）：okra の画面のどこかをクリックしたら（キーを押しても）、その場で手前の窓に替える。
+ * 手前の窓は okra のタブの中の操作がないと開けない（小さい窓の中のクリックは数えてもらえない）ため（2026-12-02 にユーザーと決めた）。
+ * クリックそのものは止めない
+ */
+function pinOnInteraction(e: Event) {
+	if (!composerWindow.pinPending || composerWindow.open !== 'window' || !win || loading) return;
+	if (e instanceof KeyboardEvent && (e.key === 'Escape' || e.isComposing)) return; // Esc は操作に数えられない
+	openPiP(() => {});
+}
+if (typeof window !== 'undefined') {
+	window.addEventListener('click', pinOnInteraction, true);
+	window.addEventListener('keydown', pinOnInteraction, true);
+}
 
 // ---- 画面から ----
 
