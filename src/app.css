@@ -177,9 +177,13 @@ html.composer-open {
 	color: var(--link);
 	text-decoration: none;
 	font-family: ui-monospace, Menlo, Consolas, monospace;
-	font-size: 0.86em;
+	/* 等幅の字は日本語の字より小さく低く見えるので、少し大きくして少し持ち上げる。
+	   札の行の高さは 1 にして、札のある行だけ行間が広がらないようにする（2026-12-02） */
+	font-size: 0.9em;
+	line-height: 1;
+	vertical-align: 0.06em;
 	border-radius: 6px;
-	padding: 0 0.3em;
+	padding: 0.12em 0.3em;
 	margin-right: 0.3em;
 	background: var(--surface-2);
 	white-space: nowrap;
