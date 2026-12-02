@@ -78,6 +78,10 @@
 		overflow: hidden;
 		background: var(--surface);
 	}
+	/* 窓そのものはスクロールしないので、スクロールバーの場所を空けない（本体は app.css で空けている） */
+	:global(html.composer-window) {
+		scrollbar-gutter: auto;
+	}
 	.pop {
 		display: flex;
 		flex-direction: column;
