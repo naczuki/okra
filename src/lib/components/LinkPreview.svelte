@@ -5,17 +5,18 @@
 		image?: string;
 		siteName?: string;
 	}
-	const cache = new Map<string, Promise<Ogp | null>>();
+	/** 開きっぱなしのタブでも、相手のサイトが後から付けた OGP が出るよう、覚えておくのはこの時間まで */
+	const KEEP_MS = 10 * 60 * 1000;
+	const cache = new Map<string, { p: Promise<Ogp | null>; at: number }>();
 
 	function loadOgp(url: string): Promise<Ogp | null> {
-		let p = cache.get(url);
-		if (!p) {
-			// Cloudflare Pages Functions の /api/ogp（functions/api/ogp.ts）
-			p = fetch(`/api/ogp?url=${encodeURIComponent(url)}`)
-				.then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : null))
-				.catch(() => null);
-			cache.set(url, p);
-		}
+		const hit = cache.get(url);
+		if (hit && Date.now() - hit.at < KEEP_MS) return hit.p;
+		// /api/ogp（src/routes/api/ogp/+server.ts）。ブラウザのキャッシュはそちらの cache-control に従う
+		const p = fetch(`/api/ogp?url=${encodeURIComponent(url)}`)
+			.then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : null))
+			.catch(() => null);
+		cache.set(url, { p, at: Date.now() });
 		return p;
 	}
 </script>
