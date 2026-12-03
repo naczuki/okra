@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AnimatedImage from '../components/AnimatedImage.svelte';
 	import Avatar from '../components/Avatar.svelte';
 	import EmojiText from '../components/EmojiText.svelte';
 	import FeedList from '../components/FeedList.svelte';
@@ -574,7 +575,7 @@
 	{/snippet}
 	<div>
 		{#if profile?.banner && !settings.dataSaver}
-			<img class="banner" src={profile.banner} alt="" referrerpolicy="no-referrer" />
+			<AnimatedImage class="banner" src={profile.banner} alt="" referrerpolicy="no-referrer" cover />
 		{/if}
 		<!-- 名前の段：アイコン・名前・@name・nip05・「フォローされています」 -->
 		<div class="profile" class:stacked bind:clientWidth={bandWidth}>
@@ -832,7 +833,8 @@
 </Sheet>
 
 <style>
-	.banner {
+	/* img と止めたときの canvas は AnimatedImage の中にあるので :global */
+	:global(.banner) {
 		display: block;
 		width: 100%;
 		max-height: 160px;

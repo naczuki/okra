@@ -2,6 +2,7 @@
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import Icon from './Icon.svelte';
 	import EmojiImage from './EmojiImage.svelte';
+	import AnimatedImage from './AnimatedImage.svelte';
 	import HiddenText from './HiddenText.svelte';
 	import { EMPTY_MARK, hasHiddenText, hiddenSummary, splitHidden } from '../nostr/hiddenText';
 	import { t } from '../i18n';
@@ -34,7 +35,7 @@
 		url={emojiUrl}
 		address={emojiSet}
 		{tappable}
-	/>{:else if emojiUrl && showCustomEmoji()}<img
+	/>{:else if emojiUrl && showCustomEmoji()}<AnimatedImage
 		class="custom-emoji"
 		src={emojiUrl}
 		alt={content}

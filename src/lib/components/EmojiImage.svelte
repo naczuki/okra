@@ -1,6 +1,8 @@
 <script lang="ts">
 	// カスタム絵文字（NIP-30）の画像。tappable なら押せるようにし、押すとその絵文字と絵文字セットの画面を開く
-	// （ボタンやリンクの中に置くところでは tappable にしない）
+	// （ボタンやリンクの中に置くところでは tappable にしない）。
+	// 動く絵文字は設定の「アニメーション画像の再生」に従って止める（押して開く絵文字の画面では動く）
+	import AnimatedImage from './AnimatedImage.svelte';
 	import { openEmojiInfo } from '../stores/emojiInfo.svelte';
 	import { emojiLabel } from '../nostr/content';
 	import { t } from '../i18n';
@@ -23,8 +25,8 @@
 			e.stopPropagation();
 			openEmojiInfo({ shortcode, url, address });
 		}}
-		><img class="custom-emoji" src={url} alt=":{shortcode}:" loading="lazy" referrerpolicy="no-referrer" /></button
-	>{:else}<img
+		><AnimatedImage class="custom-emoji" src={url} alt=":{shortcode}:" loading="lazy" referrerpolicy="no-referrer" /></button
+	>{:else}<AnimatedImage
 		class="custom-emoji"
 		src={url}
 		alt=":{shortcode}:"
