@@ -373,6 +373,22 @@
 				</div>
 			{/if}
 
+			<!-- 書式の道具は本文とプレビューの上に置く（左右に並べたとき、本文とプレビューの1行目の高さがそろうように） -->
+			{#if side || mode === 'write'}
+				<div class="mdbar" role="toolbar" aria-label={t.articleEdit.format}>
+					<button type="button" title={t.articleEdit.fmtHeadingTip} onclick={cycleHeading}>{t.articleEdit.fmtHeading}</button>
+					<button type="button" aria-label={t.articleEdit.fmtBold} title={t.articleEdit.fmtBold} onclick={() => wrap('**', '**')}
+						><b aria-hidden="true">B</b></button
+					>
+					<button type="button" onclick={() => wrap('> ', '', true)}>{t.articleEdit.fmtQuote}</button>
+					<button type="button" onclick={insertLink}>{t.articleEdit.fmtLink}</button>
+					<button type="button" title={t.articleEdit.fmtImageTip} disabled={uploading} onclick={() => bodyFile?.click()}
+						><Icon name="image" size={16} />{uploading ? t.articleEdit.uploading : t.articleEdit.fmtImage}</button
+					>
+					<input class="file" type="file" accept="image/*" tabindex="-1" aria-hidden="true" bind:this={bodyFile} onchange={pickBodyImage} />
+				</div>
+			{/if}
+
 			<div class="split" class:side>
 				<div
 					class="pane"
@@ -381,18 +397,6 @@
 					role={side ? undefined : 'tabpanel'}
 					aria-labelledby={side ? undefined : `${uid}-tab-write`}
 				>
-					<div class="mdbar" role="toolbar" aria-label={t.articleEdit.format}>
-						<button type="button" title={t.articleEdit.fmtHeadingTip} onclick={cycleHeading}>{t.articleEdit.fmtHeading}</button>
-						<button type="button" aria-label={t.articleEdit.fmtBold} title={t.articleEdit.fmtBold} onclick={() => wrap('**', '**')}
-							><b aria-hidden="true">B</b></button
-						>
-						<button type="button" onclick={() => wrap('> ', '', true)}>{t.articleEdit.fmtQuote}</button>
-						<button type="button" onclick={insertLink}>{t.articleEdit.fmtLink}</button>
-						<button type="button" title={t.articleEdit.fmtImageTip} disabled={uploading} onclick={() => bodyFile?.click()}
-							><Icon name="image" size={16} />{uploading ? t.articleEdit.uploading : t.articleEdit.fmtImage}</button
-						>
-						<input class="file" type="file" accept="image/*" tabindex="-1" aria-hidden="true" bind:this={bodyFile} onchange={pickBodyImage} />
-					</div>
 					<label class="visually-hidden" for="{uid}-body">{t.articleEdit.body}</label>
 					<textarea
 						id="{uid}-body"
@@ -412,10 +416,7 @@
 					aria-label={side ? t.articleEdit.previewHeading : undefined}
 					aria-labelledby={side ? undefined : `${uid}-tab-view`}
 				>
-					{#if side}<p class="label">{t.articleEdit.previewHeading}</p>{/if}
 					<div class="preview">
-						{#if headerPreview}<img class="header-img" src={headerPreview} alt="" referrerpolicy="no-referrer" />{/if}
-						<h1>{form.title.trim() || t.common.untitled}</h1>
 						{#if form.content.trim()}
 							<MarkdownBody content={form.content} />
 						{:else}
@@ -621,7 +622,7 @@
 	.preview {
 		border: 1px solid var(--border);
 		border-radius: 8px;
-		padding: 0.2rem 1rem 1rem;
+		padding: 0.4rem 1rem 1rem;
 		background: var(--bg);
 		min-height: 22rem;
 		max-height: calc(100dvh - 14rem);
@@ -631,18 +632,12 @@
 	.split:not(.side) .preview {
 		max-height: none;
 	}
-	.preview h1 {
-		font-size: 1.35rem;
-		line-height: 1.4;
-		margin: 0.8rem 0 0.6rem;
+	/* 1行目の上の余白をなくし、本文の欄の1行目と高さをそろえる */
+	.preview :global(.markdown > :first-child > :first-child) {
+		margin-top: 0;
 	}
-	.header-img {
-		display: block;
-		width: 100%;
-		max-height: 220px;
-		object-fit: cover;
-		border-radius: 8px;
-		margin-top: 0.8rem;
+	.preview > .label {
+		margin-top: 0.25rem;
 	}
 	.details {
 		border: 1px solid var(--border);

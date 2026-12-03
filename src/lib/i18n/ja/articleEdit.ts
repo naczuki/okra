@@ -15,7 +15,7 @@ export const articleEdit = {
 	modeTabs: '書く画面の表示', // 読み上げ用
 	modeWrite: '書く',
 	modeView: 'プレビュー',
-	previewHeading: 'プレビュー（公開したときの表示）',
+	previewHeading: 'プレビュー', // 左右に並べたときのプレビューの欄（読み上げ用）
 	previewEmpty: 'まだ何も書いていません',
 	format: '書式', // 道具の行（読み上げ用）
 	fmtHeading: '見出し',
