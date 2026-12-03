@@ -11,7 +11,8 @@ export type Token =
 	| { type: 'link'; url: string }
 	/** dim は imeta の大きさ（NIP-94 の dim。「1024x537」）。読み込む前から枠を取るのに使う */
 	| { type: 'image'; url: string; alt?: string; dim?: [number, number] }
-	| { type: 'video'; url: string; alt?: string }
+	/** poster は imeta の image（動画のサムネイル。NIP-92・NIP-71）。1コマ目が来る前に出す */
+	| { type: 'video'; url: string; alt?: string; poster?: string }
 	| { type: 'nostr'; raw: string; pointer: Pointer }
 	/** address は絵文字セット（kind:30030）のアドレス（NIP-30 の4つ目の値。あれば） */
 	| { type: 'emoji'; shortcode: string; url: string; address?: string }
@@ -30,6 +31,8 @@ const PATTERN =
 
 interface ImetaFields {
 	m?: string;
+	/** サムネイル（動画の image）。http(s) のものだけ */
+	image?: string;
 	alt?: string;
 	dim?: [number, number];
 }
@@ -56,7 +59,8 @@ function imetaFields(event: NostrEvent): Map<string, ImetaFields> {
 		);
 		if (!fields.url) continue;
 		const alt = fields.alt?.trim();
-		map.set(fields.url, { m: fields.m || undefined, alt: alt || undefined, dim: parseDim(fields.dim) });
+		const image = /^https?:\/\//i.test(fields.image ?? '') ? fields.image.trim() : undefined;
+		map.set(fields.url, { m: fields.m || undefined, alt: alt || undefined, dim: parseDim(fields.dim), image });
 	}
 	return map;
 }
@@ -160,7 +164,10 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 			flushText();
 			const alt = imeta.get(url)?.alt;
 			const dim = media === 'image' ? imeta.get(url)?.dim : undefined;
-			tokens.push(media ? { type: media, url, ...(alt ? { alt } : {}), ...(dim ? { dim } : {}) } : { type: 'link', url });
+			const poster = media === 'video' ? imeta.get(url)?.image : undefined;
+			tokens.push(
+				media ? { type: media, url, ...(alt ? { alt } : {}), ...(dim ? { dim } : {}), ...(poster ? { poster } : {}) } : { type: 'link', url }
+			);
 		} else if (m[2]) {
 			const pointer = decodePointer(m[2]);
 			if (pointer) {
@@ -192,7 +199,8 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 				tokens.push({ type: 'text', text: '\n' });
 			}
 			const dim = media === 'image' ? fields.dim : undefined;
-			tokens.push({ type: media, url, ...(fields.alt ? { alt: fields.alt } : {}), ...(dim ? { dim } : {}) });
+			const poster = media === 'video' ? fields.image : undefined;
+			tokens.push({ type: media, url, ...(fields.alt ? { alt: fields.alt } : {}), ...(dim ? { dim } : {}), ...(poster ? { poster } : {}) });
 			inContent.add(url);
 		}
 	}
