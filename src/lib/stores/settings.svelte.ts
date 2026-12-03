@@ -1,4 +1,4 @@
-import type { HomeNotificationGroup } from "../nostr/notifications";
+import type { HomeNotificationGroup, NotificationScope } from "../nostr/notifications";
 import { loadJson, saveJson } from "./storage";
 import {
   DEFAULT_UPLOAD_SERVER,
@@ -74,6 +74,10 @@ export interface Settings {
   mixNotificationsInHome: boolean;
   /** ホームTLに混ぜない通知のまとまり（空なら全部混ぜる） */
   homeNotificationsOff: HomeNotificationGroup[];
+  /** 通知を受け取る範囲。範囲の外のユーザーからの通知は通知タブにもホームTLにも出さない（2026-12-03 にユーザーから。初期値は全員） */
+  notificationScope: NotificationScope;
+  /** 範囲の外からでも zap の通知は出す */
+  notificationZapAlways: boolean;
   /** ホームTLにフォローしている人のチャンネル（NIP-28）の書き込み kind:42 を出す */
   channelInHome: boolean;
   /** リストタブで選んでいるフォローセット（kind:30000 の d タグ） */
@@ -154,6 +158,8 @@ const defaults: Settings = {
   indexRelays: DEFAULT_INDEX_RELAYS,
   mixNotificationsInHome: true,
   homeNotificationsOff: [],
+  notificationScope: "all",
+  notificationZapAlways: true,
   channelInHome: true,
   selectedList: "",
   globalRelays: [],
@@ -200,6 +206,9 @@ function checked(s: Settings): Settings {
     fontSize: clampFontSize(s.fontSize),
     appFont: validWebFont(s.appFont),
     theme: validTheme(s.theme),
+    notificationScope: (["all", "fof", "follows"] as const).includes(s.notificationScope)
+      ? s.notificationScope
+      : "all",
   };
 }
 

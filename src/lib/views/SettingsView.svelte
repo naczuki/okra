@@ -40,7 +40,7 @@
 	import FontSettings from '../components/FontSettings.svelte';
 	import type { Theme } from '../theme';
 	import { t } from '../i18n';
-	import { HOME_NOTIFICATION_GROUPS, type HomeNotificationGroup } from '../nostr/notifications';
+	import { HOME_NOTIFICATION_GROUPS, NOTIFICATION_SCOPES, type HomeNotificationGroup } from '../nostr/notifications';
 
 	let { section }: { section?: 'relays' } = $props();
 	let relaysSection = $state<HTMLDetailsElement>();
@@ -490,6 +490,44 @@
 				</span>
 			</label>
 			<label class="check">
+				<input type="checkbox" bind:checked={settings.channelInHome} />
+				<span>
+					{t.settings.channelInHome}
+					<small>{t.settings.channelInHomeHint}</small>
+				</span>
+			</label>
+			<label class="check">
+				<input type="checkbox" bind:checked={settings.keepSearch} />
+				<span>
+					{t.settings.keepSearch}
+					<small>{t.settings.keepSearchHint}</small>
+				</span>
+			</label>
+		</details>
+
+		<details
+			class="disclosure section"
+			open={openSections.has('notifications')}
+			ontoggle={(e) => setSectionOpen('notifications', e.currentTarget.open)}
+		>
+			<summary>{t.settings.notifications}</summary>
+			<fieldset class="scope">
+				<legend>{t.settings.notificationScope}</legend>
+				{#each NOTIFICATION_SCOPES as scope (scope)}
+					<label class="check">
+						<input type="radio" name="notification-scope" value={scope} bind:group={settings.notificationScope} />
+						<span>
+							{t.settings.notificationScopeOption[scope]}
+							{#if scope === 'fof'}<small>{t.settings.notificationScopeFofHint}</small>{/if}
+						</span>
+					</label>
+				{/each}
+			</fieldset>
+			<label class="check sub">
+				<input type="checkbox" bind:checked={settings.notificationZapAlways} disabled={settings.notificationScope === 'all'} />
+				<span>{t.settings.notificationZapAlways}</span>
+			</label>
+			<label class="check">
 				<input type="checkbox" bind:checked={settings.mixNotificationsInHome} />
 				<span>
 					{t.settings.homeNotifications}
@@ -509,20 +547,6 @@
 					</label>
 				{/each}
 			</div>
-			<label class="check">
-				<input type="checkbox" bind:checked={settings.channelInHome} />
-				<span>
-					{t.settings.channelInHome}
-					<small>{t.settings.channelInHomeHint}</small>
-				</span>
-			</label>
-			<label class="check">
-				<input type="checkbox" bind:checked={settings.keepSearch} />
-				<span>
-					{t.settings.keepSearch}
-					<small>{t.settings.keepSearchHint}</small>
-				</span>
-			</label>
 		</details>
 
 		<details
@@ -1042,7 +1066,20 @@
 			flex-wrap: wrap;
 			gap: 0.25rem 1.2rem;
 		}
-		.protocol legend {
+.scope {
+			border: none;
+			margin: 0.5rem 0 0;
+			padding: 0;
+		}
+		.scope legend {
+			padding: 0;
+			margin-bottom: 0.1rem;
+			font-size: 0.85rem;
+		}
+		.scope .check {
+			margin: 0.2rem 0;
+		}
+				.protocol legend {
 			padding: 0;
 			margin-bottom: 0.2rem;
 			font-size: 0.85rem;

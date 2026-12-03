@@ -177,6 +177,31 @@ export const NOTIFICATION_LABEL: Record<NotificationType, string> = {
 	vote: t.nav.kindVote
 };
 
+/**
+ * 通知を受け取る範囲（設定）。all は全員、fof はフォローのフォローまで、follows はフォローしているユーザーだけ。
+ * 範囲の外のユーザーからの通知は、通知タブにもホームTLにも出さない（スパム対策。nostter と同じ考え方）
+ */
+export type NotificationScope = 'all' | 'fof' | 'follows';
+
+export const NOTIFICATION_SCOPES: NotificationScope[] = ['all', 'fof', 'follows'];
+
+/**
+ * 通知を起こした人が範囲に入るか。follows は自分がフォローしているユーザー、fof はその人たちがフォローしているユーザー。
+ * zapAlways なら zap は範囲の外からでも出す
+ */
+export function inNotificationScope(
+	info: NotificationInfo,
+	scope: NotificationScope,
+	follows: ReadonlySet<string>,
+	fof: ReadonlySet<string>,
+	zapAlways: boolean
+): boolean {
+	if (scope === 'all') return true;
+	if (zapAlways && info.type === 'zap') return true;
+	if (follows.has(info.actor)) return true;
+	return scope === 'fof' && fof.has(info.actor);
+}
+
 /** 通知タブの絞り込み。リプライとメンションは1つにまとめる（「reply」で両方を出す）。バッジと投票の回答は「すべて」だけに出す */
 export type NotificationFilter = 'all' | Exclude<NotificationType, 'mention' | 'badge' | 'vote'>;
 
