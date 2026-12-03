@@ -100,6 +100,7 @@
 				gallery={images}
 				{alts}
 				dim={t.type === 'image' ? t.dim : undefined}
+				poster={t.type === 'video' ? t.poster : undefined}
 			/>{:else if t.type === 'hashtag'}<button
 				type="button"
 				class="hashtag"

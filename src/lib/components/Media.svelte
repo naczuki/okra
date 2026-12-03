@@ -14,7 +14,8 @@
 		gallery = [url],
 		alts = {},
 		thumb = false,
-		dim
+		dim,
+		poster
 	}: {
 		url: string;
 		type: 'image' | 'video';
@@ -26,7 +27,35 @@
 		thumb?: boolean;
 		/** 画像の大きさ（imeta の dim）。分かっていれば読み込む前から枠を取る */
 		dim?: [number, number];
+		/** 動画のサムネイル（imeta の image）。1コマ目が来る前に出す */
+		poster?: string;
 	} = $props();
+
+	// 動画は画面に近づいてから読み込み始める（preload を none → metadata）。
+	// TL に動画がいくつも並ぶと、ブラウザが同時に読む数を絞るので、順番待ちの動画が1コマ目の来ないまま
+	// 背景の無い白い枠になっていた（2026-12-03）。近いものだけ読めば待ちが減る
+	let near = $state(false);
+	const posterSrc = $derived(poster);
+	// サムネイルが無い動画は、URL の後ろに #t=0.001（時間の指定。サーバーには送られない）を付けて、
+	// 読み込んだ1コマ目を描かせる（付けないと、ブラウザによっては再生するまで何も描かない）
+	const videoSrc = $derived(posterSrc || url.includes('#') ? url : `${url}#t=0.001`);
+	function watchNear(el: HTMLVideoElement) {
+		if (typeof IntersectionObserver === 'undefined') {
+			near = true;
+			return;
+		}
+		const io = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((e) => e.isIntersecting)) {
+					near = true;
+					io.disconnect();
+				}
+			},
+			{ rootMargin: '600px 0px' }
+		);
+		io.observe(el);
+		return () => io.disconnect();
+	}
 
 	// 読み込めなかった・読み込み中のまま止まった画像は、札にして裏で間をおいて読み直す（アイコンと同じ brokenImages）。
 	// 前は止まったままだと、タイムラインでは白い四角、スレッドでは大きさ 0 で何も出ないままだった（2026-12-03）
@@ -105,18 +134,21 @@
 			/>
 		</a>
 	{:else}
-		<!-- svelte-ignore a11y_media_has_caption -->
-		<video
-			class="media"
-			src={url}
-			controls
-			playsinline
-			preload="metadata"
-			aria-label={name}
-			{...{ loading: 'lazy' }}
-			width="640"
-			height="360"
-		></video>
+		<span class="video-wrap">
+			<!-- svelte-ignore a11y_media_has_caption -->
+			<video
+				class="media"
+				src={videoSrc}
+				poster={posterSrc}
+				controls
+				playsinline
+				preload={near ? 'metadata' : 'none'}
+				aria-label={name}
+				width="640"
+				height="360"
+				{@attach watchNear}
+			></video>
+		</span>
 	{/if}
 {:else}
 	<button class="placeholder" class:thumb type="button" onclick={() => (revealed = true)}>
@@ -136,6 +168,17 @@
 		width: 100%;
 		height: auto;
 		aspect-ratio: 16 / 9;
+	}
+	.video-wrap {
+		position: relative;
+		display: block;
+		margin-top: 0.4rem;
+		max-width: 100%;
+	}
+	.video-wrap video.media {
+		margin-top: 0;
+		/* 1コマ目が来るまで白っぽい枠にならないよう、ふつうの動画プレーヤーと同じ暗い色にする（テーマによらない） */
+		background-color: #141a17;
 	}
 	.media img,
 	video.media {

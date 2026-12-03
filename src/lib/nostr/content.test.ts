@@ -242,3 +242,13 @@ describe('tokenize（画像・動画の投稿）', () => {
 		expect(tokenize(ev('あ', [['imeta', 'url https://example.com/a.jpg', 'm image/jpeg']]))).toEqual([{ type: 'text', text: 'あ' }]);
 	});
 });
+
+describe('動画のサムネイル', () => {
+	it('imeta の image を動画のサムネイル（poster）として持つ。http(s) でないものは持たない', () => {
+		const v = 'https://video.example/a.mp4';
+		const [tok] = tokenize(ev(v, [['imeta', `url ${v}`, 'm video/mp4', 'image https://video.example/a.jpg']]));
+		expect(tok).toEqual({ type: 'video', url: v, poster: 'https://video.example/a.jpg' });
+		const [bad] = tokenize(ev(v, [['imeta', `url ${v}`, 'image javascript:alert(1)']]));
+		expect(bad).toEqual({ type: 'video', url: v });
+	});
+});
