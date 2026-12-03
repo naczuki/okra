@@ -28,6 +28,11 @@ export type View =
 	| { type: 'relay'; url: string }
 	/** 自分のプロフィール（kind:0）の編集 */
 	| { type: 'profile-edit' }
+	/**
+	 * 記事（長文記事 kind:30023）を書く。draft は下書きの見分け（新しく書くときも開く前に決める）、
+	 * address は書き直す公開済みの自分の記事（kind:pubkey:d）
+	 */
+	| { type: 'article-edit'; draft?: string; address?: string }
 	/** 自分が作ったチャンネル（NIP-28）の名前・説明・画像の編集 */
 	| { type: 'channel-edit'; id: string; relays?: string[] }
 	/** section は開いてそこまで送る設定の項目（自分のリレー一覧の「リレーを設定」から） */
@@ -125,6 +130,8 @@ export function viewKey(view: View): string {
 			return `${view.type}:${view.address}`;
 		case 'relay':
 			return `relay:${view.url}`;
+		case 'article-edit':
+			return `article-edit:${view.draft ?? view.address ?? ''}`;
 		case 'search':
 		case 'settings':
 		case 'profile-edit':

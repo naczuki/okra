@@ -26,6 +26,7 @@
 	import SearchView from '#lib/views/SearchView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
 	import ProfileEditView from '#lib/views/ProfileEditView.svelte';
+	import ArticleEditView from '#lib/views/ArticleEditView.svelte';
 	import ChannelEditView from '#lib/views/ChannelEditView.svelte';
 	import ThreadView from '#lib/views/ThreadView.svelte';
 	import { settings } from '#lib/stores/settings.svelte.js';
@@ -108,6 +109,8 @@
 			<SearchView query={view.query} entry={view.entry} steps={view.steps} />
 		{:else if view.type === 'profile-edit'}
 			<ProfileEditView />
+		{:else if view.type === 'article-edit'}
+			<ArticleEditView draft={view.draft} address={view.address} />
 		{:else if view.type === 'channel-edit'}
 			<ChannelEditView id={view.id} relays={view.relays} />
 		{:else if view.type === 'settings'}

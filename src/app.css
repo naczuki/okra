@@ -129,10 +129,15 @@ html {
 html.wide {
 	--col-w: min(680px, var(--page-w, 100vw) - var(--nav-w, 0px));
 	--col-left: calc(max(0px, (var(--page-w, 100vw) - var(--nav-w, 0px) - var(--col-w)) / 2) + var(--nav-w, 0px));
+	/* 列より広げる画面（記事を書く画面。ViewFrame の wide）の幅と左端。メニューに重ならないよう、列の左端からメニューの無い側へ広げる */
+	--wide-w: min(1160px, var(--page-w, 100vw) - var(--col-left));
+	--wide-left: var(--col-left);
 }
 /* メニューを列の右に置いたとき：列が左、メニューがその右 */
 html.wide.nav-right {
 	--col-left: max(0px, (var(--page-w, 100vw) - var(--nav-w, 0px) - var(--col-w)) / 2);
+	--wide-w: min(1160px, var(--col-left) + var(--col-w));
+	--wide-left: calc(var(--col-left) + var(--col-w) - var(--wide-w));
 }
 
 /* ボタンや入力欄も、文字の設定で選んだ書体にする（ブラウザの既定ではアプリの書体を受け継がない） */

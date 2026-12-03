@@ -11,7 +11,7 @@
 	import { deleteEvents } from '../nostr/deletions.svelte';
 	import { mutedPubkeys, muteState } from '../nostr/mutes.svelte';
 	import { reactionKey, repostedByMe } from '../nostr/reactions.svelte';
-	import { clientName } from '../nostr/tags';
+	import { addressOf, clientName } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote } from '../stores/composer.svelte';
@@ -100,6 +100,13 @@
 		}
 	}
 
+	/** 記事を書く画面で書き直す（この端末に書き直し中の下書きがあればその続き） */
+	function rewrite() {
+		moreOpen = false;
+		putEvent(event);
+		openView({ type: 'article-edit', address: addressOf(event) });
+	}
+
 	function toggleUserMute() {
 		moreOpen = false;
 		void (userMuted ? unmuteUser(event.pubkey) : muteUser(event.pubkey));
@@ -143,6 +150,9 @@
 			{#if isArticle}
 				<!-- ブックマーク（NIP-51 kind:10003 の a タグ） -->
 				<BookmarkMenuItems {event} />
+			{/if}
+			{#if mine && isArticle}
+				<MenuItem icon="pencil" onclick={rewrite}>{t.articleEdit.rewrite}</MenuItem>
 			{/if}
 			{#if mine}
 				<!-- 削除は線で区切って一番下に（よく使う項目から離す） -->
