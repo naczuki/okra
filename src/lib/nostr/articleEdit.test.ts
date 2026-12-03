@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { articleFormOf, articleMentions, buildArticle, emptyArticleForm, isValidD, newArticleD, parseTopics } from './articleEdit';
+import { articleFormOf, articleMentions, buildArticle, emptyArticleForm, newArticleD, parseTopics } from './articleEdit';
 import type { NostrEvent } from './types';
 
 const ME = 'b'.repeat(64);
@@ -28,15 +28,6 @@ describe('newArticleD', () => {
 	});
 	it('全角英数字も使う', () => {
 		expect(newArticleD('ＮＩＰ２３', now)).toBe(`nip23-${stamp}`);
-	});
-});
-
-describe('isValidD', () => {
-	it('空・前後の空白・改行はだめ', () => {
-		expect(isValidD('abc')).toBe(true);
-		expect(isValidD('')).toBe(false);
-		expect(isValidD(' abc')).toBe(false);
-		expect(isValidD('a\nb')).toBe(false);
 	});
 });
 

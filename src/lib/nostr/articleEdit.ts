@@ -15,7 +15,7 @@ export interface ArticleForm {
 	image: string;
 	/** タグ（t タグ）。スペースか読点・カンマで区切って書く */
 	topics: string;
-	/** 記事の名前（d タグ）。最初に公開したあとは変えない */
+	/** 識別子（d タグ）。新しい記事は公開するときに決める（newArticleD）。書き直しでは変えない */
 	d: string;
 }
 
@@ -50,13 +50,8 @@ export function parseTopics(text: string): string[] {
 	return out;
 }
 
-/** 記事の名前に使える形か（空でなく、改行や前後の空白が無い） */
-export function isValidD(d: string): boolean {
-	return d.length > 0 && d.length <= 200 && d === d.trim() && !/[\r\n\t]/.test(d);
-}
-
 /**
- * 新しい記事の名前（d タグ）。タイトルの英数字から作り、足りなければ時刻から作る。
+ * 新しい記事の識別子（d タグ）。タイトルの英数字から作り、足りなければ時刻から作る。
  * 例：「okra を1か月使ってみた」→ okra-1-mo4x2k、「年末のまとめ」→ article-mo4x2k
  */
 export function newArticleD(title: string, now = Date.now()): string {

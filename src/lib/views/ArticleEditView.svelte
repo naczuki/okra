@@ -28,13 +28,12 @@
 		articleFormOf,
 		buildArticle,
 		emptyArticleForm,
-		isValidD,
 		newArticleD,
 		type ArticleForm
 	} from '../nostr/articleEdit';
 	import { parseAddress } from '../nostr/article';
 	import { addressCache, addressKey, putAddressable, requestAddress } from '../nostr/cache.svelte';
-	import { fetchEvents, publish, withClientTag, writeRelays } from '../nostr/client';
+	import { publish, withClientTag } from '../nostr/client';
 	import { uploadFile } from '../nostr/upload';
 	import { isSafeUrl } from '../nostr/tags';
 	import { t } from '../i18n';
@@ -253,24 +252,21 @@
 	let busy = $state(false);
 	let published = false;
 	let showErrors = $state(false);
-	/** 送る前に確かめて、もう使われていた記事の名前（直すとエラーを消す） */
-	let takenD = $state<string>();
-	const dTaken = $derived(takenD !== undefined && takenD === form.d.trim());
 	const titleMissing = $derived(!form.title.trim());
 	const bodyMissing = $derived(!form.content.trim());
-	const dAuto = $derived(newArticleD(form.title));
-	const dBad = $derived(!rewriting && form.d !== '' && !isValidD(form.d));
+	/**
+	 * 識別子（d タグ）。自分では決めない（2026-12-03 にユーザーと決めた。URL は naddr なので名前は見えず、決める意味が無いため）。
+	 * 新しい記事はタイトルの英数字＋時刻（自分の記事とぶつからない）。書き直しは前の版のまま
+	 */
+	const dShown = $derived(rewriting ? form.d : newArticleD(form.title));
 	let detailsOpen = $state(false);
 
 	async function publishArticle() {
 		const pk = auth.pubkey;
 		if (!pk || busy || uploading) return;
-		if (titleMissing || bodyMissing || dBad) {
+		if (titleMissing || bodyMissing) {
 			showErrors = true;
-			if (dBad) detailsOpen = true;
-			queueMicrotask(() =>
-				document.getElementById(titleMissing ? `${uid}-title` : bodyMissing ? `${uid}-body` : `${uid}-d`)?.focus()
-			);
+			queueMicrotask(() => document.getElementById(titleMissing ? `${uid}-title` : `${uid}-body`)?.focus());
 			return;
 		}
 		if (rewriting && !prev) {
@@ -287,30 +283,7 @@
 		busy = true;
 		try {
 			const snap = $state.snapshot(form);
-			if (!rewriting) {
-				const typed = snap.d.trim();
-				snap.d = typed || dAuto;
-				// 自分で決めた名前は、同じ名前の自分の記事があると上書きしてしまうので、送る前に確かめる
-				// （自動で決めた名前は時刻入りなので確かめない）
-				const key = addressKey(ARTICLE_KIND, pk, snap.d);
-				let taken = addressCache.has(key);
-				if (typed && !taken) {
-					const found = await fetchEvents([{ kinds: [ARTICLE_KIND], authors: [pk], '#d': [snap.d] }], {
-						relays: writeRelays(),
-						withDefault: true,
-						timeout: 4000
-					});
-					taken = found.length > 0;
-				}
-				if (taken) {
-					form.d = snap.d;
-					takenD = snap.d;
-					showErrors = true;
-					detailsOpen = true;
-					queueMicrotask(() => document.getElementById(`${uid}-d`)?.focus());
-					return;
-				}
-			}
+			if (!rewriting) snap.d = dShown;
 			const params = buildArticle(snap, prev);
 			params.tags = withClientTag(params.tags);
 			const event = await publish(params);
@@ -456,24 +429,7 @@
 						<label class="label" for="{uid}-topics">{t.articleEdit.topics}</label>
 						<input id="{uid}-topics" type="text" bind:value={form.topics} placeholder={t.articleEdit.topicsPlaceholder} />
 					</div>
-					<div class="field">
-						<label class="label" for="{uid}-d">{t.articleEdit.d}</label>
-						<input
-							id="{uid}-d"
-							class="mono"
-							type="text"
-							bind:value={form.d}
-							placeholder={dAuto}
-							readonly={rewriting}
-							autocapitalize="off"
-							spellcheck="false"
-							aria-invalid={showErrors && (dBad || dTaken)}
-							aria-describedby={showErrors && (dBad || dTaken) ? `${uid}-d-error` : undefined}
-						/>
-						{#if showErrors && (dBad || dTaken)}
-							<p class="error" id="{uid}-d-error">{dTaken ? t.articleEdit.dTaken : t.articleEdit.dInvalid}</p>
-						{/if}
-					</div>
+					<p class="d-line">{t.articleEdit.d}<code>{dShown}</code></p>
 				</div>
 			</details>
 		</form>
@@ -531,13 +487,18 @@
 		font-size: var(--fs-l);
 		font-weight: 700;
 	}
-	input.mono {
-		font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-		font-size: 0.85rem;
-	}
-	input[readonly] {
-		background: var(--surface-2);
+	/* 識別子（d タグ）：見せるだけ。薄い字で */
+	.d-line {
+		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 0.5em;
+		font-size: 0.75rem;
 		color: var(--muted);
+	}
+	.d-line code {
+		font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+		overflow-wrap: anywhere;
 	}
 	textarea {
 		resize: vertical;

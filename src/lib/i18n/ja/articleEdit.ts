@@ -34,9 +34,7 @@ export const articleEdit = {
 	pickImage: '画像を選ぶ',
 	topics: 'タグ（スペースで区切る）',
 	topicsPlaceholder: '例：nostr 日記',
-	d: '記事の名前（URL に使います。最初に公開したあとは変えられません）',
-	dInvalid: '記事の名前を入れてください（前後の空白・改行は使えません）',
-	dTaken: 'この名前の記事がもうあります。別の名前にしてください',
+	d: '識別子（d タグ）', // 詳細の一番下に薄く出す。自動で決める
 	chars: (n: number) => `${n.toLocaleString()} 文字`,
 
 	// 下書き
