@@ -6,6 +6,7 @@
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 	import { t } from '../i18n';
+	import { isPageBackground, watchSwipe } from '../swipe';
 
 	let {
 		title,
@@ -143,6 +144,31 @@
 		};
 	});
 
+	// ---- 左右のスワイプで戻る・進む（2026-12-03 にユーザーから。はじめは検索画面だけ、同じ日に重ねる画面すべてへ） ----
+	// 指を左から右へ動かすと「戻る」（ヘッダーの ← と同じ。書きかけを捨てるか確かめる画面ではそれも同じ）、
+	// 右から左へ動かすと「進む」（ブラウザの進む）。タブの切り替えと同じ向き（右へ払うと前、左へ払うと次）。
+	// 一番上の画面のときだけ、画面の中と、広い画面では横のメニュー・列の外の余白で効く（src/lib/swipe.ts）。
+	// 画面の左右の端から始めたものは、ブラウザ・OS の「戻る」の操作と重ならないよう使わない
+	const EDGE = 24;
+	let frame = $state<HTMLElement>();
+	$effect(() => {
+		const el = frame;
+		if (!el) return;
+		return watchSwipe({
+			accept: (target, x) => {
+				if (x < EDGE || x > window.innerWidth - EDGE) return false;
+				if (el.closest('[inert]') || !(target instanceof Node)) return false;
+				if (el.contains(target)) return true;
+				return isPageBackground(target) || (target instanceof Element && !!target.closest('header.side'));
+			},
+			onswipe: (dir) => {
+				if (dir > 0) history.forward();
+				else if (onback) onback();
+				else closeView();
+			}
+		});
+	});
+
 	const offset = $derived(refreshing ? THRESHOLD : pull);
 	const ready = $derived(pull >= THRESHOLD);
 
@@ -163,7 +189,7 @@
 </script>
 
 <!-- 重ねて開く画面。名前付きの区画にして、見出しの行がページ全体のヘッダー（banner）と重ならないようにする -->
-<section class="frame" class:wide aria-label={title}>
+<section class="frame" class:wide aria-label={title} bind:this={frame}>
 	<header>
 		<button type="button" aria-label={t.views.back} onclick={() => (onback ? onback() : closeView())}><Icon name="arrow-left" size={22} /></button>
 		<h2 tabindex="-1" bind:this={heading}>{title}</h2>
