@@ -87,12 +87,9 @@
 	$effect(() => requestProfile(pubkey));
 	const profile = $derived(profiles.get(pubkey));
 	const npub = $derived(npubOf(pubkey));
-	// display_name と name が両方あって違うときは name も出す
-	const handle = $derived.by(() => {
-		const disp = profile?.display_name?.trim();
-		const name = profile?.name?.trim();
-		return disp && name && disp !== name ? name : undefined;
-	});
+	// プロフィールでは name があればいつも @name を出す（display_name と同じでも・display_name が空でも）。
+	// TL などは UserName.svelte で、違うときだけ出す（2026-12-04 にユーザーと決めた）
+	const handle = $derived(profile?.name?.trim() || undefined);
 	const isMe = $derived(auth.pubkey === pubkey);
 	let statusEditorOpen = $state(false);
 	const hasStatus = $derived(isActiveStatus(statuses.get(pubkey)?.general, clock.now));
