@@ -27,7 +27,7 @@ export const articleEdit = {
 	fmtImageTip: '画像を選んで本文に貼る',
 	uploading: 'アップロード中…',
 	details: '詳細（任意）',
-	summary: '要約（一覧のカードに出ます）',
+	summary: '要約（リンクカードに出ます）',
 	summaryPlaceholder: '空欄なら本文の冒頭',
 	image: '見出し画像',
 	imageUrlLabel: '見出し画像の URL',
