@@ -9,11 +9,12 @@
 	const KEEP_MS = 10 * 60 * 1000;
 	const cache = new Map<string, { p: Promise<Ogp | null>; at: number }>();
 
-	function loadOgp(url: string): Promise<Ogp | null> {
+	/** fresh: 覚えている結果を使わず取り直す（スレッド画面。開き直したりリロードしたりすれば最新になる） */
+	function loadOgp(url: string, fresh = false): Promise<Ogp | null> {
 		const hit = cache.get(url);
-		if (hit && Date.now() - hit.at < KEEP_MS) return hit.p;
+		if (!fresh && hit && Date.now() - hit.at < KEEP_MS) return hit.p;
 		// /api/ogp（src/routes/api/ogp/+server.ts）。ブラウザのキャッシュはそちらの cache-control に従う
-		const p = fetch(`/api/ogp?url=${encodeURIComponent(url)}`)
+		const p = fetch(`/api/ogp?url=${encodeURIComponent(url)}`, fresh ? { cache: 'no-cache' } : undefined)
 			.then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : null))
 			.catch(() => null);
 		cache.set(url, { p, at: Date.now() });
@@ -23,15 +24,18 @@
 
 <script lang="ts">
 	import { settings } from '../stores/settings.svelte';
+	import { inThreadView } from '../stores/threadView';
 
 	let { url }: { url: string } = $props();
 	let ogp = $state<Ogp | null>(null);
+	// スレッド画面（投稿を開いた画面）では毎回取り直す。相手のサイトが OGP を直した直後でも、開けば出る
+	const fresh = inThreadView();
 
 	$effect(() => {
 		// 通信量を抑えるモードではリンクプレビューを取りに行かない
 		if (settings.dataSaver) return;
 		let alive = true;
-		loadOgp(url).then((v) => {
+		loadOgp(url, fresh).then((v) => {
 			if (alive) ogp = v;
 		});
 		return () => {
