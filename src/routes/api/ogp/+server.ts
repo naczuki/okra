@@ -149,5 +149,8 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		/charset=([^;]+)/i.exec(type)?.[1]?.trim().toLowerCase() ||
 		/<meta[^>]+charset=["']?([\w-]+)/i.exec(sniff)?.[1]?.toLowerCase() ||
 		'utf-8';
-	return json(parseOgp(decode(buf, charset), target.href));
+	const ogp = parseOgp(decode(buf, charset), target.href);
+	// 相手のサイトが OGP を付けたり直したりしたら、なるべく早く反映したいので長くは覚えさせない。
+	// 画像まで揃っていれば1時間、足りなければ（付け忘れ・付ける途中かもしれない）10分
+	return json(ogp, 200, ogp.image ? 3600 : 600);
 };
