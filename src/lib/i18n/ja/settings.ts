@@ -208,5 +208,18 @@ export const settings = {
 	loginMethod: (method: string) => `ログイン方法：${method}（nostr-login）`,
 	loginMethodUnknown: '不明',
 	logout: 'ログアウト',
+	// 秘密鍵がこの端末にしか無いとき（秘密鍵の貼り付け・新規登録）に、ログアウトの前に出す確認
+	logoutKeyTitle: 'ログアウトの前に',
+	logoutKeyMessage: '次にログインするときは、秘密鍵（パスワードのようなもの）が必要です。ログアウトすると、okra からはもう取り出せません。',
+	logoutKeySteps: [
+		'「秘密鍵をコピーする」を押す',
+		'メモアプリやパスワード管理アプリに貼り付けて保存する',
+		'下のチェックを入れて、ログアウトする'
+	],
+	logoutKeyCopy: '秘密鍵をコピーする',
+	logoutKeyCopied: 'コピーしました。メモアプリなどに貼り付けて保存してください',
+	logoutKeyCopyFailed: 'コピーできませんでした。もう一度押してください',
+	logoutKeySaved: '保存しました',
+	logoutKeyOk: 'ログアウトする',
 	commitLink: (commit: string) => `コミット ${commit} を GitHub で見る`
 };
