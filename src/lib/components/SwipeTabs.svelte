@@ -8,6 +8,7 @@
 	import { t } from '../i18n';
 	import { settings } from '../stores/settings.svelte';
 	import { wheelStepper } from '../wheelTabs';
+	import { isPageBackground, watchSwipe } from '../swipe';
 
 	let {
 		tabs,
@@ -129,20 +130,25 @@
 	});
 
 	// ---- 左右スワイプでタブを切り替える（指を離したときにパッと切り替える。端では反対の端へ回る） ----
-	const SWIPE_MIN = 60;
-	let touch: { x: number; y: number; t: number } | null = null;
-
-	/** 横にスクロールできるもの・入力欄などの上では、スワイプをタブの切り替えに使わない */
-	function ownsHorizontalGesture(target: EventTarget | null, stop: Element): boolean {
-		for (let n = target instanceof Element ? target : null; n && n !== stop; n = n.parentElement) {
-			if (n.matches('input, textarea, select, video, [contenteditable]')) return true;
-			if (n.scrollWidth > n.clientWidth + 1) {
-				const ox = getComputedStyle(n).overflowX;
-				if (ox === 'auto' || ox === 'scroll') return true;
+	// ページ全体で拾う（src/lib/swipe.ts）。タイムラインとその上のヘッダーのほか、広い画面では横のメニューと列の外の余白でも効く。
+	// 下のタブの見出し（横にスクロールする）・重ねて開いた画面・ダイアログなどの上では使わない
+	let root = $state<HTMLElement>();
+	$effect(() => {
+		const el = root;
+		if (!el) return;
+		return watchSwipe({
+			accept: (target) => {
+				if (covered || !(target instanceof Node)) return false;
+				if (el.contains(target)) return !(target instanceof Element && target.closest('.tabbar'));
+				return isPageBackground(target) || (target instanceof Element && !!target.closest('header.side'));
+			},
+			onswipe: (dir) => {
+				// 端のタブからさらに進むと反対の端へ回る（最後→最初、最初→最後）
+				if (tabs.length < 2) return;
+				select(tabs[(index + dir + tabs.length) % tabs.length].key);
 			}
-		}
-		return false;
-	}
+		});
+	});
 
 	// 下のタブの見出しの上でホイールを回すとタブを切り替える（横のメニューと同じ。2026-12-02 にユーザーから）。
 	// Shift＋ホイール・横のスクロールは、見出しの並びを横にスクロールする（ブラウザのまま）
@@ -164,56 +170,17 @@
 		return () => el.removeEventListener('wheel', onWheel);
 	});
 
-	function ontouchstart(e: TouchEvent) {
-		touch = null;
-		if (e.touches.length !== 1) return;
-		// ピンチで拡大しているときは、横の動きを拡大した画面の移動に使う
-		if ((window.visualViewport?.scale ?? 1) > 1.01) return;
-		if (ownsHorizontalGesture(e.target, e.currentTarget as Element)) return;
-		const p = e.touches[0];
-		touch = { x: p.clientX, y: p.clientY, t: e.timeStamp };
-	}
-
-	function ontouchmove(e: TouchEvent) {
-		if (e.touches.length !== 1) touch = null;
-	}
-
-	function ontouchend(e: TouchEvent) {
-		const start = touch;
-		touch = null;
-		if (!start || e.touches.length > 0) return;
-		const p = e.changedTouches[0];
-		if (!p) return;
-		const dx = p.clientX - start.x;
-		const dy = p.clientY - start.y;
-		if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 2) return;
-		if (e.timeStamp - start.t > 800) return;
-		// 文字を選んでいる途中は切り替えない
-		if (window.getSelection()?.toString()) return;
-		// 端のタブからさらに進むと反対の端へ回る（最後→最初、最初→最後）
-		if (tabs.length < 2) return;
-		const next = tabs[(index + (dx < 0 ? 1 : -1) + tabs.length) % tabs.length];
-		select(next.key);
-	}
 </script>
 
 <svelte:window onscroll={onWindowScroll} />
 
-<div class="tabs" style:--tabs-offset="{topHeight}px">
+<div class="tabs" style:--tabs-offset="{topHeight}px" bind:this={root}>
 	<div class="top" bind:offsetHeight={topHeight}>
 		{@render header?.()}
 	</div>
 
-	<!-- スワイプは補助（同じことはタブの見出しのボタンでできる） -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<main
-		class="panels"
-		inert={covered}
-		{ontouchstart}
-		{ontouchmove}
-		{ontouchend}
-		ontouchcancel={() => (touch = null)}
-	>
+	<!-- スワイプ（上の script）は補助。同じことはタブの見出しのボタンでできる -->
+	<main class="panels" inert={covered}>
 		{#each tabs as tab, i (tab.key)}
 			<section class="panel" aria-label={tab.list ? t.nav.tabListPrefix + tab.label : tab.label} hidden={i !== index} bind:this={panelEls[i]}>
 				{@render panel(tab, !!visited[tab.key])}
