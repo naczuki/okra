@@ -29,7 +29,6 @@
 	const meta = $derived(event ? articleMeta(event) : undefined);
 	// まとめたー・nosli のまとめ（t タグ）なら、名前の行の右端に「まとめたーで開く」を出す
 	const matometr = $derived(event && !isDeleted(event) ? matometrUrl(event) : undefined);
-	const updated = $derived(!!event && !!meta && event.created_at - meta.publishedAt > 60);
 
 	// コメント（NIP-22 kind:1111）：スレッドの元（A タグ）がこの記事のもの。古い順に出す
 	const comments = new Feed(() => [{ kinds: [1111], '#A': [address] }], {
@@ -74,7 +73,7 @@
 				<div class="who">
 					<UserName pubkey={event.pubkey} seenIn={event.id} full />
 					<span class="date">
-						{fullTime(meta.publishedAt)}{#if updated}{t.views.articleUpdated(fullTime(event.created_at))}{/if}
+						{fullTime(meta.publishedAt)}{#if meta.updatedAt}{t.views.articleUpdated(fullTime(meta.updatedAt))}{/if}
 					</span>
 				</div>
 				<!-- 目立たせない：名前の行の右端に小さく置く -->

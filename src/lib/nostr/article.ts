@@ -13,6 +13,8 @@ export interface ArticleMeta {
 	image?: string;
 	/** 最初に公開した時刻。無ければ created_at */
 	publishedAt: number;
+	/** 公開から1分より後に書き直していれば、その時刻（最新の版の created_at）。書き直していなければ無し */
+	updatedAt?: number;
 	topics: string[];
 	address: string;
 }
@@ -29,12 +31,14 @@ export function articleMeta(event: NostrEvent): ArticleMeta {
 	const title = firstTag(event, 'title')?.[1]?.trim() || dTag(event) || t.common.untitled;
 	const summary = firstTag(event, 'summary')?.[1]?.trim() || plainExcerpt(articleContent(event));
 	const image = firstTag(event, 'image')?.[1];
-	const published = Number(firstTag(event, 'published_at')?.[1]);
+	const tagged = Number(firstTag(event, 'published_at')?.[1]);
+	const published = Number.isFinite(tagged) && tagged > 0 ? tagged : event.created_at;
 	return {
 		title,
 		summary,
 		image: isSafeUrl(image) ? image : undefined,
-		publishedAt: Number.isFinite(published) && published > 0 ? published : event.created_at,
+		publishedAt: published,
+		updatedAt: event.created_at - published > 60 ? event.created_at : undefined,
 		topics: [...new Set(tagValues(event, 't'))].slice(0, 5),
 		address: addressOf(event)
 	};

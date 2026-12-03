@@ -24,6 +24,18 @@
 	}: { event: NostrEvent; compact?: boolean; relays?: string[] } = $props();
 
 	const meta = $derived(articleMeta(event));
+	// TL では書き直した時刻の位置に並ぶので、時刻も書き直した時刻にして「更新」を添える。
+	// 引用の中（compact）は並び順と関係ないので、公開した日のまま
+	const timeLabel = $derived(
+		meta.updatedAt
+			? t.note.articleUpdatedTime(absoluteTime(meta.updatedAt, clock.now))
+			: absoluteTime(meta.publishedAt, clock.now)
+	);
+	const timeTitle = $derived(
+		meta.updatedAt
+			? t.note.articleTimeTitle(fullTime(meta.publishedAt), fullTime(meta.updatedAt))
+			: fullTime(meta.publishedAt)
+	);
 	$effect(() => putAddressable(event));
 	// 見出しの画像。通信量を抑えるモードでは出さない。読み込めなければ消す
 	let imageFailed = $state(false);
@@ -101,11 +113,11 @@
 				<button
 					type="button"
 					class="time"
-					title={fullTime(meta.publishedAt)}
-					aria-label={t.note.timeOpenArticleLabel(absoluteTime(meta.publishedAt, clock.now))}
+					title={timeTitle}
+					aria-label={t.note.timeOpenArticleLabel(timeLabel)}
 					onclick={open}
 				>
-					{absoluteTime(meta.publishedAt, clock.now)}
+					{timeLabel}
 				</button>
 			</header>
 			<BridgeBadge {event} />

@@ -61,6 +61,10 @@ export const note = {
 	whatArticle: '記事',
 	whatRelease: 'リリース',
 	article: '記事', // 記事のカードの札
+	// TL の記事の右上の時刻。書き直した記事は書き直した時刻に「更新」を添える（並ぶ位置も書き直した時刻）
+	articleUpdatedTime: (time: string) => `更新 ${time}`,
+	// 書き直した記事の時刻にマウスを置くと出る詳しい日時
+	articleTimeTitle: (published: string, updated: string) => `公開 ${published}、更新 ${updated}`,
 	release: 'アプリのリリース',
 	toastArticleCopied: 'naddr をコピーしました',
 
