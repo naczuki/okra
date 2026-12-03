@@ -11,6 +11,7 @@
 	import { clock } from '../stores/ui.svelte';
 	import { isBirthdayOn } from '../nostr/profileExtras';
 	import Icon from './Icon.svelte';
+	import AnimatedImage from './AnimatedImage.svelte';
 	import { t } from '../i18n';
 
 	let {
@@ -94,7 +95,7 @@
 	<!-- アイコンが無い・出さない・読み込めなかったときは、公開鍵から作った絵（DiceBear の Gaze） -->
 	{@const src = picture ? imageSrc(picture) : gazeAvatar(pubkey)}
 	{#if src}
-		<img
+		<AnimatedImage
 			class="avatar"
 			{src}
 			alt=""
@@ -103,8 +104,8 @@
 			loading="lazy"
 			decoding="async"
 			referrerpolicy="no-referrer"
-			style:width="{size}px"
-			style:height="{size}px"
+			style="width:{size}px;height:{size}px"
+			cover
 			onerror={() => {
 				if (picture) markBroken(picture);
 			}}
@@ -129,7 +130,8 @@
 {/if}
 
 <style>
-	.avatar {
+	/* img と止めたときの canvas は AnimatedImage の中にあるので :global */
+	:global(.avatar) {
 		display: inline-block;
 		flex: none;
 		border-radius: var(--avatar-radius);

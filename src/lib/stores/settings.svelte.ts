@@ -56,6 +56,13 @@ export const DEFAULT_INDEX_RELAYS = [
   "wss://purplepag.es",
 ];
 
+/**
+ * アニメーション画像（GIF・動く WebP や PNG・カスタム絵文字）の再生。
+ * system＝端末の「動きを減らす」（prefers-reduced-motion）に従う、play＝常に再生、still＝静止画、数字＝その秒数だけ再生
+ */
+export const ANIMATION_MODES = ["system", "play", "still", "3", "5", "10", "15", "30"] as const;
+export type AnimationMode = (typeof ANIMATION_MODES)[number];
+
 export interface Settings {
   /** true＝モバイル用（通信量を抑える）、false＝FULL（全部表示） */
   dataSaver: boolean;
@@ -111,6 +118,8 @@ export interface Settings {
   appFont: WebFont | null;
   /** テーマ。system は端末の明暗に合わせる */
   theme: Theme;
+  /** アニメーション画像の再生（ANIMATION_MODES） */
+  animation: AnimationMode;
 }
 
 export type QualityLevel = "none" | "high" | "medium" | "low";
@@ -178,6 +187,7 @@ const defaults: Settings = {
   fontSize: FONT_SIZE_DEFAULT,
   appFont: null,
   theme: "system",
+  animation: "system",
 };
 
 /**
@@ -206,6 +216,7 @@ function checked(s: Settings): Settings {
     fontSize: clampFontSize(s.fontSize),
     appFont: validWebFont(s.appFont),
     theme: validTheme(s.theme),
+    animation: ANIMATION_MODES.includes(s.animation) ? s.animation : "system",
     notificationScope: (["all", "fof", "follows"] as const).includes(s.notificationScope)
       ? s.notificationScope
       : "all",

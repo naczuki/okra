@@ -23,9 +23,11 @@
 		DEFAULT_FALLBACK_RELAYS,
 		DEFAULT_INDEX_RELAYS,
 		DEFAULT_SEARCH_RELAYS,
+		ANIMATION_MODES,
 		settings,
 		type QualityLevel
 	} from '../stores/settings.svelte';
+	import { reducedMotion } from '../stores/animation.svelte';
 	import { errorText, openDefaultReactionPicker, toast } from '../stores/ui.svelte';
 	import ReactionContent from '../components/ReactionContent.svelte';
 	import ViewFrame from './ViewFrame.svelte';
@@ -454,6 +456,17 @@
 					>
 				{/each}
 			</fieldset>
+			<div class="anim">
+				<label class="field-label" for="settings-animation">{t.settings.animation}</label>
+				<select id="settings-animation" bind:value={settings.animation} aria-describedby="settings-animation-hint">
+					{#each ANIMATION_MODES as m (m)}
+						<option value={m}>{t.settings.animationOption[m]}</option>
+					{/each}
+				</select>
+				<small id="settings-animation-hint"
+					>{t.settings.animationHint}{t.settings.animationDevice(reducedMotion())}</small
+				>
+			</div>
 			<label class="check">
 				<input type="checkbox" bind:checked={settings.dataSaver} />
 				<span>
@@ -1269,6 +1282,30 @@
 			flex: 1;
 			min-width: 0;
 			display: flex;
+		}
+		.anim {
+			margin: 0.5rem 0 0.8rem;
+		}
+		.anim .field-label {
+			font-size: inherit;
+		}
+		.anim select {
+			display: block;
+			max-width: 100%;
+			min-height: 36px;
+			font: inherit;
+			font-size: 0.9rem;
+			padding: 0.35rem 0.5rem;
+			border-radius: 8px;
+			border: 1px solid var(--border-strong);
+			background: var(--surface);
+			color: var(--text);
+		}
+		.anim small {
+			display: block;
+			margin-top: 0.3rem;
+			color: var(--muted);
+			font-size: 0.8rem;
 		}
 		.pick select {
 			flex: 1;

@@ -7,6 +7,9 @@
 	import { imageSrc, isBroken, markBroken, unmarkBroken, watchStall } from './brokenImages.svelte';
 	import { inThreadView } from '../stores/threadView';
 	import { untrack } from 'svelte';
+	import AnimatedImage from './AnimatedImage.svelte';
+	import { animatedByName } from '../stores/animation.svelte';
+	import { sniffAnimated } from '../media/sniff';
 
 	let {
 		url,
@@ -87,6 +90,29 @@
 			: mediaName('video', 1, 1, alts[url])
 	);
 
+	// 動く画像（GIF など）には、右下に再生・停止の札を出す。動くかどうかは拡張子で見て、分からなければ先頭を読んで確かめる
+	let animated = $state(false);
+	$effect(() => {
+		const u = url;
+		animated = false;
+		if (type !== 'image' || !show) return;
+		const byName = animatedByName(u);
+		if (byName !== undefined) {
+			animated = byName;
+			return;
+		}
+		let alive = true;
+		sniffAnimated(u).then((a) => {
+			if (alive && a) animated = true;
+		});
+		return () => {
+			alive = false;
+		};
+	});
+	/** 札で切り替えたとき（undefined＝設定どおり）。押したら、もう一度押すまでそのまま */
+	let playing = $state<boolean | undefined>(undefined);
+	let still = $state(false);
+
 	function view(e: MouseEvent) {
 		// 新しいタブで開く操作（Ctrl・⌘・Shift 付き、中ボタン）はブラウザに任せる
 		if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -119,20 +145,31 @@
 			>
 		</span>
 	{:else if type === 'image'}
-		<a class="media" class:thumb href={url} target="_blank" rel="noopener noreferrer" onclick={view}>
-			<img
-				src={imageSrc(url)}
-				alt={name}
-				loading="lazy"
-				decoding="async"
-				referrerpolicy="no-referrer"
-				class:sized={!!dim}
-				style:--w={dim?.[0]}
-				style:--h={dim?.[1]}
-				onerror={() => markBroken(url)}
-				{@attach watchStall(url)}
-			/>
-		</a>
+		<span class="media-wrap" class:thumb
+			><a class="media" class:thumb href={url} target="_blank" rel="noopener noreferrer" onclick={view}>
+				<AnimatedImage
+					src={imageSrc(url)}
+					alt={name}
+					loading="lazy"
+					decoding="async"
+					referrerpolicy="no-referrer"
+					class={dim ? 'sized' : ''}
+					style={dim ? `--w:${dim[0]};--h:${dim[1]}` : undefined}
+					onerror={() => markBroken(url)}
+					{@attach watchStall(url)}
+					{playing}
+					bind:still
+				/>
+			</a>{#if animated}<button
+					class="anim-toggle"
+					type="button"
+					aria-label={still ? t.note.animationPlay : t.note.animationStop}
+					onclick={(e) => {
+						e.stopPropagation();
+						playing = still;
+					}}><Icon name={still ? 'play' : 'pause'} size="0.95em" fill={still} />{t.note.animationBadge}</button
+				>{/if}</span
+		>
 	{:else}
 		<span class="video-wrap">
 			<!-- svelte-ignore a11y_media_has_caption -->
@@ -180,7 +217,8 @@
 		/* 1コマ目が来るまで白っぽい枠にならないよう、ふつうの動画プレーヤーと同じ暗い色にする（テーマによらない） */
 		background-color: #141a17;
 	}
-	.media img,
+	.media :global(img),
+	.media :global(canvas),
 	video.media {
 		display: block;
 		max-width: 100%;
@@ -193,7 +231,8 @@
 	.media.thumb {
 		margin-top: 0;
 	}
-	.media.thumb img {
+	.media.thumb :global(img),
+	.media.thumb :global(canvas) {
 		width: auto;
 		height: auto;
 		/* 読み込む前も押せる大きさを取っておく（小さい画像は引き伸ばさずに真ん中に出す） */
@@ -204,18 +243,53 @@
 		border-radius: 8px;
 	}
 	/* 大きさが分かっている画像は、読み込む前から同じ形の枠を取る（大きい画像は縮める。小さい画像は引き伸ばさない） */
-	.media img.sized {
+	.media :global(img.sized),
+	.media :global(canvas.sized) {
 		width: min(calc(var(--w) * 1px), calc(360px * var(--w) / var(--h)));
 		height: auto;
 		aspect-ratio: var(--w) / var(--h);
 		object-fit: contain;
 	}
-	.media.thumb img.sized {
+	.media.thumb :global(img.sized),
+	.media.thumb :global(canvas.sized) {
 		/* 横に並べるまとまり（.gallery）の中では % が効かないので、幅は 180px の高さから決める（狭い画面では max-width で縮む） */
 		width: min(calc(var(--w) * 1px), calc(180px * var(--w) / var(--h)));
 		min-width: 48px;
 		min-height: 48px;
 		object-fit: scale-down;
+	}
+	/* 動く画像の右下に重ねる再生・停止の札。どんな画像の上でも読めるよう、テーマによらず濃い下地に白い字 */
+	.media-wrap {
+		position: relative;
+		display: block;
+		width: fit-content;
+		max-width: 100%;
+	}
+	.anim-toggle {
+		position: absolute;
+		right: 6px;
+		bottom: 6px;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		/* 押せる大きさ（24px 以上）を取る */
+		min-height: 32px;
+		padding: 0 0.6rem 0 0.45rem;
+		border: 1px solid rgb(255 255 255 / 0.55);
+		border-radius: 999px;
+		background: rgb(16 22 19 / 0.78);
+		color: #fff;
+		font: inherit;
+		font-size: var(--fs-xs);
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		line-height: 1;
+		cursor: pointer;
+	}
+	.anim-toggle:focus-visible {
+		outline: 3px solid #fff;
+		outline-offset: 1px;
+		box-shadow: 0 0 0 5px #10161a;
 	}
 	/* 札の右下に「開く」を小さく重ねる（札そのものは押すと読み直すボタン） */
 	.failed {

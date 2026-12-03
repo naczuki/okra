@@ -22,6 +22,20 @@ export const settings = {
 	showBirthday: 'タイムラインに誕生日のケーキを表示する',
 	showBirthdayHint1: '誕生日（NIP-24）が今日のユーザーのアイコンの右下に、', // このあとにケーキのアイコン
 	showBirthdayHint2: ' を重ねて表示します。プロフィール画面には、この設定にかかわらず表示します。',
+	animation: 'アニメーション画像の再生',
+	animationOption: {
+		system: 'アクセシビリティの設定に従う',
+		play: '常に再生',
+		still: '静止画',
+		'3': '3秒',
+		'5': '5秒',
+		'10': '10秒',
+		'15': '15秒',
+		'30': '30秒'
+	},
+	animationHint: 'GIFなどの動く画像とカスタム絵文字の設定です。',
+	animationDevice: (reduce: boolean) =>
+		reduce ? 'この端末は今、アニメーション効果がオフ（動きを減らす）です。' : 'この端末は今、アニメーション効果がオンです。',
 	// 通知
 	notifications: '通知',
 	notificationScope: '通知を受け取る範囲',
