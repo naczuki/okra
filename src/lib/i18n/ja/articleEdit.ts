@@ -32,7 +32,7 @@ export const articleEdit = {
 	image: '見出し画像',
 	imageUrlLabel: '見出し画像の URL',
 	pickImage: '画像を選ぶ',
-	topics: 'タグ（スペースで区切る）',
+	topics: 'ハッシュタグ（スペースで区切る）',
 	topicsPlaceholder: '例：nostr 日記',
 	d: '識別子（d タグ）', // 詳細の一番下に薄く出す。自動で決める
 	chars: (n: number) => `${n.toLocaleString()} 文字`,
