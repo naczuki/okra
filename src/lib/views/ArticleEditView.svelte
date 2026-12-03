@@ -9,6 +9,7 @@
 	import Icon from '../components/Icon.svelte';
 	import MarkdownBody from '../components/MarkdownBody.svelte';
 	import { auth } from '../stores/auth.svelte';
+	import { layout } from '../stores/layout.svelte';
 	import { closeView, replaceView } from '../stores/nav.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 	import { confirmNsec } from '../stores/nsecGuard';
@@ -129,18 +130,10 @@
 
 	// ---- 書く／見た目：広い画面では左右に並べる ----
 	/**
-	 * 書く画面の幅がこれ以上なら左右に並べる（文字の大きさの倍数。文字 15px で 870px）。
-	 * 端末の種類ではなく、今の画面の幅で決める（ウィンドウを狭めればタブに戻る）。
-	 * 文字を大きくしたときに本文の欄が狭くなりすぎないよう、文字の大きさに合わせる
+	 * 横にメニューを出す広さ（タブの見出しが横に移る幅。stores/layout）なら左右に並べる。
+	 * 端末の種類ではなく今の画面の幅で決める（ウィンドウを狭めればタブに戻る。2026-12-03 にユーザーと決めた）
 	 */
-	const SIDE_EM = 58;
-	let width = $state(0);
-	let rem = $state(16);
-	$effect(() => {
-		void width;
-		rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-	});
-	const side = $derived(width >= SIDE_EM * rem);
+	const side = $derived(layout.wide);
 	let mode = $state<'write' | 'view'>('write');
 
 	function onTabKey(e: KeyboardEvent) {
@@ -345,7 +338,6 @@
 	{:else}
 		<form
 			class="form"
-			bind:clientWidth={width}
 			onsubmit={(e) => {
 				e.preventDefault();
 				void publishArticle();
