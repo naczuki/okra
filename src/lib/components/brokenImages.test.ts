@@ -270,3 +270,43 @@ describe('読み込み中のまま止まった画像', () => {
 		expect(mod.isBroken(A)).toBe(false);
 	});
 });
+
+describe('止まった画像の読み直しは、目印を付けた別の URL で読む', () => {
+	it('止まったことの無い画像はそのままの URL、止まったら ?okra-retry=回数 を付けて読み直す', async () => {
+		expect(mod.imageSrc(A)).toBe(A);
+		const img = fakeImg();
+		mod.watchStall(A)(img);
+		enter(img);
+		await vi.advanceTimersByTimeAsync(mod.STALL_MS);
+		expect(mod.isBroken(A)).toBe(true);
+		const retry1 = `${A}?okra-retry=1`;
+		expect(mod.imageSrc(A)).toBe(retry1);
+		net.ok.add(retry1);
+		await vi.advanceTimersByTimeAsync(mod.RETRY_DELAYS[0]);
+		expect(net.loads).toContain(retry1);
+		expect(mod.isBroken(A)).toBe(false);
+	});
+
+	it('読み込めなかった（error）だけの画像は目印を付けない', async () => {
+		mod.markBroken(A);
+		net.ok.add(A);
+		await vi.advanceTimersByTimeAsync(mod.RETRY_DELAYS[0]);
+		expect(mod.isBroken(A)).toBe(false);
+		expect(mod.imageSrc(A)).toBe(A);
+	});
+
+	it('札を押して読み直す（unmarkBroken）と、すぐ出して、止まったものは目印を変える', () => {
+		mod.markBroken(A, true);
+		mod.unmarkBroken(A);
+		expect(mod.isBroken(A)).toBe(false);
+		expect(mod.imageSrc(A)).toBe(`${A}?okra-retry=2`);
+		mod.markBroken(B);
+		mod.unmarkBroken(B);
+		expect(mod.imageSrc(B)).toBe(B);
+	});
+
+	it('もとからクエリのある URL には & でつなぐ。http(s) でないものはそのまま', () => {
+		expect(mod.withRetryParam('https://x.example/a?sig=1', 3)).toBe('https://x.example/a?sig=1&okra-retry=3');
+		expect(mod.withRetryParam('data:image/png;base64,AAAA', 1)).toBe('data:image/png;base64,AAAA');
+	});
+});

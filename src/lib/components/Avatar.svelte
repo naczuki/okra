@@ -5,7 +5,7 @@
 	import { seenRelays } from '../nostr/client';
 	import { settings } from '../stores/settings.svelte';
 	import { gazeAvatar } from './gazeAvatar.svelte';
-	import { isBroken, markBroken, watchStall } from './brokenImages.svelte';
+	import { imageSrc, isBroken, markBroken, watchStall } from './brokenImages.svelte';
 	import { clock } from '../stores/ui.svelte';
 	import { isBirthdayOn } from '../nostr/profileExtras';
 	import Icon from './Icon.svelte';
@@ -77,7 +77,7 @@
 
 {#snippet img()}
 	<!-- アイコンが無い・出さない・読み込めなかったときは、公開鍵から作った絵（DiceBear の Gaze） -->
-	{@const src = picture ?? gazeAvatar(pubkey)}
+	{@const src = picture ? imageSrc(picture) : gazeAvatar(pubkey)}
 	{#if src}
 		<img
 			class="avatar"

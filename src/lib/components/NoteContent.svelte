@@ -35,6 +35,8 @@
 	const alts = $derived(
 		Object.fromEntries(tokens.flatMap((t) => ((t.type === 'image' || t.type === 'video') && t.alt ? [[t.url, t.alt]] : [])))
 	);
+	/** 画像の大きさ（imeta の dim）。読み込む前から枠を取るのに使う */
+	const dims = $derived(Object.fromEntries(tokens.flatMap((t) => (t.type === 'image' && t.dim ? [[t.url, t.dim]] : []))));
 	const emojiImages = $derived(showCustomEmoji());
 	// 本文の後ろに出すカード（リンク全部。同じ URL は1つ）。YouTube の動画はプレーヤー、X のポストは埋め込み、ほかはリンクプレビュー
 	const links = $derived(
@@ -91,12 +93,13 @@
 				aria-label={specAriaLabel(t)}
 				onclick={(e) => e.stopPropagation()}>{t.text}</a
 			>{:else if t.type === 'gallery'}<div class="gallery">
-				{#each t.urls as url, j (j)}<Media {url} type="image" gallery={images} {alts} thumb />{/each}
+				{#each t.urls as url, j (j)}<Media {url} type="image" gallery={images} {alts} dim={dims[url]} thumb />{/each}
 			</div>{:else if t.type === 'image' || t.type === 'video'}<Media
 				url={t.url}
 				type={t.type}
 				gallery={images}
 				{alts}
+				dim={t.type === 'image' ? t.dim : undefined}
 			/>{:else if t.type === 'hashtag'}<button
 				type="button"
 				class="hashtag"

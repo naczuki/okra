@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { confirmNsec } from '../stores/nsecGuard';
-	import { isBroken, markBroken, watchStall } from '../components/brokenImages.svelte';
+	import { imageSrc, isBroken, markBroken, watchStall } from '../components/brokenImages.svelte';
 	import ChannelActions from '../components/ChannelActions.svelte';
 	import CloseButton from '../components/CloseButton.svelte';
 	import { channels, loadChannel, loadChannels, searchChannels } from '../nostr/channels.svelte';
@@ -94,7 +94,7 @@
 			<span class="pic" aria-hidden="true">
 				{#if picture}
 					<img
-						src={picture}
+						src={imageSrc(picture)}
 						alt=""
 						loading="lazy"
 						referrerpolicy="no-referrer"
