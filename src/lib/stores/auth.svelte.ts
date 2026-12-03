@@ -3,6 +3,7 @@ import { setupNostrLoginUi } from './nostrLoginUi';
 import { useLiveSocketForNip46 } from '../nostr/liveSocket';
 import { isDarkTheme, onThemeChange } from '../theme';
 import { t } from '../i18n';
+import { nsecEncode } from 'nostr-tools/nip19';
 interface AuthDetail {
 	type: 'login' | 'signup' | 'logout';
 	pubkey?: string;
@@ -108,6 +109,27 @@ export async function initAuth() {
 
 export function login() {
 	document.dispatchEvent(new CustomEvent('nlLaunch', { detail: 'welcome' }));
+}
+
+/**
+ * 今のアカウントの秘密鍵が、この端末（nostr-login の保存領域）にしか無いときの nsec。それ以外は null。
+ * 秘密鍵（nsec）の貼り付けと、ログイン画面の新規登録で作った鍵がこれ（authMethod: 'local'）。nostr-login はログアウトで
+ * これを消し、「最近のアカウント」にも残さないので、控えていないとアカウントに戻れなくなる。拡張機能（NIP-07）や
+ * Nostr Connect（NIP-46）は鍵が外にあるので null
+ */
+export function deviceOnlyNsec(): string | null {
+	try {
+		const info = JSON.parse(localStorage.getItem(NOSTR_LOGIN_CURRENT) ?? 'null') as {
+			authMethod?: unknown;
+			sk?: unknown;
+		} | null;
+		if (info?.authMethod !== 'local' || typeof info.sk !== 'string' || !/^[0-9a-f]{64}$/i.test(info.sk)) return null;
+		const bytes = new Uint8Array(32);
+		for (let i = 0; i < 32; i++) bytes[i] = parseInt(info.sk.slice(i * 2, i * 2 + 2), 16);
+		return nsecEncode(bytes);
+	} catch {
+		return null;
+	}
 }
 
 export function logout() {

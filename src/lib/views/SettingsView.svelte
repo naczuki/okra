@@ -16,7 +16,8 @@
 		type PinnedChannel
 	} from '../nostr/session.svelte';
 	import type { RelayConfig } from '../nostr/types';
-	import { auth, login, logout } from '../stores/auth.svelte';
+	import { auth, deviceOnlyNsec, login, logout } from '../stores/auth.svelte';
+	import LogoutKeyDialog from '../components/LogoutKeyDialog.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 	import { allTabs, moveTab, resetTabOrder, setTabVisible, tabOrderChanged, type TabDef } from '../stores/tabs.svelte';
 	import {
@@ -45,6 +46,16 @@
 	import { HOME_NOTIFICATION_GROUPS, NOTIFICATION_SCOPES, type HomeNotificationGroup } from '../nostr/notifications';
 
 	let { section }: { section?: 'relays' } = $props();
+
+	/** 秘密鍵がこの端末にしか無いときは、ログアウトの前に保存を確かめる（LogoutKeyDialog） */
+	let logoutKeyOpen = $state(false);
+	let logoutNsec = $state('');
+	function onLogoutClick() {
+		const nsec = deviceOnlyNsec();
+		if (!nsec) return logout();
+		logoutNsec = nsec;
+		logoutKeyOpen = true;
+	}
 	let relaysSection = $state<HTMLDetailsElement>();
 	/** マウスなどで操作している端末か（ホイールの設定はそのときだけ出す） */
 	const canHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -1004,7 +1015,8 @@
 				{#if auth.pubkey}
 					<p class="npub">{npubOf(auth.pubkey)}</p>
 					<p class="muted small">{t.settings.loginMethod(auth.method || t.settings.loginMethodUnknown)}</p>
-					<button type="button" onclick={logout}>{t.settings.logout}</button>
+					<button type="button" onclick={onLogoutClick}>{t.settings.logout}</button>
+					<LogoutKeyDialog bind:open={logoutKeyOpen} nsec={logoutNsec} onlogout={logout} />
 				{:else}
 					<button type="button" onclick={login}>{t.nav.login}</button>
 				{/if}
