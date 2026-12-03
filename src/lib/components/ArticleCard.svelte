@@ -24,6 +24,18 @@
 	}: { event: NostrEvent; compact?: boolean; relays?: string[] } = $props();
 
 	const meta = $derived(articleMeta(event));
+	// 書き直した記事は、時刻を書き直した時刻にして「更新」を添える（TL では書き直した時刻の位置に並ぶ）。
+	// 引用・リポストの中でも同じにして、古い記事なのか書き直されたから流れてきたのか分かるようにする
+	const timeLabel = $derived(
+		meta.updatedAt
+			? t.note.articleUpdatedTime(absoluteTime(meta.updatedAt, clock.now))
+			: absoluteTime(meta.publishedAt, clock.now)
+	);
+	const timeTitle = $derived(
+		meta.updatedAt
+			? t.note.articleTimeTitle(fullTime(meta.publishedAt), fullTime(meta.updatedAt))
+			: fullTime(meta.publishedAt)
+	);
 	$effect(() => putAddressable(event));
 	// 見出しの画像。通信量を抑えるモードでは出さない。読み込めなければ消す
 	let imageFailed = $state(false);
@@ -56,7 +68,7 @@
 		<header>
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} />
-			<time title={fullTime(meta.publishedAt)}>{absoluteTime(meta.publishedAt, clock.now)}</time>
+			<time title={timeTitle}>{timeLabel}</time>
 		</header>
 		<div
 			class="body"
@@ -101,11 +113,11 @@
 				<button
 					type="button"
 					class="time"
-					title={fullTime(meta.publishedAt)}
-					aria-label={t.note.timeOpenArticleLabel(absoluteTime(meta.publishedAt, clock.now))}
+					title={timeTitle}
+					aria-label={t.note.timeOpenArticleLabel(timeLabel)}
 					onclick={open}
 				>
-					{absoluteTime(meta.publishedAt, clock.now)}
+					{timeLabel}
 				</button>
 			</header>
 			<BridgeBadge {event} />

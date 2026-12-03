@@ -118,6 +118,11 @@ describe('articleMeta / parseAddress', () => {
 		expect(articleMeta(article('slug', 200)).title).toBe('slug');
 		expect(m.address).toBe(`30023:${PK}:slug`);
 	});
+	it('書き直した時刻（updatedAt）は公開から1分より後に書き直したときだけ', () => {
+		expect(articleMeta(article('a', 200, [['published_at', '100']])).updatedAt).toBe(200);
+		expect(articleMeta(article('a', 150, [['published_at', '100']])).updatedAt).toBeUndefined();
+		expect(articleMeta(article('a', 200)).updatedAt).toBeUndefined();
+	});
 	it('アドレスを分解する', () => {
 		expect(parseAddress(`30023:${PK}:a:b`)).toEqual({ kind: 30023, pubkey: PK, identifier: 'a:b' });
 		expect(parseAddress('x:y:z')).toBeUndefined();
