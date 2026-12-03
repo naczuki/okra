@@ -161,17 +161,21 @@ function translate(sr: ShadowRoot): void {
 			}
 		}
 	});
-	// 鍵を預けるサービス（nsec.app・highlighter.com）は止まりがちで日本では知られていないので、
-	// 新規登録の「キーストアで作る」、登録後の「キーストアに取り込む」、接続の一覧の Nsec.app を隠す。
-	// nsec.app を使っている人は「ほかのアプリ」から QR コードか Bunker URL でつなげる
+	// 秘密鍵を預けるサービス（nsec.app・highlighter.com）で新しく作るのは止まりがちで日本では知られていないので、
+	// 新規登録の「キーストアで作る」と、登録後の「キーストアに取り込む」を隠す（すでに使っている人のために接続の一覧の Nsec.app は残す）
 	for (const en of ['With key store', 'Import to key store']) {
 		sr.querySelectorAll<HTMLElement>('button-base').forEach((btn) => {
 			const text = btn.textContent?.trim() ?? '';
 			if (text === en || text === DICT[en]) btn.style.display = 'none';
 		});
 	}
-	sr.querySelectorAll<HTMLElement>('li').forEach((li) => {
-		if (li.textContent?.trim().startsWith('Nsec.app')) li.style.display = 'none';
+	sr.querySelectorAll<HTMLLIElement>('li').forEach((li) => {
+		const text = li.textContent?.trim() ?? '';
+		// 「ほかのアプリ」は Amber と押したときの動き（nostrconnect:// を開く）が同じなので、Amber の行
+		// （「Amber などの署名アプリ」と訳す）にまとめる
+		const other = ['Other key stores', DICT['Other key stores']];
+		if (other.includes(text)) li.style.display = 'none';
+		if (text === 'Amber' || text === DICT['Amber']) openQrOnPc(sr, li);
 	});
 	// Nostore は廃止済みなので後継の Nostash に差し替え
 	sr.querySelectorAll<HTMLAnchorElement>('a[href*="nostore"]').forEach((a) => {
@@ -197,6 +201,37 @@ function translate(sr: ShadowRoot): void {
 				a.after(document.createTextNode('、'), fox);
 			}
 		}
+	);
+}
+
+/** スマホ（Android・iPhone・iPad）か。iPad は Mac と同じ名乗りをするので、タッチできる Mac もスマホ側に数える */
+function isMobile(): boolean {
+	const ua = navigator.userAgent;
+	return /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/**
+ * 接続の一覧の Amber の行は nostrconnect:// のリンクを開くだけなので、PC で押しても何も起きない。
+ * PC では、スマホの Amber で読み取れる QR コードの画面（「もっと見る」の中の「接続用コード」）を開く
+ */
+function openQrOnPc(sr: ShadowRoot, li: HTMLLIElement): void {
+	if (li.dataset.okraQr) return;
+	li.dataset.okraQr = '1';
+	li.addEventListener(
+		'click',
+		(e) => {
+			if (isMobile()) return;
+			const label = DICT['Connection string'];
+			const btn = [...sr.querySelectorAll<HTMLElement>('button-base')].find(
+				(b) => b.textContent?.trim() === label || b.textContent?.trim() === 'Connection string'
+			);
+			const target = btn?.querySelector('button') ?? btn;
+			if (!target) return;
+			e.preventDefault();
+			e.stopPropagation();
+			target.click();
+		},
+		true
 	);
 }
 

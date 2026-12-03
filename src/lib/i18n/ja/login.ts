@@ -17,9 +17,10 @@ export const login = {
 		'sign up': '新規登録',
 		'log in': 'ログイン',
 		'Select key store:': 'アプリを選んでください',
-		'Other key stores': 'ほかのアプリ',
+		'Other key stores': 'ほかのアプリ', // nostrLoginUi.ts で隠している（Amber の行と同じ動きなので）
+		Amber: 'Amber などの署名アプリ', // 接続の一覧。スマホでは入っている署名アプリが開き、PC では QR コードの画面を開く（nostrLoginUi.ts）
 		offline: 'オフライン',
-		'User name': 'ユーザー名',
+		'User name': 'ユーザー名（nsec.app など）', // 「もっと見る」の中。name@nsec.app のような、秘密鍵を預けたサービスの名前でつなぐ
 		'Connection string': '接続用コード',
 		'Bunker URL': 'Bunker URL',
 		'Establishing connection to your key storage.': '秘密鍵を預けたアプリに接続しています…',
@@ -69,7 +70,7 @@ export const login = {
 		'Remove relay': 'リレーを削除',
 		'Relay URL': 'リレーの URL',
 		'Connect to key store': 'アプリで接続',
-		Advanced: '詳細',
+		Advanced: 'もっと見る', // 接続の一覧の下。開くと接続用コード（QR）と Bunker URL が出る
 		'checking...': '確認中…',
 		'Copy to clipboard': 'クリップボードにコピー',
 		// 見出しの右のボタン（読み上げ用の文字）
