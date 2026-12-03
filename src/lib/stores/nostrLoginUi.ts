@@ -161,6 +161,18 @@ function translate(sr: ShadowRoot): void {
 			}
 		}
 	});
+	// 鍵を預けるサービス（nsec.app・highlighter.com）は止まりがちで日本では知られていないので、
+	// 新規登録の「キーストアで作る」、登録後の「キーストアに取り込む」、接続の一覧の Nsec.app を隠す。
+	// nsec.app を使っている人は「ほかのアプリ」から QR コードか Bunker URL でつなげる
+	for (const en of ['With key store', 'Import to key store']) {
+		sr.querySelectorAll<HTMLElement>('button-base').forEach((btn) => {
+			const text = btn.textContent?.trim() ?? '';
+			if (text === en || text === DICT[en]) btn.style.display = 'none';
+		});
+	}
+	sr.querySelectorAll<HTMLElement>('li').forEach((li) => {
+		if (li.textContent?.trim().startsWith('Nsec.app')) li.style.display = 'none';
+	});
 	// Nostore は廃止済みなので後継の Nostash に差し替え
 	sr.querySelectorAll<HTMLAnchorElement>('a[href*="nostore"]').forEach((a) => {
 		a.href = 'https://apps.apple.com/jp/app/nostash/id6744309333';

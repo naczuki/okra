@@ -3,12 +3,12 @@
 export const login = {
 	description: '拡張機能・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインします', // ログイン画面の説明
 	errorPrefix: 'エラー：', // nostr-login のエラーの前に付ける
-	nsecWord: '秘密鍵', // 秘密鍵（nsec）のボタンを見分けるのに使う
+	nsecWord: '秘密鍵（nsec）', // 秘密鍵（nsec）のボタンを見分けるのに使う（「秘密鍵を作る」などは含めない）
 	version: (v: string) => `バージョン：${v}`, // ⓘ の画面の「Version: 1.15.3」
 	library: {
 		'Log in': 'ログイン',
 		'Sign up': '新規登録',
-		Connect: '接続',
+		Connect: 'アプリで接続',
 		'Read only': '見るだけ（npub）',
 		'With extension': 'ブラウザ拡張（NIP-07）',
 		'With nsec': '秘密鍵（nsec）',
@@ -16,30 +16,30 @@ export const login = {
 		'If you already have a profile please': 'すでにアカウントをお持ちの方は',
 		'sign up': '新規登録',
 		'log in': 'ログイン',
-		'Select key store:': 'キーストアを選択してください',
-		'Other key stores': 'その他',
+		'Select key store:': 'アプリを選んでください',
+		'Other key stores': 'ほかのアプリ',
 		offline: 'オフライン',
 		'User name': 'ユーザー名',
 		'Connection string': '接続用コード',
 		'Bunker URL': 'Bunker URL',
-		'Establishing connection to your key storage.': 'キーストアに接続しています…',
+		'Establishing connection to your key storage.': '秘密鍵を預けたアプリに接続しています…',
 		'Press Cancel to abort': '中止するにはキャンセルを押してください',
 		// 署名などを依頼してから5秒たっても応答が無いときに右上に出る案内（キャンセルで待つのをやめる）
 		'No response from signer. Check your key storage app.':
-			'キーストアから応答がありません。キーストアのアプリを開いて確認してください。',
+			'秘密鍵を預けたアプリから応答がありません。アプリを開いて確認してください。',
 		Cancel: 'キャンセル',
 		'Signing in...': 'ログインしています…',
 		'Nostr profiles are based on cryptographic keys. You can create keys right here, or with a key storage app.':
-			'Nostr のアカウントは暗号鍵で管理されています。ここで鍵を作るか、キーストアのアプリで作れます。',
+			'Nostr にはメールアドレスの登録がありません。かわりに、ここで作る秘密鍵（パスワードのようなもの）でログインします。',
 		'Install browser extension!': 'ブラウザ拡張をインストールしてください',
 		'Try Alby, nos2x or Nostore': 'nos2x（Chrome）、nos2x-fox（Firefox）、Nostash（iOS）など',
 		'Scan or copy the connection string with key store app':
-			'キーストアアプリでコードを読み取るか、URLをコピーしてください',
-		'Login with nsec': '秘密鍵（nsec）でログイン',
-		'Enter your private key (nsec) to log in.': 'nsec1 から始まる文字列を入力してください',
+			'秘密鍵を預けたアプリ（Amber など）でQRコードを読み取るか、URLをコピーしてください',
+		'Login with nsec': '秘密鍵でログイン',
+		'Enter your private key (nsec) to log in.': 'nsec1 から始まる秘密鍵を貼り付けてください。',
 		'Use at your own risk': 'お知らせ',
 		'Entering your private key directly is not recommended. We suggest migrating to a key store service for better security.':
-			'安全のため、秘密鍵を直接入力するのではなく、ブラウザ拡張やキーストアの使用をおすすめします。',
+			'秘密鍵をそのまま貼り付けるより、ブラウザ拡張や秘密鍵を預けるアプリを使うほうが安全です。',
 		'Please enter your nsec': '秘密鍵（nsec）を入力してください',
 		'Invalid nsec format': '秘密鍵（nsec）の形式が正しくありません',
 		'Invalid key type, expected nsec': 'nsec1 から始まる秘密鍵を入力してください',
@@ -50,13 +50,13 @@ export const login = {
 		Confirm: '確認',
 		'Confirming...': '確認中…',
 		Continue: '続ける',
-		'Continue to confirm the connection to your key storage.': 'キーストア側で接続の確認を続けてください。',
+		'Continue to confirm the connection to your key storage.': '秘密鍵を預けたアプリで接続の確認を続けてください。',
 		Extension: '拡張機能',
 		'No extension': 'ブラウザ拡張が見つかりません',
 		'No Nostr extension!': 'ブラウザ拡張が見つかりません',
 		'Connect with bunker url': 'Bunker URLで接続',
 		'Please enter the user name.': 'ユーザー名を入力してください。',
-		'Please enter a bunker url provided by key store.': 'キーストアのBunker URLを入力してください。',
+		'Please enter a bunker url provided by key store.': '秘密鍵を預けたアプリの Bunker URL を貼り付けてください。',
 		'Invalid code': 'コードが正しくありません',
 		'Invalid name': '名前が正しくありません',
 		'Service unavailable': 'サービスが利用できません',
@@ -68,7 +68,7 @@ export const login = {
 		Add: '追加',
 		'Remove relay': 'リレーを削除',
 		'Relay URL': 'リレーの URL',
-		'Connect to key store': 'キーストアに接続',
+		'Connect to key store': 'アプリで接続',
 		Advanced: '詳細',
 		'checking...': '確認中…',
 		'Copy to clipboard': 'クリップボードにコピー',
@@ -88,11 +88,11 @@ export const login = {
 		of: 'です。元は',
 		"'s open-source tool.": ' のオープンソースのツールです。',
 		'Source:': 'ソースコード：',
-		// 新規登録：「ここで鍵を作る」と「キーストアで作る」
-		'Create keys': 'ここで鍵を作る',
+		// 新規登録。「キーストアで作る」と、登録後の「キーストアに取り込む」は nostrLoginUi.ts で隠している（秘密鍵を預けるサービスが止まりがちなので）
+		'Create keys': '秘密鍵を作る',
 		'With key store': 'キーストアで作る',
-		'Create keys with key store': 'キーストアで鍵を作る',
-		'Choose some username and a key store service.': 'ユーザー名とキーストアのサービスを選んでください。',
+		'Create keys with key store': 'アプリで秘密鍵を作る',
+		'Choose some username and a key store service.': 'ユーザー名と、秘密鍵を預けるサービスを選んでください。',
 		Name: '名前',
 		'Display name': '表示名',
 		'Create profile': 'アカウントを作成',
@@ -106,36 +106,36 @@ export const login = {
 		'Creating...': '作成しています…',
 		'Almost ready!': 'もうすぐです',
 		'Publishing your profile on Nostr.': 'Nostr にプロフィールを公開しています。',
-		// 新規登録のあとの鍵のバックアップ
-		'Back up your keys': '鍵をバックアップ',
-		'Nostr profiles are controlled by cryptographic keys.': 'Nostr のアカウントは暗号鍵で管理されています。',
+		// 新規登録のあとの秘密鍵の保存（文は <br> で区切られた4つに分かれている）
+		'Back up your keys': '秘密鍵を保存してください',
+		'Nostr profiles are controlled by cryptographic keys.': '秘密鍵は、このアカウントのパスワードのようなものです。',
 		'Your keys are currently only stored in this browser tab, and may be lost if you close it.':
-			'鍵はいまこのブラウザのタブにしか保存されていないため、タブを閉じると消えることがあります。',
-		'You should backup your keys.': '鍵をバックアップしてください。',
+			'いまはこのタブの中にしかなく、タブを閉じると消えて、このアカウントに二度とログインできなくなります。',
+		'You should backup your keys.': '下のボタンから秘密鍵を保存してください。',
 		'We recommend to import your keys into a key store service, to protect them and to use with other apps.':
-			'鍵を守り、ほかのアプリでも使えるように、キーストアのサービスに取り込むことをおすすめします。',
+			'メモアプリやパスワード管理アプリに貼り付けておくと安心です。',
 		'Import to key store': 'キーストアに取り込む',
-		'Export keys': '鍵を書き出す',
-		'Key export': '鍵の書き出し',
+		'Export keys': '秘密鍵を保存する',
+		'Key export': '秘密鍵の保存',
 		'Copy your keys and store them in a safe place, like a password manager.':
-			'鍵をコピーして、パスワードマネージャーなど安全な場所に保管してください。',
+			'秘密鍵をコピーして、メモアプリやパスワード管理アプリに保存してください。',
 		'You can sign into other Nostr apps by pasting your keys into them.':
-			'鍵を貼り付けると、ほかの Nostr アプリにもログインできます。',
-		'Your keys must be kept secret, never share them with anyone.': '鍵は誰にも教えないでください。',
-		'Import keys to storage service': '鍵をキーストアに取り込む',
+			'ほかの Nostr アプリでも、この秘密鍵を貼り付けるとログインできます。',
+		'Your keys must be kept secret, never share them with anyone.': '秘密鍵を知られると、誰でもあなたになりすませます。人に見せないでください。',
+		'Import keys to storage service': '秘密鍵をアプリに預ける',
 		'Choose a service': 'サービスを選んでください',
 		'Your Nostr keys will be imported into the service you choose. You will manage your keys on their website.':
-			'Nostr の鍵を、選んだサービスに取り込みます。鍵はそのサービスのサイトで管理します。',
+			'秘密鍵を、選んだサービスに預けます。秘密鍵はそのサービスのサイトで管理します。',
 		'Default provider is a fine choice to start with.': '迷ったら、最初から選ばれているサービスで大丈夫です。',
 		'Start importing': '取り込みを始める',
 		'You will be prompted to import keys to the chosen service, and this website will connect to your keys.':
-			'選んだサービスで鍵の取り込みを求められます。取り込むと、このサイトがその鍵に接続します。',
-		// ログアウトで鍵が消えるときの確認
-		'Delete keys?': '鍵を削除しますか？',
+			'選んだサービスで秘密鍵を預ける画面が開きます。預けると、okra はそのサービスを通してログインします。',
+		// ログアウトで秘密鍵が消えるときの確認
+		'Delete keys?': '秘密鍵が消えます',
 		'Your profile keys are stored in this browser tab and will be deleted if you log out, and your profile will be inaccessible.':
-			'このアカウントの鍵はこのブラウザのタブにだけ保存されています。ログアウトすると鍵が消え、アカウントに入れなくなります。',
-		'Backup keys': '鍵をバックアップ',
-		'Logout and delete keys': 'ログアウトして鍵を削除',
+			'このアカウントの秘密鍵はこのタブの中にしかありません。保存しないままログアウトすると消えて、二度とログインできなくなります。',
+		'Backup keys': '秘密鍵を保存する',
+		'Logout and delete keys': '保存せずにログアウト',
 		'Log out': 'ログアウト',
 		// ユーザー名（Nostr アドレス）で接続
 		'Please enter your user name.': 'ユーザー名を入力してください。',
@@ -155,7 +155,7 @@ export const login = {
 		// 接続を待つあいだ
 		'Waiting for connection': '接続を待っています',
 		'Connecting...': '接続しています…',
-		'Please confirm the connection in your key storage app.': 'キーストアのアプリで接続を確認してください。',
+		'Please confirm the connection in your key storage app.': '秘密鍵を預けたアプリで接続を確認してください。',
 		// アカウントの一覧（切り替え）
 		'Your profiles': 'アカウント',
 		'Switch between active profiles or choose a recent one for fast login.':
@@ -188,11 +188,11 @@ export const login = {
 		'Domain required': 'ドメインを入れてください',
 		'Popup blocked. Try again, please!': 'ポップアップがブロックされました。もう一度お試しください',
 		'Failed to connect to any relay': 'どのリレーにも接続できませんでした',
-		'Connect timeout: no response from signer': 'キーストアから応答がなく、時間切れになりました',
-		'Connection timeout: no response from signer': 'キーストアから応答がなく、時間切れになりました',
-		'Failed to get pubkey from signer': 'キーストアから公開鍵を受け取れませんでした',
+		'Connect timeout: no response from signer': '秘密鍵を預けたアプリから応答がなく、時間切れになりました',
+		'Connection timeout: no response from signer': '秘密鍵を預けたアプリから応答がなく、時間切れになりました',
+		'Failed to get pubkey from signer': '秘密鍵を預けたアプリから公開鍵を受け取れませんでした',
 		'Timeout getting user pubkey': '公開鍵の受け取りが時間切れになりました',
 		'Timeout creating account': 'アカウントの作成が時間切れになりました',
-		'Signer is not initialized. Please reconnect.': 'キーストアとの接続が切れています。もう一度接続してください。'
+		'Signer is not initialized. Please reconnect.': '秘密鍵を預けたアプリとの接続が切れています。もう一度接続してください。'
 	} as Record<string, string>
 };
