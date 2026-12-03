@@ -91,6 +91,15 @@ describe('nipOfKind', () => {
 		expect(nipOfKind(1631)).toBe('34');
 		expect(nipOfKind(12345)).toBeUndefined();
 	});
+	it('NIP が2つある kind は NIP-51 ではない方', () => {
+		expect(nipOfKind(10002)).toBe('65');
+		expect(nipOfKind(10008)).toBe('58');
+		expect(nipOfKind(10009)).toBe('29');
+		expect(nipOfKind(10050)).toBe('17');
+		expect(nipOfKind(10992)).toBe('CD');
+		expect(nipOfKind(30008)).toBe('58');
+		expect(nipOfKind(10000)).toBe('51');
+	});
 });
 
 describe('tokenize（投稿の本文）', () => {
