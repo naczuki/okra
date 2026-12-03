@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { emojify, groupImages, hasMedia, hashtagColor, emojiLabel, mediaName, previewText, resolveTagRefs, tokenize, type Token } from './content';
+import { emojify, groupImages, parseDim, hasMedia, hashtagColor, emojiLabel, mediaName, previewText, resolveTagRefs, tokenize, type Token } from './content';
 import type { NostrEvent } from './types';
 
 const ID = 'a'.repeat(64);
@@ -22,6 +22,16 @@ describe('tokenize：URL', () => {
 		const url = 'https://x.test/blob/abc';
 		const t = tokenize(ev(url, [['imeta', `url ${url}`, 'm image/webp']]));
 		expect(t).toEqual([{ type: 'image', url }]);
+	});
+
+	it('imeta の dim を画像の大きさとして持つ（読み込む前に枠を取る）。おかしな値は無いことにする', () => {
+		const url = 'https://nostpic.com/media/abc/def.webp';
+		const [tok] = tokenize(ev(url, [['imeta', `url ${url}`, 'm image/webp', 'dim 1024x537']]));
+		expect(tok).toEqual({ type: 'image', url, dim: [1024, 537] });
+		expect(parseDim('0x10')).toBeUndefined();
+		expect(parseDim('abc')).toBeUndefined();
+		expect(parseDim(' 640x480 ')).toEqual([640, 480]);
+		expect(parseDim(undefined)).toBeUndefined();
 	});
 
 	it('imeta の alt（NIP-92）を画像・動画の説明として持つ。空の alt は無いのと同じ', () => {

@@ -7,7 +7,7 @@
 	import { isImageDataUrl } from '../nostr/tags';
 	import { openView } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
-	import { isBroken, markBroken, watchStall } from './brokenImages.svelte';
+	import { imageSrc, isBroken, markBroken, watchStall } from './brokenImages.svelte';
 	import Icon from './Icon.svelte';
 	import { t } from '../i18n';
 
@@ -62,7 +62,7 @@
 	<span class="pic" class:none={!picture} aria-hidden="true">
 		{#if picture}
 			<img
-				src={picture}
+				src={imageSrc(picture)}
 				alt=""
 				loading="lazy"
 				decoding="async"

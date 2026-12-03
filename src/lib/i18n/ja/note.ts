@@ -79,6 +79,11 @@ export const note = {
 	readLess: '閉じる', // 「続きを見る」で開いた本文を畳む
 	loadImage: '画像を読み込む',
 	loadVideo: '動画を読み込む',
+	// 投稿の画像を読み込めなかった（止まったまま終わらなかった）とき。押すとその場で読み直す
+	imageFailed: '画像を読み込めませんでした',
+	imageRetryLabel: (host: string) => `画像を読み込めませんでした。押すと読み込み直します（${host}）`,
+	imageOpen: '開く', // 読み込めなかった画像を新しいタブで開く
+	imageOpenLabel: '画像を新しいタブで開く',
 	loadPost: 'ポストを読み込む', // X のポスト
 	tweetTip: 'X のポスト',
 	youtubeTip: 'YouTube の動画',

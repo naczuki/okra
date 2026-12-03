@@ -9,7 +9,8 @@ import { splitSpecs, type SpecLink } from './specLinks';
 export type Token =
 	| { type: 'text'; text: string }
 	| { type: 'link'; url: string }
-	| { type: 'image'; url: string; alt?: string }
+	/** dim は imeta の大きさ（NIP-94 の dim。「1024x537」）。読み込む前から枠を取るのに使う */
+	| { type: 'image'; url: string; alt?: string; dim?: [number, number] }
 	| { type: 'video'; url: string; alt?: string }
 	| { type: 'nostr'; raw: string; pointer: Pointer }
 	/** address は絵文字セット（kind:30030）のアドレス（NIP-30 の4つ目の値。あれば） */
@@ -27,9 +28,24 @@ const VIDEO_EXT = /\.(?:mp4|webm|mov|m4v|ogv)$/i;
 const PATTERN =
 	/(https?:\/\/[^\s<>"'`\u{E00F0}-\u{E01EF}]+)|(nostr:(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)|(:[a-zA-Z0-9_-]+:)|((?<=^|\s)#[^\s#!"$%&'()*+,./:;<=>?@[\\\]^`{|}~\u{E00F0}-\u{E01EF}]+)/gu;
 
-/** imeta タグ（NIP-92）の url -> MIME タイプ（m）と説明（alt） */
-function imetaFields(event: NostrEvent): Map<string, { m?: string; alt?: string }> {
-	const map = new Map<string, { m?: string; alt?: string }>();
+interface ImetaFields {
+	m?: string;
+	alt?: string;
+	dim?: [number, number];
+}
+
+/** imeta の dim（「幅x高さ」）。おかしな値は無いことにする */
+export function parseDim(value: string | undefined): [number, number] | undefined {
+	const m = value?.trim().match(/^(\d{1,5})x(\d{1,5})$/);
+	if (!m) return undefined;
+	const w = Number(m[1]);
+	const h = Number(m[2]);
+	return w > 0 && h > 0 ? [w, h] : undefined;
+}
+
+/** imeta タグ（NIP-92）の url -> MIME タイプ（m）と説明（alt）と大きさ（dim） */
+function imetaFields(event: NostrEvent): Map<string, ImetaFields> {
+	const map = new Map<string, ImetaFields>();
 	for (const t of event.tags) {
 		if (t[0] !== 'imeta') continue;
 		const fields = Object.fromEntries(
@@ -40,7 +56,7 @@ function imetaFields(event: NostrEvent): Map<string, { m?: string; alt?: string 
 		);
 		if (!fields.url) continue;
 		const alt = fields.alt?.trim();
-		map.set(fields.url, { m: fields.m || undefined, alt: alt || undefined });
+		map.set(fields.url, { m: fields.m || undefined, alt: alt || undefined, dim: parseDim(fields.dim) });
 	}
 	return map;
 }
@@ -143,7 +159,8 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 			const media = mediaType(url, imeta);
 			flushText();
 			const alt = imeta.get(url)?.alt;
-			tokens.push(media ? { type: media, url, ...(alt ? { alt } : {}) } : { type: 'link', url });
+			const dim = media === 'image' ? imeta.get(url)?.dim : undefined;
+			tokens.push(media ? { type: media, url, ...(alt ? { alt } : {}), ...(dim ? { dim } : {}) } : { type: 'link', url });
 		} else if (m[2]) {
 			const pointer = decodePointer(m[2]);
 			if (pointer) {
@@ -174,7 +191,8 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 			if (tokens.length > 0 && tokens.at(-1)?.type !== 'image' && tokens.at(-1)?.type !== 'video') {
 				tokens.push({ type: 'text', text: '\n' });
 			}
-			tokens.push({ type: media, url, ...(fields.alt ? { alt: fields.alt } : {}) });
+			const dim = media === 'image' ? fields.dim : undefined;
+			tokens.push({ type: media, url, ...(fields.alt ? { alt: fields.alt } : {}), ...(dim ? { dim } : {}) });
 			inContent.add(url);
 		}
 	}

@@ -5,7 +5,7 @@
 // 同じ URL はアプリ全体で1つにまとめる（同じ人のアイコンがいくつ並んでいても、読み直しは1回）。
 // 読み込み中のまま止まった画像（load も error も来ない）も、読み込めなかったものとして扱う（watchStall）
 import type { Attachment } from 'svelte/attachments';
-import { SvelteSet } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { trimOldest } from '../nostr/bounded';
 
 /** 読み直すまでの間（1回目、2回目…）。使い切ったら、通信が戻る（online）まで読み直さない */
@@ -27,6 +27,13 @@ interface Retry {
 /** 今は出さない画像の URL */
 const broken = new SvelteSet<string>();
 const retries = new Map<string, Retry>();
+/**
+ * 読み込み中のまま止まった画像の URL -> 止まった回数。
+ * 止まった読み込みはブラウザが終わらせないことがあり、同じ URL の img を新しく置いても（読み直しの Image も）
+ * その止まった読み込みにつながって、また止まったままになる（ページを読み込み直すまで出ない。2026-12-03）。
+ * なので止まったものは、読み直すときに URL の後ろに目印（?okra-retry=回数）を付けて、別の読み込みにする
+ */
+const stalls = new SvelteMap<string, number>();
 let listening = false;
 
 /** この画像を今は出さないか（読み込めなくて、読み直しを待っている） */
@@ -34,9 +41,43 @@ export function isBroken(url: string): boolean {
 	return broken.has(url);
 }
 
-/** 画像を読み込めなかった（img の error）。しばらく出さずに、間をおいて読み直す */
-export function markBroken(url: string): void {
+/** 読み直しの目印の名前 */
+export const RETRY_PARAM = 'okra-retry';
+
+/** 読み直しの目印を付けた URL（付けられない URL はそのまま） */
+export function withRetryParam(url: string, n: number): string {
+	try {
+		const u = new URL(url);
+		if (u.protocol !== 'http:' && u.protocol !== 'https:') return url;
+		u.searchParams.set(RETRY_PARAM, String(n));
+		return u.href;
+	} catch {
+		return url;
+	}
+}
+
+/**
+ * img の src に入れる URL。止まったことのある画像は、止まった読み込みにつながらないよう目印を付ける。
+ * 止まったことの無い画像はそのまま（ふだんはブラウザのキャッシュがそのまま効く）
+ */
+export function imageSrc(url: string): string {
+	const n = stalls.get(url);
+	return n ? withRetryParam(url, n) : url;
+}
+
+function bumpStall(url: string) {
+	const n = (stalls.get(url) ?? 0) + 1;
+	stalls.delete(url);
+	stalls.set(url, n);
+	trimOldest(stalls, BROKEN_MAX);
+}
+
+/**
+ * 画像を読み込めなかった（img の error）・読み込み中のまま止まった（stalled）。しばらく出さずに、間をおいて読み直す
+ */
+export function markBroken(url: string, stalled = false): void {
 	if (broken.has(url)) return;
+	if (stalled) bumpStall(url);
 	listen();
 	broken.add(url);
 	trimOldest(broken, BROKEN_MAX, forget);
@@ -48,6 +89,21 @@ export function markBroken(url: string): void {
 	// 回数を忘れたものは、出さないのもやめる（使っている所がまた読み込んでみる）
 	trimOldest(retries, BROKEN_MAX * 2, (u) => broken.delete(u));
 	schedule(url, r);
+}
+
+/**
+ * 出していない画像を、今すぐ使っている所でもう一度読み込んでみる（投稿の画像の「読み込めませんでした」を押したとき）。
+ * 読み直しの回数はそのまま（また読み込めなければ markBroken で続きから間をおく）
+ */
+export function unmarkBroken(url: string): void {
+	// 止まったものは、読み直しの Image が止まったままつながっているかもしれないので、目印を変えて別の読み込みにする
+	if (stalls.has(url)) bumpStall(url);
+	const r = retries.get(url);
+	if (r) {
+		clearTimeout(r.timer);
+		r.timer = undefined;
+	}
+	broken.delete(url);
 }
 
 function schedule(url: string, r: Retry) {
@@ -65,7 +121,7 @@ function tryAgain(url: string) {
 	if (globalThis.navigator?.onLine === false) return;
 	r.tries++;
 	r.probing = true;
-	void probe(url).then((ok) => {
+	void probe(imageSrc(url)).then((ok) => {
 		r.probing = false;
 		if (!broken.has(url)) return;
 		if (ok) broken.delete(url);
@@ -193,7 +249,7 @@ export function watchStall(url: string): Attachment<HTMLImageElement> {
 				return;
 			}
 			stop();
-			markBroken(url);
+			markBroken(url, true);
 		};
 		onEnter.set(img, () => {
 			unobserve();

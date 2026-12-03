@@ -4,13 +4,15 @@
 	import { openImageViewer } from '../stores/imageViewer.svelte';
 	import { mediaName } from '../nostr/content';
 	import { t } from '../i18n';
+	import { imageSrc, isBroken, markBroken, unmarkBroken, watchStall } from './brokenImages.svelte';
 
 	let {
 		url,
 		type,
 		gallery = [url],
 		alts = {},
-		thumb = false
+		thumb = false,
+		dim
 	}: {
 		url: string;
 		type: 'image' | 'video';
@@ -20,7 +22,13 @@
 		alts?: Record<string, string | undefined>;
 		/** 小さいサムネイル（高さ 180px まで、切らずに全体）で出す。タイムライン用 */
 		thumb?: boolean;
+		/** 画像の大きさ（imeta の dim）。分かっていれば読み込む前から枠を取る */
+		dim?: [number, number];
 	} = $props();
+
+	// 読み込めなかった・読み込み中のまま止まった画像は、札にして裏で間をおいて読み直す（アイコンと同じ brokenImages）。
+	// 前は止まったままだと、タイムラインでは白い四角、スレッドでは大きさ 0 で何も出ないままだった（2026-12-03）
+	const failed = $derived(type === 'image' && isBroken(url));
 
 	// 通信量を抑えるモードではタップしたときだけ読み込む
 	let revealed = $state(false);
@@ -52,9 +60,39 @@
 </script>
 
 {#if show}
-	{#if type === 'image'}
+	{#if failed}
+		<span class="failed" class:thumb>
+			<button
+				class="placeholder"
+				type="button"
+				aria-label={t.note.imageRetryLabel(host)}
+				onclick={(e) => {
+					e.stopPropagation();
+					unmarkBroken(url);
+				}}><Icon name="refresh" size="1.15em" />{t.note.imageFailed}<small>{host}</small></button
+			><a
+				class="open"
+				href={url}
+				target="_blank"
+				rel="noopener noreferrer"
+				aria-label={t.note.imageOpenLabel}
+				onclick={(e) => e.stopPropagation()}>{t.note.imageOpen}<Icon name="external" size="0.95em" /></a
+			>
+		</span>
+	{:else if type === 'image'}
 		<a class="media" class:thumb href={url} target="_blank" rel="noopener noreferrer" onclick={view}>
-			<img src={url} alt={name} loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+			<img
+				src={imageSrc(url)}
+				alt={name}
+				loading="lazy"
+				decoding="async"
+				referrerpolicy="no-referrer"
+				class:sized={!!dim}
+				style:--w={dim?.[0]}
+				style:--h={dim?.[1]}
+				onerror={() => markBroken(url)}
+				{@attach watchStall(url)}
+			/>
 		</a>
 	{:else}
 		<!-- svelte-ignore a11y_media_has_caption -->
@@ -111,6 +149,43 @@
 		max-height: 180px;
 		object-fit: scale-down;
 		border-radius: 8px;
+	}
+	/* 大きさが分かっている画像は、読み込む前から同じ形の枠を取る（大きい画像は縮める。小さい画像は引き伸ばさない） */
+	.media img.sized {
+		width: min(calc(var(--w) * 1px), calc(360px * var(--w) / var(--h)));
+		height: auto;
+		aspect-ratio: var(--w) / var(--h);
+		object-fit: contain;
+	}
+	.media.thumb img.sized {
+		/* 横に並べるまとまり（.gallery）の中では % が効かないので、幅は 180px の高さから決める（狭い画面では max-width で縮む） */
+		width: min(calc(var(--w) * 1px), calc(180px * var(--w) / var(--h)));
+		min-width: 48px;
+		min-height: 48px;
+		object-fit: scale-down;
+	}
+	.failed {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.5rem;
+		align-items: center;
+		margin-top: 0.4rem;
+		max-width: 100%;
+	}
+	.failed.thumb {
+		margin-top: 0;
+	}
+	.failed .placeholder {
+		margin-top: 0;
+		text-align: start;
+	}
+	.open {
+		display: inline-flex;
+		gap: 0.2rem;
+		align-items: center;
+		padding: 0.4rem 0.2rem;
+		color: var(--link);
+		font-size: var(--fs-s);
 	}
 	.placeholder {
 		display: flex;
