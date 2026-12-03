@@ -42,32 +42,8 @@
 		submitDraft,
 		target,
 		canAttachPoll,
-		togglePoll,
-		composerMode,
-		setBlockMode
+		togglePoll
 	} from '../stores/composer.svelte';
-	import {
-		insertAt,
-		insertIntoRow,
-		MARK_CLOSE,
-		MARK_OPEN,
-		withoutMarks,
-		markKeys,
-		mediaMark,
-		moveRow,
-		parseBlocks,
-		quoteMark,
-		rawMark,
-		removeEmptyLine,
-		removeMark,
-		splitPasted,
-		splitRow,
-		unwrapRaw,
-		type BlockItem,
-		type BlockUnit
-	} from '../nostr/blocks';
-	import { decodePointer } from '../nostr/nip19';
-	import NaddrEmbed from './NaddrEmbed.svelte';
 	import { POLL_DURATIONS, POLL_MAX_OPTIONS, POLL_MIN_OPTIONS } from '../nostr/poll';
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import { longBytes, sizeChange } from '../media/size';
@@ -82,7 +58,7 @@
 	import Tweet from './Tweet.svelte';
 	import YouTube from './YouTube.svelte';
 	import Sheet from './Sheet.svelte';
-	import { tokenize, urlMediaType } from '../nostr/content';
+	import { tokenize } from '../nostr/content';
 	import { tweetPost } from '../nostr/twitter';
 	import { youtubeVideo } from '../nostr/youtube';
 	import { t } from '../i18n';
@@ -96,35 +72,11 @@
 
 	let textarea = $state<HTMLTextAreaElement>();
 
-	/**
-	 * 入力欄の文字の位置と、本文（draft.text）の位置のずれ。ブロックの書き方では入力欄が文の部分ごとに分かれていて、
-	 * 今の入力欄（textarea）は本文の data-start 文字目から。シンプルな書き方では 0
-	 */
-	function segOffset(): number {
-		return Number(textarea?.dataset.start ?? 0);
-	}
-	/** 本文の位置でカーソルを置く */
-	function setSel(start: number, end: number) {
-		const off = segOffset();
-		textarea?.setSelectionRange(start - off, end - off);
-	}
-	/** 入力欄の文字を本文に入れ直す（変換中に候補を選んだときなど） */
-	function syncFromTextarea() {
-		if (!textarea) return;
-		if (!composerMode.blocks) {
-			draft.text = textarea.value;
-			return;
-		}
-		const off = segOffset();
-		const unit = units.find((u) => u.type === 'text' && u.start === off);
-		if (unit) draft.text = draft.text.slice(0, unit.start) + textarea.value + draft.text.slice(unit.end);
-	}
-
 	// 本文の URL のカード（投稿したときにタイムラインで出るものと同じ：リンク全部。YouTube・X・ほかはリンクプレビュー）。
 	// 打っている途中の URL を何度も取りに行かないよう、手を止めてから少し待って決める
 	let linkText = $state('');
 	$effect(() => {
-		const text = withoutMarks(draft.text);
+		const text = draft.text;
 		const timer = setTimeout(() => (linkText = text), 700);
 		return () => clearTimeout(timer);
 	});
@@ -142,9 +94,7 @@
 	// 開くたびに入力欄へ（開いた直後はまだ見えていないことがあるので、描き終わってから）
 	$effect(() => {
 		if (draft.focusRequest === 0) return;
-		// ブロックの書き方では、いちばん下の文の欄へ
-		const el = untrack(() => (composerMode.blocks ? (textEls().at(-1) ?? textarea) : textarea));
-		if (el) untrack(() => (textarea = el));
+		const el = textarea;
 		// 別ウィンドウに出した投稿欄では、その窓の描画に合わせる（okra のページが隠れていても動くように）
 		(el?.ownerDocument.defaultView ?? window).requestAnimationFrame(() => {
 			if (!el) return;
@@ -222,9 +172,8 @@
 
 	const preview = $derived.by(() => {
 		const emojis = emojiImages ? resolved : new Map<string, ComposerEmoji>();
-		const text = withoutMarks(draft.text);
-		if (emojis.size === 0 && !hasMentions(text, draft.mentions)) return null;
-		return previewTokens(text, emojis, draft.mentions);
+		if (emojis.size === 0 && !hasMentions(draft.text, draft.mentions)) return null;
+		return previewTokens(draft.text, emojis, draft.mentions);
 	});
 
 	/** 最後のカーソルの位置（ピッカーで入れるときに使う。入力欄から離れても覚えておく） */
@@ -264,9 +213,7 @@
 	}
 
 	function readCaret() {
-		if (!textarea) return;
-		caret = { start: textarea.selectionStart + segOffset(), end: textarea.selectionEnd + segOffset() };
-		caretKnown = true;
+		if (textarea) caret = { start: textarea.selectionStart, end: textarea.selectionEnd };
 	}
 
 	/** 変換中（未確定）か。Gboard の日本語キーボードでは、英字も確定するまで未確定のまま */
@@ -282,7 +229,7 @@
 			suggest = null;
 			return;
 		}
-		const q = queryAt(draft.text, caret.start);
+		const q = queryAt(textarea.value, caret.start);
 		if (!q) {
 			suggest = null;
 			return;
@@ -312,7 +259,7 @@
 		if (refocus) {
 			await tick();
 			if (textarea?.ownerDocument.activeElement !== textarea) textarea?.focus({ preventScroll: true });
-			setSel(r.caret, r.caret);
+			textarea?.setSelectionRange(r.caret, r.caret);
 		}
 	}
 
@@ -326,7 +273,7 @@
 		suggest = null;
 		await tick();
 		if (textarea?.ownerDocument.activeElement !== textarea) textarea?.focus({ preventScroll: true });
-		setSel(r.caret, r.caret);
+		textarea?.setSelectionRange(r.caret, r.caret);
 	}
 
 	type Pick = { kind: 'emoji'; emoji: ComposerEmoji } | { kind: 'mention'; pubkey: string };
@@ -347,7 +294,7 @@
 		const kind = pick.kind;
 		// 入力欄から一瞬フォーカスが外れて候補を消したあとでも入れられるよう、無ければ今の本文から探し直す
 		const current = suggest?.kind === kind ? suggest : null;
-		const found = current ? null : queryAt(draft.text, caret.start);
+		const found = current ? null : queryAt(textarea.value, caret.start);
 		if (!current && found?.kind !== kind) return;
 		let { start, end } = current ?? { start: found!.start, end: caret.start };
 		if (composing) {
@@ -355,10 +302,9 @@
 			// いったん入力欄から離して確定させてから入れ、入力欄に戻す（キーボードはそのまま）
 			textarea.blur();
 			composing = false;
-			syncFromTextarea();
-			const pos = textarea.selectionStart + segOffset();
-			const q = queryAt(draft.text, pos);
-			if (q && q.kind === kind) ({ start, end } = { start: q.start, end: pos });
+			const q = queryAt(textarea.value, textarea.selectionStart);
+			if (q && q.kind === kind) ({ start, end } = { start: q.start, end: textarea.selectionStart });
+			draft.text = textarea.value;
 		}
 		if (pick.kind === 'emoji') void insertEmoji(pick.emoji, start, end, true);
 		else void insertMention(pick.pubkey, start, end);
@@ -429,7 +375,7 @@
 		// ピッカー（ダイアログ）が閉じて、開いたボタンにフォーカスが戻ったあとで入力欄へ
 		(textarea?.ownerDocument.defaultView ?? window).requestAnimationFrame(() => {
 			textarea?.focus({ preventScroll: true });
-			setSel(caret.start, caret.end);
+			textarea?.setSelectionRange(caret.start, caret.end);
 		});
 	});
 
@@ -559,363 +505,15 @@
 
 	function onFiles(e: Event & { currentTarget: HTMLInputElement }) {
 		const files = e.currentTarget.files;
-		if (files) attachHere([...files]);
+		if (files) addFiles([...files]);
 		e.currentTarget.value = '';
 	}
 
 	// サムネイルの幅に収まる短い言葉にする（長い説明は title に出す）
 	const statusLabel = { processing: t.composer.mediaShrinking, uploading: t.composer.mediaUploading, done: '', error: t.composer.mediaFailed } as const;
-
-	// ---- ブロックの書き方（画像・引用などを文の間に挟む。src/lib/nostr/blocks.ts。2026-12-03 試作） ----
-
-	let formEl = $state<HTMLFormElement>();
-	const units = $derived(composerMode.blocks ? parseBlocks(draft.text) : []);
-	/** 並びの中のカーソル（並びの key と、何番目の前か）。文の入力欄にいるときは null */
-	let rowCaret = $state<{ key: string; index: number } | null>(null);
-	let holderFocused = $state(false);
-	/** カーソルの位置を一度でも読んだか（読む前に添付したら、最後に付ける） */
-	let caretKnown = false;
-	/** 並びの中のカーソルの位置の読み上げ */
-	let blockStatus = $state('');
-	const ZW = '​';
-
-	// 添付・引用と本文の印を合わせる：消えたものの印は外し、印の無いもの（引用ボタン・シンプルな書き方で付けたもの）は最後に
-	$effect(() => {
-		if (!composerMode.blocks || draft.poll) return;
-		let text = draft.text;
-		for (const k of markKeys(text)) {
-			if (k.kind === 'm' && !draft.media.some((m) => m.id === k.id)) text = removeMark(text, k.key);
-			if (k.kind === 'q' && !target.quotes.some((q) => q.id === k.id)) text = removeMark(text, k.key);
-		}
-		const missing = [
-			...draft.media.map((m) => mediaMark(m.id)).filter((k) => !text.includes(k)),
-			...target.quotes.map((q) => quoteMark(q.id)).filter((k) => !text.includes(k))
-		];
-		if (missing.length > 0) text = insertAt(text, text.length, missing.join('')).text.replace(/\n$/, '');
-		if (text !== draft.text) draft.text = text;
-	});
-
-	function textEls(): HTMLTextAreaElement[] {
-		return [...(formEl?.querySelectorAll<HTMLTextAreaElement>('textarea.seg') ?? [])];
-	}
-
-	/** 本文の pos の文の欄にカーソルを置く（描き直しを待ってから） */
-	async function focusText(pos: number) {
-		rowCaret = null;
-		await tick();
-		const u = units.find((x) => x.type === 'text' && pos >= x.start && pos <= x.end);
-		if (!u) return;
-		const el = textEls().find((x) => x.dataset.key === u.key);
-		if (!el) return;
-		textarea = el;
-		el.focus({ preventScroll: true });
-		el.setSelectionRange(pos - u.start, pos - u.start);
-		el.scrollIntoView({ block: 'nearest' });
-		readCaret();
-	}
-
-	function rowOf(key: string): { row: BlockUnit & { type: 'row' }; ui: number } | null {
-		const ui = units.findIndex((u) => u.type === 'row' && u.key === key);
-		return ui < 0 ? null : { row: units[ui] as BlockUnit & { type: 'row' }, ui };
-	}
-
-	/** 並びの index 番目の前にカーソルを置く（スマホでもキーボードを閉じないよう、見えない入力欄にフォーカス） */
-	function focusRow(key: string, index: number) {
-		const r = rowOf(key);
-		if (!r) return;
-		const i = Math.max(0, Math.min(index, r.row.items.length));
-		rowCaret = { key, index: i };
-		blockStatus = t.composer.caretAt(i, r.row.items.length);
-		const holder = formEl?.querySelector<HTMLTextAreaElement>(`[data-row-index="${r.ui}"] .holder`);
-		if (holder && holder.ownerDocument.activeElement !== holder) holder.focus({ preventScroll: true });
-	}
-
-	/** 描き直したあと、item の前（before）・後ろの並びにカーソルを置く */
-	async function focusRowByItem(itemKey: string, after: boolean) {
-		await tick();
-		for (const u of units) {
-			if (u.type !== 'row') continue;
-			const i = u.items.findIndex((x) => x.key === itemKey);
-			if (i >= 0) return focusRow(u.key, after ? i + 1 : i);
-		}
-	}
-
-	/** 添付・貼った引用などの印を、カーソルの所（並びの中ならその間）に入れる */
-	function placeMarks(marks: string) {
-		if (!composerMode.blocks || !marks) return;
-		const r = rowCaret ? rowOf(rowCaret.key) : null;
-		if (r && rowCaret) {
-			const first = marks.slice(0, marks.indexOf(MARK_CLOSE) + 1);
-			draft.text = insertIntoRow(draft.text, r.row, rowCaret.index, marks);
-			const last = marks.slice(marks.lastIndexOf(MARK_OPEN));
-			void focusRowByItem(last || first, true);
-			return;
-		}
-		const pos = caretKnown ? Math.min(caret.start, draft.text.length) : draft.text.length;
-		const res = insertAt(draft.text, pos, marks);
-		draft.text = res.text;
-		void focusText(res.caret);
-		// ファイルを選ぶ画面から戻ったとき、ブラウザが添付のボタンにフォーカスを戻すことがあるので、少しあとにもう一度
-		setTimeout(() => {
-			if (formEl?.ownerDocument.activeElement?.matches('textarea.seg, .holder')) return;
-			void focusText(Math.min(res.caret, draft.text.length));
-		}, 120);
-	}
-
-	function attachHere(files: File[]) {
-		const ids = addFiles(files);
-		if (composerMode.blocks) placeMarks(ids.map(mediaMark).join(''));
-	}
-
-	/** 並びの1つを外す（添付・引用は投稿欄からも外す） */
-	function removeItem(it: BlockItem) {
-		draft.text = removeMark(draft.text, it.key);
-		if (it.kind === 'm') removeAttachment(it.id);
-		else if (it.kind === 'q') removeQuote(it.id);
-	}
-
-	/** 並びの中の Enter：間なら分けて文の欄を作る。前後にすでに文があればそこへ移る */
-	function rowEnter(ui: number, index: number) {
-		const row = units[ui] as BlockUnit & { type: 'row' };
-		const prev = units[ui - 1];
-		const next = units[ui + 1];
-		if (index === row.items.length && next?.type === 'text') return void focusText(next.start);
-		if (index === 0 && prev?.type === 'text') return void focusText(prev.end);
-		const r = splitRow(draft.text, row, index);
-		draft.text = r.text;
-		void focusText(r.caret);
-	}
-
-	function rowBackspace(ui: number, index: number) {
-		const row = units[ui] as BlockUnit & { type: 'row' };
-		const prev = units[ui - 1];
-		if (index === 0) {
-			if (prev?.type === 'text') void focusText(prev.end);
-			return;
-		}
-		const gone = row.items[index - 1];
-		const before = row.items[index - 2];
-		const after = row.items[index];
-		const start = row.start;
-		removeItem(gone);
-		if (before) void focusRowByItem(before.key, true);
-		else if (after) void focusRowByItem(after.key, false);
-		else void focusText(Math.min(start, draft.text.length));
-	}
-
-	function onHolderKey(e: KeyboardEvent, ui: number) {
-		if (e.isComposing || e.keyCode === 229 || !rowCaret) return;
-		const row = units[ui] as BlockUnit & { type: 'row' };
-		const n = row.items.length;
-		const i = rowCaret.index;
-		const prev = units[ui - 1];
-		const next = units[ui + 1];
-		const go = (f: () => void) => {
-			e.preventDefault();
-			f();
-		};
-		if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) return go(send);
-		if (e.key === 'ArrowLeft') return go(() => (i > 0 ? focusRow(row.key, i - 1) : prev?.type === 'text' && focusText(prev.end)));
-		if (e.key === 'ArrowRight') return go(() => (i < n ? focusRow(row.key, i + 1) : next?.type === 'text' && focusText(next.start)));
-		if (e.key === 'ArrowUp') return go(() => prev?.type === 'text' && focusText(prev.end));
-		if (e.key === 'ArrowDown') return go(() => next?.type === 'text' && focusText(next.start));
-		if (e.key === 'Home') return go(() => focusRow(row.key, 0));
-		if (e.key === 'End') return go(() => focusRow(row.key, n));
-		if (e.key === 'Enter') return go(() => rowEnter(ui, i));
-		if (e.key === 'Backspace') return go(() => rowBackspace(ui, i));
-		if (e.key === 'Delete') return go(() => i < n && rowBackspace(ui, i + 1));
-	}
-
-	/**
-	 * スマホのキーボードは keydown で Enter・Backspace が分からないことがあるので、見えない入力欄の中身の変わり方で見る
-	 * （中にはいつも見えない1文字を入れておき、消えたら Backspace）。打った文字は、そこで分けた文の欄に入れる
-	 */
-	function onHolderInput(e: Event, ui: number) {
-		const el = e.currentTarget as HTMLTextAreaElement;
-		if ((e as InputEvent).isComposing) return;
-		const v = el.value;
-		el.value = ZW;
-		if (v === ZW || !rowCaret) return;
-		const i = rowCaret.index;
-		if (!v.includes(ZW)) return rowBackspace(ui, i);
-		const typed = v.replace(ZW, '');
-		if (typed.includes('\n')) return rowEnter(ui, i);
-		// 文字を打った：そこで分けて、文の欄に入れる
-		const row = units[ui] as BlockUnit & { type: 'row' };
-		const r = splitRow(draft.text, row, i);
-		draft.text = r.text.slice(0, r.caret) + typed + r.text.slice(r.caret);
-		void focusText(r.caret + typed.length);
-	}
-
-	function onSegInput(e: Event, u: BlockUnit) {
-		const el = e.currentTarget as HTMLTextAreaElement;
-		draft.text = draft.text.slice(0, u.start) + el.value + draft.text.slice(u.end);
-		autoGrow(el);
-		updateSuggest();
-	}
-
-	function autoGrow(el: HTMLTextAreaElement) {
-		el.style.height = 'auto';
-		el.style.height = `${el.scrollHeight + 2}px`;
-	}
-
-	/** 文の欄から並びへ（← → ↑ ↓ と Backspace） */
-	function onSegKey(e: KeyboardEvent, ui: number) {
-		if (suggest && candidateCount > 0) return onKeydown(e);
-		const el = e.currentTarget as HTMLTextAreaElement;
-		const composingKey = e.isComposing || e.keyCode === 229;
-		const at0 = el.selectionStart === 0 && el.selectionEnd === 0;
-		const atEnd = el.selectionStart === el.value.length && el.selectionEnd === el.value.length;
-		const prev = units[ui - 1];
-		const next = units[ui + 1];
-		const u = units[ui];
-		if (!composingKey && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
-			if (prev?.type === 'row' && e.key === 'Backspace' && at0) {
-				e.preventDefault();
-				const last = prev.items[prev.items.length - 1];
-				// 分けてできた空の欄なら、欄ごと消して並びをつなげる
-				if (u.type === 'text' && u.text === '') draft.text = removeEmptyLine(draft.text, u.start);
-				void focusRowByItem(last.key, true);
-				return;
-			}
-			if (prev?.type === 'row' && (e.key === 'ArrowLeft' ? at0 : e.key === 'ArrowUp' && !el.value.slice(0, el.selectionStart).includes('\n'))) {
-				e.preventDefault();
-				return focusRow(prev.key, prev.items.length);
-			}
-			if (next?.type === 'row' && (e.key === 'ArrowRight' ? atEnd : e.key === 'ArrowDown' && !el.value.slice(el.selectionEnd).includes('\n'))) {
-				e.preventDefault();
-				return focusRow(next.key, 0);
-			}
-		}
-		onKeydown(e);
-	}
-
-	/** 何も書かずに離れた空の欄（並びの間・前後）は消す。投稿欄の中のボタンへ移ったとき（添付など）は残す */
-	function onSegFocusOut(key: string) {
-		setTimeout(() => {
-			const active = formEl?.ownerDocument.activeElement;
-			if (active && formEl?.contains(active) && !(active as HTMLElement).matches('textarea.seg, .holder')) return;
-			const ui = units.findIndex((x) => x.key === key);
-			const u = units[ui];
-			if (!u || u.type !== 'text' || u.text !== '' || units.length < 2) return;
-			if (active instanceof HTMLTextAreaElement && active.dataset.key === key) return;
-			if (units[ui - 1]?.type !== 'row' && units[ui + 1]?.type !== 'row') return;
-			draft.text = removeEmptyLine(draft.text, u.start);
-		}, 0);
-	}
-
-	function onBlockPaste(e: ClipboardEvent) {
-		const files = pastedMedia(e.clipboardData);
-		if (draft.poll) return;
-		if (files.length > 0) {
-			e.preventDefault();
-			readCaret();
-			const url = files.length === 1 && files[0].type === 'image/png' ? pastedImageUrl(e.clipboardData) : undefined;
-			if (url) void fetchAnimatedOriginal(url).then((original) => attachHere([original ?? files[0]]));
-			else attachHere(files);
-			return;
-		}
-		const pasted = e.clipboardData?.getData('text/plain') ?? '';
-		const parts = splitPasted(pasted, (u) => !!urlMediaType(u));
-		if (!parts.some((p) => p.type !== 'text') || !textarea) return;
-		e.preventDefault();
-		let insertion = '';
-		const refs = [];
-		for (const [i, p] of parts.entries()) {
-			if (p.type === 'text') {
-				// 挟む部品の前後の空白・改行は詰める（部品は1行をまるごと使うので）
-				let text = p.text;
-				if (i > 0) text = text.replace(/^\s+/, '');
-				if (i < parts.length - 1) text = text.replace(/\s+$/, '');
-				insertion += text;
-			}
-			else if (p.type === 'raw') insertion += rawMark(p.text);
-			else {
-				const ref = extractQuoteRefs(`nostr:${p.bech}`).refs[0];
-				if (!ref) continue;
-				refs.push(ref);
-				insertion += quoteMark(ref.id);
-			}
-		}
-		const start = textarea.selectionStart + segOffset();
-		const end = textarea.selectionEnd + segOffset();
-		const res = insertAt(draft.text.slice(0, start) + draft.text.slice(end), start, insertion);
-		addQuoteRefs(refs);
-		draft.text = res.text;
-		void focusText(res.caret);
-	}
-
-	function unwrap(it: BlockItem & { kind: 'r' }) {
-		const r = unwrapRaw(draft.text, it.key, it.text);
-		draft.text = r.text;
-		if (r.caret >= 0) void focusText(r.caret);
-	}
-
-	function naddrPointer(text: string) {
-		const p = decodePointer(text.replace(/^nostr:/, ''));
-		return p?.type === 'address' ? p : undefined;
-	}
-
-	// 文の欄の高さを中身に合わせる（描き直したあと）
-	$effect(() => {
-		void draft.text;
-		void units;
-		void tick().then(() => textEls().forEach(autoGrow));
-	});
 </script>
 
-{#snippet mediaThumb(a: (typeof draft.media)[number])}
-	{@const size = sizeChange(a.originalSize, a.processedSize)}
-	{@const hasAlt = altOf(a) !== ''}
-	<li
-		class:error={a.status === 'error'}
-		title={a.error ??
-			(a.status === 'processing'
-				? t.composer.mediaShrinking
-				: t.composer.mediaTip(a.name, size.long, a.status === 'uploading'))}
-	>
-		<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
-		<button
-			type="button"
-			class="open"
-			aria-label={t.composer.mediaOpen(a.name)}
-			onclick={() => viewAttachment(a.id)}
-		>
-			{#if a.kind === 'video'}
-				<!-- 動画は最初のコマを出す（音は出さない） -->
-				<video src={a.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
-				<span class="kind" aria-hidden="true"><Icon name="video" size={12} /></span>
-			{:else}
-				<img src={a.preview} alt="" />
-			{/if}
-		</button>
-		{#if a.status !== 'done'}
-			<span class="status" role="status"
-				>{a.status === 'processing' && a.progress !== undefined
-					? t.composer.mediaShrinkProgress(Math.round(a.progress * 100))
-					: statusLabel[a.status]}</span
-			>
-		{:else}
-			<!-- 元の大きさ → 縮めたあとの大きさ（縮めなかったときは元の大きさだけ） -->
-			<span class="status size" aria-label={size.long}>{size.short}</span>
-		{/if}
-		<!-- 説明（alt）を書く。書いたら「ALT✓」（色だけでなく ✓ でも分かるように） -->
-		<button
-			type="button"
-			class="alt"
-			class:on={hasAlt}
-			aria-label={hasAlt ? t.composer.altEdit(a.name) : t.composer.altWrite(a.name)}
-			title={hasAlt ? altOf(a) : t.composer.altWriteTip}
-			onclick={() => openAlt(a.id)}>{hasAlt ? 'ALT✓' : 'ALT'}</button
-		>
-		<button type="button" class="remove" aria-label={t.composer.mediaRemove(a.name)} onclick={() => removeAttachment(a.id)}
-			><Icon name="close" size={14} /></button
-		>
-	</li>
-{/snippet}
-
 <form
-	bind:this={formEl}
 	class="form"
 	class:fill
 	onsubmit={(e) => {
@@ -944,147 +542,6 @@
 			/>
 		{/if}
 
-		{#if composerMode.blocks}
-			<!-- ブロックの書き方：文の欄と、画像・引用などの並びを交互に（src/lib/nostr/blocks.ts）。2026-12-03 試作 -->
-			<div class="blocks">
-				{#each units as u, ui (u.key)}
-					{#if u.type === 'text'}
-						<textarea
-							class="seg"
-							data-key={u.key}
-							data-start={u.start}
-							value={u.text}
-							oninput={(e) => onSegInput(e, u)}
-							onkeydown={(e) => onSegKey(e, ui)}
-							onpaste={onBlockPaste}
-							oncompositionstart={() => (composing = true)}
-							oncompositionend={() => {
-								composing = false;
-								updateSuggest();
-							}}
-							onkeyup={(e) => {
-								if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateSuggest();
-							}}
-							onclick={() => updateSuggest()}
-							onfocus={(e) => {
-								textarea = e.currentTarget;
-								rowCaret = null;
-								clearTimeout(blurTimer);
-								readCaret();
-							}}
-							onblur={onTextareaBlur}
-							onfocusout={() => onSegFocusOut(u.key)}
-							placeholder={ui === 0 ? t.composer.textPlaceholder : ''}
-							aria-label={ui === 0 ? t.composer.text : t.composer.textMore(units.slice(0, ui + 1).filter((x) => x.type === 'text').length)}
-							rows="1"
-						></textarea>
-					{:else}
-						{@const row = u}
-						<div class="row" data-row-index={ui} role="group" aria-label={t.composer.row(row.items.length)}>
-							<!-- 並びの中のカーソル。見えない入力欄で受ける（スマホでキーボードを出したままにするため） -->
-							<textarea
-								class="holder"
-								value={ZW}
-								rows="1"
-								aria-label={t.composer.rowCaret}
-								onkeydown={(e) => onHolderKey(e, ui)}
-								oninput={(e) => onHolderInput(e, ui)}
-								oncompositionend={(e) => onHolderInput(e, ui)}
-								onfocus={(e) => {
-									holderFocused = true;
-									e.currentTarget.setSelectionRange(1, 1);
-									if (rowCaret?.key !== row.key) focusRow(row.key, row.items.length);
-								}}
-								onblur={() => (holderFocused = false)}
-							></textarea>
-							<ul class="row-items media">
-								{#each row.items as it, i (it.key)}
-									<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-									<li
-										class="gap"
-										class:on={holderFocused && rowCaret?.key === row.key && rowCaret.index === i}
-										aria-hidden="true"
-										onpointerdown={(e) => e.preventDefault()}
-										onclick={() => focusRow(row.key, i)}
-									></li>
-									{#if it.kind === 'm'}
-										{@const a = draft.media.find((m) => m.id === it.id)}
-										{#if a}{@render mediaThumb(a)}{/if}
-									{:else if it.kind === 'q'}
-										{@const q = target.quotes.find((x) => x.id === it.id)}
-										{@const event = q ? quoteEvent(q) : undefined}
-										<li class="card qcard" class:missing={!event && missingEvents.has(it.id)}>
-											<span class="card-head">
-												<Icon name="quote" size={14} />
-												{#if event}
-													<Avatar pubkey={event.pubkey} size={18} />
-													<span class="who">{displayName(event.pubkey)}</span>
-												{/if}
-											</span>
-											<span class="card-text"
-												>{#if event}<EmojiText text={summary(event)} emojis={emojiMap(event)} />{:else if missingEvents.has(it.id)}{t.note
-														.notFound}{:else}{t.common.loading}{/if}</span
-											>
-											<button type="button" class="remove" aria-label={t.composer.quoteRemove} title={t.composer.quoteRemove} onclick={() => removeItem(it)}
-												><Icon name="close" size={14} /></button
-											>
-										</li>
-									{:else}
-										{@const media = urlMediaType(it.text)}
-										{@const pointer = media ? undefined : naddrPointer(it.text)}
-										<li class={media ? 'raw' : 'card raw-card'}>
-											{#if media === 'video'}
-												<video src={it.text} muted playsinline preload="metadata" aria-label={t.composer.rawVideo}></video>
-											{:else if media}
-												<img src={it.text} alt={t.composer.rawImage} referrerpolicy="no-referrer" />
-											{:else if pointer}
-												<div class="raw-embed"><NaddrEmbed {pointer} /></div>
-											{:else}
-												<span class="card-text">{it.text}</span>
-											{/if}
-											{#if media}<span class="raw-label" aria-hidden="true">{t.composer.rawLabel}</span>{/if}
-											<span class="raw-tools">
-												<button type="button" class="unwrap" aria-label={t.composer.rawUnwrap} title={t.composer.rawUnwrapTip} onclick={() => unwrap(it)}
-													><Icon name="pencil" size={12} /></button
-												>
-												<button type="button" class="remove" aria-label={t.composer.rawRemove} title={t.composer.rawRemove} onclick={() => removeItem(it)}
-													><Icon name="close" size={14} /></button
-												>
-											</span>
-										</li>
-									{/if}
-								{/each}
-								<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-								<li
-									class="gap end"
-									class:on={holderFocused && rowCaret?.key === row.key && rowCaret.index === row.items.length}
-									aria-hidden="true"
-									onpointerdown={(e) => e.preventDefault()}
-									onclick={() => focusRow(row.key, row.items.length)}
-								></li>
-							</ul>
-							<span class="row-move">
-								<button
-									type="button"
-									aria-label={t.composer.rowUp}
-									title={t.composer.rowUp}
-									disabled={ui === 0}
-									onclick={() => (draft.text = moveRow(draft.text, units, ui, -1))}>↑</button
-								>
-								<button
-									type="button"
-									aria-label={t.composer.rowDown}
-									title={t.composer.rowDown}
-									disabled={ui === units.length - 1}
-									onclick={() => (draft.text = moveRow(draft.text, units, ui, 1))}>↓</button
-								>
-							</span>
-						</div>
-					{/if}
-				{/each}
-			</div>
-			<p class="visually-hidden" aria-live="polite">{holderFocused ? blockStatus : ''}</p>
-		{:else}
 		<textarea
 			bind:this={textarea}
 			bind:value={draft.text}
@@ -1106,7 +563,6 @@
 			aria-label={t.composer.text}
 			rows="3"
 		></textarea>
-		{/if}
 
 		{#if preview}
 			<p class="preview" aria-label={t.composer.preview}>
@@ -1119,7 +575,7 @@
 		{/if}
 
 		<!-- 引用は送ると本文の下に付くので、本文の欄の下に出す（返信先は上のまま）。2026-12-02 -->
-		{#if target.quotes.length > 0 && !composerMode.blocks}
+		{#if target.quotes.length > 0}
 			<div class="quotes" bind:this={quoteList}>
 				{#each target.quotes as q, i (q.id)}
 					{@const event = quoteEvent(q)}
@@ -1205,10 +661,56 @@
 			</div>
 		{/if}
 
-		{#if draft.media.length > 0 && !composerMode.blocks}
+		{#if draft.media.length > 0}
 			<ul class="media" class:sep={target.quotes.length > 0 && links.length === 0} aria-label={t.composer.media}>
 				{#each draft.media as a (a.id)}
-					{@render mediaThumb(a)}
+					{@const size = sizeChange(a.originalSize, a.processedSize)}
+					{@const hasAlt = altOf(a) !== ''}
+					<li
+						class:error={a.status === 'error'}
+						title={a.error ??
+							(a.status === 'processing'
+								? t.composer.mediaShrinking
+								: t.composer.mediaTip(a.name, size.long, a.status === 'uploading'))}
+					>
+						<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
+						<button
+							type="button"
+							class="open"
+							aria-label={t.composer.mediaOpen(a.name)}
+							onclick={() => viewAttachment(a.id)}
+						>
+							{#if a.kind === 'video'}
+								<!-- 動画は最初のコマを出す（音は出さない） -->
+								<video src={a.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
+								<span class="kind" aria-hidden="true"><Icon name="video" size={12} /></span>
+							{:else}
+								<img src={a.preview} alt="" />
+							{/if}
+						</button>
+						{#if a.status !== 'done'}
+							<span class="status" role="status"
+								>{a.status === 'processing' && a.progress !== undefined
+									? t.composer.mediaShrinkProgress(Math.round(a.progress * 100))
+									: statusLabel[a.status]}</span
+							>
+						{:else}
+							<!-- 元の大きさ → 縮めたあとの大きさ（縮めなかったときは元の大きさだけ） -->
+							<span class="status size" aria-label={size.long}>{size.short}</span>
+						{/if}
+						<!-- 説明（alt）を書く。書いたら「ALT✓」（色だけでなく ✓ でも分かるように） -->
+						<button
+							type="button"
+							class="alt"
+							class:on={hasAlt}
+							aria-label={hasAlt ? t.composer.altEdit(a.name) : t.composer.altWrite(a.name)}
+							title={hasAlt ? altOf(a) : t.composer.altWriteTip}
+							onclick={() => openAlt(a.id)}>{hasAlt ? 'ALT✓' : 'ALT'}</button
+						>
+						<button type="button" class="remove" aria-label={t.composer.mediaRemove(a.name)} onclick={() => removeAttachment(a.id)}
+							><Icon name="close" size={14} /></button
+						>
+					</li>
 				{/each}
 			</ul>
 		{/if}
@@ -1291,17 +793,6 @@
 			>
 		{/if}
 		<span class="spacer"></span>
-		<!-- 書き方の切り替え（試作）：押してあるときは画像・引用などを文の間に挟める。色だけでなく ✓ でも分かるように -->
-		{#if !draft.poll}
-			<button
-				type="button"
-				class="tool mode-toggle"
-				class:on={composerMode.blocks}
-				aria-pressed={composerMode.blocks}
-				title={t.composer.blockModeTip}
-				onclick={() => setBlockMode(!composerMode.blocks)}>{composerMode.blocks ? `${t.composer.blockMode}✓` : t.composer.blockMode}</button
-			>
-		{/if}
 		{#if failed}
 			<span class="hint error">{t.composer.removeFailed}</span>
 		{:else if pending}
@@ -1750,208 +1241,6 @@
 		background: none;
 		color: var(--muted);
 		cursor: pointer;
-	}
-	.tool.mode-toggle {
-		white-space: nowrap;
-		font-size: 0.78rem;
-	}
-	.tool.mode-toggle.on {
-		color: var(--accent);
-		background: var(--accent-soft);
-		border-color: var(--accent);
-	}
-	/* ---- ブロックの書き方（2026-12-03 試作） ---- */
-	.blocks {
-		display: flex;
-		flex-direction: column;
-		gap: 0.4rem;
-		flex: none;
-	}
-	textarea.seg {
-		/* 中身に合わせて伸びる（autoGrow）。最初の欄だけ少し高さを取る */
-		height: auto;
-		min-height: calc(1.5em + 0.9rem + 2px);
-		overflow-y: hidden;
-	}
-	.blocks > textarea.seg:first-child {
-		min-height: calc(4.5em + 0.9rem + 2px);
-	}
-	.row {
-		position: relative;
-		display: flex;
-		align-items: flex-start;
-		gap: 0.3rem;
-		flex: none;
-	}
-	/* 並びの中のカーソルを受ける見えない入力欄（16px 未満だと iPhone で拡大される） */
-	.holder {
-		position: absolute;
-		left: 0;
-		top: 0;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		border: 0;
-		opacity: 0;
-		resize: none;
-		overflow: hidden;
-		font-size: 16px;
-	}
-	.row-items {
-		flex: 1 1 auto;
-		flex-wrap: wrap;
-		align-items: stretch;
-		row-gap: 0.4rem;
-		gap: 0;
-		min-width: 0;
-		overflow: visible;
-	}
-	/* 画像の間のすき間。押すとそこにカーソル。カーソルがあるときは縦の線 */
-	.row-items li.gap {
-		width: 12px;
-		height: auto;
-		min-height: 60px;
-		border: none;
-		border-radius: 0;
-		overflow: visible;
-		cursor: text;
-		position: relative;
-	}
-	.row-items li.gap.end {
-		flex: 1 0 12px;
-	}
-	.row-items li.gap.on::after {
-		content: '';
-		position: absolute;
-		left: 5px;
-		top: 4px;
-		bottom: 4px;
-		width: 2px;
-		background: var(--text);
-		animation: caret-blink 1s steps(1) infinite;
-	}
-	@keyframes caret-blink {
-		50% {
-			opacity: 0;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.row-items li.gap.on::after {
-			animation: none;
-		}
-	}
-	.row-items li.card {
-		flex: 1 1 14rem;
-		width: auto;
-		height: auto;
-		max-width: 100%;
-		display: flex;
-		flex-direction: column;
-		gap: 0.15rem;
-		padding: 0.35rem 1.9rem 0.4rem 0.55rem;
-		background: var(--surface-2, var(--surface));
-		font-size: 0.85rem;
-		color: var(--muted);
-	}
-	.row-items li.card.missing {
-		background: var(--warn-soft);
-		color: var(--warn-text);
-	}
-	.card-head {
-		display: flex;
-		align-items: center;
-		gap: 0.35rem;
-		min-width: 0;
-	}
-	.card-head .who {
-		font-weight: 600;
-		color: var(--text);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.card-text {
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-		overflow-wrap: anywhere;
-		color: var(--text);
-	}
-	.row-items li.raw img,
-	.row-items li.raw video {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		display: block;
-	}
-	.raw-label {
-		position: absolute;
-		left: 2px;
-		bottom: 2px;
-		font-size: 0.62rem;
-		font-weight: 700;
-		padding: 0 3px;
-		border-radius: 4px;
-		color: var(--text);
-		background: var(--surface);
-	}
-	.raw-tools {
-		position: absolute;
-		top: 2px;
-		right: 2px;
-		display: flex;
-		gap: 2px;
-	}
-	.raw-tools .remove {
-		position: static;
-	}
-	.raw-card .raw-tools {
-		position: absolute;
-	}
-	.unwrap {
-		display: inline-grid;
-		place-items: center;
-		width: 20px;
-		height: 20px;
-		padding: 0;
-		border: none;
-		border-radius: 50%;
-		color: #fff;
-		background: rgb(0 0 0 / 0.55);
-		cursor: pointer;
-	}
-	.raw-embed {
-		max-height: 9rem;
-		overflow: hidden;
-		pointer-events: none;
-	}
-	.row-move {
-		display: flex;
-		flex-direction: column;
-		gap: 0.2rem;
-		flex: none;
-	}
-	.row-move button {
-		width: 30px;
-		height: 28px;
-		font: inherit;
-		font-size: 0.85rem;
-		border: 1px solid var(--border-strong);
-		border-radius: 6px;
-		background: var(--surface);
-		color: var(--muted);
-		cursor: pointer;
-	}
-	.row-move button:disabled {
-		opacity: 0.4;
-		cursor: default;
-	}
-	.row-move button:focus-visible,
-	.unwrap:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
 	}
 	.tool:disabled {
 		opacity: 0.5;
