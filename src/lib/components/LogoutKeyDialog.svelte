@@ -1,6 +1,6 @@
 <script lang="ts">
 	// 秘密鍵がこの端末にしか無いアカウントで、ログアウトの前に出す確認（コピー → 保存 → チェックしてログアウト）。
-	// 秘密鍵そのものは画面に出さない（横や後ろから見られないように）。開いたときはキャンセルにフォーカス
+	// 秘密鍵そのものは、コピーできなかったときしか画面に出さない（横や後ろから見られないように）。開いたときはキャンセルにフォーカス
 	import { t } from '../i18n';
 
 	let {
@@ -13,6 +13,14 @@
 	let cancelButton = $state<HTMLButtonElement>();
 	let saved = $state(false);
 	let copyStatus = $state<'' | 'copied' | 'failed'>('');
+	let keyField = $state<HTMLTextAreaElement>();
+
+	// コピーできない環境（一部のアプリ内ブラウザなど）では、秘密鍵を欄に出して全部選んでおく。鍵が画面に出るのはこのときだけ
+	$effect(() => {
+		if (copyStatus !== 'failed' || !keyField) return;
+		keyField.focus();
+		keyField.select();
+	});
 
 	$effect(() => {
 		if (!dialog) return;
@@ -52,6 +60,17 @@
 			{#if copyStatus === 'copied'}{t.settings.logoutKeyCopied}{:else if copyStatus === 'failed'}{t.settings.logoutKeyCopyFailed}{/if}
 		</span>
 	</div>
+	{#if copyStatus === 'failed'}
+		<textarea
+			bind:this={keyField}
+			class="key"
+			readonly
+			rows="2"
+			spellcheck="false"
+			aria-label={t.settings.logoutKeyFieldLabel}
+			onfocus={(e) => e.currentTarget.select()}>{nsec}</textarea
+		>
+	{/if}
 	<label class="check"><input type="checkbox" bind:checked={saved} /> {t.settings.logoutKeySaved}</label>
 	<div class="actions">
 		<button type="button" bind:this={cancelButton} onclick={() => (open = false)}>{t.common.cancel}</button>
@@ -109,6 +128,20 @@
 	}
 	.status.failed {
 		color: var(--danger);
+	}
+	.key {
+		display: block;
+		width: 100%;
+		box-sizing: border-box;
+		margin: 0 0 0.8rem;
+		padding: 0.5rem 0.6rem;
+		border: 1px solid var(--border-strong);
+		border-radius: 8px;
+		background: var(--bg);
+		color: var(--text);
+		font: 0.85rem/1.5 ui-monospace, monospace;
+		word-break: break-all;
+		resize: none;
 	}
 	.check {
 		display: flex;

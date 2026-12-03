@@ -218,7 +218,8 @@ export const settings = {
 	],
 	logoutKeyCopy: '秘密鍵をコピーする',
 	logoutKeyCopied: 'コピーしました。メモアプリなどに貼り付けて保存してください',
-	logoutKeyCopyFailed: 'コピーできませんでした。もう一度押してください',
+	logoutKeyCopyFailed: 'コピーできませんでした。下の秘密鍵を長押しか右クリックでコピーしてください',
+	logoutKeyFieldLabel: '秘密鍵', // コピーできなかったときに出す欄の読み上げ名
 	logoutKeySaved: '保存しました',
 	logoutKeyOk: 'ログアウトする',
 	commitLink: (commit: string) => `コミット ${commit} を GitHub で見る`
