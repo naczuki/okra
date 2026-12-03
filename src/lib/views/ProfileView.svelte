@@ -3,7 +3,7 @@
 	import EmojiText from '../components/EmojiText.svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import {
 		displayName,
 		eventCache,
@@ -415,18 +415,26 @@
 		}
 	}
 
+	// 読み始めるのは、この人（pubkey）が決まったときだけ。loadWriteRelays の中で読むもの（キャッシュのプロフィールなど）は
+	// 依存にしない。投稿を開いて戻る間に新しいプロフィールが届くなどでここがやり直されると、タイムラインが全部止まり、
+	// 開いていた「メディア」「記事」などのタブが「読み込み中」のまま進まなくなっていた
 	$effect(() => {
+		void pubkey;
 		let alive = true;
-		void loadWriteRelays().finally(() => {
-			if (!alive || closed) return;
-			relaysReady = true;
-			void feed.start();
-			void loadContacts();
-			void loadPins();
-			void loadExtras();
-		});
+		untrack(() =>
+			loadWriteRelays().finally(() => {
+				if (!alive || closed) return;
+				relaysReady = true;
+				void feed.start();
+				void loadContacts();
+				void loadPins();
+				void loadExtras();
+			})
+		);
 		return () => {
 			alive = false;
+			// やり直したときも、開いているタブを読み直せるように（relaysReady が変わると上の $effect で読み始める）
+			relaysReady = false;
 			for (const t of TABS) t.feed.stop();
 		};
 	});
