@@ -1,7 +1,7 @@
 <script lang="ts">
 	// 引用カード（EmbeddedNote）の名前の行に出す、引用先の投稿へのボタン：リポスト・引用のメニューと、
-	// リアクション（1タップでデフォルト・＋で選ぶ）。外側の投稿のボタン（下の行・枠なし）と取り違えないよう、
-	// 上の行に枠つきの小さい形で出し、読み上げ名は「引用先〜」で始める
+	// リアクション（1タップでデフォルト・＋で選ぶ）。見た目は外側の投稿のボタンと同じ（ふだんは枠なし・済みで緑の枠）にして、
+	// 外側とは置き場所（カードの名前の行）と大きさで分ける。読み上げ名は「引用先〜」で始める
 	import { repost } from '../nostr/actions';
 	import { reactionKey, repostedByMe } from '../nostr/reactions.svelte';
 	import type { NostrEvent } from '../nostr/types';
@@ -74,8 +74,8 @@
 		padding: 0 0.35rem;
 		font: inherit;
 		color: var(--muted);
-		background: var(--surface);
-		border: 1px solid var(--border-strong);
+		background: none;
+		border: 1px solid transparent;
 		border-radius: 999px;
 		cursor: pointer;
 	}
@@ -86,11 +86,10 @@
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}
-	/* リポスト済み：色に加えて塗りでも変える */
+	/* リポスト済み：外側の投稿と同じく、色に加えて枠が付く */
 	.repost.reposted {
 		color: var(--accent);
 		border-color: var(--accent);
-		background: var(--accent-soft);
 	}
 	.menu-head {
 		margin: 0.2rem 1.1rem 0.15rem;
@@ -100,5 +99,6 @@
 	.repost[aria-expanded='true'] {
 		color: var(--text);
 		background: var(--surface-2);
+		border-color: var(--border-strong);
 	}
 </style>

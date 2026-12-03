@@ -517,7 +517,7 @@
 	.toggle {
 		font-size: 0.8rem;
 	}
-	/* 引用カードの名前の行：小さく、枠を濃くして外側の投稿のボタン（枠なし）と形で分ける */
+	/* 引用カードの名前の行：外側の投稿と同じ見た目のまま小さくする */
 	.quoted {
 		flex: none;
 		font-size: 0.85rem;
@@ -527,14 +527,6 @@
 		min-width: 28px;
 		padding: 0 0.35rem;
 		justify-content: center;
-	}
-	.quoted .react-group {
-		border-color: var(--border-strong);
-		background: var(--surface);
-	}
-	.quoted .react-group.mine {
-		border-color: var(--accent);
-		background: var(--accent-soft);
 	}
 	.breakdown {
 		margin-top: 0.4rem;
