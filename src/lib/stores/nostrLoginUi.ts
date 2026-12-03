@@ -124,11 +124,18 @@ function translate(sr: ShadowRoot): void {
 		}
 		// エラーは Error オブジェクトを文字列にした「Error: 〜」の形で出る
 		const err = /^Error: (.+)$/.exec(text);
-		if (err && DICT[err[1]]) node.textContent = `${t.login.errorPrefix}${DICT[err[1]]}`;
+		if (err && DICT[err[1]]) {
+			node.textContent = `${t.login.errorPrefix}${DICT[err[1]]}`;
+			continue;
+		}
+		// ⓘ の画面のバージョン（番号は nostr-login の版で変わる）
+		const version = /^Version: (.+)$/.exec(text);
+		if (version) node.textContent = t.login.version(version[1]);
 	}
-	// 読み上げ用の名前とツールチップ（nsec 欄の「Secret key (nsec)」、リレーの削除ボタンなど）も訳す
-	sr.querySelectorAll('[aria-label], [title]').forEach((el) => {
-		for (const attr of ['aria-label', 'title']) {
+	// 読み上げ用の名前・ツールチップ・入力欄の薄い文字（nsec 欄の「Secret key (nsec)」、リレーの削除ボタン、
+	// 見るだけの欄の「npub or name@domain」など）も訳す
+	sr.querySelectorAll('[aria-label], [title], [placeholder]').forEach((el) => {
+		for (const attr of ['aria-label', 'title', 'placeholder']) {
 			const value = el.getAttribute(attr)?.trim() ?? '';
 			if (DICT[value]) el.setAttribute(attr, DICT[value]);
 		}

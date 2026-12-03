@@ -4,6 +4,7 @@ export const login = {
 	description: '拡張機能・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインします', // ログイン画面の説明
 	errorPrefix: 'エラー：', // nostr-login のエラーの前に付ける
 	nsecWord: '秘密鍵', // 秘密鍵（nsec）のボタンを見分けるのに使う
+	version: (v: string) => `バージョン：${v}`, // ⓘ の画面の「Version: 1.15.3」
 	library: {
 		'Log in': 'ログイン',
 		'Sign up': '新規登録',
@@ -29,7 +30,7 @@ export const login = {
 		Cancel: 'キャンセル',
 		'Signing in...': 'ログインしています…',
 		'Nostr profiles are based on cryptographic keys. You can create keys right here, or with a key storage app.':
-			'Nostrのプロフィールは暗号鍵で管理されています。ここで鍵を作成するか、キーストアアプリを使えます。',
+			'Nostr のアカウントは暗号鍵で管理されています。ここで鍵を作るか、キーストアのアプリで作れます。',
 		'Install browser extension!': 'ブラウザ拡張をインストールしてください',
 		'Try Alby, nos2x or Nostore': 'nos2x（Chrome）、nos2x-fox（Firefox）、Nostash（iOS）など',
 		'Scan or copy the connection string with key store app':
@@ -51,7 +52,7 @@ export const login = {
 		Continue: '続ける',
 		'Continue to confirm the connection to your key storage.': 'キーストア側で接続の確認を続けてください。',
 		Extension: '拡張機能',
-		'No extension': '拡張機能なし',
+		'No extension': 'ブラウザ拡張が見つかりません',
 		'No Nostr extension!': 'ブラウザ拡張が見つかりません',
 		'Connect with bunker url': 'Bunker URLで接続',
 		'Please enter the user name.': 'ユーザー名を入力してください。',
@@ -70,6 +71,128 @@ export const login = {
 		'Connect to key store': 'キーストアに接続',
 		Advanced: '詳細',
 		'checking...': '確認中…',
-		'Copy to clipboard': 'クリップボードにコピー'
+		'Copy to clipboard': 'クリップボードにコピー',
+		// 見出しの右のボタン（読み上げ用の文字）
+		'Nostr Login': 'Nostr ログイン',
+		'Change theme': '明るさを切り替える',
+		Info: 'このログイン画面について',
+		// アカウントの切り替え（okra では出さない設定だが、隠れた部品に入っている）
+		'Switch profile': 'アカウントを切り替える',
+		'Add profile': 'アカウントを追加',
+		// ⓘ の画面。リンクの前後で文が分かれているので、つなげて読める日本語にしている
+		'Learn more about Nostr': 'Nostr について詳しくは',
+		here: 'こちら',
+		'.': '。',
+		'This is a': 'このログイン画面は',
+		fork: '派生版',
+		of: 'です。元は',
+		"'s open-source tool.": ' のオープンソースのツールです。',
+		'Source:': 'ソースコード：',
+		// 新規登録：「ここで鍵を作る」と「キーストアで作る」
+		'Create keys': 'ここで鍵を作る',
+		'With key store': 'キーストアで作る',
+		'Create keys with key store': 'キーストアで鍵を作る',
+		'Choose some username and a key store service.': 'ユーザー名とキーストアのサービスを選んでください。',
+		Name: '名前',
+		'Display name': '表示名',
+		'Create profile': 'アカウントを作成',
+		'Create Nostr profile': 'Nostr のアカウントを作成',
+		'Choose any username, you can always change it later.':
+			'お好きなユーザー名を決めてください。あとからいつでも変えられます。',
+		Username: 'ユーザー名',
+		'Enter username': 'ユーザー名を入力',
+		'Get started': 'はじめる',
+		'Proceed to creating your Nostr profile in a new tab.': '新しいタブで Nostr のアカウントを作ります。',
+		'Creating...': '作成しています…',
+		'Almost ready!': 'もうすぐです',
+		'Publishing your profile on Nostr.': 'Nostr にプロフィールを公開しています。',
+		// 新規登録のあとの鍵のバックアップ
+		'Back up your keys': '鍵をバックアップ',
+		'Nostr profiles are controlled by cryptographic keys.': 'Nostr のアカウントは暗号鍵で管理されています。',
+		'Your keys are currently only stored in this browser tab, and may be lost if you close it.':
+			'鍵はいまこのブラウザのタブにしか保存されていないため、タブを閉じると消えることがあります。',
+		'You should backup your keys.': '鍵をバックアップしてください。',
+		'We recommend to import your keys into a key store service, to protect them and to use with other apps.':
+			'鍵を守り、ほかのアプリでも使えるように、キーストアのサービスに取り込むことをおすすめします。',
+		'Import to key store': 'キーストアに取り込む',
+		'Export keys': '鍵を書き出す',
+		'Key export': '鍵の書き出し',
+		'Copy your keys and store them in a safe place, like a password manager.':
+			'鍵をコピーして、パスワードマネージャーなど安全な場所に保管してください。',
+		'You can sign into other Nostr apps by pasting your keys into them.':
+			'鍵を貼り付けると、ほかの Nostr アプリにもログインできます。',
+		'Your keys must be kept secret, never share them with anyone.': '鍵は誰にも教えないでください。',
+		'Import keys to storage service': '鍵をキーストアに取り込む',
+		'Choose a service': 'サービスを選んでください',
+		'Your Nostr keys will be imported into the service you choose. You will manage your keys on their website.':
+			'Nostr の鍵を、選んだサービスに取り込みます。鍵はそのサービスのサイトで管理します。',
+		'Default provider is a fine choice to start with.': '迷ったら、最初から選ばれているサービスで大丈夫です。',
+		'Start importing': '取り込みを始める',
+		'You will be prompted to import keys to the chosen service, and this website will connect to your keys.':
+			'選んだサービスで鍵の取り込みを求められます。取り込むと、このサイトがその鍵に接続します。',
+		// ログアウトで鍵が消えるときの確認
+		'Delete keys?': '鍵を削除しますか？',
+		'Your profile keys are stored in this browser tab and will be deleted if you log out, and your profile will be inaccessible.':
+			'このアカウントの鍵はこのブラウザのタブにだけ保存されています。ログアウトすると鍵が消え、アカウントに入れなくなります。',
+		'Backup keys': '鍵をバックアップ',
+		'Logout and delete keys': 'ログアウトして鍵を削除',
+		'Log out': 'ログアウト',
+		// ユーザー名（Nostr アドレス）で接続
+		'Please enter your user name.': 'ユーザー名を入力してください。',
+		'Nostr address': 'Nostr アドレス（NIP-05）',
+		// 見るだけ
+		'Log in to read only': '見るだけでログイン',
+		'Please enter the user name or npub of any Nostr user.':
+			'見たいユーザーの npub か Nostr アドレス（NIP-05）を入力してください。',
+		'Public key or Nostr address': '公開鍵（npub）または Nostr アドレス',
+		'npub or name@domain': 'npub または name@domain',
+		// Bunker URL の QR コードの読み取り
+		'Scan QR Code': 'QRコードを読み取る',
+		'Camera not available': 'カメラが使えません',
+		'Camera not found.': 'カメラが見つかりません。',
+		'Failed to access camera': 'カメラにアクセスできませんでした',
+		'No QR code found': 'QRコードが見つかりません',
+		// 接続を待つあいだ
+		'Waiting for connection': '接続を待っています',
+		'Connecting...': '接続しています…',
+		'Please confirm the connection in your key storage app.': 'キーストアのアプリで接続を確認してください。',
+		// アカウントの一覧（切り替え）
+		'Your profiles': 'アカウント',
+		'Switch between active profiles or choose a recent one for fast login.':
+			'ログイン中のアカウントを切り替えるか、最近使ったアカウントですぐにログインできます。',
+		'Active profiles': 'ログイン中',
+		'Recent profiles': '最近使ったアカウント',
+		'You can also': 'または',
+		'add another profile': '別のアカウントを追加',
+		// DM で届く一度きりのコードでログイン（okra では使っていない）
+		'Log in with DM': 'DM でログイン',
+		'Please enter your user name or npub, and we will send you a direct message with a one-time code.':
+			'ユーザー名か npub を入力すると、一度だけ使えるコードを DM で送ります。',
+		'Enter the code': 'コードを入力',
+		'Please enter the one-time code we sent to you as a direct message on Nostr.':
+			'Nostr の DM で届いたコードを入力してください。',
+		'One-time code': '一度だけ使えるコード',
+		// エラー（「Error: 〜」の形で出るものと、そのまま出るものがある）
+		'Already taken': 'このユーザー名はすでに使われています',
+		'Name not found': 'ユーザー名が見つかりません',
+		'Select service': 'サービスを選んでください',
+		'Please enter some nickname': 'ユーザー名を入力してください',
+		'Rejected by user': '拒否されました',
+		'Cancelled by user': 'キャンセルしました',
+		Cancelled: 'キャンセルしました',
+		'Bad bunker url': 'Bunker URL が正しくありません',
+		'Bad connect info': '接続の情報が正しくありません',
+		'Bad npub': 'npub が正しくありません',
+		'Bad nsec value': '秘密鍵（nsec）が正しくありません',
+		'Invalid user name or bunker url': 'ユーザー名か Bunker URL が正しくありません',
+		'Domain required': 'ドメインを入れてください',
+		'Popup blocked. Try again, please!': 'ポップアップがブロックされました。もう一度お試しください',
+		'Failed to connect to any relay': 'どのリレーにも接続できませんでした',
+		'Connect timeout: no response from signer': 'キーストアから応答がなく、時間切れになりました',
+		'Connection timeout: no response from signer': 'キーストアから応答がなく、時間切れになりました',
+		'Failed to get pubkey from signer': 'キーストアから公開鍵を受け取れませんでした',
+		'Timeout getting user pubkey': '公開鍵の受け取りが時間切れになりました',
+		'Timeout creating account': 'アカウントの作成が時間切れになりました',
+		'Signer is not initialized. Please reconnect.': 'キーストアとの接続が切れています。もう一度接続してください。'
 	} as Record<string, string>
 };
