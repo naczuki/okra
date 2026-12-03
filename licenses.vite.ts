@@ -15,6 +15,34 @@ const BUNDLED_INSIDE: Record<string, string[]> = {
 	'rx-nostr': ['rxjs']
 };
 
+/**
+ * npm のパッケージにライセンスのファイルが入っていないもの。元のリポジトリの LICENSE を写して一緒に配る。
+ * @konemono/nostr-login: https://github.com/TsukemonoGit/nostr-login/blob/main/LICENSE（2026-12-03 に確認）
+ */
+const MISSING_LICENSE: Record<string, string> = {
+	'@konemono/nostr-login': `MIT License
+
+Copyright (c) 2023 Nostr.Band
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`
+};
+
 /** モジュールのパスから node_modules の中のパッケージの場所を出す（一番内側の node_modules）。 */
 export function packageDir(id: string): string | null {
 	const path = id.split('?')[0].replace(/\\/g, '/').replace(/^\0/, '');
@@ -80,6 +108,8 @@ export function thirdPartyLicenses(dirs: Iterable<string>): string {
 		parts.push('', '='.repeat(72), key, `License: ${pkg.license ?? '(see below)'}`);
 		const url = repoUrl(pkg);
 		if (url) parts.push(`Source: ${url}`);
+		const missing = MISSING_LICENSE[pkg.name];
+		if (missing) parts.push('', '--- LICENSE（元のリポジトリから写したもの） ---', '', missing);
 		for (const f of licenseFiles(dir)) {
 			parts.push('', `--- ${f.slice(dir.length + 1).replace(/\\/g, '/')} ---`, '', readFileSync(f, 'utf8').trimEnd());
 		}
