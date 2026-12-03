@@ -459,7 +459,8 @@ export function setPlacements(next: Record<string, Placement>) {
 	draft.placementBase = draft.text;
 }
 
-function unplace(key: string) {
+/** 置いた場所を外す（最後に戻る） */
+export function unplace(key: string) {
 	if (!(key in draft.placements)) return;
 	const { [key]: _, ...rest } = draft.placements;
 	draft.placements = rest;
@@ -510,6 +511,11 @@ export function placementsOf(items: readonly ArrangeItem[]): Record<string, Plac
 export function hasInlinePlacements(): boolean {
 	const total = countLines(draft.text);
 	return Object.values(draft.placements).some((p) => p.after < total && total > 0);
+}
+
+/** 添付の呼び方（画像1・動画2。ファイル名はアップロード先のハッシュなどで長いので使わない） */
+export function mediaName(a: Attachment): string {
+	return t.composer.mediaNumbered(a.kind === 'video', draft.media.indexOf(a) + 1);
 }
 
 /** 送るときに本文の行のあいだに入れるもの（今ある添付・引用のうち、置いたものだけ） */

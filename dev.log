@@ -1,0 +1,21 @@
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./licenses.vite" without a file extension (vite.config.ts:5:26). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+5:01:31 PM [vite] (ssr) connected.
+
+  VITE v8.3.8  ready in 4074 ms
+
+  ➜  Local:   http://localhost:5199/
+  ➜  Network: use --host to expose
+200 GET /
+200 GET /_app/env.js
+5:01:52 PM [vite] (client) hmr update /src/lib/components/ComposerForm.svelte
+5:01:56 PM [vite] (client) page reload .svelte-kit/generated/dev/app-manifest.js
+5:02:06 PM [vite] (client) page reload .svelte-kit/generated/dev/app-manifest.js
+5:02:06 PM [vite] (client) page reload .svelte-kit/generated/dev/env/service-worker.js

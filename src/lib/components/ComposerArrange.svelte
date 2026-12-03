@@ -11,8 +11,8 @@
 		draft,
 		placementsOf,
 		quoteEvent,
-		removeAttachment,
-		removeQuote,
+		mediaName,
+		unplace,
 		setPlacements,
 		type ArrangeItem
 	} from '../stores/composer.svelte';
@@ -42,7 +42,7 @@
 	let drag = $state<{ key: string; to: number; y: number } | null>(null);
 
 	function nameOf(item: ArrangeItem): string {
-		if (item.type === 'media') return item.attachment.name;
+		if (item.type === 'media') return mediaName(item.attachment);
 		if (item.type === 'quote') {
 			const event = quoteEvent(item.quote);
 			const pubkey = event?.pubkey ?? item.quote.author;
@@ -135,11 +135,13 @@
 		update(e);
 	}
 
-	function remove(item: ArrangeItem) {
-		if (item.type === 'media') removeAttachment(item.attachment.id);
-		else if (item.type === 'quote') removeQuote(item.quote.id);
+	/** 配置を解除する（最後の、画像 → 引用の順の位置に戻る。添付・引用そのものは消さない） */
+	async function release(item: ArrangeItem) {
+		if (item.type === 'line') return;
+		unplace(item.key);
 		message = t.composer.arrangeRemoved(nameOf(item));
-		list?.querySelector<HTMLElement>('.grip')?.focus();
+		await tick();
+		list?.querySelector<HTMLElement>(`[data-key="${item.key}"] .grip`)?.focus();
 	}
 
 	function reset() {
@@ -201,12 +203,12 @@
 								<img src={a.preview} alt="" draggable="false" />
 							{/if}
 						</span>
-						<span class="name">{a.name}</span>
+						<span class="name">{mediaName(a)}</span>
 						<button
 							type="button"
 							class="small alt"
 							class:on={hasAlt}
-							aria-label={hasAlt ? t.composer.altEdit(a.name) : t.composer.altWrite(a.name)}
+							aria-label={hasAlt ? t.composer.altEdit(mediaName(a)) : t.composer.altWrite(mediaName(a))}
 							title={hasAlt ? altOf(a) : t.composer.altWriteTip}
 							onclick={() => onalt(a.id)}>{hasAlt ? 'ALT✓' : 'ALT'}</button
 						>
@@ -223,9 +225,15 @@
 								>{:else}<span class="text">{missingEvents.has(item.quote.id) ? t.note.notFound : t.common.loading}</span>{/if}
 						</span>
 					{/if}
-					<button type="button" class="small remove" aria-label={t.composer.arrangeRemove(name)} title={t.composer.arrangeRemove(name)} onclick={() => remove(item)}
-						><Icon name="close" size={14} /></button
-					>
+					{#if item.key in draft.placements}
+						<button
+							type="button"
+							class="small remove"
+							aria-label={t.composer.arrangeRemove(name)}
+							title={t.composer.arrangeRemove(name)}
+							onclick={() => release(item)}><Icon name="close" size={14} /></button
+						>
+					{/if}
 					<button type="button" class="small up" aria-label={t.composer.arrangeUp(name)} disabled={i === 0} onclick={() => move(item.key, -1, 'up')}
 						><Icon name="arrow-up" size={16} /></button
 					>

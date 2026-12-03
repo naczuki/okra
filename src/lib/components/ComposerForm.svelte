@@ -46,6 +46,8 @@
 		togglePoll,
 		arrangeItems,
 		syncPlacements,
+		unplace,
+		mediaName,
 		type ArrangeItem,
 		type QuoteItem,
 		type Attachment
@@ -676,7 +678,7 @@
 	});
 
 	function itemName(item: Exclude<ArrangeItem, { type: 'line' }>): string {
-		if (item.type === 'media') return item.attachment.name;
+		if (item.type === 'media') return mediaName(item.attachment);
 		const pubkey = quoteEvent(item.quote)?.pubkey ?? item.quote.author;
 		return pubkey ? t.composer.arrangeQuoteName(displayName(pubkey)) : t.composer.arrangeQuoteNoName;
 	}
@@ -835,16 +837,13 @@
 									{#if item.type === 'media'}
 										{@const a = item.attachment}
 										<MenuItem icon="pencil" onclick={() => openAlt(a.id)}
-											>{altOf(a) ? t.composer.altEdit(a.name) : t.composer.altWrite(a.name)}</MenuItem
+											>{altOf(a) ? t.composer.altEdit(mediaName(a)) : t.composer.altWrite(mediaName(a))}</MenuItem
 										>
-										<MenuItem icon="image" onclick={() => viewAttachment(a.id)}>{t.composer.mediaOpen(a.name)}</MenuItem>
+										<MenuItem icon="image" onclick={() => viewAttachment(a.id)}>{t.composer.mediaOpen(mediaName(a))}</MenuItem>
 									{/if}
 									<MenuItem icon="arrange" onclick={() => openArrange(item.key)}>{t.composer.arrangeMove}</MenuItem>
-									<MenuItem
-										icon="close"
-										danger
-										onclick={() =>
-											item.type === 'media' ? removeAttachment(item.attachment.id) : removeQuote(item.quote.id)}
+									<!-- 添付・引用は消さず、最後に戻すだけなので赤字にしない -->
+									<MenuItem icon="close" onclick={() => unplace(item.key)}
 										>{t.composer.arrangeRemove(itemName(item))}</MenuItem
 									>
 								{/each}
@@ -1100,14 +1099,14 @@
 		title={(a.error ??
 			(a.status === 'processing'
 				? t.composer.mediaShrinking
-				: t.composer.mediaTip(a.name, size.long, a.status === 'uploading'))) +
+				: t.composer.mediaTip(mediaName(a), size.long, a.status === 'uploading'))) +
 			(sortable && draft.media.length > 1 ? `\n${t.composer.mediaReorderTip}` : '')}
 	>
 		<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
 		<button
 			type="button"
 			class="open"
-			aria-label={t.composer.mediaOpen(a.name)}
+			aria-label={t.composer.mediaOpen(mediaName(a))}
 			aria-keyshortcuts={sortable && draft.media.length > 1 ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
 			onpointerdown={(e) => startMediaDrag(e, i)}
 			onkeydown={(e) => onThumbKey(e, i)}
@@ -1139,11 +1138,11 @@
 			type="button"
 			class="alt"
 			class:on={hasAlt}
-			aria-label={hasAlt ? t.composer.altEdit(a.name) : t.composer.altWrite(a.name)}
+			aria-label={hasAlt ? t.composer.altEdit(mediaName(a)) : t.composer.altWrite(mediaName(a))}
 			title={hasAlt ? altOf(a) : t.composer.altWriteTip}
 			onclick={() => openAlt(a.id)}>{hasAlt ? 'ALT✓' : 'ALT'}</button
 		>
-		<button type="button" class="remove" aria-label={t.composer.mediaRemove(a.name)} onclick={() => removeAttachment(a.id)}
+		<button type="button" class="remove" aria-label={t.composer.mediaRemove(mediaName(a))} onclick={() => removeAttachment(a.id)}
 			><Icon name="close" size={14} /></button
 		>
 	</li>
@@ -1161,7 +1160,7 @@
 				<!-- svelte-ignore a11y_autofocus (開いたらすぐ書けるように) -->
 				<textarea
 					id="alt-text"
-					aria-label={t.composer.altOf(altTarget.name)}
+					aria-label={t.composer.altOf(mediaName(altTarget))}
 					aria-describedby="alt-hint"
 					maxlength={ALT_MAX}
 					placeholder={altTarget.kind === 'video' ? t.composer.altPlaceholderVideo : t.composer.altPlaceholderImage}
