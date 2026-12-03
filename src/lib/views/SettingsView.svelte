@@ -489,6 +489,28 @@
 					<small>{t.settings.showBirthdayHint1}<Icon name="cake" size="1em" />{t.settings.showBirthdayHint2}</small>
 				</span>
 			</label>
+			<label class="check">
+				<input type="checkbox" bind:checked={settings.channelInHome} />
+				<span>
+					{t.settings.channelInHome}
+					<small>{t.settings.channelInHomeHint}</small>
+				</span>
+			</label>
+			<label class="check">
+				<input type="checkbox" bind:checked={settings.keepSearch} />
+				<span>
+					{t.settings.keepSearch}
+					<small>{t.settings.keepSearchHint}</small>
+				</span>
+			</label>
+		</details>
+
+		<details
+			class="disclosure section"
+			open={openSections.has('notifications')}
+			ontoggle={(e) => setSectionOpen('notifications', e.currentTarget.open)}
+		>
+			<summary>{t.settings.notifications}</summary>
 			<fieldset class="scope">
 				<legend>{t.settings.notificationScope}</legend>
 				{#each NOTIFICATION_SCOPES as scope (scope)}
@@ -525,20 +547,6 @@
 					</label>
 				{/each}
 			</div>
-			<label class="check">
-				<input type="checkbox" bind:checked={settings.channelInHome} />
-				<span>
-					{t.settings.channelInHome}
-					<small>{t.settings.channelInHomeHint}</small>
-				</span>
-			</label>
-			<label class="check">
-				<input type="checkbox" bind:checked={settings.keepSearch} />
-				<span>
-					{t.settings.keepSearch}
-					<small>{t.settings.keepSearchHint}</small>
-				</span>
-			</label>
 		</details>
 
 		<details

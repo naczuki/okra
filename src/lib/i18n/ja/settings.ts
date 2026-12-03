@@ -22,6 +22,8 @@ export const settings = {
 	showBirthday: 'タイムラインに誕生日のケーキを表示する',
 	showBirthdayHint1: '誕生日（NIP-24）が今日のユーザーのアイコンの右下に、', // このあとにケーキのアイコン
 	showBirthdayHint2: ' を重ねて表示します。プロフィール画面には、この設定にかかわらず表示します。',
+	// 通知
+	notifications: '通知',
 	notificationScope: '通知を受け取る範囲',
 	notificationScopeOption: {
 		all: 'すべてのユーザー',
