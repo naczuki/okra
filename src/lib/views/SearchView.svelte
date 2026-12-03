@@ -29,8 +29,7 @@
 	import { followSetDecrypted, followSetError, followSetLabel, followSetMembers, listedFollowSets } from '../nostr/followSets.svelte';
 	import { dTag, eventTitle } from '../nostr/tags';
 	import { searchState as s } from '../stores/search.svelte';
-	import { closeView, pushView } from '../stores/nav.svelte';
-	import { isPageBackground, watchSwipe } from '../swipe';
+	import { pushView } from '../stores/nav.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 	import { t } from '../i18n';
 
@@ -84,29 +83,6 @@
 				if (el) el.scrollTop = back.scrollTop;
 			});
 			if (back.unfinished) void run();
-		});
-	});
-
-	// ---- 左右のスワイプで戻る・進む（2026-12-03 にユーザーから） ----
-	// 指を左から右へ動かすと「戻る」（← と同じ。最初の検索なら検索画面を閉じる）、右から左へ動かすと「進む」（ブラウザの進む）。
-	// タブの切り替えと同じ向き（右へ払うと前、左へ払うと次）。検索画面が一番上のときだけ、画面の中と、広い画面では横のメニュー・列の外の余白で効く。
-	// 画面の左右の端から始めたものは、ブラウザ・OS の「戻る」の操作と重ならないよう使わない
-	const EDGE = 24;
-	$effect(() => {
-		const el = root;
-		if (!el) return;
-		return watchSwipe({
-			accept: (target, x) => {
-				if (x < EDGE || x > window.innerWidth - EDGE) return false;
-				if (el.closest('[inert]') || !(target instanceof Node)) return false;
-				const frame = el.closest('.frame');
-				if (frame?.contains(target)) return true;
-				return isPageBackground(target) || (target instanceof Element && !!target.closest('header.side'));
-			},
-			onswipe: (dir) => {
-				if (dir < 0) closeView();
-				else history.forward();
-			}
 		});
 	});
 
