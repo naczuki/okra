@@ -335,6 +335,13 @@ describe('extractQuoteRefs（貼り付けた投稿の ID を引用欄へ）', ()
 		expect(extractQuoteRefs(url)).toEqual({ text: url, refs: [] });
 		expect(extractQuoteRefs('nostr:nevent1zzzz')).toEqual({ text: 'nostr:nevent1zzzz', refs: [] });
 	});
+
+	it('JSON からコピーした本文（改行が \\n の2文字）でも、\\n のすぐあとの ID を取り出す', () => {
+		const r = extractQuoteRefs(`たぶんね\\nnostr:${nevent}\\n${note}`);
+		expect(r.refs.map((x) => x.id)).toEqual([ID1, ID2]);
+		// \ のついていない英字のすぐあとは、今までどおり単語の途中として扱う
+		expect(extractQuoteRefs(`abcnostr:${nevent}`).refs).toEqual([]);
+	});
 });
 
 describe('extractMentions（検索欄の @ユーザー）', () => {
