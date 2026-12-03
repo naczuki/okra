@@ -11,7 +11,9 @@ type Inputs = {
 	kinds: number[];
 	otherKindsText: string;
 	sinceDate: string;
+	sinceTime: string;
 	untilDate: string;
+	untilTime: string;
 };
 
 /** 検索1回分の入力・絞り込み・結果（「戻る」で前の検索に戻すときに出し直す） */
@@ -51,7 +53,10 @@ class SearchState {
 	kinds = $state<number[]>([1]);
 	otherKindsText = $state('');
 	sinceDate = $state('');
+	/** 期間の時刻（HH:MM、空なら開始は 0:00・終了は 23:59。日付が空なら今日） */
+	sinceTime = $state('');
 	untilDate = $state('');
+	untilTime = $state('');
 	/** 結果（イベントは中まで見張らない） */
 	results = $state.raw<NostrEvent[]>([]);
 	/**
@@ -95,7 +100,9 @@ class SearchState {
 			kinds: [...this.kinds],
 			otherKindsText: this.otherKindsText,
 			sinceDate: this.sinceDate,
-			untilDate: this.untilDate
+			sinceTime: this.sinceTime,
+			untilDate: this.untilDate,
+			untilTime: this.untilTime
 		};
 	}
 
@@ -151,7 +158,9 @@ class SearchState {
 		this.kinds = [...snap.kinds];
 		this.otherKindsText = snap.otherKindsText;
 		this.sinceDate = snap.sinceDate;
+		this.sinceTime = snap.sinceTime;
 		this.untilDate = snap.untilDate;
+		this.untilTime = snap.untilTime;
 		this.results = snap.results;
 		this.feed = snap.feed;
 		this.users = snap.users;
@@ -190,7 +199,9 @@ class SearchState {
 			this.kinds[0] !== 1 ||
 			!!this.otherKindsText ||
 			!!this.sinceDate ||
+			!!this.sinceTime ||
 			!!this.untilDate ||
+			!!this.untilTime ||
 			this.searched ||
 			this.results.length > 0 ||
 			!!this.feed
@@ -207,7 +218,9 @@ class SearchState {
 		this.kinds = [1];
 		this.otherKindsText = '';
 		this.sinceDate = '';
+		this.sinceTime = '';
 		this.untilDate = '';
+		this.untilTime = '';
 		this.results = [];
 		this.feed = undefined;
 		this.users = [];

@@ -123,22 +123,32 @@
 			...otherKinds.filter((k) => !SEARCH_KINDS.some((x) => x.kind === k)).map((k) => `kind:${k}`)
 		];
 		const kindText = names.length ? names.join('・') : t.search.summaryNoKind;
+		const sinceText = dateLabel(s.sinceDate, s.sinceTime);
+		const untilText = dateLabel(s.untilDate, s.untilTime);
 		const dateText =
-			s.sinceDate && s.untilDate
-				? t.search.summaryRange(s.sinceDate, s.untilDate)
-				: s.sinceDate
-					? t.search.summarySince(s.sinceDate)
-					: s.untilDate
-						? t.search.summaryUntil(s.untilDate)
+			sinceText && untilText
+				? t.search.summaryRange(sinceText, untilText)
+				: sinceText
+					? t.search.summarySince(sinceText)
+					: untilText
+						? t.search.summaryUntil(untilText)
 						: t.search.summaryNoDate;
 		const fromText = s.from ? `from ${displayName(s.from)}／` : '';
 		const listText = useList && selectedList ? t.search.summaryList(eventTitle(selectedList)) : '';
 		return `${fromText}${listText}${kindText}／${dateText}`;
 	});
 
+	/** 条件の行に出す期間の端（時刻だけなら今日の日付を付ける） */
+	function dateLabel(date: string, time: string): string {
+		if (!date && !time) return '';
+		return time ? `${date || today} ${time}` : date;
+	}
+
 	function clearDates() {
 		s.sinceDate = '';
+		s.sinceTime = '';
 		s.untilDate = '';
+		s.untilTime = '';
 	}
 
 	// ---- ユーザーの候補（検索欄の @ と、絞り込みの from。リプライのメンション・リストへの追加と同じ探し方） ----
@@ -289,7 +299,9 @@
 			fromUsers.length ? '' : useList && selectedList ? `list:${dTag(selectedList)}` : s.scope,
 			[...allKinds].sort((a, b) => a - b),
 			s.sinceDate,
-			s.untilDate
+			s.sinceTime,
+			s.untilDate,
+			s.untilTime
 		])
 	);
 	/** 同じ条件で検索中なので、「検索」を押しても何もしない */
@@ -329,8 +341,8 @@
 		const users = target ? [target.pubkey] : keyword ? [] : fromUsers;
 		const hints = target ? target.relays : [];
 		if (!keyword && users.length === 0) return;
-		const since = dateToUnix(s.sinceDate);
-		const until = dateToUnix(s.untilDate, true);
+		const since = dateToUnix(s.sinceDate, false, s.sinceTime, today);
+		const until = dateToUnix(s.untilDate, true, s.untilTime, today);
 		if (allKinds.length === 0) {
 			stopRunning();
 			s.error = t.search.errorNeedKind;
@@ -576,9 +588,23 @@
 				<fieldset>
 					<legend>{t.search.dates}</legend>
 					<div class="dates">
-						<label><input type="date" bind:value={s.sinceDate} max={s.untilDate || today} aria-label={t.search.since} /> {t.search.sinceAfter}</label>
-						<label><input type="date" bind:value={s.untilDate} min={s.sinceDate || undefined} max={today} aria-label={t.search.until} /> {t.search.untilAfter}</label>
-						<button type="button" class="ghost" disabled={!s.sinceDate && !s.untilDate} onclick={clearDates}>{t.search.clearDates}</button>
+						<span class="date-row"
+							><input type="date" bind:value={s.sinceDate} max={s.untilDate || today} aria-label={t.search.since} /><input
+								type="time"
+								bind:value={s.sinceTime}
+								aria-label={t.search.sinceTime}
+							/>
+							{t.search.sinceAfter}</span
+						>
+						<span class="date-row"
+							><input type="date" bind:value={s.untilDate} min={s.sinceDate || undefined} max={today} aria-label={t.search.until} /><input
+								type="time"
+								bind:value={s.untilTime}
+								aria-label={t.search.untilTime}
+							/>
+							{t.search.untilAfter}</span
+						>
+						<button type="button" class="ghost" disabled={!s.sinceDate && !s.sinceTime && !s.untilDate && !s.untilTime} onclick={clearDates}>{t.search.clearDates}</button>
 					</div>
 					<p class="hint">{t.search.datesHint}</p>
 				</fieldset>
@@ -642,7 +668,8 @@
 	}
 	input[type='search'],
 	input[type='text'],
-	input[type='date'] {
+	input[type='date'],
+	input[type='time'] {
 		font: inherit;
 		padding: 0.5rem 0.75rem;
 		border-radius: 10px;
@@ -655,7 +682,8 @@
 		flex: 1;
 	}
 	input[type='text'],
-	input[type='date'] {
+	input[type='date'],
+	input[type='time'] {
 		font-size: 0.9rem;
 		padding: 0.35rem 0.6rem;
 		border-radius: 8px;
@@ -725,7 +753,7 @@
 		gap: 0.35rem 1rem;
 	}
 	.kinds label,
-	.dates label {
+	.dates .date-row {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
@@ -754,6 +782,9 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.4rem 0.75rem;
+	}
+	.dates .date-row {
+		flex-wrap: wrap;
 	}
 	.hint {
 		margin: 0.4rem 0 0;
