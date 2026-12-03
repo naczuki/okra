@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { displayName, profiles, requestProfile } from '../nostr/cache.svelte';
+	import { displayName, profiles, refreshProfileSoon, requestProfile } from '../nostr/cache.svelte';
+	import { inThreadView } from '../stores/threadView';
 	import { openView } from '../stores/nav.svelte';
 	import { seenRelays } from '../nostr/client';
 	import EmojiText from './EmojiText.svelte';
@@ -20,7 +21,12 @@
 		 */
 		seenIn?: string;
 	} = $props();
-	$effect(() => requestProfile(pubkey));
+	// スレッド画面では、持っていても取り直す（名前を変えた直後でも、投稿を開けば新しいものが出る）
+	const fresh = inThreadView();
+	$effect(() => {
+		requestProfile(pubkey);
+		if (fresh) refreshProfileSoon(pubkey);
+	});
 	const profile = $derived(profiles.get(pubkey));
 	const emojis = $derived(profile?.emojis ?? {});
 	// display_name と name の両方があって違うときだけ、name を後ろに薄く出す

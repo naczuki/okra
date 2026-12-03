@@ -1,6 +1,7 @@
 <script lang="ts">
 	// naddr（アドレス指定のイベント）の引用。記事（kind:30023）とアプリのリリース（kind:30063）はカードにする
-	import { addressCache, addressKey, missingAddresses, requestAddress } from '../nostr/cache.svelte';
+	import { addressCache, addressKey, missingAddresses, refreshAddress, requestAddress } from '../nostr/cache.svelte';
+	import { inThreadView } from '../stores/threadView';
 	import type { Pointer } from '../nostr/nip19';
 	import { RELEASE_KIND } from '../nostr/release';
 	import * as nip19 from 'nostr-tools/nip19';
@@ -15,8 +16,11 @@
 	let { pointer }: { pointer: Extract<Pointer, { type: 'address' }> } = $props();
 
 	const key = $derived(addressKey(pointer.kind, pointer.pubkey, pointer.identifier));
+	// スレッド画面では、持っていても新しい版が無いか聞き直す（記事・絵文字セットなどは書き直されることがある）
+	const fresh = inThreadView();
 	$effect(() => {
-		requestAddress(pointer.kind, pointer.pubkey, pointer.identifier, pointer.relays);
+		if (fresh) void refreshAddress(pointer.kind, pointer.pubkey, pointer.identifier, pointer.relays);
+		else requestAddress(pointer.kind, pointer.pubkey, pointer.identifier, pointer.relays);
 	});
 	const event = $derived(addressCache.get(key));
 	const summary = $derived(event ? summarizeKind(event) : undefined);

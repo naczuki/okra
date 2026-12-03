@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { eventCache, missingEvents, requestEvent } from '../nostr/cache.svelte';
+	import { eventCache, missingEvents, requestEvent, retryEvents } from '../nostr/cache.svelte';
+	import { inThreadView } from '../stores/threadView';
+	import { untrack } from 'svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { openView } from '../stores/nav.svelte';
 	import { clock, absoluteTime, fullTime } from '../stores/ui.svelte';
@@ -43,8 +45,16 @@
 		actions?: boolean;
 	} = $props();
 
+	// スレッド画面では、前に見つからなかった引用ももう一度探す（開くたびに1回）
+	const fresh = inThreadView();
+	let retried = '';
 	$effect(() => {
-		if (!given) requestEvent(id, relays, author);
+		if (given) return;
+		requestEvent(id, relays, author);
+		if (fresh && retried !== id && untrack(() => missingEvents.has(id))) {
+			retried = id;
+			void retryEvents([{ id, relays, author }]);
+		}
 	});
 	const event = $derived(given ?? eventCache.get(id));
 	const repostInner = $derived(event?.kind === 6 || event?.kind === 16 ? repostedEvent(event) : undefined);
