@@ -1,11 +1,12 @@
 // 記事（長文記事 NIP-23 kind:30023）を書く画面と、プロフィールの記事タブの「記事を書く」・下書き
 export const articleEdit = {
 	titleNew: '記事を書く',
-	titleEdit: '記事を書き直す',
+	titleEdit: '記事を編集する',
 	write: '記事を書く', // 自分の記事タブの一番上のボタン
 	matome: 'まとめを作る', // まとめたーの「まとめを作る」へのリンク
 	matomeTip: 'まとめたーで開きます（新しいタブ）',
-	rewrite: '書き直す', // 自分の記事の「その他」
+	rewrite: '編集する', // 自分の記事の「その他」
+	editInMatometr: 'まとめたーで編集する', // 自分のまとめ（t タグが matometr・nosli）の「その他」
 	loginToWrite: '記事を書くにはログインしてください',
 
 	// 入力欄
@@ -43,7 +44,7 @@ export const articleEdit = {
 	toastDraftSaved: '下書きを残しました（この端末だけ）',
 	drafts: '下書き',
 	draftsNote: '下書きはこの端末にだけ残ります',
-	draftRewriting: '書き直し中',
+	draftRewriting: '編集中',
 	draftOpen: (title: string) => `下書き「${title}」を開く`,
 	draftRemove: '外す',
 	draftRemoveLabel: (title: string) => `下書き「${title}」を外す`,
@@ -59,6 +60,6 @@ export const articleEdit = {
 	toastPublished: '記事を公開しました',
 	titleRequired: 'タイトルを入れてください',
 	bodyRequired: '本文を書いてください',
-	notFound: '書き直す記事が見つかりませんでした',
+	notFound: '編集する記事が見つかりませんでした',
 	loading: '記事を読み込み中…'
 };
