@@ -12,7 +12,9 @@
 		children,
 		actions,
 		onrefresh,
-		onback
+		onback,
+		footer,
+		wide = false
 	}: {
 		title: string;
 		children: Snippet;
@@ -26,6 +28,10 @@
 		onrefresh?: () => Promise<unknown>;
 		/** ヘッダーの「戻る」を押したとき。渡すと closeView の代わりにこれを呼ぶ（書きかけを捨てるか確かめるなど） */
 		onback?: () => void;
+		/** 画面の下に固定して出すもの（記事を書く画面の「公開する」の行など）。中身と一緒にスクロールしない */
+		footer?: Snippet;
+		/** 広い画面では真ん中の列より広げる（記事を書く画面で、本文と見た目を左右に並べるため） */
+		wide?: boolean;
 	} = $props();
 
 	/** これだけ引っ張って離すと読み直す（px。指の動きの半分だけ動かす） */
@@ -157,7 +163,7 @@
 </script>
 
 <!-- 重ねて開く画面。名前付きの区画にして、見出しの行がページ全体のヘッダー（banner）と重ならないようにする -->
-<section class="frame" aria-label={title}>
+<section class="frame" class:wide aria-label={title}>
 	<header>
 		<button type="button" aria-label={t.views.back} onclick={() => (onback ? onback() : closeView())}><Icon name="arrow-left" size={22} /></button>
 		<h2 tabindex="-1" bind:this={heading}>{title}</h2>
@@ -190,6 +196,9 @@
 			{@render children()}
 		</div>
 	</div>
+	{#if footer}
+		<div class="footer">{@render footer()}</div>
+	{/if}
 	{#if showTop}
 		<ToTopButton onclick={toTop} />
 	{/if}
@@ -219,6 +228,22 @@
 		width: var(--col-w);
 		max-width: none;
 		margin: 0;
+	}
+	/* 広げる画面（記事を書く画面）：狭い画面では同じ。広い画面では --wide-left・--wide-w（app.css）の幅にする */
+	.frame.wide {
+		max-width: 1160px;
+	}
+	:global(html.wide) .frame.wide {
+		left: var(--wide-left);
+		width: var(--wide-w);
+	}
+	.frame.wide .body > :global(*) {
+		max-width: none;
+	}
+	.footer {
+		flex: none;
+		border-top: 1px solid var(--border);
+		background: var(--surface);
 	}
 	header {
 		display: flex;

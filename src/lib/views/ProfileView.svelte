@@ -18,6 +18,7 @@
 	import { isDeleted } from '../nostr/deletions.svelte';
 	import { PIN_LIST_KIND, pinnedIdsOf, pinTagOf } from '../nostr/pinlist';
 	import { myPins } from '../nostr/pins.svelte';
+	import ArticleWriteBar from '../components/ArticleWriteBar.svelte';
 	import BookmarkList from '../components/BookmarkList.svelte';
 	import { fetchLatest, fetchLatestEarly, readRelays, seenRelays } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
@@ -733,6 +734,9 @@
 						theirReadRelays.length ? t.profile.tlTheirRelays : t.profile.tlMyRelays
 					)}
 				</p>
+			{/if}
+			{#if tab === 'articles' && isMe}
+				<ArticleWriteBar />
 			{/if}
 			<!-- 読み込みを始める前（書き込みリレーを調べている間）も「読み込み中」にする -->
 			<FeedList
