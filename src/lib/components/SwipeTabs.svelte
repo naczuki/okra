@@ -8,7 +8,7 @@
 	import { t } from '../i18n';
 	import { settings } from '../stores/settings.svelte';
 	import { wheelStepper } from '../wheelTabs';
-	import { isPageBackground, watchSwipe } from '../swipe';
+	import { watchSwipe } from '../swipe';
 
 	let {
 		tabs,
@@ -130,8 +130,8 @@
 	});
 
 	// ---- 左右スワイプでタブを切り替える（指を離したときにパッと切り替える。端では反対の端へ回る） ----
-	// ページ全体で拾う（src/lib/swipe.ts）。タイムラインとその上のヘッダーのほか、広い画面では横のメニューと列の外の余白でも効く。
-	// 下のタブの見出し（横にスクロールする）・重ねて開いた画面・ダイアログなどの上では使わない
+	// タイムライン（真ん中の列）の上だけで効く。広い画面の横のメニュー・列の外の余白、ヘッダー、下のタブの見出しでは使わない
+	// （2026-12-03 にユーザーから「タイムライン以外はスワイプが効かなくていい」）
 	let root = $state<HTMLElement>();
 	$effect(() => {
 		const el = root;
@@ -139,8 +139,7 @@
 		return watchSwipe({
 			accept: (target) => {
 				if (covered || !(target instanceof Node)) return false;
-				if (el.contains(target)) return !(target instanceof Element && target.closest('.tabbar'));
-				return isPageBackground(target) || (target instanceof Element && !!target.closest('header.side'));
+				return !!el.querySelector(':scope > .panels')?.contains(target);
 			},
 			onswipe: (dir) => {
 				// 端のタブからさらに進むと反対の端へ回る（最後→最初、最初→最後）

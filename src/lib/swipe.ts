@@ -1,10 +1,8 @@
 /**
- * 左右のスワイプを拾う（タブの切り替え SwipeTabs.svelte と、検索画面の戻る・進む SearchView.svelte で使う）。
+ * 左右のスワイプを拾う（タブの切り替え SwipeTabs.svelte と、重ねた画面の戻る・進む ViewFrame.svelte で使う）。
  * 指を離したときに、横に十分（60px 以上）・素早く（0.8 秒以内）・縦の2倍以上動いていれば1回と数える。
  *
- * ページ全体（window）で拾う。広い画面では真ん中の列の外（横のメニュー・左右の余白）でスワイプしても効くように
- * （2026-12-03 にユーザーから。タブレットで、幅によって効いたり効かなかったりした）。
- * どこで始めたスワイプを使うかは accept で決める。タッチだけを見るので、マウス・トラックパッドの操作には関係しない
+ * window で拾い、どこで始めたスワイプを使うかは accept で決める（タイムラインの上・重ねた画面の上だけ）。タッチだけを見るので、マウス・トラックパッドの操作には関係しない
  */
 
 const SWIPE_MIN = 60;
@@ -20,11 +18,6 @@ function ownsHorizontalGesture(target: EventTarget | null): boolean {
 		}
 	}
 	return false;
-}
-
-/** ページの地（列の外の余白）。広い画面で列の左右に見えている所 */
-export function isPageBackground(target: EventTarget | null): boolean {
-	return target === document.documentElement || target === document.body;
 }
 
 /**
