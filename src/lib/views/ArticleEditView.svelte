@@ -128,10 +128,19 @@
 	);
 
 	// ---- 書く／見た目：広い画面では左右に並べる ----
-	/** これ以上の幅なら左右に並べる（px。本文の欄が狭くなりすぎない幅） */
-	const SIDE_MIN = 880;
+	/**
+	 * 書く画面の幅がこれ以上なら左右に並べる（文字の大きさの倍数。文字 15px で 870px）。
+	 * 端末の種類ではなく、今の画面の幅で決める（ウィンドウを狭めればタブに戻る）。
+	 * 文字を大きくしたときに本文の欄が狭くなりすぎないよう、文字の大きさに合わせる
+	 */
+	const SIDE_EM = 58;
 	let width = $state(0);
-	const side = $derived(width >= SIDE_MIN);
+	let rem = $state(16);
+	$effect(() => {
+		void width;
+		rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+	});
+	const side = $derived(width >= SIDE_EM * rem);
 	let mode = $state<'write' | 'view'>('write');
 
 	function onTabKey(e: KeyboardEvent) {
@@ -169,6 +178,23 @@
 			el.focus();
 			// 何も選んでいなければ囲みの中に、選んでいれば囲みのうしろに置く
 			const caret = picked ? s + before.length + picked.length + after.length : s + before.length;
+			el.setSelectionRange(caret, caret);
+		});
+	}
+
+	/** 見出し：押すたびに、カーソルのある行を ## → ### → 見出しなし の順に変える */
+	function cycleHeading() {
+		const el = textarea;
+		if (!el) return;
+		const s = el.selectionStart;
+		const value = form.content;
+		const head = value.lastIndexOf('\n', s - 1) + 1;
+		const mark = /^#{1,6} /.exec(value.slice(head))?.[0] ?? '';
+		const next = mark === '## ' ? '### ' : mark === '### ' ? '' : '## ';
+		form.content = value.slice(0, head) + next + value.slice(head + mark.length);
+		const caret = Math.max(head, s + next.length - mark.length);
+		queueMicrotask(() => {
+			el.focus();
 			el.setSelectionRange(caret, caret);
 		});
 	}
@@ -364,7 +390,7 @@
 					aria-labelledby={side ? undefined : `${uid}-tab-write`}
 				>
 					<div class="mdbar" role="toolbar" aria-label={t.articleEdit.format}>
-						<button type="button" onclick={() => wrap('## ', '', true)}>{t.articleEdit.fmtHeading}</button>
+						<button type="button" title={t.articleEdit.fmtHeadingTip} onclick={cycleHeading}>{t.articleEdit.fmtHeading}</button>
 						<button type="button" aria-label={t.articleEdit.fmtBold} title={t.articleEdit.fmtBold} onclick={() => wrap('**', '**')}
 							><b aria-hidden="true">B</b></button
 						>

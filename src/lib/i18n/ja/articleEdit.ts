@@ -14,11 +14,12 @@ export const articleEdit = {
 	bodyPlaceholder: 'Markdown で書けます（## 見出し、**太字** など）',
 	modeTabs: '書く画面の表示', // 読み上げ用
 	modeWrite: '書く',
-	modeView: '見た目',
-	previewHeading: '見た目（公開したときの表示）',
+	modeView: 'プレビュー',
+	previewHeading: 'プレビュー（公開したときの表示）',
 	previewEmpty: 'まだ何も書いていません',
 	format: '書式', // 道具の行（読み上げ用）
 	fmtHeading: '見出し',
+	fmtHeadingTip: '押すたびに 大見出し（##）→ 小見出し（###）→ 見出しなし',
 	fmtBold: '太字',
 	fmtQuote: '引用',
 	fmtLink: 'リンク',
