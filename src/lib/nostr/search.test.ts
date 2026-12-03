@@ -29,7 +29,7 @@ vi.mock('../stores/settings.svelte', () => ({
 	settings: { searchRelays: ['wss://search.example'] }
 }));
 
-const { dateToUnix, parseKinds, refineResults, searchNotes, todayInput } = await import('./search');
+const { dateToUnix, parseKinds, quotedWord, refineResults, searchNotes, todayInput, userPostFilters } = await import('./search');
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -53,6 +53,34 @@ describe('parseKinds', () => {
 	it('範囲外や数字でないものは捨てる', () => {
 		expect(parseKinds('65536 -1 abc 1.5 30023')).toEqual([30023]);
 		expect(parseKinds('')).toEqual([]);
+	});
+});
+
+describe('userPostFilters', () => {
+	it('kind ごとに authors のフィルタを作り、期間を付ける（search は付けない）', () => {
+		expect(userPostFilters([A, B], [1, 30023], 100, 200)).toEqual([
+			{ kinds: [1], authors: [A, B], since: 100, until: 200 },
+			{ kinds: [30023], authors: [A, B], since: 100, until: 200 }
+		]);
+	});
+	it('プロフィール（kind:0）は読まない・期間が無ければ付けない', () => {
+		expect(userPostFilters([A], [0, 1, 1])).toEqual([{ kinds: [1], authors: [A] }]);
+		expect(userPostFilters([A], [0])).toEqual([]);
+		expect(userPostFilters([], [1])).toEqual([]);
+	});
+});
+
+describe('quotedWord', () => {
+	it('" で囲んだ1語なら中身を返す（全角も）', () => {
+		expect(quotedWord(' "npub1abc" ')).toBe('npub1abc');
+		expect(quotedWord('“npub1abc”')).toBe('npub1abc');
+		expect(quotedWord('＂npub1abc＂')).toBe('npub1abc');
+	});
+	it('囲んでいない・空白を含む・空なら undefined', () => {
+		expect(quotedWord('npub1abc')).toBeUndefined();
+		expect(quotedWord('"a b"')).toBeUndefined();
+		expect(quotedWord('""')).toBeUndefined();
+		expect(quotedWord('"abc')).toBeUndefined();
 	});
 });
 

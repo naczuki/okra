@@ -3,7 +3,11 @@
 	import Avatar from '../components/Avatar.svelte';
 	import Note from '../components/Note.svelte';
 	import ProfileResult from '../components/ProfileResult.svelte';
-	import { dateToUnix, parseKinds, SEARCH_KINDS, searchNotes, todayInput } from '../nostr/search';
+	import FeedList from '../components/FeedList.svelte';
+	import ProfileCard from '../components/ProfileCard.svelte';
+	import { dateToUnix, parseKinds, quotedWord, SEARCH_KINDS, searchNotes, todayInput, userPostFilters } from '../nostr/search';
+	import { Feed } from '../nostr/feed.svelte';
+	import type { NostrEvent } from '../nostr/types';
 	import { session } from '../nostr/session.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { errorText } from '../stores/ui.svelte';
@@ -11,7 +15,7 @@
 	import { parseInput } from '../nostr/links';
 	import { openInput } from '../stores/openTarget';
 	import { confirmNsec } from '../stores/nsecGuard';
-	import { displayName, profiles, requestProfile } from '../nostr/cache.svelte';
+	import { authorWriteRelays, displayName, profiles, requestProfile } from '../nostr/cache.svelte';
 	import {
 		extractMentions,
 		insertMentionText,
@@ -91,6 +95,14 @@
 	const barUsers = $derived(extractMentions(s.query, s.mentions).pubkeys);
 	/** 探すユーザー（検索欄の @ と、絞り込みの from）。いれば、プロフィール画面の検索と同じくその人たちの投稿だけを探す */
 	const fromUsers = $derived([...new Set([...barUsers, ...(s.from ? [s.from] : [])])]);
+	/** 検索欄が npub・nprofile だけ（"…" で囲んでいない）なら、そのユーザー（その人の投稿を出すので、範囲は使わない） */
+	const idUser = $derived.by(() => {
+		if (quotedWord(s.query) !== undefined) return undefined;
+		const target = parseInput(s.query);
+		return target?.type === 'profile' ? target.pubkey : undefined;
+	});
+	/** 範囲（フォロー内・リスト・全体）を使わない（ユーザーを指定している） */
+	const scopeOff = $derived(fromUsers.length > 0 || !!idUser);
 
 	// ---- 範囲の「リスト」（自分のリスト＝NIP-51 フォローセット kind:30000。リストタブと同じ並び） ----
 	const lists = $derived(session.pubkey ? listedFollowSets(session.followSets) : []);
@@ -99,7 +111,7 @@
 		lists.find((l) => dTag(l) === s.list) ?? lists.find((l) => dTag(l) === settings.selectedList) ?? lists[0]
 	);
 	/** リストのメンバーで探すか（from のユーザーを選んでいるときは、範囲を使わない） */
-	const useList = $derived(s.scope === 'list' && fromUsers.length === 0 && !!selectedList);
+	const useList = $derived(s.scope === 'list' && !scopeOff && !!selectedList);
 	// リストが無くなった（ログアウトした・消した）ら、範囲をフォロー内に戻す
 	$effect(() => {
 		if (s.scope === 'list' && session.ready && lists.length === 0) s.scope = 'follows';
@@ -295,11 +307,14 @@
 		e?.preventDefault();
 		setSuggest(null);
 		if (e && busySame) return;
-		const { text: keyword } = extractMentions(s.query, s.mentions);
-		if (!s.query.trim()) return;
-		// ID（npub・nevent・note・naddr・16 進 64 桁、nostr: 付きや URL の中のものも）なら、検索せずにそれを開く。
-		const target = fromUsers.length === 0 ? parseInput(s.query) : undefined;
-		if (target) {
+		// 検索欄全体を "…" で囲んだ1語は、ID として開かずに文字として探す（npub などを本文から探すとき）
+		const quoted = quotedWord(s.query);
+		const keyword = quoted ?? extractMentions(s.query, s.mentions).text;
+		if (!s.query.trim() && fromUsers.length === 0) return;
+		// ID（npub・nevent・note・naddr・16 進 64 桁、nostr: 付きや URL の中のものも）。
+		// npub・nprofile はユーザーだけを指定したのと同じく、その人の投稿を出す。ほかは検索せずにそれを開く
+		const target = fromUsers.length === 0 && quoted === undefined ? parseInput(s.query) : undefined;
+		if (target && target.type !== 'profile') {
 			const { id } = s.begin(conditionKey);
 			s.error = '';
 			s.searching = true;
@@ -310,11 +325,10 @@
 			}
 			return;
 		}
-		if (!keyword) {
-			stopRunning();
-			s.error = t.search.errorNeedKeyword;
-			return;
-		}
+		/** キーワード無しで指定したユーザー（いれば、検索せずにその人たちの投稿を読む） */
+		const users = target ? [target.pubkey] : keyword ? [] : fromUsers;
+		const hints = target ? target.relays : [];
+		if (!keyword && users.length === 0) return;
 		const since = dateToUnix(s.sinceDate);
 		const until = dateToUnix(s.untilDate, true);
 		if (allKinds.length === 0) {
@@ -329,7 +343,7 @@
 		}
 		// リストのメンバー（非公開で入れた人も含める。送るのは公開鍵だけで、リストの名前などは送らない）
 		let listMembers: string[] | undefined;
-		if (useList && selectedList) {
+		if (users.length === 0 && useList && selectedList) {
 			if (!followSetDecrypted(selectedList) && !followSetError(selectedList)) {
 				stopRunning();
 				s.error = t.search.errorListLoading;
@@ -342,7 +356,7 @@
 				return;
 			}
 		}
-		if (!(await confirmNsec('search', keyword))) return;
+		if (users.length === 0 && !(await confirmNsec('search', keyword))) return;
 		// 前の検索が終わっていて、条件を変えて検索し直すときは、前の検索を取っておいて履歴に積む（「戻る」で戻れるように）。
 		// 同じ条件で探し直す（引っ張って更新）・検索中に条件を変えて探し直すときは積まない
 		if (s.searched && !s.searching && s.resultKey && s.resultKey !== conditionKey) {
@@ -357,10 +371,16 @@
 		s.searching = true;
 		s.error = '';
 		s.results = [];
+		s.feed = undefined;
+		s.users = users;
 		s.resultKey = conditionKey;
 		s.markRan();
 		s.lastQuery = s.query.trim();
 		try {
+			if (users.length) {
+				await loadUserPosts(id, users, hints, since, until);
+				return;
+			}
 			// ユーザーを選んでいれば、その人たちの投稿だけ（プロフィール画面の検索と同じ）。いなければリスト・フォロー内・全体
 			const authors = fromUsers.length
 				? fromUsers
@@ -387,6 +407,29 @@
 			if (id === s.runId) s.searching = false;
 		}
 	}
+
+	/**
+	 * キーワード無しでユーザーだけを指定したとき：検索リレー（NIP-50）は使わず、
+	 * プロフィール画面と同じくその人たちの書き込みリレー（NIP-65）と自分の読み込みリレーから、新しい順に読む。
+	 * 種類・期間の絞り込みはそのまま使う。下まで見たら続きを読む
+	 */
+	async function loadUserPosts(id: number, users: string[], hints: string[], since?: number, until?: number) {
+		const writes = await authorWriteRelays(users);
+		if (id !== s.runId) return;
+		const relays = [...new Set([...hints, ...users.flatMap((pk) => writes.get(pk) ?? [])])];
+		const kinds = allKinds;
+		const feed = new Feed(() => userPostFilters(users, kinds, since, until), {
+			relays: () => relays,
+			withDefault: true,
+			noLive: true
+		});
+		s.feed = feed;
+		s.searched = true;
+		await feed.start();
+	}
+
+	/** 結果の上にプロフィールを出しているユーザーの名前（読み上げで知らせる） */
+	const userNames = $derived(s.users.map((pk) => displayName(pk)).join('、'));
 
 	function clearAll() {
 		s.reset();
@@ -458,20 +501,19 @@
 				{/if}
 			</div>
 			{@render userSuggest('bar')}
-			<div class="scope" class:off={fromUsers.length > 0} role="radiogroup" aria-label={t.search.scope}>
-				<label><input type="radio" bind:group={s.scope} value="follows" disabled={fromUsers.length > 0} /> {t.search.scopeFollows}</label>
+			<div class="scope" class:off={scopeOff} role="radiogroup" aria-label={t.search.scope}>
+				<label><input type="radio" bind:group={s.scope} value="follows" disabled={scopeOff} /> {t.search.scopeFollows}</label>
 				{#if lists.length > 0}
-					<label><input type="radio" bind:group={s.scope} value="list" disabled={fromUsers.length > 0} /> {t.search.scopeList}</label>
+					<label><input type="radio" bind:group={s.scope} value="list" disabled={scopeOff} /> {t.search.scopeList}</label>
 				{/if}
-				<label><input type="radio" bind:group={s.scope} value="all" disabled={fromUsers.length > 0} /> {t.search.scopeAll}</label>
-				{#if fromUsers.length > 0}<span class="why">{t.search.scopeIgnored}</span>{/if}
+				<label><input type="radio" bind:group={s.scope} value="all" disabled={scopeOff} /> {t.search.scopeAll}</label>
 			</div>
 			{#if s.scope === 'list' && selectedList}
 				<div class="list-pick">
 					<select
 						aria-label={t.search.listLabel}
 						value={dTag(selectedList)}
-						disabled={fromUsers.length > 0}
+						disabled={scopeOff}
 						onchange={(e) => (s.list = e.currentTarget.value)}
 					>
 						{#each lists as l (dTag(l))}
@@ -542,12 +584,40 @@
 				</fieldset>
 			</details>
 		</form>
-		<p class="relays">{t.search.relays(settings.searchRelays.join('、'))}</p>
+		<p class="relays">
+			{s.users.length ? t.search.userRelays : t.search.relays(settings.searchRelays.join('、'))}
+		</p>
 
 		<!-- 読み上げ用：検索を始めた・前の検索を中止して検索し直した、を知らせる -->
-		<p class="visually-hidden" role="status">{s.searching ? (s.restarted ? t.search.restarting : t.common.searching) : ''}</p>
+		<p class="visually-hidden" role="status">
+			{s.searching ? (s.restarted ? t.search.restarting : t.common.searching) : s.feed ? t.search.showingUserPosts(userNames) : ''}
+		</p>
 		{#if s.error}<p class="msg error">{s.error}</p>{/if}
-		{#if s.searching && s.results.length === 0}
+		{#if s.users.length}
+			<!-- キーワード無しでユーザーだけを指定したとき：上にその人のプロフィール（押すとプロフィールを開く）、下に投稿 -->
+			<div class="users">
+				{#each s.users as pk (pk)}
+					<ProfileCard pubkey={pk} />
+				{/each}
+			</div>
+			{#if s.feed}
+				{@const feed = s.feed}
+				<FeedList
+					{feed}
+					items={feed.items}
+					loading={feed.loading || !feed.started}
+					exhausted={feed.exhausted}
+					onmore={() => feed.loadMore()}
+					muteExcept={s.users.length === 1 ? s.users[0] : undefined}
+				>
+					{#snippet item(event: NostrEvent)}
+						<Note {event} />
+					{/snippet}
+				</FeedList>
+			{:else if s.searching}
+				<p class="msg">{t.common.loading}</p>
+			{/if}
+		{:else if s.searching && s.results.length === 0}
 			<p class="msg">{t.common.searching}</p>
 		{:else if s.searched && s.results.length === 0}
 			<p class="msg">{t.common.notFound}</p>
@@ -700,10 +770,9 @@
 	.scope.off label {
 		color: var(--muted);
 	}
-	.why {
-		flex-basis: 100%;
-		font-size: 0.75rem;
-		color: var(--muted);
+	.users {
+		padding: 0.25rem 1rem;
+		border-bottom: 1px solid var(--border);
 	}
 	.scope {
 		flex-wrap: wrap;

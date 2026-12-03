@@ -11,7 +11,6 @@ export const search = {
 	scopeList: 'リスト',
 	scopeAll: '全体',
 	listLabel: '検索するリスト',
-	scopeIgnored: 'ユーザーを選んでいるので、範囲は使いません',
 
 	// 絞り込み
 	filters: '絞り込み',
@@ -25,7 +24,7 @@ export const search = {
 	remove: '外す',
 	fromPlaceholder: '名前・npub で探す',
 	fromLabel: 'from（名前・npub で探す）',
-	fromHint: '選ぶと、そのユーザーの投稿だけを探します（プロフィール画面の検索と同じ）。',
+	fromHint: '選ぶと、そのユーザーの投稿だけを探します（プロフィール画面の検索と同じ）。キーワードが無ければ、そのユーザーの投稿を新しい順に出します。',
 	kinds: '種類（kind）',
 	kindNote: '投稿',
 	kindChannel: 'チャンネルの書き込み',
@@ -44,9 +43,10 @@ export const search = {
 	datesHint: '期間は、この端末の時刻で開始日の0時から終了日の23時59分までです。片方のみの指定も可能です。',
 	restarting: '前の検索を中止して、検索し直しています',
 	relays: (relays: string) => `検索リレー：${relays}`,
+	userRelays: 'キーワードが無いので、ユーザーのリレーから新しい順に読み込みます',
+	showingUserPosts: (names: string) => `${names} の投稿を表示しています`,
 
 	// エラー
-	errorNeedKeyword: 'ユーザーのほかに、探すキーワードを入力してください',
 	errorNeedKind: '種類を1つ以上選択してください',
 	errorListLoading: 'リストを読み込んでいます。少し待ってからもう一度検索してください',
 	errorListEmpty: 'このリストにはユーザーがいません',
