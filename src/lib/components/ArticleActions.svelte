@@ -6,7 +6,7 @@
 	// ブックマーク（NIP-51 の a タグは kind:30023 の記事）と「前後のタイムライン」（タイムラインに出るのは記事だけ）は記事だけ。
 	// ログインしていないときは「その他」の読むだけの項目だけ。下に via（クライアント名）を右寄せで出す
 	import { repost } from '../nostr/actions';
-	import { naddrOf } from '../nostr/article';
+	import { matometrEditUrl, naddrOf } from '../nostr/article';
 	import { putEvent } from '../nostr/cache.svelte';
 	import { deleteEvents } from '../nostr/deletions.svelte';
 	import { mutedPubkeys, muteState } from '../nostr/mutes.svelte';
@@ -40,6 +40,8 @@
 
 	const mine = $derived(!!auth.pubkey && event.pubkey === auth.pubkey);
 	const isArticle = $derived(event.kind === 30023);
+	// まとめたー・nosli のまとめは、okra の記事を書く画面ではなくまとめたーで編集する（本文が引用の並びなので）
+	const matometrEdit = $derived(matometrEditUrl(event));
 	/** 削除の確認・知らせで呼ぶ名前 */
 	const noun = $derived(isArticle ? t.note.whatArticle : t.note.whatRelease);
 	const via = $derived(clientName(event));
@@ -152,7 +154,11 @@
 				<BookmarkMenuItems {event} />
 			{/if}
 			{#if mine && isArticle}
-				<MenuItem icon="pencil" onclick={rewrite}>{t.articleEdit.rewrite}</MenuItem>
+				{#if matometrEdit}
+					<MenuItem icon="pencil" href={matometrEdit}>{t.articleEdit.editInMatometr}</MenuItem>
+				{:else}
+					<MenuItem icon="pencil" onclick={rewrite}>{t.articleEdit.rewrite}</MenuItem>
+				{/if}
 			{/if}
 			{#if mine}
 				<!-- 削除は線で区切って一番下に（よく使う項目から離す） -->
