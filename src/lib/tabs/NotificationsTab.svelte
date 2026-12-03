@@ -10,6 +10,7 @@
 		NOTIFICATION_FILTERS,
 		type NotificationFilter
 	} from '../nostr/notifications';
+	import { notificationInScope } from '../nostr/notificationScope.svelte';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { t } from '../i18n';
@@ -30,14 +31,17 @@
 		zap: 'zap'
 	};
 	let filter = $state<NotificationFilter>('all');
-	const items = $derived(
-		filter === 'all' || !session.pubkey
-			? notificationFeed.items
-			: notificationFeed.items.filter((e) => {
-					const type = classify(e, session.pubkey!)?.type;
-					return !!type && matchesFilter(type, filter);
-				})
-	);
+	// 設定の「通知を受け取る範囲」の外のユーザーからの通知は出さない
+	const items = $derived.by(() => {
+		const me = session.pubkey;
+		if (!me) return notificationFeed.items;
+		return notificationFeed.items.filter((e) => {
+			if (!notificationInScope(e, me)) return false;
+			if (filter === 'all') return true;
+			const type = classify(e, me)?.type;
+			return !!type && matchesFilter(type, filter);
+		});
+	});
 </script>
 
 <div class="filters" role="group" aria-label={t.nav.notificationFilters}>

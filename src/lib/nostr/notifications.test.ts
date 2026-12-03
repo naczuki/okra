@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as nip19 from 'nostr-tools/nip19';
-import { bolt11Sats, classify, homeNotificationGroup, matchesFilter } from './notifications';
+import { bolt11Sats, classify, homeNotificationGroup, inNotificationScope, matchesFilter } from './notifications';
 import type { NostrEvent } from './types';
 
 const ME = '1'.repeat(64);
@@ -143,5 +143,33 @@ describe('homeNotificationGroup', () => {
 		expect(homeNotificationGroup('badge')).toBe('other');
 		expect(homeNotificationGroup('vote')).toBe('other');
 		expect(homeNotificationGroup('zap')).toBe('zap');
+	});
+});
+
+describe('inNotificationScope', () => {
+	const FOLLOW = '3'.repeat(64);
+	const FOF = '4'.repeat(64);
+	const STRANGER = '5'.repeat(64);
+	const follows = new Set([FOLLOW]);
+	const fof = new Set([FOF]);
+	const reply = (actor: string) => ({ type: 'reply' as const, actor });
+	const zap = (actor: string) => ({ type: 'zap' as const, actor });
+
+	it('すべてなら誰からでも出す', () => {
+		expect(inNotificationScope(reply(STRANGER), 'all', follows, fof, false)).toBe(true);
+	});
+	it('フォローのフォローまで：フォロー・フォローのフォローは出し、知らない人は隠す', () => {
+		expect(inNotificationScope(reply(FOLLOW), 'fof', follows, fof, false)).toBe(true);
+		expect(inNotificationScope(reply(FOF), 'fof', follows, fof, false)).toBe(true);
+		expect(inNotificationScope(reply(STRANGER), 'fof', follows, fof, false)).toBe(false);
+	});
+	it('フォローだけ：フォローのフォローも隠す', () => {
+		expect(inNotificationScope(reply(FOLLOW), 'follows', follows, fof, false)).toBe(true);
+		expect(inNotificationScope(reply(FOF), 'follows', follows, fof, false)).toBe(false);
+	});
+	it('zap は「範囲の外でも表示」のときだけ範囲の外から出す', () => {
+		expect(inNotificationScope(zap(STRANGER), 'follows', follows, fof, true)).toBe(true);
+		expect(inNotificationScope(zap(STRANGER), 'follows', follows, fof, false)).toBe(false);
+		expect(inNotificationScope(reply(STRANGER), 'follows', follows, fof, true)).toBe(false);
 	});
 });

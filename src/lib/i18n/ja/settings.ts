@@ -22,6 +22,14 @@ export const settings = {
 	showBirthday: 'タイムラインに誕生日のケーキを表示する',
 	showBirthdayHint1: '誕生日（NIP-24）が今日のユーザーのアイコンの右下に、', // このあとにケーキのアイコン
 	showBirthdayHint2: ' を重ねて表示します。プロフィール画面には、この設定にかかわらず表示します。',
+	notificationScope: '通知を受け取る範囲',
+	notificationScopeOption: {
+		all: 'すべてのユーザー',
+		fof: 'フォローのフォローまで',
+		follows: 'フォローしているユーザーだけ'
+	},
+	notificationScopeFofHint: 'フォローしているユーザーと、その人たちがフォローしているユーザー',
+	notificationZapAlways: 'zap は範囲の外でも表示する',
 	homeNotifications: 'ホームTLに通知を流す',
 	homeNotificationsHint:
 		'チェックを入れた通知をホームTLに表示します。フォローしているユーザーからのリプライ・メンション・リポスト・引用は設定にかかわらず表示されます。',

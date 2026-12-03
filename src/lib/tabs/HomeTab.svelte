@@ -4,6 +4,7 @@
 	import NotificationItem from '../components/NotificationItem.svelte';
 	import { homeFeed, notificationFeed } from '../nostr/feeds.svelte';
 	import { classify, homeNotificationGroup } from '../nostr/notifications';
+	import { notificationInScope } from '../nostr/notificationScope.svelte';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
@@ -24,8 +25,10 @@
 		if (!settings.mixNotificationsInHome) return [];
 		const me = session.pubkey ?? '';
 		const off = new Set(settings.homeNotificationsOff);
-		if (off.size === 0) return notificationFeed.items;
-		return notificationFeed.items.filter((e) => {
+		// 設定の「通知を受け取る範囲」の外のユーザーからの通知は混ぜない
+		const inScope = notificationFeed.items.filter((e) => notificationInScope(e, me));
+		if (off.size === 0) return inScope;
+		return inScope.filter((e) => {
 			const info = classify(e, me);
 			return !!info && !off.has(homeNotificationGroup(info.type));
 		});
