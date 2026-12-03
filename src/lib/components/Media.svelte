@@ -164,28 +164,41 @@
 		min-height: 48px;
 		object-fit: scale-down;
 	}
+	/* 札の右下に「開く」を小さく重ねる（札そのものは押すと読み直すボタン） */
 	.failed {
+		position: relative;
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25rem 0.5rem;
-		align-items: center;
 		margin-top: 0.4rem;
 		max-width: 100%;
+		width: fit-content;
 	}
 	.failed.thumb {
 		margin-top: 0;
 	}
 	.failed .placeholder {
 		margin-top: 0;
+		/* 右下の「開く」のぶん、下と右をあけておく */
+		padding-bottom: 1.35rem;
+		padding-right: 1rem;
 		text-align: start;
+		min-width: 0;
 	}
 	.open {
+		position: absolute;
+		right: 0.35rem;
+		bottom: 0.1rem;
 		display: inline-flex;
-		gap: 0.2rem;
+		gap: 0.15rem;
 		align-items: center;
-		padding: 0.4rem 0.2rem;
+		/* 押せる大きさ（24px）は取る */
+		min-height: 24px;
+		padding: 0 0.3rem;
+		color: var(--muted);
+		font-size: var(--fs-xs);
+		text-decoration: underline;
+	}
+	.open:hover {
 		color: var(--link);
-		font-size: var(--fs-s);
 	}
 	.placeholder {
 		display: flex;
