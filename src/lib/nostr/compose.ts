@@ -427,9 +427,10 @@ export interface QuoteRef {
 
 /**
  * 投稿の ID（nostr:nevent1… / nostr:note1…。nostr: なしも）。
- * URL の一部（https://njump.me/nevent1… など）や単語の途中は除く
+ * URL の一部（https://njump.me/nevent1… など）や単語の途中は除く。
+ * JSON からコピーした本文では改行が \n の2文字になっているので、そのすぐあとの ID は拾う（\nnostr:nevent1…）
  */
-const PASTED_REF = /(?<![\w/:.])(?:nostr:)?((?:nevent1|note1)[a-z0-9]+)/gi;
+const PASTED_REF = /(?<![/:.]|(?<!\\)\w)(?:nostr:)?((?:nevent1|note1)[a-z0-9]+)/gi;
 
 /**
  * 貼り付けた文から投稿の ID を取り出す。取り出した ID は文から消し、残りの文と、ID（出てきた順・同じものは1つ）を返す。

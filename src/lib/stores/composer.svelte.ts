@@ -404,6 +404,15 @@ export function attachmentMedia(a: Attachment): UploadedMedia | undefined {
 	return { ...a.media, alt: a.alt || undefined };
 }
 
+/** 添付の from 番目を to 番目に動かす（送る本文の URL もこの順） */
+export function moveAttachment(from: number, to: number) {
+	const list = [...draft.media];
+	if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) return;
+	const [item] = list.splice(from, 1);
+	list.splice(to, 0, item);
+	draft.media = list;
+}
+
 export function removeAttachment(id: number) {
 	attachmentControllers.get(id)?.abort();
 	attachmentControllers.delete(id);

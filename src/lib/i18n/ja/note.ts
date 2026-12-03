@@ -144,6 +144,9 @@ export const note = {
 	viewerNext: '次へ',
 	viewerOpenImage: '元の画像を新しいタブで開く',
 	viewerOpenVideo: '元の動画を新しいタブで開く',
+	viewerMoveBack: '前へ移す',
+	viewerMoveForward: '後ろへ移す',
+	viewerMoved: (n: number, total: number) => `${n}番目に移しました（全${total}件）`,
 
 	// JSON・リレーの画面
 	eventInfoTitle: (kind?: number) => (kind === undefined ? 'イベント' : `イベント（kind:${kind}）`),

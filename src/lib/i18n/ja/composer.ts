@@ -67,6 +67,8 @@ export const composer = {
 	mediaTip: (name: string, size: string, uploading: boolean) => `${name}（${size}${uploading ? '・アップロード中' : ''}）`,
 	mediaOpen: (name: string) => `${name} を大きく表示`,
 	mediaRemove: (name: string) => `${name} を削除`,
+	mediaReorderTip: 'ドラッグ（スマホは長押ししてから動かす）か Alt+←→ で並べ替え',
+	mediaMoved: (n: number, total: number) => `${n}番目に移しました（全${total}件）`,
 	sizeAsIs: (size: string) => `${size}（元のまま）`,
 	sizeShrunk: (from: string, to: string, percent: number) => `${from} → ${to}（${percent}% 削減）`,
 
