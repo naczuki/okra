@@ -85,17 +85,23 @@ export function parseKinds(text: string): number[] {
 }
 
 /**
- * 日付入力（YYYY-MM-DD）を、端末のタイムゾーンでのその日の始まり（UNIX 秒）にする。
- * end を true にすると、その日の終わり（翌日の始まりの1秒前）にする。
+ * 日付入力（YYYY-MM-DD）と時刻入力（HH:MM）を、端末のタイムゾーンでの UNIX 秒にする。
+ * 時刻が空なら、開始は 0:00、end を true にすると終了の 23:59 として扱う。
+ * end のときはその分の終わり（59 秒）まで含める。日付が空で時刻だけあるときは today の日付にする
  */
-export function dateToUnix(value: string, end = false): number | undefined {
-	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+export function dateToUnix(value: string, end = false, time = '', today = todayInput()): number | undefined {
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || (time ? today : ''));
 	if (!m) return undefined;
 	const [y, mo, d] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
-	const date = new Date(y, mo, end ? d + 1 : d);
+	let [h, mi] = end ? [23, 59] : [0, 0];
+	if (time) {
+		const t = /^(\d{2}):(\d{2})/.exec(time);
+		if (!t) return undefined;
+		[h, mi] = [Number(t[1]), Number(t[2])];
+	}
+	const date = new Date(y, mo, d, h, mi, end ? 59 : 0);
 	if (Number.isNaN(date.getTime())) return undefined;
-	const sec = Math.floor(date.getTime() / 1000);
-	return end ? sec - 1 : sec;
+	return Math.floor(date.getTime() / 1000);
 }
 
 /** 端末のタイムゾーンでの今日の日付（YYYY-MM-DD、日付入力の max 用） */

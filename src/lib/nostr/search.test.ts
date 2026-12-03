@@ -91,8 +91,17 @@ describe('dateToUnix', () => {
 		expect(start).toBe(new Date(2026, 10, 20).getTime() / 1000);
 		expect(end).toBe(new Date(2026, 10, 21).getTime() / 1000 - 1);
 	});
+	it('時刻を指定すると、その分から・その分の終わりまで', () => {
+		expect(dateToUnix('2026-11-20', false, '21:05')).toBe(new Date(2026, 10, 20, 21, 5).getTime() / 1000);
+		expect(dateToUnix('2026-11-20', true, '21:05')).toBe(new Date(2026, 10, 20, 21, 5, 59).getTime() / 1000);
+	});
+	it('時刻だけなら今日の日付', () => {
+		expect(dateToUnix('', false, '08:30', '2026-12-04')).toBe(new Date(2026, 11, 4, 8, 30).getTime() / 1000);
+		expect(dateToUnix('', true, '', '2026-12-04')).toBeUndefined();
+	});
 	it('空や形が違うものは undefined', () => {
 		expect(dateToUnix('')).toBeUndefined();
+		expect(dateToUnix('2026-11-20', false, '9時')).toBeUndefined();
 		expect(dateToUnix('2026/11/20')).toBeUndefined();
 	});
 	it('今日の日付を YYYY-MM-DD で返す', () => {
