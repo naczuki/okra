@@ -1,11 +1,13 @@
 <script lang="ts">
-	import { profiles, requestProfile, displayName } from '../nostr/cache.svelte';
+	import { profiles, refreshProfileSoon, requestProfile, displayName } from '../nostr/cache.svelte';
+	import { inThreadView } from '../stores/threadView';
+	import { untrack } from 'svelte';
 	import { isImageDataUrl } from '../nostr/tags';
 	import { openView } from '../stores/nav.svelte';
 	import { seenRelays } from '../nostr/client';
 	import { settings } from '../stores/settings.svelte';
 	import { gazeAvatar } from './gazeAvatar.svelte';
-	import { imageSrc, isBroken, markBroken, watchStall } from './brokenImages.svelte';
+	import { imageSrc, isBroken, markBroken, unmarkBroken, watchStall } from './brokenImages.svelte';
 	import { clock } from '../stores/ui.svelte';
 	import { isBirthdayOn } from '../nostr/profileExtras';
 	import Icon from './Icon.svelte';
@@ -31,9 +33,22 @@
 		birthdayAlways?: boolean;
 	} = $props();
 
-	$effect(() => requestProfile(pubkey));
+	// スレッド画面では、持っていても取り直す（アイコン・名前を変えた直後でも、投稿を開けば新しいものが出る）
+	const fresh = inThreadView();
+	$effect(() => {
+		requestProfile(pubkey);
+		if (fresh) refreshProfileSoon(pubkey);
+	});
 
 	const profile = $derived(profiles.get(pubkey));
+	// スレッド画面では、読み込めなくて代わりの絵にしているアイコンも、待たずに読み直す（1つのアイコンにつき1回）
+	let retried = '';
+	$effect(() => {
+		const url = profile?.picture;
+		if (!fresh || !url || url === retried) return;
+		retried = url;
+		if (untrack(() => isBroken(url))) unmarkBroken(url);
+	});
 	// data: のアイコンは読み込みの通信が無いので、通信量を抑えるモードでも出す。
 	// 読み込めなかったものは、読み直して読み込めるまで代わりの絵にする（brokenImages。読み込めたらその場で戻る）
 	const picture = $derived.by(() => {

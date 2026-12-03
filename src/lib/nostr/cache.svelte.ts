@@ -274,15 +274,52 @@ function addMissingProfile(pubkey: string) {
  * relays を渡すと、そこも探す（その人の書き込みリレー・投稿を受け取ったリレーなど）
  */
 export async function refreshProfile(pubkey: string, relays: string[] = []): Promise<void> {
-	markProfileRequested(pubkey);
-	rememberProfile(pubkey);
+	await refreshProfiles([pubkey], relays);
+}
+
+/** refreshProfile の何人分もまとめた版（1つの問い合わせで聞く） */
+async function refreshProfiles(pubkeys: string[], relays: string[] = []): Promise<void> {
+	if (pubkeys.length === 0) return;
+	for (const pk of pubkeys) {
+		markProfileRequested(pk);
+		rememberProfile(pk);
+	}
 	updateLiveProfiles();
-	await streamEvents({ kinds: [0], authors: [pubkey] }, putProfileEvents, {
-		relays: [...new Set([...settings.indexRelays, ...relays, ...wideRelays()])],
-		withDefault: true,
-		timeout: 8000
-	});
-	if (!profiles.has(pubkey)) addMissingProfile(pubkey);
+	const targets = [...new Set([...settings.indexRelays, ...relays, ...wideRelays()])];
+	for (let i = 0; i < pubkeys.length; i += 100) {
+		await streamEvents({ kinds: [0], authors: pubkeys.slice(i, i + 100) }, putProfileEvents, {
+			relays: targets,
+			withDefault: true,
+			timeout: 8000
+		});
+	}
+	for (const pk of pubkeys) if (!profiles.has(pk)) addMissingProfile(pk);
+}
+
+/** 同じ人を続けて取り直さない間（スレッドを開き直すたび・同じ人のアイコンがいくつ並んでいても1回） */
+const PROFILE_REFRESH_GAP = 60_000;
+const profileRefreshedAt = new Map<string, number>();
+const profileRefreshQueue = new Set<string>();
+let profileRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * 持っていても、少し待ってからまとめて取り直す（スレッド画面のアイコン・名前）。
+ * アイコンや名前を変えた直後でも、投稿を開けば新しいものが出るように（2026-12-03）。
+ * 直前（PROFILE_REFRESH_GAP 以内）に取り直した人は聞かない
+ */
+export function refreshProfileSoon(pubkey: string): void {
+	const at = profileRefreshedAt.get(pubkey);
+	if (at !== undefined && Date.now() - at < PROFILE_REFRESH_GAP) return;
+	profileRefreshedAt.delete(pubkey);
+	profileRefreshedAt.set(pubkey, Date.now());
+	trimOldest(profileRefreshedAt, PROFILE_MAX);
+	profileRefreshQueue.add(pubkey);
+	profileRefreshTimer ??= setTimeout(() => {
+		profileRefreshTimer = undefined;
+		const list = [...profileRefreshQueue];
+		profileRefreshQueue.clear();
+		void refreshProfiles(list);
+	}, 300);
 }
 
 function rememberProfile(pubkey: string) {

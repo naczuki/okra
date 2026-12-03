@@ -5,6 +5,8 @@
 	import { mediaName } from '../nostr/content';
 	import { t } from '../i18n';
 	import { imageSrc, isBroken, markBroken, unmarkBroken, watchStall } from './brokenImages.svelte';
+	import { inThreadView } from '../stores/threadView';
+	import { untrack } from 'svelte';
 
 	let {
 		url,
@@ -29,6 +31,14 @@
 	// 読み込めなかった・読み込み中のまま止まった画像は、札にして裏で間をおいて読み直す（アイコンと同じ brokenImages）。
 	// 前は止まったままだと、タイムラインでは白い四角、スレッドでは大きさ 0 で何も出ないままだった（2026-12-03）
 	const failed = $derived(type === 'image' && isBroken(url));
+	// スレッド画面では、読み込めなくて札にしている画像も、開いたときに待たずに読み直す
+	const fresh = inThreadView();
+	let retried = '';
+	$effect(() => {
+		if (!fresh || type !== 'image' || url === retried) return;
+		retried = url;
+		if (untrack(() => isBroken(url))) unmarkBroken(url);
+	});
 
 	// 通信量を抑えるモードではタップしたときだけ読み込む
 	let revealed = $state(false);
