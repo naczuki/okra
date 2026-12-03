@@ -84,6 +84,28 @@ export const composer = {
 	altHint: '目が見えにくい人の読み上げで使われます。',
 	altSave: '決定',
 
+	// 並べる（画像・引用を本文の行のあいだに置く）
+	arrange: '並べる',
+	arrangeTip: '画像・引用を本文の行のあいだに並べる',
+	arrangeDone: '完了',
+	arrangeHint: '画像・引用をつまみでつまんで、置きたい行のあいだへ動かします。',
+	arrangeList: '本文と、画像・引用の並び',
+	arrangeReset: '並べ方を元に戻す',
+	arrangeResetDone: '並べ方を元に戻しました',
+	arrangeGrip: (name: string) => `${name} を動かす（Alt+↑↓）`,
+	arrangeUp: (name: string) => `${name} を1つ上へ`,
+	arrangeDown: (name: string) => `${name} を1つ下へ`,
+	arrangeRemove: (name: string) => `${name} を外す`,
+	arrangeMoved: (name: string, where: string) => `${name} を${where}に移しました`,
+	arrangeTop: '先頭',
+	arrangeAfter: (line: string) => `「${line}」のあと`,
+	arrangeQuoteName: (name: string) => `${name} の引用`,
+	arrangeQuoteNoName: '引用',
+	arrangeMark: (names: string, where: string) => `${names}（${where}）の操作`,
+	arrangeMarkMenu: '行のあいだに置いたもの',
+	arrangeMove: '並べる画面で動かす',
+	arrangeRemoved: (name: string) => `${name} を外しました`,
+
 	// 送信の結果
 	toastPosted: '投稿しました',
 	toastPollCreated: '投票を作りました',

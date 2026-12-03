@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	extractMentions,
 	composeContent,
+	arrangeContent,
+	shiftPlacements,
 	composeOutput,
 	contentWarningTags,
 	emojiAlias,
@@ -358,5 +360,54 @@ describe('extractMentions（検索欄の @ユーザー）', () => {
 	});
 	it('消した @名前 は使わない', () => {
 		expect(extractMentions('オクラ', { なつき: a })).toEqual({ text: 'オクラ', pubkeys: [] });
+	});
+});
+
+describe('arrangeContent', () => {
+	const text = 'きょうは川沿い\nそのあと山へ\n\n夕方の空';
+	it('置いたものは、その行のすぐ下に1行ずつ。置いていない添付は最後', () => {
+		expect(
+			arrangeContent(
+				text,
+				[
+					{ after: 2, ord: 1, uri: 'nostr:nevent1q' },
+					{ after: 1, ord: 0, uri: 'https://x.test/a' }
+				],
+				['https://x.test/b']
+			)
+		).toBe('きょうは川沿い\nhttps://x.test/a\nそのあと山へ\nnostr:nevent1q\n\n夕方の空\nhttps://x.test/b');
+	});
+	it('先頭（0行目のあと）と、同じ場所に置いたものは ord の順', () => {
+		expect(
+			arrangeContent(
+				'本文',
+				[
+					{ after: 0, ord: 2, uri: 'b' },
+					{ after: 0, ord: 1, uri: 'a' }
+				],
+				[]
+			)
+		).toBe('a\nb\n本文');
+	});
+	it('行が減って場所が無いものは本文の最後（置いていない添付より前）', () => {
+		expect(arrangeContent('1行\n', [{ after: 3, ord: 0, uri: 'a' }], ['b'])).toBe('1行\na\nb');
+		expect(arrangeContent('', [{ after: 0, ord: 0, uri: 'a' }], ['b'])).toBe('a\nb');
+	});
+});
+
+describe('shiftPlacements', () => {
+	const p = { img: { after: 2, ord: 0 }, q: { after: 1, ord: 1 } };
+	it('上に行を足すと、下の行のあいだに置いたものも一緒に下がる', () => {
+		expect(shiftPlacements('a\nb\nc', 'x\na\nb\nc', p)).toEqual({ img: { after: 3, ord: 0 }, q: { after: 2, ord: 1 } });
+	});
+	it('行の途中を書き換えても、場所は変わらない', () => {
+		expect(shiftPlacements('a\nb\nc', 'a\nbY\nc', p)).toEqual(p);
+	});
+	it('あいだで改行して行を増やすと、それより下のものだけ下がる', () => {
+		expect(shiftPlacements('a\nb\nc', 'a\nb\nb2\nc', p)).toEqual({ img: { after: 3, ord: 0 }, q: { after: 1, ord: 1 } });
+	});
+	it('最後の行を消すと、その上に置いたものは場所が無くなる（最後に回る）', () => {
+		expect(shiftPlacements('a\nb\nc', 'a\nb', p)).toEqual({ img: { after: 2, ord: 0 }, q: { after: 1, ord: 1 } });
+		expect(arrangeContent('a\nb', [{ after: 2, ord: 0, uri: 'img' }], [])).toBe('a\nb\nimg');
 	});
 });

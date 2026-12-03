@@ -43,8 +43,16 @@
 		submitDraft,
 		target,
 		canAttachPoll,
-		togglePoll
+		togglePoll,
+		arrangeItems,
+		syncPlacements,
+		type ArrangeItem,
+		type QuoteItem,
+		type Attachment
 	} from '../stores/composer.svelte';
+	import ComposerArrange from './ComposerArrange.svelte';
+	import PopupMenu from './PopupMenu.svelte';
+	import MenuItem from './MenuItem.svelte';
 	import { POLL_DURATIONS, POLL_MAX_OPTIONS, POLL_MIN_OPTIONS } from '../nostr/poll';
 	import { showCustomEmoji } from '../stores/settings.svelte';
 	import { longBytes, sizeChange } from '../media/size';
@@ -168,7 +176,8 @@
 			list.findIndex((a) => a.id === id),
 			list.map((a) => a.kind === 'video'),
 			list.map((a) => altOf(a) || undefined),
-			moveAttachment
+			// 並べたあとは、並べ替えは並べる画面で
+			arranged ? undefined : moveAttachment
 		);
 	}
 
@@ -182,7 +191,7 @@
 
 	function startMediaDrag(e: PointerEvent, from: number) {
 		dragged = false;
-		if (!mediaList || draft.media.length < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+		if (arranged || !mediaList || draft.media.length < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
 		const touch = e.pointerType !== 'mouse';
 		const startX = e.clientX;
 		const startY = e.clientY;
@@ -251,7 +260,7 @@
 	}
 
 	async function onThumbKey(e: KeyboardEvent, i: number) {
-		if (!e.altKey || e.ctrlKey || e.metaKey) return;
+		if (arranged || !e.altKey || e.ctrlKey || e.metaKey) return;
 		const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
 		if (!d) return;
 		// Alt+← はブラウザの「戻る」なので止める
@@ -611,6 +620,145 @@
 		e.currentTarget.value = '';
 	}
 
+	// ---- 並べる（画像・引用を本文の行のあいだに置く。2026-12-04） ----
+
+	const uid = $props.id();
+	/** 並べる画面を出しているか */
+	let arranging = $state(false);
+	/** 並べる画面を開いたときにフォーカスするもの（書く画面の印から「並べる画面で動かす」を選んだとき） */
+	let arrangeFocus = $state<string | null>(null);
+
+	// 本文を書き換えたら、置いた場所をそれに合わせてずらす（どこで書き換えても。何度呼んでもよい）
+	$effect(() => {
+		void draft.text;
+		untrack(syncPlacements);
+	});
+
+	const items = $derived(draft.poll ? [] : arrangeItems());
+	const lineCount = $derived(items.filter((x) => x.type === 'line').length);
+	/** 最後の行より後ろ（置いていないもの・最後に置いたもの）。下にまとめて出す */
+	const endItems = $derived.by(() => {
+		const last = items.findLastIndex((x) => x.type === 'line');
+		return items.slice(last + 1) as Exclude<ArrangeItem, { type: 'line' }>[];
+	});
+	/** 行のあいだに置いたもの（何行目のあと → 置いたもの）。本文の左に印を出す */
+	const marks = $derived.by(() => {
+		const out: { after: number; items: Exclude<ArrangeItem, { type: 'line' }>[] }[] = [];
+		let k = 0;
+		for (const item of items) {
+			if (item.type === 'line') {
+				k++;
+				continue;
+			}
+			if (k >= lineCount) break;
+			const last = out[out.length - 1];
+			if (last?.after === k) last.items.push(item);
+			else out.push({ after: k, items: [item] });
+		}
+		return out;
+	});
+	/** 並べられる：画像・引用が2つ以上か、本文と画像・引用が両方ある */
+	const canArrange = $derived(!draft.poll && items.length - lineCount > 0 && items.length >= 2);
+	/** 並べたあとは、下にまとめた分の並べ替えも並べる画面でする（サムネイル・引用のつまみでは動かさない） */
+	const arranged = $derived(Object.keys(draft.placements).length > 0);
+	/** 下にまとめた分を、続いた画像ごと・引用ごとのまとまりにする */
+	const endGroups = $derived.by(() => {
+		const out: ({ type: 'media'; list: Attachment[] } | { type: 'quote'; list: QuoteItem[] })[] = [];
+		for (const item of endItems) {
+			const last = out[out.length - 1];
+			if (item.type === 'media') {
+				if (last?.type === 'media') last.list.push(item.attachment);
+				else out.push({ type: 'media', list: [item.attachment] });
+			} else if (last?.type === 'quote') last.list.push(item.quote);
+			else out.push({ type: 'quote', list: [item.quote] });
+		}
+		return out;
+	});
+
+	function itemName(item: Exclude<ArrangeItem, { type: 'line' }>): string {
+		if (item.type === 'media') return item.attachment.name;
+		const pubkey = quoteEvent(item.quote)?.pubkey ?? item.quote.author;
+		return pubkey ? t.composer.arrangeQuoteName(displayName(pubkey)) : t.composer.arrangeQuoteNoName;
+	}
+
+	function lineWhere(after: number): string {
+		if (after === 0) return t.composer.arrangeTop;
+		const line = items.filter((x) => x.type === 'line')[after - 1];
+		const text = line?.type === 'line' ? line.text : '';
+		return t.composer.arrangeAfter(text.length > 12 ? `${text.slice(0, 12)}…` : text);
+	}
+
+	function openArrange(focus: string | null = null) {
+		suggest = null;
+		arrangeFocus = focus;
+		arranging = true;
+	}
+
+	async function closeArrange() {
+		arranging = false;
+		arrangeFocus = null;
+		await tick();
+		textarea?.focus({ preventScroll: true });
+	}
+
+	// 並べるものが無くなったら書く画面に戻す
+	$effect(() => {
+		if (arranging && !canArrange) arranging = false;
+	});
+
+	// 印の高さ：本文の欄と同じ幅・文字の見えない写しを作り、行の下の端を測る（折り返した行にも合う）
+	let mirror = $state<HTMLDivElement>();
+	let markTops = $state<Record<number, number | null>>({});
+	let markOpen = $state<Record<number, boolean>>({});
+	let markButtons = $state<Record<number, HTMLElement>>({});
+
+	function measureMarks() {
+		const ta = textarea;
+		const m = mirror;
+		if (!ta || !m || marks.length === 0) return;
+		const cs = ta.ownerDocument.defaultView!.getComputedStyle(ta);
+		m.style.font = cs.font;
+		m.style.lineHeight = cs.lineHeight;
+		m.style.letterSpacing = cs.letterSpacing;
+		m.style.padding = cs.padding;
+		m.style.width = `${ta.clientWidth}px`;
+		const raw = ta.value.split('\n');
+		m.replaceChildren(
+			...raw.map((l) => {
+				const d = m.ownerDocument.createElement('div');
+				d.textContent = l || '\u200b';
+				return d;
+			})
+		);
+		const bottoms: number[] = [];
+		raw.forEach((l, i) => {
+			if (l.trim() === '') return;
+			const d = m.children[i] as HTMLElement;
+			bottoms.push(d.offsetTop + d.offsetHeight);
+		});
+		const next: Record<number, number | null> = {};
+		for (const mk of marks) {
+			const y = (mk.after === 0 ? parseFloat(cs.paddingTop) : (bottoms[mk.after - 1] ?? 0)) - ta.scrollTop;
+			next[mk.after] = y < -2 || y > ta.clientHeight + 2 ? null : ta.offsetTop + ta.clientTop + y;
+		}
+		markTops = next;
+	}
+
+	$effect(() => {
+		void draft.text;
+		void marks;
+		if (arranging) return;
+		void tick().then(measureMarks);
+	});
+
+	$effect(() => {
+		const ta = textarea;
+		if (!ta || marks.length === 0) return;
+		const ro = new ResizeObserver(() => measureMarks());
+		ro.observe(ta);
+		return () => ro.disconnect();
+	});
+
 	// サムネイルの幅に収まる短い言葉にする（長い説明は title に出す）
 	const statusLabel = { processing: t.composer.mediaShrinking, uploading: t.composer.mediaUploading, done: '', error: t.composer.mediaFailed } as const;
 </script>
@@ -644,193 +792,170 @@
 			/>
 		{/if}
 
-		<textarea
-			bind:this={textarea}
-			bind:value={draft.text}
-			onkeydown={onKeydown}
-			onpaste={onPaste}
-			oninput={() => updateSuggest()}
-			oncompositionstart={() => (composing = true)}
-			oncompositionend={() => {
-				composing = false;
-				updateSuggest();
-			}}
-			onkeyup={(e) => {
-				if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateSuggest();
-			}}
-			onclick={() => updateSuggest()}
-			onfocus={() => clearTimeout(blurTimer)}
-			onblur={onTextareaBlur}
-			placeholder={t.composer.textPlaceholder}
-			aria-label={t.composer.text}
-			rows="3"
-		></textarea>
-
-		{#if preview}
-			<p class="preview" aria-label={t.composer.preview}>
-				{#each preview as t, i (i)}{#if t.type === 'emoji'}<EmojiImage
-							shortcode={t.name}
-							url={t.emoji.url}
-							address={t.emoji.address}
-						/>{:else if t.type === 'mention'}<span class="mention">@{t.label}</span>{:else}{t.text}{/if}{/each}
-			</p>
-		{/if}
-
-		<!-- 引用は送ると本文の下に付くので、本文の欄の下に出す（返信先は上のまま）。2026-12-02 -->
-		{#if target.quotes.length > 0}
-			<div class="quotes" bind:this={quoteList}>
-				{#each target.quotes as q, i (q.id)}
-					{@const event = quoteEvent(q)}
-					{@const missing = !event && missingEvents.has(q.id)}
-					<div
-						class="context"
-						class:missing
-						class:dragging={drag?.from === i}
-						class:shifting={drag !== null}
-						style:transform={quoteShift(i) ? `translateY(${quoteShift(i)}px)` : null}
-					>
-						{#if target.quotes.length > 1}
+		{#if arranging}
+			<ComposerArrange ondone={closeArrange} onalt={openAlt} focusKey={arrangeFocus} />
+		{:else}
+			<!-- 行のあいだに置いた画像・引用は、本文の左の列に印を出す（押すと ALT・外すなど） -->
+			<div class="write" class:has-marks={marks.length > 0}>
+				{#if marks.length > 0}
+					<div class="marks">
+						{#each marks as mk (mk.after)}
+							{@const first = mk.items[0]}
+							{@const names = mk.items.map(itemName).join('、')}
 							<button
 								type="button"
-								class="grip"
-								aria-label={t.composer.quoteReorder}
-								title={t.composer.quoteReorderTip}
-								onpointerdown={(e) => startQuoteDrag(e, i)}
-								onkeydown={(e) => onGripKey(e, i)}><Icon name="grip" size={16} /></button
+								class="mark"
+								class:quote={first.type === 'quote'}
+								style:top={markTops[mk.after] != null ? `${markTops[mk.after]! - 13}px` : null}
+								hidden={markTops[mk.after] == null}
+								aria-label={t.composer.arrangeMark(names, lineWhere(mk.after))}
+								title={names}
+								popovertarget="{uid}-mark-{mk.after}"
+								bind:this={markButtons[mk.after]}
 							>
-						{/if}
-						<Icon name="quote" size={16} />
-						{#if event}
-							<Avatar pubkey={event.pubkey} size={18} />
-							<span class="who">{displayName(event.pubkey)}</span>
-							<span class="text"><EmojiText text={summary(event)} emojis={emojiMap(event)} /></span>
-						{:else if missing}
-							<span class="text">{t.note.notFound}</span>
-						{:else}
-							<span class="text">{t.common.loading}</span>
-						{/if}
-						<button type="button" class="remove" aria-label={t.composer.quoteRemove} title={t.composer.quoteRemove} onclick={() => removeQuote(q.id)}
-							><Icon name="close" size={16} /></button
-						>
+								{#if first.type === 'media'}
+									{#if first.attachment.kind === 'video'}
+										<video src={first.attachment.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
+									{:else}
+										<img src={first.attachment.preview} alt="" draggable="false" />
+									{/if}
+								{:else}
+									<Icon name="quote" size={14} />
+								{/if}
+								{#if mk.items.length > 1}<span class="count" aria-hidden="true">+{mk.items.length - 1}</span>{/if}
+							</button>
+							<PopupMenu
+								id="{uid}-mark-{mk.after}"
+								anchor={markButtons[mk.after]}
+								bind:open={() => markOpen[mk.after] ?? false, (v) => (markOpen[mk.after] = v)}
+								label={t.composer.arrangeMarkMenu}
+							>
+								{#each mk.items as item (item.key)}
+									<p class="menu-head">{itemName(item)}・{lineWhere(mk.after)}</p>
+									{#if item.type === 'media'}
+										{@const a = item.attachment}
+										<MenuItem icon="pencil" onclick={() => openAlt(a.id)}
+											>{altOf(a) ? t.composer.altEdit(a.name) : t.composer.altWrite(a.name)}</MenuItem
+										>
+										<MenuItem icon="image" onclick={() => viewAttachment(a.id)}>{t.composer.mediaOpen(a.name)}</MenuItem>
+									{/if}
+									<MenuItem icon="arrange" onclick={() => openArrange(item.key)}>{t.composer.arrangeMove}</MenuItem>
+									<MenuItem
+										icon="close"
+										danger
+										onclick={() =>
+											item.type === 'media' ? removeAttachment(item.attachment.id) : removeQuote(item.quote.id)}
+										>{t.composer.arrangeRemove(itemName(item))}</MenuItem
+									>
+								{/each}
+							</PopupMenu>
+						{/each}
 					</div>
-				{/each}
-			</div>
-		{/if}
-
-		{#if draft.poll}
-			<fieldset class="poll">
-				<legend class="visually-hidden">{t.composer.poll}</legend>
-				{#each draft.poll!.options as _, i (i)}
-					<div class="poll-row">
-						<input
-							type="text"
-							id="poll-option-{i}"
-							bind:value={draft.poll!.options[i]}
-							placeholder={t.composer.pollOption(i + 1)}
-							aria-label={t.composer.pollOption(i + 1)}
-							maxlength="100"
-							enterkeyhint="next"
-							onkeydown={(e) => noImplicitSubmit(e)}
-						/>
-						<button
-							type="button"
-							class="poll-remove"
-							disabled={draft.poll!.options.length <= POLL_MIN_OPTIONS}
-							onclick={() => draft.poll!.options.splice(i, 1)}>{t.composer.pollRemoveOption}</button
-						>
-					</div>
-				{/each}
-				{#if draft.poll!.options.length < POLL_MAX_OPTIONS}
-					<button type="button" class="poll-add" onclick={() => draft.poll!.options.push('')}>{t.composer.pollAddOption}</button>
 				{/if}
-				<div class="poll-sub">
-					<label><input type="checkbox" id="poll-multiple" bind:checked={draft.poll!.multiple} /> {t.composer.pollMultiple}</label>
-					<label
-						>{t.composer.pollDuration} <select id="poll-duration" bind:value={draft.poll!.duration}>
-							{#each POLL_DURATIONS as d (d.seconds)}<option value={d.seconds}>{d.label}</option>{/each}
-						</select></label
-					>
-				</div>
-				<button type="button" class="poll-off" onclick={togglePoll}>{t.composer.pollOff}</button>
-			</fieldset>
-		{/if}
-
-		{#if links.length > 0}
-			<div class="links" class:sep={target.quotes.length > 0} aria-label={t.composer.linkPreviews}>
-				{#each links as { url, video, tweet } (url)}
-					{#if video}<YouTube {video} />{:else if tweet}<Tweet post={tweet} />{:else}<LinkPreview {url} />{/if}
-				{/each}
+				<textarea
+					bind:this={textarea}
+					bind:value={draft.text}
+					onkeydown={onKeydown}
+					onpaste={onPaste}
+					oninput={() => updateSuggest()}
+					oncompositionstart={() => (composing = true)}
+					oncompositionend={() => {
+						composing = false;
+						updateSuggest();
+					}}
+					onkeyup={(e) => {
+						if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateSuggest();
+					}}
+					onclick={() => updateSuggest()}
+					onfocus={() => clearTimeout(blurTimer)}
+					onblur={onTextareaBlur}
+					placeholder={t.composer.textPlaceholder}
+					aria-label={t.composer.text}
+					rows="3"
+				></textarea>
+				<div class="mirror" bind:this={mirror} aria-hidden="true"></div>
 			</div>
-		{/if}
 
-		{#if draft.media.length > 0}
-			<ul
-				class="media"
-				class:sep={target.quotes.length > 0 && links.length === 0}
-				aria-label={t.composer.media}
-				bind:this={mediaList}
-			>
-				{#each draft.media as a, i (a.id)}
-					{@const size = sizeChange(a.originalSize, a.processedSize)}
-					{@const hasAlt = altOf(a) !== ''}
-					<li
-						class:error={a.status === 'error'}
-						class:dragging={mediaDrag?.from === i}
-						class:shifting={mediaDrag !== null}
-						style:transform={mediaShift(i) ? `translateX(${mediaShift(i)}px)` : null}
-						title={(a.error ??
-							(a.status === 'processing'
-								? t.composer.mediaShrinking
-								: t.composer.mediaTip(a.name, size.long, a.status === 'uploading'))) +
-							(draft.media.length > 1 ? `\n${t.composer.mediaReorderTip}` : '')}
-					>
-						<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
-						<button
-							type="button"
-							class="open"
-							aria-label={t.composer.mediaOpen(a.name)}
-							aria-keyshortcuts={draft.media.length > 1 ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
-							onpointerdown={(e) => startMediaDrag(e, i)}
-							onkeydown={(e) => onThumbKey(e, i)}
-							oncontextmenu={(e) => {
-								if (mediaDrag) e.preventDefault();
-							}}
-							onclick={() => onThumbClick(a.id)}
-						>
-							{#if a.kind === 'video'}
-								<!-- 動画は最初のコマを出す（音は出さない） -->
-								<video src={a.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
-								<span class="kind" aria-hidden="true"><Icon name="video" size={12} /></span>
-							{:else}
-								<img src={a.preview} alt="" draggable="false" />
-							{/if}
-						</button>
-						{#if a.status !== 'done'}
-							<span class="status" role="status"
-								>{a.status === 'processing' && a.progress !== undefined
-									? t.composer.mediaShrinkProgress(Math.round(a.progress * 100))
-									: statusLabel[a.status]}</span
+			{#if preview}
+				<p class="preview" aria-label={t.composer.preview}>
+					{#each preview as t, i (i)}{#if t.type === 'emoji'}<EmojiImage
+								shortcode={t.name}
+								url={t.emoji.url}
+								address={t.emoji.address}
+							/>{:else if t.type === 'mention'}<span class="mention">@{t.label}</span>{:else}{t.text}{/if}{/each}
+				</p>
+			{/if}
+
+			{#if draft.poll}
+				<fieldset class="poll">
+					<legend class="visually-hidden">{t.composer.poll}</legend>
+					{#each draft.poll!.options as _, i (i)}
+						<div class="poll-row">
+							<input
+								type="text"
+								id="poll-option-{i}"
+								bind:value={draft.poll!.options[i]}
+								placeholder={t.composer.pollOption(i + 1)}
+								aria-label={t.composer.pollOption(i + 1)}
+								maxlength="100"
+								enterkeyhint="next"
+								onkeydown={(e) => noImplicitSubmit(e)}
+							/>
+							<button
+								type="button"
+								class="poll-remove"
+								disabled={draft.poll!.options.length <= POLL_MIN_OPTIONS}
+								onclick={() => draft.poll!.options.splice(i, 1)}>{t.composer.pollRemoveOption}</button
 							>
-						{:else}
-							<!-- 元の大きさ → 縮めたあとの大きさ（縮めなかったときは元の大きさだけ） -->
-							<span class="status size" aria-label={size.long}>{size.short}</span>
-						{/if}
-						<!-- 説明（alt）を書く。書いたら「ALT✓」（色だけでなく ✓ でも分かるように） -->
-						<button
-							type="button"
-							class="alt"
-							class:on={hasAlt}
-							aria-label={hasAlt ? t.composer.altEdit(a.name) : t.composer.altWrite(a.name)}
-							title={hasAlt ? altOf(a) : t.composer.altWriteTip}
-							onclick={() => openAlt(a.id)}>{hasAlt ? 'ALT✓' : 'ALT'}</button
+						</div>
+					{/each}
+					{#if draft.poll!.options.length < POLL_MAX_OPTIONS}
+						<button type="button" class="poll-add" onclick={() => draft.poll!.options.push('')}>{t.composer.pollAddOption}</button>
+					{/if}
+					<div class="poll-sub">
+						<label><input type="checkbox" id="poll-multiple" bind:checked={draft.poll!.multiple} /> {t.composer.pollMultiple}</label>
+						<label
+							>{t.composer.pollDuration} <select id="poll-duration" bind:value={draft.poll!.duration}>
+								{#each POLL_DURATIONS as d (d.seconds)}<option value={d.seconds}>{d.label}</option>{/each}
+							</select></label
 						>
-						<button type="button" class="remove" aria-label={t.composer.mediaRemove(a.name)} onclick={() => removeAttachment(a.id)}
-							><Icon name="close" size={14} /></button
-						>
-					</li>
-				{/each}
-			</ul>
-			<p class="visually-hidden" role="status">{mediaMoved}</p>
+					</div>
+					<button type="button" class="poll-off" onclick={togglePoll}>{t.composer.pollOff}</button>
+				</fieldset>
+			{/if}
+
+			{#if links.length > 0}
+				<div class="links" aria-label={t.composer.linkPreviews}>
+					{#each links as { url, video, tweet } (url)}
+						{#if video}<YouTube {video} />{:else if tweet}<Tweet post={tweet} />{:else}<LinkPreview {url} />{/if}
+					{/each}
+				</div>
+			{/if}
+
+			<!-- 最後に付く画像・引用（送ったときと同じ順：画像 → 引用。2026-12-04 に引用を画像の下へ） -->
+			{#each endGroups as g, gi (gi)}
+				{#if g.type === 'media'}
+					<div class="media-row" class:sep={gi > 0}>
+						<ul class="media" aria-label={t.composer.media} bind:this={mediaList}>
+							{#each g.list as a (a.id)}
+								{@const i = draft.media.indexOf(a)}
+								{@render thumb(a, i, !arranged)}
+							{/each}
+						</ul>
+						{#if canArrange && gi === endGroups.length - 1}{@render arrangeButton()}{/if}
+					</div>
+				{:else}
+					<div class="quotes" class:sep={gi > 0 || links.length > 0} bind:this={quoteList}>
+						{#each g.list as q (q.id)}
+							{@const i = target.quotes.indexOf(q)}
+							{@render quoteRow(q, i, !arranged)}
+						{/each}
+					</div>
+					{#if canArrange && gi === endGroups.length - 1}<div class="media-row end">{@render arrangeButton()}</div>{/if}
+				{/if}
+			{/each}
+			{#if canArrange && endGroups.length === 0}<div class="media-row end">{@render arrangeButton()}</div>{/if}
+			{#if draft.media.length > 0}<p class="visually-hidden" role="status">{mediaMoved}</p>{/if}
 		{/if}
 	</div>
 
@@ -921,6 +1046,108 @@
 
 	<input bind:this={fileInput} type="file" accept="image/*,video/*" multiple hidden onchange={onFiles} />
 </form>
+
+{#snippet arrangeButton()}
+	<button type="button" class="arrange-btn" title={t.composer.arrangeTip} onclick={() => openArrange()}
+		><Icon name="arrange" size={16} />{t.composer.arrange}</button
+	>
+{/snippet}
+
+{#snippet quoteRow(q: QuoteItem, i: number, sortable: boolean)}
+	{@const event = quoteEvent(q)}
+	{@const missing = !event && missingEvents.has(q.id)}
+	<div
+		class="context"
+		class:missing
+		class:dragging={sortable && drag?.from === i}
+		class:shifting={drag !== null}
+		style:transform={quoteShift(i) ? `translateY(${quoteShift(i)}px)` : null}
+	>
+		{#if sortable && target.quotes.length > 1}
+			<button
+				type="button"
+				class="grip"
+				aria-label={t.composer.quoteReorder}
+				title={t.composer.quoteReorderTip}
+				onpointerdown={(e) => startQuoteDrag(e, i)}
+				onkeydown={(e) => onGripKey(e, i)}><Icon name="grip" size={16} /></button
+			>
+		{/if}
+		<Icon name="quote" size={16} />
+		{#if event}
+			<Avatar pubkey={event.pubkey} size={18} />
+			<span class="who">{displayName(event.pubkey)}</span>
+			<span class="text"><EmojiText text={summary(event)} emojis={emojiMap(event)} /></span>
+		{:else if missing}
+			<span class="text">{t.note.notFound}</span>
+		{:else}
+			<span class="text">{t.common.loading}</span>
+		{/if}
+		<button type="button" class="remove" aria-label={t.composer.quoteRemove} title={t.composer.quoteRemove} onclick={() => removeQuote(q.id)}
+			><Icon name="close" size={16} /></button
+		>
+	</div>
+{/snippet}
+
+{#snippet thumb(a: Attachment, i: number, sortable: boolean)}
+	{@const size = sizeChange(a.originalSize, a.processedSize)}
+	{@const hasAlt = altOf(a) !== ''}
+	<li
+		class:error={a.status === 'error'}
+		class:dragging={mediaDrag?.from === i}
+		class:shifting={mediaDrag !== null}
+		style:transform={mediaShift(i) ? `translateX(${mediaShift(i)}px)` : null}
+		title={(a.error ??
+			(a.status === 'processing'
+				? t.composer.mediaShrinking
+				: t.composer.mediaTip(a.name, size.long, a.status === 'uploading'))) +
+			(sortable && draft.media.length > 1 ? `\n${t.composer.mediaReorderTip}` : '')}
+	>
+		<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
+		<button
+			type="button"
+			class="open"
+			aria-label={t.composer.mediaOpen(a.name)}
+			aria-keyshortcuts={sortable && draft.media.length > 1 ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
+			onpointerdown={(e) => startMediaDrag(e, i)}
+			onkeydown={(e) => onThumbKey(e, i)}
+			oncontextmenu={(e) => {
+				if (mediaDrag) e.preventDefault();
+			}}
+			onclick={() => onThumbClick(a.id)}
+		>
+			{#if a.kind === 'video'}
+				<!-- 動画は最初のコマを出す（音は出さない） -->
+				<video src={a.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
+				<span class="kind" aria-hidden="true"><Icon name="video" size={12} /></span>
+			{:else}
+				<img src={a.preview} alt="" draggable="false" />
+			{/if}
+		</button>
+		{#if a.status !== 'done'}
+			<span class="status" role="status"
+				>{a.status === 'processing' && a.progress !== undefined
+					? t.composer.mediaShrinkProgress(Math.round(a.progress * 100))
+					: statusLabel[a.status]}</span
+			>
+		{:else}
+			<!-- 元の大きさ → 縮めたあとの大きさ（縮めなかったときは元の大きさだけ） -->
+			<span class="status size" aria-label={size.long}>{size.short}</span>
+		{/if}
+		<!-- 説明（alt）を書く。書いたら「ALT✓」（色だけでなく ✓ でも分かるように） -->
+		<button
+			type="button"
+			class="alt"
+			class:on={hasAlt}
+			aria-label={hasAlt ? t.composer.altEdit(a.name) : t.composer.altWrite(a.name)}
+			title={hasAlt ? altOf(a) : t.composer.altWriteTip}
+			onclick={() => openAlt(a.id)}>{hasAlt ? 'ALT✓' : 'ALT'}</button
+		>
+		<button type="button" class="remove" aria-label={t.composer.mediaRemove(a.name)} onclick={() => removeAttachment(a.id)}
+			><Icon name="close" size={14} /></button
+		>
+	</li>
+{/snippet}
 
 <Sheet bind:open={altOpen} title={altTarget?.kind === 'video' ? t.composer.altTitleVideo : t.composer.altTitleImage}>
 	{#if altTarget}
@@ -1154,13 +1381,122 @@
 	.fill textarea {
 		flex: 1 0 auto;
 	}
+	/* 本文の欄と、行のあいだに置いた画像・引用の印の列 */
+	.write {
+		position: relative;
+		display: flex;
+		gap: 0.3rem;
+		flex: none;
+	}
+	.write textarea {
+		flex: 1;
+		min-width: 0;
+	}
+	.fill .write {
+		flex: 1 0 auto;
+	}
+	.fill .write textarea {
+		height: auto;
+	}
+	.marks {
+		position: relative;
+		flex: none;
+		width: 30px;
+		border-radius: 8px;
+		background: var(--surface-2);
+	}
+	.mark {
+		position: absolute;
+		left: 2px;
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		border: 1.5px solid var(--accent);
+		border-radius: 6px;
+		background: var(--surface);
+		color: var(--accent);
+		cursor: pointer;
+		z-index: 1;
+	}
+	.mark img,
+	.mark video {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		border-radius: 4px;
+		display: block;
+	}
+	.mark .count {
+		position: absolute;
+		right: -6px;
+		bottom: -6px;
+		padding: 0 3px;
+		border-radius: 999px;
+		font: 700 0.6rem/1.3 var(--app-font);
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+	.mark:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	/* 行の高さを測るための、本文の欄の見えない写し */
+	.mirror {
+		position: absolute;
+		top: 0;
+		left: 0;
+		visibility: hidden;
+		pointer-events: none;
+		white-space: pre-wrap;
+		overflow-wrap: break-word;
+		box-sizing: border-box;
+	}
+	.menu-head {
+		margin: 0;
+		padding: 0.4rem 1.1rem 0.1rem;
+		font-size: var(--fs-xs);
+		color: var(--muted);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.media-row {
+		display: flex;
+		align-items: flex-end;
+		gap: 0.5rem;
+		flex: none;
+		min-width: 0;
+	}
+	.media-row .media {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+	.media-row.end {
+		justify-content: flex-end;
+	}
+	.arrange-btn {
+		margin-left: auto;
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		min-height: 32px;
+		padding: 0.15rem 0.75rem;
+		border: 1px solid var(--accent);
+		border-radius: 999px;
+		background: var(--surface);
+		color: var(--accent);
+		font: inherit;
+		font-size: var(--fs-s);
+		font-weight: 700;
+		cursor: pointer;
+	}
 	/* 引用と、画像・URL のプレビューの間の区切り（本文＋引用のまとまりと、添付のまとまりを分ける） */
 	.sep {
 		border-top: 1px solid var(--border-strong);
 		padding-top: 0.5rem;
-	}
-	.links.sep {
-		margin-top: 0.15rem;
 	}
 	.media {
 		display: flex;

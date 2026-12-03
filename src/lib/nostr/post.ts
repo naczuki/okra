@@ -76,7 +76,7 @@ function inlineMentions(content: string): string[] {
 	return out;
 }
 
-function quoteUri(q: PostRef): string {
+export function quoteUri(q: PostRef): string {
 	return `nostr:${nip19.neventEncode({
 		id: q.eventId,
 		relays: q.relayHints.length > 0 ? q.relayHints.slice(0, 3) : undefined,

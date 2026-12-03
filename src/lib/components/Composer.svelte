@@ -108,8 +108,10 @@
 		};
 	});
 
-	/** ダイアログ（絵文字のピッカーなど）の中か */
-	const inDialog = (target: EventTarget | null) => target instanceof Element && !!target.closest('dialog');
+	/** ダイアログ（絵文字のピッカーなど）か、浮かせたメニュー（並べた画像の印のメニュー）の中か */
+	const inDialog = (target: EventTarget | null) =>
+		target instanceof Element &&
+		(!!target.closest('dialog, [popover]') || !!sheet?.querySelector(':popover-open'));
 
 	function onKeydown(e: KeyboardEvent) {
 		// 変換中の Esc は変換の取り消しなので閉じない
