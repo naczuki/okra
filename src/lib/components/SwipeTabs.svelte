@@ -8,7 +8,7 @@
 	import { t } from '../i18n';
 	import { settings } from '../stores/settings.svelte';
 	import { wheelStepper } from '../wheelTabs';
-	import { watchSwipe } from '../swipe';
+	import { dbg, watchSwipe } from '../swipe';
 
 	let {
 		tabs,
@@ -51,6 +51,10 @@
 	$effect(() => {
 		const key = current?.key;
 		if (key && !visited[key]) visited[key] = true;
+	});
+	$effect(() => {
+		const key = current?.key;
+		untrack(() => dbg(`tab → ${key}（${index + 1}/${tabs.length} ${tabs.map((t) => t.key).join(',')}）`));
 	});
 
 	// タブの中身はページ自体をスクロールさせる（ブラウザ標準の「引っ張って更新」が効くように）。
