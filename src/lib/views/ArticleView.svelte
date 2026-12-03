@@ -6,7 +6,7 @@
 	import MarkdownBody from '../components/MarkdownBody.svelte';
 	import Media from '../components/Media.svelte';
 	import UserName from '../components/UserName.svelte';
-	import { articleMeta, matometrUrl, parseAddress } from '../nostr/article';
+	import { articleContent, articleMeta, matometrUrl, parseAddress } from '../nostr/article';
 	import { addressCache, missingAddresses, refreshAddress, requestAddress } from '../nostr/cache.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import { fullTime } from '../stores/ui.svelte';
@@ -94,7 +94,7 @@
 			{#if meta.image}
 				<div class="hero"><Media url={meta.image} type="image" alts={{ [meta.image]: t.views.articleImage }} /></div>
 			{/if}
-			<MarkdownBody content={event.content} />
+			<MarkdownBody content={articleContent(event)} />
 
 			<!-- ボタンの行は投稿と同じ（ArticleActions）。スレッド画面で開いた投稿と同じく、一覧（▽）を最初から開く -->
 			<div class="actions"><ArticleActions {event} open /></div>
