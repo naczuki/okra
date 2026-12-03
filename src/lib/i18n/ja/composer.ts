@@ -11,14 +11,14 @@ export const composer = {
 	headingQuoteNoName: '投稿を引用',
 
 	// 別ウィンドウ
-	windowSettings: '投稿欄の窓の設定',
+	windowSettings: '投稿欄のポップアップの設定',
 	alwaysOnTop: '常に手前',
 	openOnStartup: '起動時に開く',
 	dock: '画面内に戻す', // 窓を閉じて、書きかけのまま okra の画面の中の投稿欄に戻す
 	pinPending: '「常に手前」は、okra の画面を一度クリックすると有効になります',
 	toastWindowFailed: '窓を開けませんでした（ブラウザがポップアップを止めているかもしれません）',
-	toastNormalWindowFailed: 'ふつうの窓を開けませんでした',
-	toastPopupBlocked: '投稿欄の窓を開けませんでした。ブラウザで okra のポップアップを許可してください',
+	toastNormalWindowFailed: 'ふつうのポップアップを開けませんでした',
+	toastPopupBlocked: '投稿欄のポップアップを開けませんでした。ブラウザで okra のポップアップを許可してください',
 
 	// 本文・CW・引用
 	text: '本文',
@@ -74,7 +74,7 @@ export const composer = {
 
 	// 画像・動画の説明（ALT）
 	altWrite: (name: string) => `${name} の説明を書く`,
-	altEdit: (name: string) => `${name} の説明を直す（書いてあります）`,
+	altEdit: (name: string) => `${name} の説明を編集`,
 	altWriteTip: '説明を書く',
 	altTitleImage: '画像の説明',
 	altTitleVideo: '動画の説明',
@@ -83,6 +83,30 @@ export const composer = {
 	altPlaceholderVideo: '例：川沿いを走る電車を橋の下から撮った動画',
 	altHint: '目が見えにくい人の読み上げで使われます。',
 	altSave: '決定',
+
+	// 並べ替え（画像・引用を本文の行のあいだに配置する）
+	arrange: '並べ替え',
+	arrangeTip: '画像・引用を本文のあいだに配置する',
+	arrangeDone: '完了',
+	arrangeHint: '画像・引用をドラッグして、好きな場所に配置できます。',
+	arrangeList: '本文と画像・引用の並び順',
+	arrangeReset: 'リセット',
+	arrangeResetDone: '配置をリセットしました',
+	arrangeGrip: (name: string) => `${name} をドラッグして移動（Alt+↑↓）`,
+	arrangeUp: (name: string) => `${name} を1つ上へ移動`,
+	arrangeDown: (name: string) => `${name} を1つ下へ移動`,
+	arrangeRemove: (name: string) => `${name} の配置を解除`,
+	arrangeMoved: (name: string, where: string) => `${name} を${where}に移動しました`,
+	arrangeTop: '先頭',
+	arrangeAfter: (line: string) => `「${line}」の次`,
+	arrangeQuoteName: (name: string) => `${name} の引用`,
+	arrangeQuoteNoName: '引用',
+	arrangeMark: (names: string, where: string) => `${names}（${where}）`,
+	arrangeMarkMenu: '本文のあいだに配置したもの',
+	arrangeMove: '並べ替え画面で移動',
+	arrangeRemoved: (name: string) => `${name} の配置を解除しました`,
+	// 添付の呼び方（ファイル名はアップロード先のハッシュなどで長いので、番号で呼ぶ）
+	mediaNumbered: (video: boolean, n: number) => (video ? `動画${n}` : `画像${n}`),
 
 	// 送信の結果
 	toastPosted: '投稿しました',

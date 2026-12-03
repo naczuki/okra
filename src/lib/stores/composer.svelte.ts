@@ -10,7 +10,7 @@ import { displayName, eventCache, inboxRelays, profiles, putEvent, requestEvent,
 import { fetchEvents, publish, relayHint, withClientTag, writeRelays } from '../nostr/client';
 import { pollTags, POLL_KIND } from '../nostr/poll';
 import { addMyPoll } from '../nostr/polls.svelte';
-import { buildPost, channelRelaysOf, type ChannelPostRef, type ComposerOutput, type PostRef } from '../nostr/post';
+import { buildPost, channelRelaysOf, quoteUri, type ChannelPostRef, type ComposerOutput, type PostRef } from '../nostr/post';
 import { sha256Hex, uploadFile } from '../nostr/upload';
 import {
 	composeOutput,
@@ -18,7 +18,12 @@ import {
 	type ComposerEmoji,
 	type MentionCandidate,
 	type QuoteRef,
-	type UploadedMedia
+	type UploadedMedia,
+	countLines,
+	shiftPlacements,
+	textLines,
+	type Placement,
+	type PlacedItem
 } from '../nostr/compose';
 import { mutedPubkeys } from '../nostr/mutes.svelte';
 import { compressImage, type ProcessedImage } from '../media/image';
@@ -103,6 +108,12 @@ export const draft = $state({
 	mentions: {} as Record<string, string>,
 	/** 投票（NIP-88）。付けているときは kind:1068 で送り、本文が質問になる */
 	poll: null as PollInput | null,
+	/**
+	 * 「並べる」で本文の行のあいだに置いた画像・引用（キーは mediaKey・quoteKey）。置いていないものは今までどおり最後に付く。
+	 * placementBase は、置いた場所が合っている本文（本文を書き換えたら syncPlacements でずらす）
+	 */
+	placements: {} as Record<string, Placement>,
+	placementBase: '',
 	sending: false,
 	/** 入力欄にフォーカスを移す合図（開くたびに増やす） */
 	focusRequest: 0
@@ -414,6 +425,7 @@ export function moveAttachment(from: number, to: number) {
 }
 
 export function removeAttachment(id: number) {
+	unplace(mediaKey(id));
 	attachmentControllers.get(id)?.abort();
 	attachmentControllers.delete(id);
 	const i = draft.media.findIndex((m) => m.id === id);
@@ -423,7 +435,102 @@ export function removeAttachment(id: number) {
 }
 
 export function removeQuote(id: string) {
+	unplace(quoteKey(id));
 	target.quotes = target.quotes.filter((q) => q.id !== id);
+}
+
+// ---- 並べる（画像・引用を本文の行のあいだに置く） ----
+
+export const mediaKey = (id: number) => `m${id}`;
+export const quoteKey = (id: string) => `q${id}`;
+
+/** 本文が書き換わっていたら、置いた場所をそれに合わせてずらす（何度呼んでもよい） */
+export function syncPlacements() {
+	if (draft.placementBase === draft.text) return;
+	if (Object.keys(draft.placements).length > 0) {
+		draft.placements = shiftPlacements(draft.placementBase, draft.text, draft.placements);
+	}
+	draft.placementBase = draft.text;
+}
+
+/** 置いた場所を全部入れ替える（並べる画面で動かしたとき） */
+export function setPlacements(next: Record<string, Placement>) {
+	draft.placements = next;
+	draft.placementBase = draft.text;
+}
+
+/** 置いた場所を外す（最後に戻る） */
+export function unplace(key: string) {
+	if (!(key in draft.placements)) return;
+	const { [key]: _, ...rest } = draft.placements;
+	draft.placements = rest;
+}
+
+/** 並べる画面・書く画面で使う並び。行（空でない行）と、画像・引用 */
+export type ArrangeItem =
+	| { type: 'line'; text: string; n: number }
+	| { type: 'media'; key: string; attachment: Attachment }
+	| { type: 'quote'; key: string; quote: QuoteItem };
+
+/**
+ * 今の並び（送ったときと同じ順）。置いたものは行のあいだに、場所が無くなったものは最後の行のあと、
+ * 置いていないものはそのあとに画像 → 引用の順（arrangeContent・buildPost と同じ）
+ */
+export function arrangeItems(): ArrangeItem[] {
+	const lines = textLines(draft.text);
+	const total = lines.length;
+	const things: { item: ArrangeItem; p?: Placement }[] = [
+		...draft.media.map((a) => ({ item: { type: 'media', key: mediaKey(a.id), attachment: a } as ArrangeItem, p: draft.placements[mediaKey(a.id)] })),
+		...target.quotes.map((q) => ({ item: { type: 'quote', key: quoteKey(q.id), quote: q } as ArrangeItem, p: draft.placements[quoteKey(q.id)] }))
+	];
+	const placed = things.filter((x) => x.p).sort((a, b) => a.p!.ord - b.p!.ord);
+	const at = (k: number) => placed.filter((x) => x.p!.after === k).map((x) => x.item);
+	const out: ArrangeItem[] = [...at(0)];
+	lines.forEach((text, i) => {
+		out.push({ type: 'line', text, n: i + 1 });
+		if (i + 1 < total) out.push(...at(i + 1));
+	});
+	out.push(...placed.filter((x) => x.p!.after >= total && x.p!.after > 0).map((x) => x.item));
+	out.push(...things.filter((x) => !x.p).map((x) => x.item));
+	return out;
+}
+
+/** 並べる画面の並びから、置いた場所を作る（画像・引用は全部、何行目のあとかを覚える） */
+export function placementsOf(items: readonly ArrangeItem[]): Record<string, Placement> {
+	const out: Record<string, Placement> = {};
+	let k = 0;
+	let ord = 0;
+	for (const item of items) {
+		if (item.type === 'line') k++;
+		else out[item.key] = { after: k, ord: ord++ };
+	}
+	return out;
+}
+
+/** 本文の行のあいだに置いたものがあるか（置いた場所が最後だけなら false） */
+export function hasInlinePlacements(): boolean {
+	const total = countLines(draft.text);
+	return Object.values(draft.placements).some((p) => p.after < total && total > 0);
+}
+
+/** 添付の呼び方（画像1・動画2。ファイル名はアップロード先のハッシュなどで長いので使わない） */
+export function mediaName(a: Attachment): string {
+	return t.composer.mediaNumbered(a.kind === 'video', draft.media.indexOf(a) + 1);
+}
+
+/** 送るときに本文の行のあいだに入れるもの（今ある添付・引用のうち、置いたものだけ） */
+function placedItems(): PlacedItem[] {
+	syncPlacements();
+	const out: PlacedItem[] = [];
+	for (const a of draft.media) {
+		const p = draft.placements[mediaKey(a.id)];
+		if (p && a.media) out.push({ ...p, uri: a.media.url });
+	}
+	for (const q of target.quotes) {
+		const p = draft.placements[quoteKey(q.id)];
+		if (p) out.push({ ...p, uri: quoteUri(quoteRefOf(q)) });
+	}
+	return out;
 }
 
 /** 入力を消す（投稿できたとき・ログアウトしたとき） */
@@ -435,6 +542,8 @@ export function resetDraft() {
 	draft.emojis = {};
 	draft.mentions = {};
 	draft.poll = null;
+	draft.placements = {};
+	draft.placementBase = '';
 }
 
 /** 投稿に使えるカスタム絵文字（自分の絵文字リストと、そこから参照している絵文字セット） */
@@ -460,6 +569,7 @@ export async function submitDraft(): Promise<void> {
 			emojis: draft.emojis,
 			mentions: draft.mentions,
 			catalog: composerEmojis(),
+			placed: draft.poll ? [] : placedItems(),
 			context: {
 				reply: target.reply ? postRefOf(target.reply) : null,
 				quotes: target.quotes.map(quoteRefOf),

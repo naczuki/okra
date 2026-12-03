@@ -88,6 +88,94 @@ export function composeContent(text: string, urls: string[]): string {
 	return [...(body ? [body] : []), ...urls].join('\n');
 }
 
+// ---- 並べる（画像・引用を本文の行のあいだに置く。2026-12-04） ----
+
+/**
+ * 本文の行のあいだに置いた画像・引用の場所。after は「空でない行を何行書いたあとか」（0 は先頭）。
+ * ord は同じ場所に置いたものの並び（小さいほうが上）
+ */
+export interface Placement {
+	after: number;
+	ord: number;
+}
+
+/** 空でない行（空白だけの行も空とみなす）の数 */
+export function countLines(text: string): number {
+	return text.split('\n').filter((l) => l.trim() !== '').length;
+}
+
+/** 空でない行の中身（並べる画面で1行ずつ出す） */
+export function textLines(text: string): string[] {
+	return text.split('\n').filter((l) => l.trim() !== '');
+}
+
+/**
+ * 本文の書き換えに合わせて、置いた場所をずらす。書き換えた所より下の行のあいだに置いたものは、
+ * 増えた（減った）行の数だけ一緒に動く（同じ文の下にいる）。行が無くなって場所が無くなったものは最後に回す
+ */
+export function shiftPlacements(
+	before: string,
+	after: string,
+	placements: Readonly<Record<string, Placement>>
+): Record<string, Placement> {
+	const keys = Object.keys(placements);
+	if (before === after || keys.length === 0) return { ...placements };
+	let prefix = 0;
+	const max = Math.min(before.length, after.length);
+	while (prefix < max && before[prefix] === after[prefix]) prefix++;
+	let suffix = 0;
+	while (suffix < max - prefix && before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix++;
+	// 書き換えた所より後ろで始まる、空でない行の数（そのまま残る行）
+	const tailStart = before.length - suffix;
+	let kept = 0;
+	let pos = 0;
+	for (const line of before.split('\n')) {
+		if (pos >= tailStart && line.trim() !== '') kept++;
+		pos += line.length + 1;
+	}
+	const oldTotal = countLines(before);
+	const newTotal = countLines(after);
+	const delta = newTotal - oldTotal;
+	const out: Record<string, Placement> = {};
+	for (const key of keys) {
+		const p = placements[key];
+		// 次の行がそのまま残る行なら、その行についていく
+		const moved = p.after >= oldTotal - kept ? p.after + delta : Math.min(p.after, newTotal);
+		out[key] = { after: Math.max(0, moved), ord: p.ord };
+	}
+	return out;
+}
+
+/** 本文の行のあいだに入れるもの（uri は画像の URL か nostr:nevent…） */
+export interface PlacedItem {
+	after: number;
+	ord: number;
+	uri: string;
+}
+
+/**
+ * 並べた本文。置いたものは、その行のすぐ下に1行ずつ入る。場所が無くなったもの（行が減った）は本文の最後に、
+ * 置いていない添付の URL はそのあとに1行ずつ（composeContent と同じ）
+ */
+export function arrangeContent(text: string, placed: readonly PlacedItem[], tailUrls: readonly string[]): string {
+	const body = text.replace(/\s+$/, '');
+	const total = countLines(body);
+	const sorted = [...placed].sort((a, b) => a.ord - b.ord);
+	const at = (k: number) => sorted.filter((p) => p.after === k).map((p) => p.uri);
+	const out: string[] = [...at(0)];
+	let k = 0;
+	if (body) {
+		for (const line of body.split('\n')) {
+			out.push(line);
+			if (line.trim() === '') continue;
+			k++;
+			if (k < total) out.push(...at(k));
+		}
+	}
+	const overflow = sorted.filter((p) => p.after >= total && (p.after > 0 || total > 0)).map((p) => p.uri);
+	return [...out, ...overflow, ...tailUrls].join('\n');
+}
+
 // ---- カスタム絵文字（NIP-30） ----
 
 /** 投稿で使えるカスタム絵文字（address は絵文字セット kind:30030 のアドレス。emoji タグの4つ目） */
@@ -393,6 +481,8 @@ export interface ComposeInput {
 	catalog?: readonly ComposerEmoji[];
 	/** 選んで入れたメンション（本文に書いた名前 → 公開鍵）。送るときに nostr:npub… にする */
 	mentions?: Readonly<Record<string, string>>;
+	/** 本文の行のあいだに置いた画像（URL）・引用（nostr:nevent…）。media の URL のうちここに無いものは最後に付く */
+	placed?: readonly PlacedItem[];
 }
 
 /** 入力から buildPost に渡すものを作る。タグの順は eHagaki と同じ（t → content-warning → emoji → imeta） */
@@ -407,10 +497,16 @@ export function composeOutput(input: ComposeInput): ComposerOutput {
 		...input.media.filter((m) => m.url && m.m).map(imetaTag)
 	];
 	return {
-		content: composeContent(
-			body,
-			input.media.map((m) => m.url)
-		),
+		content: input.placed?.length
+			? arrangeContent(
+					body,
+					input.placed,
+					input.media.map((m) => m.url).filter((url) => !input.placed!.some((p) => p.uri === url))
+				)
+			: composeContent(
+					body,
+					input.media.map((m) => m.url)
+				),
 		tags,
 		context: input.context
 	};
