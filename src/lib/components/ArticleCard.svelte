@@ -24,8 +24,8 @@
 	}: { event: NostrEvent; compact?: boolean; relays?: string[] } = $props();
 
 	const meta = $derived(articleMeta(event));
-	// TL では書き直した時刻の位置に並ぶので、時刻も書き直した時刻にして「更新」を添える。
-	// 引用の中（compact）は並び順と関係ないので、公開した日のまま
+	// 書き直した記事は、時刻を書き直した時刻にして「更新」を添える（TL では書き直した時刻の位置に並ぶ）。
+	// 引用・リポストの中でも同じにして、古い記事なのか書き直されたから流れてきたのか分かるようにする
 	const timeLabel = $derived(
 		meta.updatedAt
 			? t.note.articleUpdatedTime(absoluteTime(meta.updatedAt, clock.now))
@@ -68,7 +68,7 @@
 		<header>
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} />
-			<time title={fullTime(meta.publishedAt)}>{absoluteTime(meta.publishedAt, clock.now)}</time>
+			<time title={timeTitle}>{timeLabel}</time>
 		</header>
 		<div
 			class="body"
