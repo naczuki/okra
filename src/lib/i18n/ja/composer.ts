@@ -11,14 +11,14 @@ export const composer = {
 	headingQuoteNoName: '投稿を引用',
 
 	// 別ウィンドウ
-	windowSettings: '投稿欄の窓の設定',
+	windowSettings: '投稿欄のポップアップの設定',
 	alwaysOnTop: '常に手前',
 	openOnStartup: '起動時に開く',
 	dock: '画面内に戻す', // 窓を閉じて、書きかけのまま okra の画面の中の投稿欄に戻す
 	pinPending: '「常に手前」は、okra の画面を一度クリックすると有効になります',
 	toastWindowFailed: '窓を開けませんでした（ブラウザがポップアップを止めているかもしれません）',
-	toastNormalWindowFailed: 'ふつうの窓を開けませんでした',
-	toastPopupBlocked: '投稿欄の窓を開けませんでした。ブラウザで okra のポップアップを許可してください',
+	toastNormalWindowFailed: 'ふつうのポップアップを開けませんでした',
+	toastPopupBlocked: '投稿欄のポップアップを開けませんでした。ブラウザで okra のポップアップを許可してください',
 
 	// 本文・CW・引用
 	text: '本文',
@@ -74,7 +74,7 @@ export const composer = {
 
 	// 画像・動画の説明（ALT）
 	altWrite: (name: string) => `${name} の説明を書く`,
-	altEdit: (name: string) => `${name} の説明を直す（書いてあります）`,
+	altEdit: (name: string) => `${name} の説明を編集`,
 	altWriteTip: '説明を書く',
 	altTitleImage: '画像の説明',
 	altTitleVideo: '動画の説明',
@@ -85,14 +85,14 @@ export const composer = {
 	altSave: '決定',
 
 	// 並べる（画像・引用を本文の行のあいだに置く）
-	arrange: '並べる',
-	arrangeTip: '画像・引用を本文の行のあいだに並べる',
+	arrange: '並べ替え',
+	arrangeTip: '画像・引用を本文のあいだに配置する',
 	arrangeDone: '完了',
-	arrangeHint: '画像・引用をつまみでつまんで、置きたい行のあいだへ動かします。',
+	arrangeHint: '画像・引用をドラッグして、好きな場所へ配置できます。',
 	arrangeList: '本文と、画像・引用の並び',
-	arrangeReset: '並べ方を元に戻す',
-	arrangeResetDone: '並べ方を元に戻しました',
-	arrangeGrip: (name: string) => `${name} を動かす（Alt+↑↓）`,
+	arrangeReset: 'リセット',
+	arrangeResetDone: '配置をリセットしました',
+	arrangeGrip: (name: string) => `${name} をままま動かす（Alt+↑↓）`,
 	arrangeUp: (name: string) => `${name} を1つ上へ`,
 	arrangeDown: (name: string) => `${name} を1つ下へ`,
 	arrangeRemove: (name: string) => `${name} を外す`,
