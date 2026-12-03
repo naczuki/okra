@@ -3,7 +3,7 @@
 	import EmojiText from '../components/EmojiText.svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import {
 		displayName,
 		eventCache,
@@ -416,18 +416,28 @@
 		}
 	}
 
+	// 読み始めるのは、この人（pubkey）が変わったときだけ。投稿を開く・戻るたびに、履歴の状態から画面の情報（view）が
+	// 渡し直されて、pubkey を読んでいるだけでやり直しになる（値が同じでも）。$derived を挟んで、値が変わったときだけにする。
+	// loadWriteRelays の中で読むもの（リレーのヒントなど）も依存にしない。やり直されるとタイムラインが全部止まって読み直しになり、
+	// 開いていた「メディア」「記事」などのタブが「読み込み中」のまま進まない・見ていた位置からずれる、となっていた
+	const loadKey = $derived(pubkey);
 	$effect(() => {
+		void loadKey;
 		let alive = true;
-		void loadWriteRelays().finally(() => {
-			if (!alive || closed) return;
-			relaysReady = true;
-			void feed.start();
-			void loadContacts();
-			void loadPins();
-			void loadExtras();
-		});
+		untrack(() =>
+			loadWriteRelays().finally(() => {
+				if (!alive || closed) return;
+				relaysReady = true;
+				void feed.start();
+				void loadContacts();
+				void loadPins();
+				void loadExtras();
+			})
+		);
 		return () => {
 			alive = false;
+			// やり直したときも、開いているタブを読み直せるように（relaysReady が変わると上の $effect で読み始める）
+			relaysReady = false;
 			for (const t of TABS) t.feed.stop();
 		};
 	});
