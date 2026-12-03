@@ -55,7 +55,6 @@ export const articleEdit = {
 	publishing: '公開中…',
 	confirmPublishTitle: '記事を公開しますか？',
 	confirmRepublishTitle: '書き直した記事を公開しますか？',
-	confirmPublishMessage: 'リレーに送ると、誰でも読めるようになります。あとから書き直したり削除したりはできます',
 	confirmPublishOk: '公開する',
 	toastPublished: '記事を公開しました',
 	titleRequired: 'タイトルを入れてください',

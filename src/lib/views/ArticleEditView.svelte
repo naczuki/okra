@@ -275,7 +275,6 @@
 		}
 		const ok = await confirmAction({
 			title: rewriting ? t.articleEdit.confirmRepublishTitle : t.articleEdit.confirmPublishTitle,
-			message: t.articleEdit.confirmPublishMessage,
 			okLabel: t.articleEdit.confirmPublishOk
 		});
 		if (!ok) return;
