@@ -39,6 +39,38 @@ export interface SearchOptions {
 	signal?: AbortSignal;
 }
 
+/**
+ * キーワード無しでユーザーだけを指定したときに、その人たちの投稿を新しい順に読むフィルタ
+ * （NIP-50 の search は使わず、ふだんのタイムラインと同じく authors で読む）。
+ * kind ごとにフィルタを分ける（多い kind:1 だけで上限に達しないように）。
+ * プロフィール（kind:0）は結果の上にカードで出すので、ここでは読まない
+ */
+export function userPostFilters(
+	authors: string[],
+	kinds: number[],
+	since?: number,
+	until?: number
+): LazyFilter[] {
+	if (authors.length === 0) return [];
+	return [...new Set(kinds)]
+		.filter((k) => k !== 0)
+		.map((kind) => {
+			const f: LazyFilter = { kinds: [kind], authors: [...authors] };
+			if (since !== undefined) f.since = since;
+			if (until !== undefined) f.until = until;
+			return f;
+		});
+}
+
+/**
+ * 検索欄全体が "…" で囲まれた1語なら、その中身（ID として開かずに文字として探すため）。
+ * 「"npub1…"」のように npub などを本文から探したいとき用。全角の “…”・＂…＂ も同じ
+ */
+export function quotedWord(text: string): string | undefined {
+	const m = /^["“”＂]([^\s"“”＂]+)["“”＂]$/.exec(text.trim());
+	return m ? m[1] : undefined;
+}
+
 /** 「1, 40 41」のような入力を kind の配列にする（0〜65535 の整数だけ） */
 export function parseKinds(text: string): number[] {
 	return [

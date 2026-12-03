@@ -1,6 +1,7 @@
 <script lang="ts">
 	// 投稿に貼られたプロフィール（kind:0）の引用カード。JSON の代わりに、アイコン・名前・自己紹介（2行まで）。
-	// 名前などは今のプロフィール（手元に無ければ貼られた版）。カード全体が1つのボタンで、押すとプロフィールを開く
+	// 名前などは今のプロフィール（手元に無ければ貼られた版）。カード全体が1つのボタンで、押すとプロフィールを開く。
+	// event の代わりに pubkey を渡すと、その人の今のプロフィールで出す（検索でユーザーだけを指定したときの結果の上）
 	import { displayName, profiles, requestProfile } from '../nostr/cache.svelte';
 	import { seenRelays } from '../nostr/client';
 	import type { NostrEvent } from '../nostr/types';
@@ -9,11 +10,22 @@
 	import Icon from './Icon.svelte';
 	import { t } from '../i18n';
 
-	let { event }: { event: NostrEvent } = $props();
+	let {
+		event,
+		pubkey: given = '',
+		relays = []
+	}: {
+		event?: NostrEvent;
+		pubkey?: string;
+		/** pubkey で出すときの、その人のイベントがありそうなリレー（プロフィールを開くときに渡す） */
+		relays?: string[];
+	} = $props();
 
-	$effect(() => requestProfile(event.pubkey));
+	const pubkey = $derived(event?.pubkey ?? given);
+	$effect(() => requestProfile(pubkey));
 
-	const pasted = $derived.by(() => {
+	const pasted = $derived.by((): { display?: string; name?: string; about?: string } => {
+		if (!event) return {};
 		try {
 			const json = JSON.parse(event.content) as Record<string, unknown>;
 			const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
@@ -22,8 +34,8 @@
 			return {};
 		}
 	});
-	const profile = $derived(profiles.get(event.pubkey));
-	const name = $derived(profile ? displayName(event.pubkey) : (pasted.display ?? pasted.name ?? displayName(event.pubkey)));
+	const profile = $derived(profiles.get(pubkey));
+	const name = $derived(profile ? displayName(pubkey) : (pasted.display ?? pasted.name ?? displayName(pubkey)));
 	const handle = $derived.by(() => {
 		const n = profile ? profile.name?.trim() : pasted.name;
 		return n && n !== name ? n : undefined;
@@ -33,12 +45,12 @@
 	function open(e: MouseEvent) {
 		// 外側の投稿（引用した投稿）のスレッドは開かない
 		e.stopPropagation();
-		openView({ type: 'profile', pubkey: event.pubkey, relays: seenRelays(event.id) });
+		openView({ type: 'profile', pubkey, relays: event ? seenRelays(event.id) : relays });
 	}
 </script>
 
 <button type="button" class="embed" aria-label={t.embed.profileOpenLabel(name)} onclick={open}>
-	<span class="pic" aria-hidden="true"><Avatar pubkey={event.pubkey} size={44} /></span>
+	<span class="pic" aria-hidden="true"><Avatar {pubkey} size={44} /></span>
 	<span class="main">
 		<span class="kind"><Icon name="user" size="1.1em" /> {t.embed.kindProfile}</span>
 		<span class="name">{name}{#if handle}<span class="handle">@{handle}</span>{/if}</span>

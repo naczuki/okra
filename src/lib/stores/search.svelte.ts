@@ -1,3 +1,4 @@
+import type { Feed } from '../nostr/feed.svelte';
 import type { NostrEvent } from '../nostr/types';
 
 /** 検索したときの入力・絞り込み */
@@ -16,6 +17,8 @@ type Inputs = {
 /** 検索1回分の入力・絞り込み・結果（「戻る」で前の検索に戻すときに出し直す） */
 type Snapshot = Inputs & {
 	results: NostrEvent[];
+	feed: Feed | undefined;
+	users: string[];
 	searched: boolean;
 	lastQuery: string;
 	filtersOpen: boolean;
@@ -51,6 +54,12 @@ class SearchState {
 	untilDate = $state('');
 	/** 結果（イベントは中まで見張らない） */
 	results = $state.raw<NostrEvent[]>([]);
+	/**
+	 * キーワード無しでユーザーだけを指定したときの、その人たちの投稿（検索リレーではなくふだんの読み込み）。
+	 * これがあるときは results の代わりにこれを出し、上に users のプロフィールを出す
+	 */
+	feed = $state.raw<Feed | undefined>();
+	users = $state.raw<string[]>([]);
 	searched = $state(false);
 	/** 最後に検索したときの検索欄（見出しに出す） */
 	lastQuery = $state('');
@@ -109,6 +118,8 @@ class SearchState {
 			mentions: { ...inputs.mentions },
 			kinds: [...inputs.kinds],
 			results: this.results,
+			feed: this.feed,
+			users: this.users,
 			searched: this.searched,
 			lastQuery: this.lastQuery,
 			filtersOpen: this.filtersOpen,
@@ -142,6 +153,8 @@ class SearchState {
 		this.sinceDate = snap.sinceDate;
 		this.untilDate = snap.untilDate;
 		this.results = snap.results;
+		this.feed = snap.feed;
+		this.users = snap.users;
 		this.searched = snap.searched;
 		this.lastQuery = snap.lastQuery;
 		this.filtersOpen = snap.filtersOpen;
@@ -179,7 +192,8 @@ class SearchState {
 			!!this.sinceDate ||
 			!!this.untilDate ||
 			this.searched ||
-			this.results.length > 0
+			this.results.length > 0 ||
+			!!this.feed
 		);
 	}
 
@@ -195,6 +209,8 @@ class SearchState {
 		this.sinceDate = '';
 		this.untilDate = '';
 		this.results = [];
+		this.feed = undefined;
+		this.users = [];
 		this.searched = false;
 		this.lastQuery = '';
 		this.filtersOpen = false;
