@@ -21,6 +21,18 @@ function ownsHorizontalGesture(target: EventTarget | null): boolean {
 }
 
 /**
+ * ピンチで拡大しているか。見えている範囲（visualViewport）がページの幅（<html> の clientWidth）より狭いかで見る
+ * （innerWidth は iOS の Safari では拡大すると見えている範囲の幅になるので使わない。
+ * スクロールバーの場所の分ずれることがあるので、24px までの差は拡大と見なさない）。
+ * visualViewport.scale は使わない：iPad の Safari では、窓を狭い幅から広げていくと、拡大していなくても scale が 1 より大きいまま
+ * （1.07 など）になり、スワイプが効かなくなっていた（2026-12-03 にユーザーの iPad で確かめた。広い→狭いでは 1 のまま）
+ */
+function pinchZoomed(): boolean {
+	const vv = window.visualViewport;
+	return !!vv && document.documentElement.clientWidth - vv.width > 24;
+}
+
+/**
  * スワイプを拾い始める。戻り値で止める。
  * onswipe の dir は、指を右から左へ動かしたら 1（次へ）、左から右へ動かしたら -1（前へ）。スマホのタブの切り替えと同じ向き
  */
@@ -35,7 +47,7 @@ export function watchSwipe(opts: {
 		touch = null;
 		if (e.touches.length !== 1) return;
 		// ピンチで拡大しているときは、横の動きを拡大した画面の移動に使う
-		if ((window.visualViewport?.scale ?? 1) > 1.01) return;
+		if (pinchZoomed()) return;
 		const p = e.touches[0];
 		if (!opts.accept(e.target, p.clientX)) return;
 		if (ownsHorizontalGesture(e.target)) return;
