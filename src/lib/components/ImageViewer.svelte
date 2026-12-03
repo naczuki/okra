@@ -35,6 +35,30 @@
 		imageViewer.index = (imageViewer.index + step + count) % count;
 	}
 
+	// 投稿欄の添付から開いたときだけ：いま出している1枚を前後に移す（投稿欄の並びも変わる）
+	let moved = $state('');
+	function shift(d: -1 | 1) {
+		const from = imageViewer.index;
+		const to = from + d;
+		if (!imageViewer.move || to < 0 || to >= count) return;
+		imageViewer.move(from, to);
+		const swap = <T,>(list: T[]) => {
+			if (list.length <= Math.max(from, to)) return list;
+			const next = [...list];
+			[next[from], next[to]] = [next[to], next[from]];
+			return next;
+		};
+		imageViewer.urls = swap(imageViewer.urls);
+		imageViewer.videos = swap(imageViewer.videos);
+		imageViewer.alts = swap(imageViewer.alts);
+		imageViewer.index = to;
+		moved = t.note.viewerMoved(to + 1, count);
+	}
+
+	$effect(() => {
+		if (!imageViewer.open) moved = '';
+	});
+
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'ArrowLeft') {
 			e.preventDefault();
@@ -97,6 +121,18 @@
 			<button type="button" class="round nav next" aria-label={hasVideo ? t.note.viewerNext : t.note.viewerNextImage} onclick={() => go(1)}>
 				<Icon name="chevron-right" size={26} />
 			</button>
+		{/if}
+		{#if imageViewer.move && count > 1}
+			<!-- 並べ替え（投稿欄の添付から開いたとき）。端では押せない -->
+			<div class="moves">
+				<button type="button" class="pill" disabled={imageViewer.index === 0} onclick={() => shift(-1)}
+					><Icon name="chevron-left" size={18} />{t.note.viewerMoveBack}</button
+				>
+				<button type="button" class="pill" disabled={imageViewer.index === count - 1} onclick={() => shift(1)}
+					>{t.note.viewerMoveForward}<Icon name="chevron-right" size={18} /></button
+				>
+			</div>
+			<p class="visually-hidden" role="status">{moved}</p>
 		{/if}
 		<div class="bar">
 			{#if count > 1}<span class="count">{imageViewer.index + 1} / {count}</span>{/if}
@@ -186,6 +222,40 @@
 		font-size: 0.9rem;
 		font-variant-numeric: tabular-nums;
 		text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+	}
+	.moves {
+		position: absolute;
+		left: 50%;
+		bottom: max(12px, env(safe-area-inset-bottom));
+		translate: -50% 0;
+		display: flex;
+		gap: 0.5rem;
+	}
+	.pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		min-height: 44px;
+		padding: 0 0.9rem;
+		border: 1px solid rgb(255 255 255 / 0.5);
+		border-radius: 999px;
+		background: rgb(0 0 0 / 0.55);
+		color: #fff;
+		font: inherit;
+		font-size: 0.9rem;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.pill:hover:not(:disabled) {
+		background: rgb(0 0 0 / 0.8);
+	}
+	.pill:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.pill:focus-visible {
+		outline: 2px solid #fff;
+		outline-offset: 2px;
 	}
 	.nav {
 		position: absolute;

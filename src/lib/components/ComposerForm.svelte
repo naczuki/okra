@@ -35,6 +35,7 @@
 		mentionCandidates,
 		requestFollowProfiles,
 		removeAttachment,
+		moveAttachment,
 		setAttachmentAlt,
 		moveQuote,
 		quoteEvent,
@@ -166,8 +167,109 @@
 			list.map((a) => a.preview),
 			list.findIndex((a) => a.id === id),
 			list.map((a) => a.kind === 'video'),
-			list.map((a) => altOf(a) || undefined)
+			list.map((a) => altOf(a) || undefined),
+			moveAttachment
 		);
+	}
+
+	// ---- 添付の並べ替え（サムネイルをドラッグ。指は長押ししてから。フォーカスして Alt+←→ でも） ----
+
+	let mediaList = $state<HTMLElement>();
+	let mediaDrag = $state<{ from: number; to: number; dx: number; step: number } | null>(null);
+	/** ドラッグのあとの click（大きく出す）を1回だけ止める */
+	let dragged = false;
+	let mediaMoved = $state('');
+
+	function startMediaDrag(e: PointerEvent, from: number) {
+		dragged = false;
+		if (!mediaList || draft.media.length < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+		const touch = e.pointerType !== 'mouse';
+		const startX = e.clientX;
+		const startY = e.clientY;
+		let rects: DOMRect[] = [];
+		let active = false;
+		const begin = () => {
+			if (!mediaList) return;
+			rects = [...mediaList.querySelectorAll<HTMLElement>(':scope > li')].map((li) => li.getBoundingClientRect());
+			if (!rects[from]) return;
+			const gap = rects.length > 1 ? rects[1].left - rects[0].right : 0;
+			mediaDrag = { from, to: from, dx: 0, step: rects[from].width + gap };
+			active = true;
+		};
+		// 指はその場で長押ししたら動かせる（すぐ動かすと横のスクロール）
+		const timer = touch ? setTimeout(begin, 350) : undefined;
+		const move = (ev: PointerEvent) => {
+			const dx = ev.clientX - startX;
+			if (!active) {
+				const far = Math.hypot(dx, ev.clientY - startY) > 8;
+				if (touch && far) cleanup();
+				else if (!touch && far) begin();
+				if (!active) return;
+			}
+			if (!mediaDrag) return;
+			const mid = rects[from].left + rects[from].width / 2 + dx;
+			let to = 0;
+			rects.forEach((r, k) => {
+				if (k !== from && mid > r.left + r.width / 2) to++;
+			});
+			mediaDrag = { ...mediaDrag, dx, to };
+		};
+		// 動かしているあいだは画面をスクロールさせない
+		const holdScroll = (ev: TouchEvent) => {
+			if (active) ev.preventDefault();
+		};
+		const end = () => {
+			const d = mediaDrag;
+			cleanup();
+			if (!active || !d) return;
+			dragged = true;
+			if (d.to !== d.from) {
+				moveAttachment(d.from, d.to);
+				mediaMoved = t.composer.mediaMoved(d.to + 1, draft.media.length);
+			}
+		};
+		function cleanup() {
+			clearTimeout(timer);
+			removeEventListener('pointermove', move);
+			removeEventListener('pointerup', end);
+			removeEventListener('pointercancel', end);
+			removeEventListener('touchmove', holdScroll);
+			mediaDrag = null;
+		}
+		addEventListener('pointermove', move);
+		addEventListener('pointerup', end);
+		addEventListener('pointercancel', end);
+		addEventListener('touchmove', holdScroll, { passive: false });
+	}
+
+	function mediaShift(i: number): number {
+		if (!mediaDrag) return 0;
+		if (i === mediaDrag.from) return mediaDrag.dx;
+		if (mediaDrag.from < mediaDrag.to && i > mediaDrag.from && i <= mediaDrag.to) return -mediaDrag.step;
+		if (mediaDrag.from > mediaDrag.to && i < mediaDrag.from && i >= mediaDrag.to) return mediaDrag.step;
+		return 0;
+	}
+
+	async function onThumbKey(e: KeyboardEvent, i: number) {
+		if (!e.altKey || e.ctrlKey || e.metaKey) return;
+		const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+		if (!d) return;
+		// Alt+← はブラウザの「戻る」なので止める
+		e.preventDefault();
+		const to = i + d;
+		if (to < 0 || to >= draft.media.length) return;
+		moveAttachment(i, to);
+		mediaMoved = t.composer.mediaMoved(to + 1, draft.media.length);
+		await tick();
+		mediaList?.querySelectorAll<HTMLElement>(':scope > li .open')[to]?.focus();
+	}
+
+	function onThumbClick(id: number) {
+		if (dragged) {
+			dragged = false;
+			return;
+		}
+		viewAttachment(id);
 	}
 
 	const preview = $derived.by(() => {
@@ -662,30 +764,45 @@
 		{/if}
 
 		{#if draft.media.length > 0}
-			<ul class="media" class:sep={target.quotes.length > 0 && links.length === 0} aria-label={t.composer.media}>
-				{#each draft.media as a (a.id)}
+			<ul
+				class="media"
+				class:sep={target.quotes.length > 0 && links.length === 0}
+				aria-label={t.composer.media}
+				bind:this={mediaList}
+			>
+				{#each draft.media as a, i (a.id)}
 					{@const size = sizeChange(a.originalSize, a.processedSize)}
 					{@const hasAlt = altOf(a) !== ''}
 					<li
 						class:error={a.status === 'error'}
-						title={a.error ??
+						class:dragging={mediaDrag?.from === i}
+						class:shifting={mediaDrag !== null}
+						style:transform={mediaShift(i) ? `translateX(${mediaShift(i)}px)` : null}
+						title={(a.error ??
 							(a.status === 'processing'
 								? t.composer.mediaShrinking
-								: t.composer.mediaTip(a.name, size.long, a.status === 'uploading'))}
+								: t.composer.mediaTip(a.name, size.long, a.status === 'uploading'))) +
+							(draft.media.length > 1 ? `\n${t.composer.mediaReorderTip}` : '')}
 					>
 						<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
 						<button
 							type="button"
 							class="open"
 							aria-label={t.composer.mediaOpen(a.name)}
-							onclick={() => viewAttachment(a.id)}
+							aria-keyshortcuts={draft.media.length > 1 ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
+							onpointerdown={(e) => startMediaDrag(e, i)}
+							onkeydown={(e) => onThumbKey(e, i)}
+							oncontextmenu={(e) => {
+								if (mediaDrag) e.preventDefault();
+							}}
+							onclick={() => onThumbClick(a.id)}
 						>
 							{#if a.kind === 'video'}
 								<!-- 動画は最初のコマを出す（音は出さない） -->
 								<video src={a.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
 								<span class="kind" aria-hidden="true"><Icon name="video" size={12} /></span>
 							{:else}
-								<img src={a.preview} alt="" />
+								<img src={a.preview} alt="" draggable="false" />
 							{/if}
 						</button>
 						{#if a.status !== 'done'}
@@ -713,6 +830,7 @@
 					</li>
 				{/each}
 			</ul>
+			<p class="visually-hidden" role="status">{mediaMoved}</p>
 		{/if}
 	</div>
 
@@ -951,7 +1069,8 @@
 		box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.context.shifting {
+		.context.shifting,
+		.media li.shifting {
 			transition: none;
 		}
 	}
@@ -1062,6 +1181,16 @@
 		overflow: hidden;
 		border: 1px solid var(--border);
 	}
+	.media li.shifting {
+		transition: transform 0.15s ease;
+	}
+	.media li.dragging {
+		z-index: 1;
+		transition: none;
+		box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
 	.media li.error {
 		border-color: var(--danger);
 	}
@@ -1073,6 +1202,9 @@
 		border: 0;
 		background: none;
 		cursor: zoom-in;
+		/* 長押しで画像のメニューを出さない（長押しは並べ替え） */
+		-webkit-touch-callout: none;
+		user-select: none;
 	}
 	.media .open:focus-visible {
 		outline: 2px solid var(--accent);
