@@ -82,7 +82,7 @@ export const note = {
 	// 投稿の画像を読み込めなかった（止まったまま終わらなかった）とき。押すとその場で読み直す
 	imageFailed: '画像を読み込めませんでした',
 	imageRetryLabel: (host: string) => `画像を読み込めませんでした。押すと読み込み直します（${host}）`,
-	imageOpen: '開く', // 読み込めなかった画像を新しいタブで開く
+	imageOpen: '新しいタブで開く', // 読み込めなかった画像を新しいタブで開く（札の右下に小さく）
 	imageOpenLabel: '画像を新しいタブで開く',
 	loadPost: 'ポストを読み込む', // X のポスト
 	tweetTip: 'X のポスト',
