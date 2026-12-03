@@ -6,7 +6,7 @@
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 	import { t } from '../i18n';
-	import { isPageBackground, watchSwipe } from '../swipe';
+	import { watchSwipe } from '../swipe';
 
 	let {
 		title,
@@ -147,7 +147,7 @@
 	// ---- 左右のスワイプで戻る・進む（2026-12-03 にユーザーから。はじめは検索画面だけ、同じ日に重ねる画面すべてへ） ----
 	// 指を左から右へ動かすと「戻る」（ヘッダーの ← と同じ。書きかけを捨てるか確かめる画面ではそれも同じ）、
 	// 右から左へ動かすと「進む」（ブラウザの進む）。タブの切り替えと同じ向き（右へ払うと前、左へ払うと次）。
-	// 一番上の画面のときだけ、画面の中と、広い画面では横のメニュー・列の外の余白で効く（src/lib/swipe.ts）。
+	// 一番上の画面のときだけ、その画面の上で効く（src/lib/swipe.ts）。横のメニュー・列の外の余白では使わない。
 	// 画面の左右の端から始めたものは、ブラウザ・OS の「戻る」の操作と重ならないよう使わない
 	const EDGE = 24;
 	let frame = $state<HTMLElement>();
@@ -158,8 +158,7 @@
 			accept: (target, x) => {
 				if (x < EDGE || x > window.innerWidth - EDGE) return false;
 				if (el.closest('[inert]') || !(target instanceof Node)) return false;
-				if (el.contains(target)) return true;
-				return isPageBackground(target) || (target instanceof Element && !!target.closest('header.side'));
+				return el.contains(target);
 			},
 			onswipe: (dir) => {
 				if (dir > 0) history.forward();
