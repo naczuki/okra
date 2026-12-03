@@ -10,7 +10,9 @@ import { displayName, eventCache, inboxRelays, profiles, putEvent, requestEvent,
 import { fetchEvents, publish, relayHint, withClientTag, writeRelays } from '../nostr/client';
 import { pollTags, POLL_KIND } from '../nostr/poll';
 import { addMyPoll } from '../nostr/polls.svelte';
-import { buildPost, channelRelaysOf, type ChannelPostRef, type ComposerOutput, type PostRef } from '../nostr/post';
+import { buildPost, channelRelaysOf, quoteUri, type ChannelPostRef, type ComposerOutput, type PostRef } from '../nostr/post';
+import { expandMarks, hasMarks, stripMarks } from '../nostr/blocks';
+import { loadJson, saveJson } from './storage';
 import { sha256Hex, uploadFile } from '../nostr/upload';
 import {
 	composeOutput,
@@ -107,6 +109,33 @@ export const draft = $state({
 	/** 入力欄にフォーカスを移す合図（開くたびに増やす） */
 	focusRequest: 0
 });
+
+/**
+ * 投稿欄の書き方（2026-12-03 試作）。blocks は画像・引用などを文の間に挟める書き方（src/lib/nostr/blocks.ts）。
+ * 投稿欄の隅の切り替えで変え、この端末に覚えておく
+ */
+const MODE_KEY = 'okra.composerMode';
+export const composerMode = $state(loadJson(MODE_KEY, { blocks: false }));
+
+export function setBlockMode(on: boolean) {
+	composerMode.blocks = on;
+	saveJson(MODE_KEY, { blocks: on });
+	// シンプルに戻すときは印を外す（添付・引用は今までどおり最後に付く。貼った URL・ID は文字に戻す）
+	if (!on && hasMarks(draft.text)) draft.text = stripMarks(draft.text);
+}
+
+/** 送る本文。ブロックの書き方の印を、添付の URL・引用の nostr:nevent… などに置き換える */
+function outgoingText(): string {
+	if (!hasMarks(draft.text)) return draft.text;
+	return expandMarks(draft.text, (item) => {
+		if (item.kind === 'm') return draft.media.find((m) => m.id === item.id)?.media?.url;
+		if (item.kind === 'q') {
+			const q = target.quotes.find((x) => x.id === item.id);
+			return q ? quoteUri(quoteRefOf(q)) : undefined;
+		}
+		return item.text;
+	});
+}
 
 /** 投稿画面の投票の入力 */
 export interface PollInput {
@@ -368,7 +397,8 @@ async function processAttachment(id: number, file: File, signal: AbortSignal) {
 }
 
 /** 画像・動画を添付する */
-export function addFiles(files: Iterable<File>) {
+export function addFiles(files: Iterable<File>): number[] {
+	const ids: number[] = [];
 	for (const file of files) {
 		const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : null;
 		if (!kind) {
@@ -387,7 +417,9 @@ export function addFiles(files: Iterable<File>) {
 			originalSize: file.size
 		});
 		void processAttachment(id, file, controller.signal);
+		ids.push(id);
 	}
+	return ids;
 }
 
 /** 添付をやめる（縮めている・アップロードしている途中なら止める） */
@@ -441,11 +473,12 @@ export async function submitDraft(): Promise<void> {
 		return;
 	}
 	// 秘密鍵（nsec）が入っていたら、送る前に確かめる（投稿は誰でも読めて、取り消せないため）
-	if (!(await confirmNsec('publish', draft.text, draft.contentWarningReason))) return;
+	const text = outgoingText();
+	if (!(await confirmNsec('publish', text, draft.contentWarningReason))) return;
 	draft.sending = true;
 	try {
 		const output = composeOutput({
-			text: draft.text,
+			text,
 			media: draft.media.map((m) => attachmentMedia(m)!),
 			contentWarning: { enabled: draft.contentWarning, reason: draft.contentWarningReason },
 			emojis: draft.emojis,

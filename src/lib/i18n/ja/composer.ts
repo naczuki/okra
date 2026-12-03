@@ -31,6 +31,22 @@ export const composer = {
 	quoteReorderTip: 'ドラッグで並べ替え',
 	quoteRemove: '引用を外す',
 	linkPreviews: 'URL のプレビュー',
+
+	// ブロックの書き方（画像・引用などを文の間に挟む。2026-12-03 試作）
+	blockMode: 'ブロック', // 投稿欄の隅の切り替え。押してあるときは「ブロック✓」
+	blockModeTip: '画像・引用などを文の間に挟める書き方（試作）。外すと今までどおり最後にまとめて付きます',
+	textMore: (n: number) => `本文（続き ${n}）`,
+	row: (n: number) => `画像・引用など ${n} 件の並び`,
+	rowCaret: '画像・引用の並び。← → で間を動く、Enter で分けて文を書く、Backspace で前のものを外す',
+	caretAt: (i: number, n: number) => (i === 0 ? '並びの先頭' : i === n ? '並びの最後' : `${i} つ目と ${i + 1} つ目の間`),
+	rowUp: '並びを上へ',
+	rowDown: '並びを下へ',
+	rawImage: '貼った画像の URL',
+	rawVideo: '貼った動画の URL',
+	rawLabel: 'URL', // 貼った URL の画像の札
+	rawUnwrap: '文字に戻す',
+	rawUnwrapTip: '貼った URL・ID を文字に戻して編集する',
+	rawRemove: '外す',
 	emojiSuggest: '絵文字の候補',
 	mentionSuggest: 'メンションの候補',
 

@@ -85,7 +85,8 @@ export function imetaTag(media: UploadedMedia): string[] {
  */
 export function composeContent(text: string, urls: string[]): string {
 	const body = text.replace(/\s+$/, '');
-	return [...(body ? [body] : []), ...urls].join('\n');
+	// 本文に置いた URL（投稿欄のブロックの書き方で、文の間に挟んだ画像）は、最後に足さない
+	return [...(body ? [body] : []), ...urls.filter((u) => !body.includes(u))].join('\n');
 }
 
 // ---- カスタム絵文字（NIP-30） ----

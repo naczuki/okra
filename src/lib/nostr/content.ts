@@ -84,6 +84,11 @@ function mediaType(url: string, imeta: Map<string, { m?: string }>): 'image' | '
 	return undefined;
 }
 
+/** URL の拡張子から画像・動画か（投稿欄で貼った URL を見るとき） */
+export function urlMediaType(url: string): 'image' | 'video' | undefined {
+	return mediaType(url, new Map());
+}
+
 const RELAY_URL_RE = /^wss?:\/\//i;
 
 /**
