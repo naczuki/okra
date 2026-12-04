@@ -95,6 +95,8 @@ export const note = {
 	animationBadge: 'GIF',
 	animationPlay: 'アニメーションを再生',
 	animationStop: 'アニメーションを停止',
+	// 説明（imeta の alt）が付いた画像の左下の印。押せない飾りで読み上げない（説明は画像の読み上げ名で読まれる）
+	altBadge: 'ALT',
 	loadPost: 'ポストを読み込む', // X のポスト
 	tweetTip: 'X のポスト',
 	youtubeTip: 'YouTube の動画',

@@ -91,7 +91,7 @@
 				</p>
 			{/if}
 			{#if meta.image}
-				<div class="hero"><Media url={meta.image} type="image" alts={{ [meta.image]: t.views.articleImage }} /></div>
+				<div class="hero"><Media url={meta.image} type="image" alts={{ [meta.image]: t.views.articleImage }} altMark={false} /></div>
 			{/if}
 			<MarkdownBody content={articleContent(event)} />
 

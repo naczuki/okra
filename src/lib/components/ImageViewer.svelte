@@ -13,6 +13,8 @@
 	const video = $derived(!!imageViewer.videos[imageViewer.index]);
 	const hasVideo = $derived(imageViewer.videos.some(Boolean));
 	// 読み上げ名：説明（imeta の alt）か「画像 2枚目（全3枚）」。画像と動画が混ざるときは、それぞれの中で数える
+	// 画像の説明（imeta の alt）。画像の下に出す（動画は再生の操作と重なるので出さない）
+	const altText = $derived(video ? undefined : imageViewer.alts[imageViewer.index]?.trim() || undefined);
 	const name = $derived.by(() => {
 		const same = imageViewer.urls.map((_, i) => !!imageViewer.videos[i] === video);
 		const n = same.slice(0, imageViewer.index + 1).filter(Boolean).length;
@@ -114,6 +116,12 @@
 				{/if}
 			{/key}
 		</div>
+		{#if altText}
+			<!-- 読み上げでは画像の名前として読まれるので、ここは見た目だけ -->
+			<p class="alt-caption" class:above-moves={!!imageViewer.move && count > 1} aria-hidden="true">
+				<span class="alt-tag">{t.note.altBadge}</span>{altText}
+			</p>
+		{/if}
 		{#if count > 1}
 			<button type="button" class="round nav prev" aria-label={hasVideo ? t.note.viewerPrev : t.note.viewerPrevImage} onclick={() => go(-1)}>
 				<Icon name="chevron-left" size={26} />
@@ -256,6 +264,41 @@
 	.pill:focus-visible {
 		outline: 2px solid #fff;
 		outline-offset: 2px;
+	}
+	/* 画像の説明。画面の下に、長ければ中でスクロール */
+	.alt-caption {
+		position: absolute;
+		left: 50%;
+		bottom: max(12px, env(safe-area-inset-bottom));
+		translate: -50% 0;
+		width: min(calc(100vw - 24px), 40rem);
+		max-height: 30dvh;
+		overflow-y: auto;
+		margin: 0;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid rgb(255 255 255 / 0.3);
+		border-radius: 8px;
+		background: rgb(0 0 0 / 0.75);
+		color: #fff;
+		font-size: 0.9rem;
+		line-height: 1.55;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.alt-caption.above-moves {
+		bottom: calc(max(12px, env(safe-area-inset-bottom)) + 56px);
+	}
+	.alt-tag {
+		display: inline-block;
+		margin-right: 0.5rem;
+		padding: 0.1rem 0.3rem;
+		border: 1px solid rgb(255 255 255 / 0.7);
+		border-radius: 3px;
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		line-height: 1.2;
+		vertical-align: 0.1em;
 	}
 	.nav {
 		position: absolute;
