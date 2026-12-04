@@ -21,7 +21,8 @@
 		tabs: TabDef[];
 		/** 表示中のタブの key */
 		active?: string;
-		panel: Snippet<[TabDef, boolean]>;
+		/** 3つめは、今そのタブを出しているか（出していないタブの購読を止めるタブがある） */
+		panel: Snippet<[TabDef, boolean, boolean]>;
 		/** タブの上に固定して出すもの（ヘッダー）。タブの見出しは画面の下に固定する */
 		header?: Snippet;
 		/** 上に画面を重ねて開いている。隠れたタイムラインは読み上げ・Tab で入れないようにする（ヘッダーと下のタブは使えるまま） */
@@ -182,7 +183,7 @@
 	<main class="panels" inert={covered}>
 		{#each tabs as tab, i (tab.key)}
 			<section class="panel" aria-label={tabSpokenName(tab)} hidden={i !== index} bind:this={panelEls[i]}>
-				{@render panel(tab, !!visited[tab.key])}
+				{@render panel(tab, !!visited[tab.key], i === index)}
 			</section>
 		{/each}
 	</main>

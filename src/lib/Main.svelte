@@ -204,7 +204,7 @@
 					<Header onhome={goHome} />
 				{/if}
 			{/snippet}
-			{#snippet panel(tab: TabDef, visited: boolean)}
+			{#snippet panel(tab: TabDef, visited: boolean, shown: boolean)}
 				{#if visited}
 					{#if tab.key === 'home'}
 						<HomeTab active={visited} />
@@ -213,7 +213,7 @@
 					{:else if tab.key === 'channels'}
 						<ChannelsTab active={visited} />
 					{:else if tab.key === 'global'}
-						<GlobalTab active={visited} />
+						<GlobalTab {shown} />
 					{:else if tab.key === 'list'}
 						<ListTab active={visited} />
 					{:else if tab.key.startsWith('list:')}

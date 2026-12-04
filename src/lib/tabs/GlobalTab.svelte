@@ -12,13 +12,18 @@
 	import { provideTimelineSource } from '../stores/timelineSource';
 	import { t } from '../i18n';
 
-	let { active }: { active: boolean } = $props();
+	// shown：今このタブを出しているか。グローバルは読み込みリレー全部の投稿が流れ込むので、離れたら読み込みを止める
+	let { shown }: { shown: boolean } = $props();
 
 	// 「前後のタイムライン」も、そのとき選んでいるリレーで出す
 	provideTimelineSource(() => ({ type: 'global', relays: [...settings.globalRelays] }));
 
+	// 出している間だけ読み込む。離れたら止めて（新着の購読も外す）、戻ったら読み直す。
+	// 一度開いたあとずっと流れ込み続けて、1分に約140KB（ホームだけなら約3KB）受け取っていた（2026-12-04）
 	$effect(() => {
-		if (active && session.ready) void globalFeed.start();
+		if (!shown || !session.ready) return;
+		void globalFeed.start();
+		return () => globalFeed.stop();
 	});
 
 	const short = (url: string) => url.replace(/^wss:\/\//, '').replace(/\/+$/, '');
