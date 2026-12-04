@@ -71,6 +71,22 @@ export function quotedWord(text: string): string | undefined {
 	return m ? m[1] : undefined;
 }
 
+/**
+ * 検索の言葉を OR で分ける（検索リレーは OR に対応していないので、言葉ごとに別々に聞いてまとめる）。
+ * OR は半角の大文字で、前後に空白（全角も）があるときだけ。OR の左右の空白区切りはそのまま（AND）。
+ * 2026-12-04 にユーザーと決めた（エゴサのタブ用）
+ */
+export function splitOr(query: string): string[] {
+	return [
+		...new Set(
+			query
+				.split(/[\s\u3000]+OR[\s\u3000]+/)
+				.map((s) => s.replace(/[\s\u3000]+/g, ' ').trim())
+				.filter(Boolean)
+		)
+	];
+}
+
 /** 「1, 40 41」のような入力を kind の配列にする（0〜65535 の整数だけ） */
 export function parseKinds(text: string): number[] {
 	return [
@@ -141,16 +157,19 @@ export async function searchNotes(
 	authors?: string[],
 	opts: SearchOptions = {}
 ): Promise<NostrEvent[]> {
-	const q = query.trim();
-	if (!q) return [];
+	const terms = splitOr(query);
+	if (terms.length === 0) return [];
 	const kinds = opts.kinds?.length ? [...new Set(opts.kinds)] : [1];
 	const cond = { kinds, authors, since: opts.since, until: opts.until };
 	const filters: LazyFilter[] = [];
-	for (const kind of kinds) {
-		const base: LazyFilter = { kinds: [kind], search: q, limit: 100 };
-		if (opts.since !== undefined) base.since = opts.since;
-		if (opts.until !== undefined) base.until = opts.until;
-		filters.push(...(authors ? chunkAuthors(authors, base, 500) : [base]));
+	// OR でつないだ言葉は、言葉ごとにフィルタを分けて聞く（結果は下でまとめ、重なりは除く）
+	for (const q of terms) {
+		for (const kind of kinds) {
+			const base: LazyFilter = { kinds: [kind], search: q, limit: 100 };
+			if (opts.since !== undefined) base.since = opts.since;
+			if (opts.until !== undefined) base.until = opts.until;
+			filters.push(...(authors ? chunkAuthors(authors, base, 500) : [base]));
+		}
 	}
 	if (filters.length === 0) return [];
 	if (opts.signal?.aborted) return [];

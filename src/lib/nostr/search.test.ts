@@ -29,7 +29,7 @@ vi.mock('../stores/settings.svelte', () => ({
 	settings: { searchRelays: ['wss://search.example'] }
 }));
 
-const { dateToUnix, parseKinds, quotedWord, refineResults, searchNotes, todayInput, userPostFilters } = await import('./search');
+const { dateToUnix, parseKinds, quotedWord, refineResults, searchNotes, splitOr, todayInput, userPostFilters } = await import('./search');
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -135,7 +135,30 @@ describe('refineResults', () => {
 	});
 });
 
+describe('splitOr', () => {
+	it('前後に空白のある大文字の OR で分ける（全角の空白も）', () => {
+		expect(splitOr('なつき OR natsuki\u3000OR\u3000なっちゃん')).toEqual(['なつき', 'natsuki', 'なっちゃん']);
+	});
+	it('OR の左右の空白区切り（AND）はそのまま', () => {
+		expect(splitOr('ラーメン 味噌 OR うどん')).toEqual(['ラーメン 味噌', 'うどん']);
+	});
+	it('小文字の or・言葉の中の OR・空の言葉・同じ言葉は分けない／除く', () => {
+		expect(splitOr('a or b')).toEqual(['a or b']);
+		expect(splitOr('ORANGE')).toEqual(['ORANGE']);
+		expect(splitOr('a OR a')).toEqual(['a']);
+	});
+});
+
 describe('searchNotes', () => {
+	it('OR でつないだ言葉は、言葉ごとにフィルタを分けて送り、結果をまとめる', async () => {
+		relay.events = [ev('1', 1, 150), ev('2', 1, 160), ev('1', 1, 150)];
+		const out = await searchNotes('なつき OR natsuki', undefined, { kinds: [1] });
+		expect(relay.filters).toEqual([
+			{ kinds: [1], search: 'なつき', limit: 100 },
+			{ kinds: [1], search: 'natsuki', limit: 100 }
+		]);
+		expect(out.map((e) => e.id[0])).toEqual(['2', '1']);
+	});
 	it('中止済みなら、リレーに何も送らない', async () => {
 		const ac = new AbortController();
 		ac.abort();

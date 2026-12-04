@@ -600,6 +600,7 @@
 				{/if}
 			</div>
 			{@render userSuggest('bar')}
+			<p class="hint or-hint">{t.search.orHint}</p>
 			<div class="scope" class:off={scopeOff} role="radiogroup" aria-label={t.search.scope}>
 				<label><input type="radio" bind:group={s.scope} value="follows" disabled={scopeOff} /> {t.search.scopeFollows}</label>
 				{#if lists.length > 0}
@@ -1055,6 +1056,9 @@
 		min-height: 36px;
 		border: 1px solid var(--border-strong);
 		border-radius: 8px;
+	}
+	.or-hint {
+		margin: 0.1rem 1rem 0;
 	}
 	.save-row .hint,
 	.save-form .hint {

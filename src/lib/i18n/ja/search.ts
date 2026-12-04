@@ -4,6 +4,7 @@ export const search = {
 	titleWithQuery: (query: string) => `検索：${query}`,
 	placeholder: 'キーワード・@ユーザー・npub など',
 	userSuggest: 'ユーザーの候補',
+	orHint: 'OR でつなぐと、どれかを含む投稿を探します（例：なつき OR natsuki）',
 
 	// 範囲
 	scope: '検索する範囲',

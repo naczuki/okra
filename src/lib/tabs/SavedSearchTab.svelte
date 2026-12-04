@@ -11,7 +11,7 @@
 	import { planOf, type SavedSearch } from '../nostr/savedSearch';
 	import { savedSearchSummary } from '../nostr/savedSearchSummary';
 	import { savedSearches } from '../nostr/savedSearches.svelte';
-	import { userPostFilters } from '../nostr/search';
+	import { splitOr, userPostFilters } from '../nostr/search';
 	import { ownDataRelays, session } from '../nostr/session.svelte';
 	import { dTag } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
@@ -58,10 +58,13 @@
 		const authors = searchAuthors();
 		if (authors && authors.length === 0) return null;
 		allowed = authors ? new Set(authors) : undefined;
-		return kinds.flatMap((kind) => {
-			const base: LazyFilter = { kinds: [kind], search: plan.keyword };
-			return authors ? chunkAuthors(authors, base, 500) : [base];
-		});
+		// OR でつないだ言葉は、言葉ごとに聞く（検索リレーは OR に対応していない）
+		return splitOr(plan.keyword).flatMap((q) =>
+			kinds.flatMap((kind) => {
+				const base: LazyFilter = { kinds: [kind], search: q };
+				return authors ? chunkAuthors(authors, base, 500) : [base];
+			})
+		);
 	}
 
 	const feed = new Feed(makeFilters, {
