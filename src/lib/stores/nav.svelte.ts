@@ -18,7 +18,7 @@ export type View =
 	 * 別の条件で検索し直すたびに履歴に積み、「戻る」で前の検索に戻す（2026-12-02 にユーザーと決めた）。
 	 * saved は保存した検索のタブから開いたとき（その条件を入れて検索する）
 	 */
-	| { type: 'search'; query?: string; entry?: number; steps?: number; saved?: string }
+	| { type: 'search'; query?: string; entry?: number; steps?: number; saved?: string; tab?: string }
 	| { type: 'article'; address: string; relays?: string[] }
 	/** アプリのリリース（kind:30063） */
 	| { type: 'release'; address: string; relays?: string[] }

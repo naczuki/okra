@@ -52,6 +52,12 @@ export const search = {
 	// 検索をタブとして保存（2026-12-04 文言はユーザー指定）
 	saveTab: 'タブとして保存',
 	saveTabName: 'タブの名前',
+	/** 保存した検索のタブから開いた検索画面：そのタブを今の条件にする・別のタブを作る（2026-12-04 ユーザー指定） */
+	updateTab: 'タブを更新',
+	newTab: '新規タブ作成',
+	updateTabTarget: (name: string) => `「${name}」を今の条件にします`,
+	toastUpdatedTab: 'タブを更新しました',
+	toastTabGone: '元のタブが見つかりません',
 	saveTabConditions: (summary: string) => `条件：${summary}`,
 	saveTabNoDate: '期間は保存されません',
 	saveTabLocal: 'この端末だけに保存されます（署名方法が暗号化に対応していないため）',

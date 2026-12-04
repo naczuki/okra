@@ -42,10 +42,10 @@ class SavedSearches {
 		return this.items.find((s) => s.id === id);
 	}
 
-	/** 同じ条件のものがあれば、それ */
-	findSame(s: SavedSearch): SavedSearch | undefined {
+	/** 同じ条件のものがあれば、それ（except の見分けのものは除く） */
+	findSame(s: SavedSearch, except?: string): SavedSearch | undefined {
 		const key = conditionKey(s);
-		return this.items.find((x) => conditionKey(x) === key);
+		return this.items.find((x) => x.id !== except && conditionKey(x) === key);
 	}
 
 	// ---- 端末に覚える ----
@@ -166,6 +166,36 @@ class SavedSearches {
 		this.local = [...this.local, item];
 		this.#store();
 		return true;
+	}
+
+	/**
+	 * 条件（と名前）を今の検索に置きかえる（2026-12-04 にユーザーと決めた「タブを更新」）。
+	 * ほかのタブと同じ条件になるなら更新せずに false
+	 */
+	async update(
+		id: string,
+		s: Omit<SavedSearch, 'id'>,
+		relays: { relays: string[]; withDefault: boolean }
+	): Promise<boolean> {
+		const item: SavedSearch = { ...s, name: s.name.trim() || s.query.trim(), id };
+		if (this.findSame(item, id)) return false;
+		if (this.local.some((x) => x.id === id)) {
+			this.local = this.local.map((x) => (x.id === id ? item : x));
+			this.#store();
+			return true;
+		}
+		let updated = true;
+		await this.#changeSynced((cur) => {
+			const key = conditionKey(item);
+			// 別の端末で外していたら、更新しない
+			if (!cur.some((x) => x.id === id)) throw new Error(t.search.toastTabGone);
+			if (cur.some((x) => x.id !== id && conditionKey(x) === key)) {
+				updated = false;
+				return cur;
+			}
+			return cur.map((x) => (x.id === id ? item : x));
+		}, relays);
+		return updated;
 	}
 
 	/** 外す */

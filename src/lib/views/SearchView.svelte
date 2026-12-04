@@ -41,7 +41,8 @@
 		query: initial = '',
 		entry,
 		steps = 0,
-		saved
+		saved,
+		tab
 	}: {
 		query?: string;
 		/** 保存した検索のタブから開いたとき、その検索（条件を入れて検索する） */
@@ -50,6 +51,8 @@
 		entry?: number;
 		/** この画面の中で検索し直して積んだ数 */
 		steps?: number;
+		/** 保存した検索のタブから開いて検索し直したとき、元のタブ（「タブを更新」の相手。条件は読み込まない） */
+		tab?: string;
 	} = $props();
 
 	// 開いたときの値だけを使う。検索語を渡されて開いた（ハッシュタグを押したなど）ときは、前の検索を消してそれで探す。
@@ -392,7 +395,7 @@
 		if (s.searched && !s.searching && s.resultKey && s.resultKey !== conditionKey) {
 			s.save(shown, scroller()?.scrollTop ?? 0);
 			shown = s.newEntry();
-			pushView({ type: 'search', entry: shown, steps: steps + 1 });
+			pushView({ type: 'search', entry: shown, steps: steps + 1, tab: saved ?? tab });
 			const el = scroller();
 			if (el) el.scrollTop = 0;
 		}
@@ -503,7 +506,12 @@
 	});
 	/** 期間を入れて検索していた（保存されないことを知らせる） */
 	const ranWithDates = $derived(!!s.ran && !!(s.ran.sinceDate || s.ran.sinceTime || s.ran.untilDate || s.ran.untilTime));
+	/** 保存した検索のタブから開いたとき、そのタブ（まだあれば）。「タブを更新」で今の条件にする */
+	const fromTab = $derived(saved || tab ? savedSearches.get((saved || tab)!) : undefined);
 	let saveOpen = $state(false);
+	/** 開いている欄：新しいタブを作る・元のタブを更新する */
+	let saveMode = $state<'new' | 'update'>('new');
+	let updateButton = $state<HTMLButtonElement>();
 	let saveName = $state('');
 	let saveBusy = $state(false);
 	let saveButton = $state<HTMLButtonElement>();
@@ -515,9 +523,12 @@
 		untrack(() => (saveOpen = false));
 	});
 
-	function openSave() {
+	function openSave(mode: 'new' | 'update' = 'new') {
 		if (!toSave) return;
-		saveName = toSave.name;
+		const target = mode === 'update' ? fromTab : undefined;
+		if (mode === 'update' && !target) return;
+		saveMode = mode;
+		saveName = target ? target.name : toSave.name;
 		saveOpen = true;
 		requestAnimationFrame(() => {
 			saveNameInput?.focus();
@@ -527,17 +538,34 @@
 
 	function closeSave() {
 		saveOpen = false;
-		requestAnimationFrame(() => saveButton?.focus());
+		const back = saveMode === 'update' ? updateButton : saveButton;
+		requestAnimationFrame(() => back?.focus());
+	}
+
+	/** 「タブを更新」「タブとして保存（新規タブ作成）」の開け閉め（開いているほうをもう一度押すと閉じる） */
+	function toggleSave(mode: 'new' | 'update') {
+		if (saveOpen && saveMode === mode) closeSave();
+		else openSave(mode);
 	}
 
 	async function saveTab(e: SubmitEvent) {
 		e.preventDefault();
 		if (!toSave || saveBusy) return;
-		const item = { ...toSave, name: saveName.trim() || toSave.name };
+		const target = saveMode === 'update' ? fromTab : undefined;
+		if (saveMode === 'update' && !target) {
+			toast(t.search.toastTabGone, true);
+			return;
+		}
+		const item = { ...toSave, name: saveName.trim() || target?.name || toSave.name };
 		saveBusy = true;
 		try {
-			const added = await savedSearches.add(item, ownDataRelays());
-			toast(added ? t.search.toastSavedTab : t.search.toastSameTab);
+			if (target) {
+				const updated = await savedSearches.update(target.id, item, ownDataRelays());
+				toast(updated ? t.search.toastUpdatedTab : t.search.toastSameTab);
+			} else {
+				const added = await savedSearches.add(item, ownDataRelays());
+				toast(added ? t.search.toastSavedTab : t.search.toastSameTab);
+			}
 			closeSave();
 		} catch (err) {
 			toast(errorText(err), true);
@@ -702,14 +730,27 @@
 		<div class="relays">
 			<p>{s.users.length ? t.search.userRelays : t.search.relays(settings.searchRelays.join('、'))}</p>
 			{#if toSave}
-				<button
-					type="button"
-					class="ghost save-open"
-					bind:this={saveButton}
-					aria-expanded={saveOpen}
-					aria-controls="search-save-tab"
-					onclick={() => (saveOpen ? closeSave() : openSave())}><Icon name="pin" size="1em" />{t.search.saveTab}</button
-				>
+				<span class="save-buttons">
+					{#if fromTab}
+						<button
+							type="button"
+							class="ghost save-open"
+							bind:this={updateButton}
+							aria-expanded={saveOpen && saveMode === 'update'}
+							aria-controls="search-save-tab"
+							onclick={() => toggleSave('update')}><Icon name="search-feed" size="1em" />{t.search.updateTab}</button
+						>
+					{/if}
+					<button
+						type="button"
+						class="ghost save-open"
+						bind:this={saveButton}
+						aria-expanded={saveOpen && saveMode === 'new'}
+						aria-controls="search-save-tab"
+						onclick={() => toggleSave('new')}
+						><Icon name="pin" size="1em" />{fromTab ? t.search.newTab : t.search.saveTab}</button
+					>
+				</span>
 			{/if}
 		</div>
 		{#if toSave && (ranWithDates || saveOpen)}
@@ -733,6 +774,7 @@
 								}}
 							/>
 						</label>
+						{#if saveMode === 'update' && fromTab}<p class="hint">{t.search.updateTabTarget(fromTab.name)}</p>{/if}
 						<p class="hint">{t.search.saveTabConditions(savedSearchSummary({ ...toSave, id: '' }))}</p>
 						{#if !savedSearches.canSync()}<p class="hint">{t.search.saveTabLocal}</p>{/if}
 						<div class="save-actions">
@@ -1025,13 +1067,15 @@
 	}
 	.relays {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem;
 		padding: 0 1rem 0.5rem;
 		border-bottom: 1px solid var(--border);
 	}
+	/* 狭くてボタンと並ぶと細くなりすぎるときは、ボタンを下の行に送る */
 	.relays p {
-		flex: 1;
+		flex: 1 1 14rem;
 		min-width: 0;
 		margin: 0;
 		font-size: 0.75rem;
@@ -1046,7 +1090,15 @@
 	.error {
 		color: var(--danger);
 	}
-	/* タブとして保存 */
+	/* タブとして保存（タブから開いたときは「タブを更新」と並べる。狭いときは折り返す） */
+	.save-buttons {
+		flex: none;
+		margin-left: auto;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 0.35rem;
+	}
 	.save-tab {
 		margin: 0.4rem 1rem;
 		font-size: 0.9rem;
