@@ -3,13 +3,15 @@
 	import Icon from '../components/Icon.svelte';
 	import { tick, untrack } from 'svelte';
 	import { listedFollowSets } from '../nostr/followSets.svelte';
-	import { dTag, eventTitle } from '../nostr/tags';
+	import { addressOf, dTag, emojiTags, eventTitle } from '../nostr/tags';
+	import EmojiImage from '../components/EmojiImage.svelte';
 	import { channels, loadChannel } from '../nostr/channels.svelte';
 	import { restartStartedFeeds } from '../nostr/feeds.svelte';
 	import { decodePointer, npubOf } from '../nostr/nip19';
 	import { normalizeRelayUrl, relayKey } from '../nostr/relays';
 	import {
 		ownDataRelays,
+		removeFromEmojiList,
 		session,
 		setListPinned,
 		updatePinnedChannels,
@@ -277,6 +279,29 @@
 	}
 
 	// ---- ミュート（NIP-51 kind:10000） ----
+	// ---- 自分の絵文字リスト（kind:10030）：入れたセット（a タグ）と、1つずつ足した絵文字（emoji タグ） ----
+	const emojiSetRefs = $derived(
+		(session.emojiList?.tags ?? []).filter((tag) => tag[0] === 'a' && tag[1]?.startsWith('30030:')).map((tag) => tag[1])
+	);
+	const singleEmojis = $derived(session.emojiList ? emojiTags(session.emojiList) : []);
+	const emojiSetOf = (address: string) => session.referencedEmojiSets.find((e) => addressOf(e) === address);
+	let emojiListBusy = $state(false);
+
+	async function removeEmojiListItem(
+		item: { type: 'a'; address: string } | { type: 'emoji'; shortcode: string },
+		name: string
+	) {
+		emojiListBusy = true;
+		try {
+			await removeFromEmojiList(item);
+			toast(t.settings.toastEmojiListRemoved(name));
+		} catch (e) {
+			toast(errorText(e), true);
+		} finally {
+			emojiListBusy = false;
+		}
+	}
+
 	const mutedUserList = $derived([...mutedPubkeys]);
 	const mutedThreadList = $derived([...mutedThreads]);
 	const mutedHashtagList = $derived([...mutedHashtags]);
@@ -735,6 +760,59 @@
 				<p class="muted small">
 					{t.settings.defaultReactionHint1}<Icon name="plus" size="1em" />{t.settings.defaultReactionHint2}<Icon name="chevron-down" size="1em" />{t.settings.defaultReactionHint3}
 				</p>
+				<details
+					class="disclosure mute-cat"
+					open={openSections.has('emoji-list')}
+					ontoggle={(e) => setSectionOpen('emoji-list', e.currentTarget.open)}
+				>
+					<summary
+						>{t.settings.emojiList}<span class="count">（{emojiSetRefs.length + singleEmojis.length}）</span></summary
+					>
+					<ul class="list emoji-list">
+						{#each emojiSetRefs as address (address)}
+							{@const set = emojiSetOf(address)}
+							{@const name = set ? eventTitle(set) : address.split(':').slice(2).join(':')}
+							{@const author = address.split(':')[1]}
+							<li>
+								<span class="emoji-preview" aria-hidden="true">
+									{#each set ? emojiTags(set).slice(0, 3) : [] as e (e.shortcode)}
+										<EmojiImage shortcode={e.shortcode} url={e.url} />
+									{/each}
+								</span>
+								<span class="name"
+									>{name}<span class="sub"
+										>{set ? t.settings.emojiListSet(emojiTags(set).length) : t.settings.emojiListSetLoading}・<UserName
+											pubkey={author}
+										/></span
+									></span
+								>
+								<button
+									type="button"
+									disabled={emojiListBusy}
+									aria-label={t.settings.emojiListRemoveLabel(name)}
+									onclick={() => removeEmojiListItem({ type: 'a', address }, name)}>{t.settings.emojiListRemove}</button
+								>
+							</li>
+						{/each}
+						{#each singleEmojis as e (e.shortcode)}
+							<li>
+								<span class="emoji-preview"><EmojiImage shortcode={e.shortcode} url={e.url} address={e.address} tappable /></span>
+								<span class="name">:{e.shortcode}:<span class="sub">{t.settings.emojiListSingle}</span></span>
+								<button
+									type="button"
+									disabled={emojiListBusy}
+									aria-label={t.settings.emojiListRemoveLabel(`:${e.shortcode}:`)}
+									onclick={() => removeEmojiListItem({ type: 'emoji', shortcode: e.shortcode }, `:${e.shortcode}:`)}
+									>{t.settings.emojiListRemove}</button
+								>
+							</li>
+						{:else}
+							{#if emojiSetRefs.length === 0}
+								<li class="muted">{t.settings.emojiListNone}</li>
+							{/if}
+						{/each}
+					</ul>
+				</details>
 			{/if}
 		</details>
 
@@ -1409,6 +1487,27 @@
 		}
 		.error {
 			color: var(--danger);
+		}
+		/* 自分の絵文字リスト：左に絵文字（セットは最初の3つ）、名前の下に種類と数を小さく */
+		.emoji-list .emoji-preview {
+			flex: none;
+			display: inline-flex;
+			gap: 2px;
+			min-width: 1.6rem;
+		}
+		.emoji-list .emoji-preview :global(.custom-emoji) {
+			height: 1.4rem;
+			width: auto;
+			max-width: 2.8rem;
+		}
+		.emoji-list .name {
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+		.emoji-list .sub {
+			display: block;
+			font-size: 0.78rem;
+			color: var(--muted);
 		}
 		.badge {
 			flex: none;

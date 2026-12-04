@@ -95,7 +95,7 @@ export const emoji = {
 	sameNameNote: (code: string) => `追加先に、同じショートコード（:${code}:）の別の絵文字があります。`,
 	noSetInfo: 'この絵文字には絵文字セットの情報（NIP-30 emoji タグの4番目の要素）がありません。この絵文字単体で追加できます。',
 	setBy: (n: number) => `の絵文字セット（${n}個）`, // 「（名前） の絵文字セット（12個）」
-	setAdded: 'セットを追加済み',
+	removeSet: 'リストから外す', // 追加済みのセット。押すと自分の絵文字リスト（kind:10030）から外す
 	addSet: 'セットごと追加',
 	addSetNote: 'セットごと追加すると、自分の絵文字リスト（kind:10030）にこのセットを登録します。セットを作った人が更新すると、リストの絵文字も変わります。',
 	setGrid: '絵文字セットの絵文字（押すと選択します）',
@@ -103,5 +103,6 @@ export const emoji = {
 	setNotFound: '絵文字セット（kind:30030）が見つかりませんでした。',
 	setLoading: '絵文字セットを読み込み中…',
 	loginToAdd: 'ログインすると、自分の絵文字リストに追加できます。',
-	toastSetAdded: (name: string) => `絵文字セット「${name}」を自分の絵文字リストに追加しました`
+	toastSetAdded: (name: string) => `絵文字セット「${name}」を自分の絵文字リストに追加しました`,
+	toastSetRemoved: (name: string) => `絵文字セット「${name}」を自分の絵文字リストから外しました`
 };

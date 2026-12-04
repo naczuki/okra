@@ -31,6 +31,8 @@ export const common = {
 	more: 'その他',
 	copyId: (idType: string) => `${idType} をコピー`, // idType は nevent・naddr
 	toastIdCopied: (idType: string) => `${idType} をコピーしました`,
+	copyOkraLink: 'okra のリンクをコピー', // okra でそのまま開ける URL（njump などと区別できるように「okra の」を付ける）
+	toastOkraLinkCopied: 'okra のリンクをコピーしました',
 	copyThing: (what: string) => `${what}をコピー`, // 「Lightning アドレスをコピー」など
 	toastThingCopied: (what: string) => `${what}をコピーしました`,
 	eventInfo: 'JSON・リレー',

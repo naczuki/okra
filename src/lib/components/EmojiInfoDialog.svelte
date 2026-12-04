@@ -11,6 +11,7 @@
 		addEmojiTo,
 		emojiInDestination,
 		hasEmojiSetRef,
+		removeFromEmojiList,
 		session,
 		type EmojiDestination
 	} from '../nostr/session.svelte';
@@ -87,12 +88,18 @@
 		}
 	}
 
-	async function addSet() {
+	async function toggleSet() {
 		if (!address || busy) return;
 		busy = true;
+		const name = set ? eventTitle(set) : (parsed?.identifier ?? '');
 		try {
-			await addEmojiSetRef(address, emojiInfo.relays.find((r) => r.startsWith('wss://')) ?? '');
-			toast(t.emoji.toastSetAdded(set ? eventTitle(set) : (parsed?.identifier ?? '')));
+			if (setAdded) {
+				await removeFromEmojiList({ type: 'a', address });
+				toast(t.emoji.toastSetRemoved(name));
+			} else {
+				await addEmojiSetRef(address, emojiInfo.relays.find((r) => r.startsWith('wss://')) ?? '');
+				toast(t.emoji.toastSetAdded(name));
+			}
 		} catch (err) {
 			toast(errorText(err), true);
 		} finally {
@@ -140,8 +147,8 @@
 					<span class="by"><UserName pubkey={set.pubkey} /> {t.emoji.setBy(setEmojis.length)}</span>
 				</div>
 				{#if auth.pubkey && !mySet}
-					<button type="button" class="primary" disabled={busy || setAdded} onclick={addSet}>
-						{setAdded ? t.emoji.setAdded : t.emoji.addSet}
+					<button type="button" class:primary={!setAdded} disabled={busy} onclick={toggleSet}>
+						{setAdded ? t.emoji.removeSet : t.emoji.addSet}
 					</button>
 				{/if}
 			</div>

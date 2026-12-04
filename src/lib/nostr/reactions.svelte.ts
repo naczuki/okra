@@ -86,6 +86,11 @@ export function repostedByMe(key: string): boolean {
 	return (myReposts.get(key) ?? []).some((e) => !isDeleted(e));
 }
 
+/** このキーのものへの自分のリポストのうち、まだ削除していないもの（取り消すときに消す分） */
+export function myLiveReposts(key: string): NostrEvent[] {
+	return (myReposts.get(key) ?? []).filter((e) => !isDeleted(e));
+}
+
 /** ▽ を開いたときにリポストを取る（届いた分から出す） */
 export async function loadReposts(event: NostrEvent) {
 	const key = reactionKey(event);

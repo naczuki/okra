@@ -5,6 +5,9 @@ export const note = {
 	repostQuote: 'リポスト・引用', // リポストのボタン（読み上げ名とメニューの名前）
 	repostQuoteDone: 'リポスト済み・引用',
 	repost: 'リポスト',
+	undoRepost: 'リポストを取り消す', // リポスト済みのとき、リポストのメニューの区切った下に出す（赤字。リアクションの「リアクションを取り消す」とそろえる）
+	confirmUndoRepostTitle: 'リポストを取り消しますか？',
+	toastRepostUndone: 'リポストを取り消しました',
 	quote: '引用',
 	toastReposted: 'リポストしました',
 	toastReactionReposted: 'リアクションをリポストしました',
