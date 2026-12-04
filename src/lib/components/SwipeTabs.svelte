@@ -6,6 +6,7 @@
 	import ToTopButton from './ToTopButton.svelte';
 	import Icon from './Icon.svelte';
 	import { t } from '../i18n';
+	import { hasUnreadNotifications } from '../nostr/notifUnread.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { wheelStepper } from '../wheelTabs';
 	import { watchSwipe } from '../swipe';
@@ -169,6 +170,9 @@
 		return () => el.removeEventListener('wheel', onWheel);
 	});
 
+
+	// 通知タブの新着の点
+	const unread = $derived(hasUnreadNotifications());
 </script>
 
 <svelte:window onscroll={onWindowScroll} />
@@ -198,7 +202,10 @@
 				onclick={() => show(tab.key)}
 				>{#if tab.mark}<!-- ピン留めしたリスト・保存した検索の印。読み上げでは「リスト」「検索」と添える --><span class="mark"
 						><Icon name={markIcon(tab.mark)} size="1em" /></span
-					><span class="visually-hidden">{tabPrefix(tab)}</span>{/if}{tab.label}</button
+					><span class="visually-hidden">{tabPrefix(tab)}</span>{/if}{tab.label}{#if tab.key === 'notifications' && unread}<span
+						class="unread-dot"
+						aria-hidden="true"
+					></span><span class="visually-hidden">{t.nav.unreadNotifications}</span>{/if}</button
 			>
 		{/each}
 	</nav>
@@ -251,6 +258,22 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* 通知の新着の点：文字の右上。色だけでなく「丸がある」で分かる。縁取りで文字と重なっても見える */
+	.tabbar .unread-dot {
+		position: absolute;
+		top: 0.4rem;
+		right: 0.35rem;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--accent);
+		box-shadow: 0 0 0 2px var(--surface);
+	}
+	@media (forced-colors: active) {
+		.tabbar .unread-dot {
+			background: CanvasText;
+		}
 	}
 	.tabbar .mark {
 		display: inline-block;

@@ -14,7 +14,8 @@
 		item,
 		empty = t.note.feedEmpty,
 		feed,
-		muteExcept
+		muteExcept,
+		atTop = $bindable(true)
 	}: {
 		items: NostrEvent[];
 		loading: boolean;
@@ -29,6 +30,8 @@
 		feed?: Feed;
 		/** この人はユーザーのミュートの対象にしない（その人のプロフィール画面） */
 		muteExcept?: string;
+		/** 一番上を見ているか（ホームで通知を見たことにするのに使う） */
+		atTop?: boolean;
 	} = $props();
 
 	/**
@@ -68,6 +71,7 @@
 			const next = rect.top < line - 1;
 			if (next === holding) return;
 			holding = next;
+			atTop = !next;
 			cutoff = next ? (shownItems[0]?.created_at ?? Infinity) : Infinity;
 			f?.hold(holder, next);
 		};

@@ -37,6 +37,8 @@
 	import { savedSearches } from '#lib/nostr/savedSearches.svelte.js';
 	import { dTag } from '#lib/nostr/tags.js';
 	import NotificationsTab from '#lib/tabs/NotificationsTab.svelte';
+	import { notificationFeed } from '#lib/nostr/feeds.svelte.js';
+	import { setShownTab, useNotifAccount } from '#lib/nostr/notifUnread.svelte.js';
 	import { t } from './i18n';
 
 	// ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ チャンネル一覧 → グローバル → リスト
@@ -68,6 +70,14 @@
 	});
 
 	const current = $derived(tabs.find((t) => t.key === active) ?? tabs[0]);
+
+	// 通知タブの新着の点：通知タブを開いていなくても通知を取っておく（タブを隠していれば取らない）
+	$effect(() => {
+		const pubkey = session.ready ? (session.pubkey ?? null) : null;
+		useNotifAccount(pubkey);
+		if (pubkey && tabs.some((t) => t.key === 'notifications')) void notificationFeed.start();
+	});
+	$effect(() => setShownTab(current?.key ?? '', covered));
 
 	// ほかのアプリの「共有」から開いた（/?title=…&text=…&url=…&share=…）：ログインして読み込みが済んだら、
 	// その文と画像・動画を入れた投稿画面を開く。画像・動画は Service Worker が端末に置いたもの（share=<id>。src/lib/stores/share.ts）を、
