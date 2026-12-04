@@ -1,7 +1,7 @@
 // フォロー・フォロー解除（NIP-02 kind:3）。リレーと署名を差し替えて、
 // 最新版のタグと content を残して p タグだけ変えるか、フォローが消えそうなときに保存しないか、を見る
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { editFollowList, followsOf, isFollowing, petnameOf } from './followlist';
+import { editFollowList, followsOf, isFollowing, petnameOf, removeFollows } from './followlist';
 import type { NostrEvent } from './types';
 
 const ME = 'a'.repeat(64);
@@ -42,7 +42,7 @@ vi.mock('../stores/settings.svelte', () => ({
 	settings: { indexRelays: ['wss://index.example'], searchRelays: [] }
 }));
 
-const { setFollowing, followState } = await import('./follows.svelte');
+const { removeFollowing, setFollowing, followState } = await import('./follows.svelte');
 
 function contacts(tags: string[][], content = '', created_at = 100, pubkey = ME): NostrEvent {
 	return { id: `${created_at}`.padStart(64, '0'), pubkey, created_at, kind: 3, tags, content, sig: '' };
@@ -174,5 +174,35 @@ describe('setFollowing', () => {
 		await expect(setFollowing(ME, true)).rejects.toThrow();
 		state.session.pubkey = null;
 		await expect(setFollowing(A, true)).rejects.toThrow('ログイン');
+	});
+});
+
+describe('removeFollows', () => {
+	it('何人かの p をまとめて外し、ほかのタグは残す', () => {
+		const tags = [['p', A, '', 'あ'], ['t', 'x'], ['p', B], ['p', C]];
+		expect(removeFollows(tags, [A, C])).toEqual({ tags: [['t', 'x'], ['p', B]], changed: true });
+		expect(tags).toHaveLength(4);
+	});
+
+	it('フォローしていない人だけなら changed は false', () => {
+		expect(removeFollows([['p', A]], [B]).changed).toBe(false);
+	});
+});
+
+describe('removeFollowing', () => {
+	it('何人外しても保存は1回で、最新版の content を残す', async () => {
+		state.latest = contacts([['p', A], ['p', B], ['p', C]], 'relays', 500);
+		state.session.follows = [A, B, C];
+		state.own = { event: state.latest, at: 500 };
+		await expect(removeFollowing([A, C])).resolves.toBe(true);
+		expect(state.published).toHaveLength(1);
+		expect(state.published[0].params.tags).toEqual([['p', B]]);
+		expect(state.published[0].params.content).toBe('relays');
+	});
+
+	it('最新版が取れないときは保存しない', async () => {
+		state.session.follows = [A, B];
+		await expect(removeFollowing([A])).rejects.toThrow('取得できませんでした');
+		expect(state.published).toHaveLength(0);
 	});
 });

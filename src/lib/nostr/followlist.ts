@@ -66,3 +66,18 @@ export function editFollowList(
 	if (!present) return { tags: copy, changed: false };
 	return { tags: copy.filter((t) => !isFollowTag(t, v)), changed: true };
 }
+
+/**
+ * 何人かのフォローをまとめて外したタグの並びを返す（元の配列は変えない）。
+ * フォロー一覧の画面の「編集」→「保存」で使う。もともとフォローしていない人は無視し、1人も外れなければ changed が false
+ */
+export function removeFollows(tags: string[][], pubkeys: string[]): { tags: string[][]; changed: boolean } {
+	let cur = tags.map((t) => [...t]);
+	let changed = false;
+	for (const pk of pubkeys) {
+		const next = editFollowList(cur, pk, false);
+		cur = next.tags;
+		changed ||= next.changed;
+	}
+	return { tags: cur, changed };
+}

@@ -4,7 +4,7 @@
 // （content とほかのタグはそのまま残す）。最新版が取れないのに手元にはフォローがあるとき、
 // 取れた版が手元で知っているものより古いときは、フォローが消えてしまわないよう保存しない。
 import { fetchLatest, fetchLatestEarly, publish, replaceableCreatedAt } from './client';
-import { editFollowList, FOLLOW_LIST_KIND } from './followlist';
+import { editFollowList, FOLLOW_LIST_KIND, removeFollows } from './followlist';
 import { applyOwnContacts, ownContactsInfo, ownDataRelays, session } from './session.svelte';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
@@ -14,9 +14,21 @@ export const followState = $state({ busy: false });
 
 /** pubkey をフォローする（follow が true）・フォローを外す。変えなくてよかったときは false を返す */
 export async function setFollowing(pubkey: string, follow: boolean): Promise<boolean> {
+	if (pubkey === session.pubkey) throw new Error(t.errors.cannotFollowSelf);
+	return saveFollowList((tags) => editFollowList(tags, pubkey, follow));
+}
+
+/** 何人かのフォローをまとめて外す（フォロー一覧の画面の「編集」→「保存」）。保存は1回だけ。変えなくてよかったときは false */
+export async function removeFollowing(pubkeys: string[]): Promise<boolean> {
+	return saveFollowList((tags) => removeFollows(tags, pubkeys));
+}
+
+/** 最新のフォロー一覧のタグを edit で変えて保存する。変えなくてよかったときは false を返す */
+async function saveFollowList(
+	edit: (tags: string[][]) => { tags: string[][]; changed: boolean }
+): Promise<boolean> {
 	const me = session.pubkey;
 	if (!me) throw new Error(t.errors.notLoggedIn);
-	if (pubkey === me) throw new Error(t.errors.cannotFollowSelf);
 	if (followState.busy) throw new Error(t.errors.busy);
 	followState.busy = true;
 	try {
@@ -36,7 +48,7 @@ export async function setFollowing(pubkey: string, follow: boolean): Promise<boo
 			// 前に開いたときにはもっと新しい一覧があった（中身は手元に無い）。古い一覧で上書きしない
 			throw new Error(t.errors.latestFollowsFailed);
 		}
-		const next = editFollowList(base?.tags ?? [], pubkey, follow);
+		const next = edit(base?.tags ?? []);
 		if (!next.changed) {
 			if (base) applyOwnContacts(base);
 			return false;
