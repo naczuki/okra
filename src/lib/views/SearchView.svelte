@@ -698,28 +698,23 @@
 				</fieldset>
 			</details>
 		</form>
-		<p class="relays">
-			{s.users.length ? t.search.userRelays : t.search.relays(settings.searchRelays.join('、'))}
-		</p>
-
-		<!-- 読み上げ用：検索を始めた・前の検索を中止して検索し直した、を知らせる -->
-		<p class="visually-hidden" role="status">
-			{s.searching ? (s.restarted ? t.search.restarting : t.common.searching) : s.feed ? t.search.showingUserPosts(userNames) : ''}
-		</p>
-		{#if s.error}<p class="msg error">{s.error}</p>{/if}
-		{#if toSave}
+		<!-- 検索リレーの行の右端に「タブとして保存」（2026-12-04 ユーザー指定の位置） -->
+		<div class="relays">
+			<p>{s.users.length ? t.search.userRelays : t.search.relays(settings.searchRelays.join('、'))}</p>
+			{#if toSave}
+				<button
+					type="button"
+					class="ghost save-open"
+					bind:this={saveButton}
+					aria-expanded={saveOpen}
+					aria-controls="search-save-tab"
+					onclick={() => (saveOpen ? closeSave() : openSave())}><Icon name="pin" size="1em" />{t.search.saveTab}</button
+				>
+			{/if}
+		</div>
+		{#if toSave && (ranWithDates || saveOpen)}
 			<div class="save-tab">
-				<div class="save-row">
-					<button
-						type="button"
-						class="ghost save-open"
-						bind:this={saveButton}
-						aria-expanded={saveOpen}
-						aria-controls="search-save-tab"
-						onclick={() => (saveOpen ? closeSave() : openSave())}><Icon name="pin" size="1em" />{t.search.saveTab}</button
-					>
-					{#if ranWithDates}<span class="hint">{t.search.saveTabNoDate}</span>{/if}
-				</div>
+				{#if ranWithDates}<p class="hint">{t.search.saveTabNoDate}</p>{/if}
 				{#if saveOpen}
 					<form id="search-save-tab" class="save-form" onsubmit={saveTab}>
 						<label>
@@ -748,6 +743,12 @@
 				{/if}
 			</div>
 		{/if}
+
+		<!-- 読み上げ用：検索を始めた・前の検索を中止して検索し直した、を知らせる -->
+		<p class="visually-hidden" role="status">
+			{s.searching ? (s.restarted ? t.search.restarting : t.common.searching) : s.feed ? t.search.showingUserPosts(userNames) : ''}
+		</p>
+		{#if s.error}<p class="msg error">{s.error}</p>{/if}
 		{#if s.users.length}
 			<!-- キーワード無しでユーザーだけを指定したとき：上にその人のプロフィール（押すとプロフィールを開く）、下に投稿 -->
 			<div class="users">
@@ -1023,11 +1024,18 @@
 		color: var(--muted);
 	}
 	.relays {
-		margin: 0;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
 		padding: 0 1rem 0.5rem;
+		border-bottom: 1px solid var(--border);
+	}
+	.relays p {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
 		font-size: 0.75rem;
 		color: var(--muted);
-		border-bottom: 1px solid var(--border);
 		overflow-wrap: anywhere;
 	}
 	.msg {
@@ -1040,16 +1048,13 @@
 	}
 	/* タブとして保存 */
 	.save-tab {
-		margin: 0 1rem 0.4rem;
+		margin: 0.4rem 1rem;
 		font-size: 0.9rem;
-	}
-	.save-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.25rem 0.6rem;
+		display: grid;
+		gap: 0.3rem;
 	}
 	.save-open {
+		flex: none;
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
@@ -1060,12 +1065,11 @@
 	.or-hint {
 		margin: 0.1rem 1rem 0;
 	}
-	.save-row .hint,
+	.save-tab > .hint,
 	.save-form .hint {
 		margin: 0;
 	}
 	.save-form {
-		margin-top: 0.4rem;
 		padding: 0.6rem 0.75rem;
 		border: 1px solid var(--border);
 		border-radius: 10px;
