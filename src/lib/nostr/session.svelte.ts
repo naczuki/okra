@@ -4,6 +4,7 @@ import {
 	publish,
 	replaceableCreatedAt,
 	setRelays,
+	setSignerAccount,
 	streamEvents,
 	writeRelays
 } from './client';
@@ -258,7 +259,11 @@ export function ownDataRelays() {
 }
 
 export async function startSession(pubkey: string) {
+	// ログアウトをはさまずに別のアカウントに切り替わったときも、前のアカウントのフォローなどを残さない
+	// （前回の内容が端末に無いアカウントだと、前のアカウントのものがそのまま残って、そのアカウントの分として端末に覚えてしまう）
+	if (session.pubkey && session.pubkey !== pubkey) endSession();
 	session.pubkey = pubkey;
+	setSignerAccount(pubkey);
 	session.loading = true;
 	session.ready = false;
 	relayListAt = 0;
@@ -467,6 +472,7 @@ export function endSession() {
 	clearBookmarks();
 	ownContacts = undefined;
 	session.pubkey = null;
+	setSignerAccount(null);
 	session.relays = [];
 	session.relaysFromList = false;
 	session.ready = false;
