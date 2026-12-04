@@ -130,8 +130,8 @@ function expand(text: string, parens: boolean): string[] | undefined {
 			if (parens && OPEN.has(c)) {
 				const j = closeOf(part, i);
 				const inner = part.slice(i + 1, j);
-				// 中に OR があるカッコだけを、まとまりとして扱う（「(笑)」などは文字のまま）
-				if (OR_RE.test(inner)) {
+				// 中に空白（AND）か OR があるカッコだけを、まとまりとして扱う（「(笑)」などは文字のまま）
+				if (OR_RE.test(inner) || SPACE.test(inner)) {
 					const sub = expand(inner, parens);
 					if (!sub) return undefined;
 					const head = literal;

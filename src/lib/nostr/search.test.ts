@@ -152,7 +152,11 @@ describe('splitOr', () => {
 		expect(splitOr('（a OR b） (c OR d) OR e')).toEqual(['a c', 'a d', 'b c', 'b d', 'e']);
 		expect(splitOr('x ((a OR b) y OR z)')).toEqual(['x a y', 'x b y', 'x z']);
 	});
-	it('中に OR が無いカッコ・対応のとれないカッコは文字のまま', () => {
+	it('AND（空白）だけのカッコも、まとまりとして外す', () => {
+		expect(splitOr('(ラーメン 味噌) OR うどん')).toEqual(['ラーメン 味噌', 'うどん']);
+		expect(splitOr('(a b) (c OR d)')).toEqual(['a b c', 'a b d']);
+	});
+	it('中に空白も OR も無いカッコ・対応のとれないカッコは文字のまま', () => {
 		expect(splitOr('ラーメン (笑) OR うどん')).toEqual(['ラーメン (笑)', 'うどん']);
 		expect(splitOr('a (b OR c')).toEqual(['a (b', 'c']);
 	});
