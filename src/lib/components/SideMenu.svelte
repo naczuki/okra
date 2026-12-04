@@ -46,7 +46,7 @@
 		if (key === 'home') return 'home' as const;
 		if (key === 'notifications') return 'bell' as const;
 		if (key.startsWith('channel:')) return 'pin' as const;
-		if (key.startsWith('search:')) return 'search' as const;
+		if (key.startsWith('search:')) return 'search-feed' as const;
 		if (key === 'channels') return 'chat' as const;
 		if (key === 'global') return 'globe' as const;
 		return 'list' as const;

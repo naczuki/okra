@@ -20,7 +20,7 @@
 	import { auth, deviceOnlyNsec, login, logout } from '../stores/auth.svelte';
 	import LogoutKeyDialog from '../components/LogoutKeyDialog.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
-	import { allTabs, moveTab, resetTabOrder, setTabVisible, tabOrderChanged, tabPrefix, tabSpokenName } from '../stores/tabs.svelte';
+	import { allTabs, moveTab, resetTabOrder, setTabVisible, tabOrderChanged, markIcon, tabPrefix, tabSpokenName } from '../stores/tabs.svelte';
 	import { savedSearches } from '../nostr/savedSearches.svelte';
 	import {
 		DEFAULT_FALLBACK_RELAYS,
@@ -629,7 +629,7 @@
 								onchange={(e) => setTabVisible(tab.key, e.currentTarget.checked)}
 							/>
 							<span
-								>{#if tab.mark}<span class="mark"><Icon name={tab.mark} size="1em" /></span><span class="visually-hidden"
+								>{#if tab.mark}<span class="mark"><Icon name={markIcon(tab.mark)} size="1em" /></span><span class="visually-hidden"
 										>{tabPrefix(tab)}</span
 									>{/if}{tab.label}</span
 							>
