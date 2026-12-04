@@ -112,3 +112,40 @@ describe('NIP-44 に対応していないとき', () => {
 		expect(savedSearches.local.map((s) => s.name)).toEqual(['ラーメン']);
 	});
 });
+
+describe('タブを更新', () => {
+	it('条件と名前を置きかえる（見分けはそのまま）', async () => {
+		await savedSearches.add(ramen, RELAYS);
+		const id = savedSearches.items[0].id;
+		expect(await savedSearches.update(id, { ...ramen, name: '麺', query: 'ラーメン OR うどん' }, RELAYS)).toBe(true);
+		expect(savedSearches.items).toHaveLength(1);
+		expect(savedSearches.get(id)).toMatchObject({ name: '麺', query: 'ラーメン OR うどん' });
+		expect(JSON.parse(fakeNip44Decrypt(state.published[1].content)).searches[0].query).toBe('ラーメン OR うどん');
+	});
+
+	it('ほかのタブと同じ条件になるなら更新しない。自分と同じ条件（名前だけ変える）は更新する', async () => {
+		await savedSearches.add(ramen, RELAYS);
+		await savedSearches.add({ ...ramen, name: 'うどん', query: 'うどん' }, RELAYS);
+		const [a, b] = savedSearches.items;
+		expect(await savedSearches.update(b.id, { ...ramen, name: 'x' }, RELAYS)).toBe(false);
+		expect(savedSearches.get(b.id)?.query).toBe('うどん');
+		expect(await savedSearches.update(a.id, { ...ramen, name: '名前だけ' }, RELAYS)).toBe(true);
+		expect(savedSearches.get(a.id)?.name).toBe('名前だけ');
+	});
+
+	it('別の端末で外していたら更新しない', async () => {
+		await savedSearches.add(ramen, RELAYS);
+		const id = savedSearches.items[0].id;
+		state.latest = { ...state.latest!, created_at: 2000, content: fakeNip44Encrypt(JSON.stringify({ searches: [] })) };
+		await expect(savedSearches.update(id, { ...ramen, query: 'うどん' }, RELAYS)).rejects.toThrow();
+	});
+
+	it('この端末だけの分も更新できる', async () => {
+		signer.nip44 = undefined;
+		await savedSearches.add(ramen, RELAYS);
+		const id = savedSearches.local[0].id;
+		expect(await savedSearches.update(id, { ...ramen, query: 'うどん' }, RELAYS)).toBe(true);
+		expect(savedSearches.local[0]).toMatchObject({ id, query: 'うどん' });
+		expect(state.published).toHaveLength(0);
+	});
+});

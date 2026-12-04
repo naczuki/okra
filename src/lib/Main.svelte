@@ -33,6 +33,7 @@
 	import ListTab from '#lib/tabs/ListTab.svelte';
 	import PinnedListTab from '#lib/tabs/PinnedListTab.svelte';
 	import SavedSearchTab from '#lib/tabs/SavedSearchTab.svelte';
+	import { conditionKey } from '#lib/nostr/savedSearch.js';
 	import { savedSearches } from '#lib/nostr/savedSearches.svelte.js';
 	import { dTag } from '#lib/nostr/tags.js';
 	import NotificationsTab from '#lib/tabs/NotificationsTab.svelte';
@@ -223,7 +224,8 @@
 						{#if pin}<ChannelTab {pin} active={visited} />{/if}
 					{:else if tab.key.startsWith('search:')}
 						{@const saved = savedSearches.get(tab.key.slice('search:'.length))}
-						{#if saved}<SavedSearchTab {saved} active={visited} />{/if}
+						<!-- 条件を更新したら作り直す（タグ検索かどうかで聞き方が変わるため） -->
+						{#if saved}{#key conditionKey(saved)}<SavedSearchTab {saved} active={visited} />{/key}{/if}
 					{/if}
 				{/if}
 			{/snippet}
