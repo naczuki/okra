@@ -4,6 +4,7 @@ import {
 	fetchByRelay,
 	readRelays,
 	relayReachable,
+	onPublished,
 	subscribe,
 	type LazyFilter,
 	type Subscription
@@ -12,6 +13,29 @@ import { Paging, type PageOutcome } from './paging';
 import { relayKey } from './relays';
 import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
+
+/**
+ * イベントがフィルタに合うか（手元で見る）。検索（NIP-50 search）はリレーでしか分からないので合わないことにする。
+ * since・until が関数（LazyFilter）なら呼んで値にする
+ */
+export function matchesFilter(event: NostrEvent, filter: LazyFilter): boolean {
+	const f = filter as Record<string, unknown>;
+	if (f.search !== undefined) return false;
+	const val = (v: unknown) => (typeof v === 'function' ? (v as () => number)() : (v as number | undefined));
+	if (Array.isArray(f.ids) && !f.ids.includes(event.id)) return false;
+	if (Array.isArray(f.kinds) && !f.kinds.includes(event.kind)) return false;
+	if (Array.isArray(f.authors) && !f.authors.includes(event.pubkey)) return false;
+	const since = val(f.since);
+	const until = val(f.until);
+	if (since !== undefined && event.created_at < since) return false;
+	if (until !== undefined && event.created_at > until) return false;
+	for (const [key, values] of Object.entries(f)) {
+		if (!key.startsWith('#') || !Array.isArray(values)) continue;
+		const name = key.slice(1);
+		if (!event.tags.some((t) => t[0] === name && values.includes(t[1]))) return false;
+	}
+	return true;
+}
 
 /** 同じものとみなすキー：記事などアドレス指定のイベントは版が違っても同じ記事 */
 export function feedKey(event: NostrEvent): string {
@@ -79,6 +103,7 @@ export class Feed {
 	/** 一番上に戻ったら読み直す（restartAtTop を呼んだとき、一番上を見ていなかった） */
 	#restartPending = false;
 	#sub?: Subscription;
+	#offPublished?: () => void;
 	/** 引用・通知などで ID 指定で出すとき、このタイムラインが持っているものを使えるようにしている間の、外す関数 */
 	#unregister?: () => void;
 	#makeFilters: () => LazyFilter[] | null;
@@ -154,6 +179,10 @@ export class Feed {
 		if (!this.#opts.noLive) {
 			const since = Math.floor(Date.now() / 1000);
 			const live = base.map((f) => ({ ...f, since }));
+			// 自分が送ったもので、このタイムラインの条件に合うものは、リレーからの送り返しを待たずに出す
+			this.#offPublished = onPublished((e) => {
+				if (gen === this.#generation && live.some((f) => matchesFilter(e, f))) this.add(e);
+			});
 			this.#sub = use ? this.#subscribeSplit(live, use) : subscribe(
 				live,
 				(e) => this.add(e),
@@ -307,6 +336,8 @@ export class Feed {
 		this.#restartPending = false;
 		this.#sub?.close();
 		this.#sub = undefined;
+		this.#offPublished?.();
+		this.#offPublished = undefined;
 		this.#unregister?.();
 		this.#unregister = undefined;
 		this.#ids.clear();

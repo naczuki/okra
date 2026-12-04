@@ -33,6 +33,7 @@ vi.mock('./client', () => ({
 	readRelays: () => [...world.keys()],
 	relayReachable: (url: string) => !down.has(url),
 	subscribe: () => ({ update() {}, close() {} }),
+	onPublished: () => () => {},
 	fetchByRelay: async (
 		queries: RelayQuery[],
 		opts: { onBatch?: (b: { relay: string; event: NostrEvent }[]) => void } = {}

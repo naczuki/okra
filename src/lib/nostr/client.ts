@@ -599,7 +599,19 @@ export async function publish(
 	});
 	// 受け付けたリレーが分からないとき（届く前に返したなど）も、リレーヒントに書き込みリレーを使う
 	if (!seenOn.has(event.id)) addSeen(event.id, (opts.only ? opts.relays?.[0] : writeRelays()[0]) ?? '');
+	for (const listener of publishedListeners) listener(event);
 	return event;
+}
+
+const publishedListeners = new Set<(event: NostrEvent) => void>();
+
+/**
+ * 自分が送ったイベントを受け取る（リレーが購読に送り返してくれなくても、開いているタイムラインにすぐ出すため。feed.svelte.ts）。
+ * 2026-12-04、自分のプロフィールを開いたまま投稿しても出ず、ホームを開いて戻るとやっと出た
+ */
+export function onPublished(listener: (event: NostrEvent) => void): () => void {
+	publishedListeners.add(listener);
+	return () => publishedListeners.delete(listener);
 }
 
 /**
