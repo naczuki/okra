@@ -16,8 +16,8 @@ export const FEED_KINDS = [1, 6, 16, 1111, 30023, POLL_KIND];
 /** ホームに出す種類：タイムラインの種類に加えて、チャンネル（NIP-28）への書き込み kind:42 */
 export const HOME_KINDS = [...FEED_KINDS, 42];
 
-/** プロフィール画面の「前後のタイムライン」に出す種類：投稿・リポスト・長文記事・投票 */
-export const PROFILE_KINDS = [1, 6, 16, 30023, POLL_KIND];
+/** プロフィール画面の「前後のタイムライン」に出す種類：投稿・リポスト・NIP-22 コメント・長文記事・投票（ホームと同じ） */
+export const PROFILE_KINDS = [1, 6, 16, 1111, 30023, POLL_KIND];
 
 /** プロフィール画面の「投稿」タブに出す種類：前後のタイムラインの種類に加えて、チャンネル（NIP-28）への書き込み kind:42 */
 export const PROFILE_POST_KINDS = [...PROFILE_KINDS, 42];
