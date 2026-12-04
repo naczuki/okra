@@ -1,6 +1,7 @@
 // ログインは nostr-login（拡張機能 NIP-07・NIP-46・秘密鍵 nsec）。window.nostr を用意する。
 import { setupNostrLoginUi } from './nostrLoginUi';
 import { useLiveSocketForNip46 } from '../nostr/liveSocket';
+import { NIP46_PERMS } from '../nostr/signerPerms';
 import { isDarkTheme, onThemeChange } from '../theme';
 import { t } from '../i18n';
 import { nsecEncode } from 'nostr-tools/nip19';
@@ -80,19 +81,8 @@ export async function initAuth() {
 			methods: ['connect', 'extension', 'readOnly', 'nsec'],
 			title: 'okra',
 			description: t.login.description,
-			// 投稿・フォロー（NIP-02 kind:3）・リポスト・リアクション・チャンネルの編集（kind:41）・チャンネル投稿・コメント（NIP-22 kind:1111）・削除・ミュート・
-			// リレーリスト・チャンネル一覧・絵文字・ピン留めと、画像のアップロードの認証（Blossom kind:24242 / NIP-98 kind:27235）。
-			// 投稿とアップロードも okra が署名する。
-			// ミュートの非公開の項目（NIP-51）の暗号化・復号（NIP-44、古い NIP-04 の復号）。
-			// ザップリクエスト（NIP-57 kind:9734）とステータス（NIP-38 kind:30315）。プロフィールバッジ（NIP-58 kind:10008）。リスト（NIP-51 kind:30000）と種類ごとのミュート（kind:30007）
-			perms: [
-				...[1, 3, 5, 6, 7, 16, 41, 42, 1111, 9734, 10000, 10002, 10005, 10008, 10030, 24242, 27235, 30000, 30007, 30030, 30078, 30315].map(
-					(k) => `sign_event:${k}`
-				),
-				'nip44_encrypt',
-				'nip44_decrypt',
-				'nip04_decrypt'
-			].join(',')
+			// okra が署名する kind と暗号化・復号の許可（signerPerms.ts）。nokandro などは並べていない kind を断る
+			perms: NIP46_PERMS
 		});
 	} finally {
 		// 覚えていたアカウントが使えなかったとき（init の中で logout され、端末の記録が消える）は、ここでログインの案内を出す。
