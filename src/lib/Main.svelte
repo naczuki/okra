@@ -16,7 +16,7 @@
 	import SwipeTabs from '#lib/components/SwipeTabs.svelte';
 	import { channels, loadChannels } from '#lib/nostr/channels.svelte.js';
 	import { session } from '#lib/nostr/session.svelte.js';
-	import { auth, login, loginReadOnly } from '#lib/stores/auth.svelte.js';
+	import { auth, login } from '#lib/stores/auth.svelte.js';
 	import { composer, openNewPost, openShared } from '#lib/stores/composer.svelte.js';
 	import { openAtStartup } from '#lib/stores/composerWindow.svelte.js';
 	import { SHARE_LOST, sharedText, takeSharedFiles } from '#lib/stores/share.js';
@@ -185,8 +185,6 @@
 			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
 			<button type="button" onclick={login}>{t.nav.login}</button>
-			<!-- npub を入れるだけで見られる（署名が要る操作はできない。readOnly.ts）。目立たないよう左下の隅に小さく -->
-			<button type="button" class="read-only" onclick={loginReadOnly}>{t.readOnly.welcomeButton}</button>
 		</main>
 	{:else if !auth.pubkey || !session.ready}
 		<!-- 前回のログインを復元している間（auth.restoring）も、ログインの案内ではなくこちらを出す -->
@@ -281,19 +279,10 @@
 	.welcome:not(.loading) {
 		min-height: 22rem;
 	}
-	/* ログイン前の画面は下まで伸ばして、「npub で見るだけ」を画面の左下の隅に置く */
-	.app:has(> .welcome:not(.loading)) {
-		display: flex;
-		flex-direction: column;
-	}
-	.app > .welcome:not(.loading) {
-		flex: 1;
-	}
 	/* 右下に半分はみ出す星の輪。細い線で、文字やボタンより目立たせない（文字は左上、星は右下に分ける） */
 	.mark {
 		position: absolute;
-		/* 画面の下まで伸ばしたので、下からではなく上から置く（伸ばす前と同じ位置） */
-		top: 7.5rem;
+		bottom: -5rem;
 		right: -6rem;
 		width: 20rem;
 		aspect-ratio: 1;
@@ -343,24 +332,6 @@
 		background: var(--accent);
 		color: var(--on-accent);
 		cursor: pointer;
-	}
-	/* npub で見るだけ：目立たないよう左下の隅に小さな文字で（星の線画は右下なので重ならない）。押せる高さは 24px 以上 */
-	.welcome button.read-only {
-		position: absolute;
-		left: 1rem;
-		bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-		min-height: 24px;
-		padding: 0.2rem 0.5rem;
-		border-radius: var(--r-s);
-		background: none;
-		color: var(--muted);
-		font-size: var(--fs-s);
-		font-weight: 400;
-		text-decoration: underline;
-		text-underline-offset: 0.2em;
-	}
-	.welcome button.read-only:hover {
-		color: var(--text);
 	}
 	/* 復元・読み込み中：星がゆっくり回る */
 	.welcome.loading {

@@ -3,13 +3,14 @@
 export const login = {
 	description: '拡張機能・Nostr Connect（NIP-46）・秘密鍵（nsec）でログインします', // ログイン画面の説明
 	errorPrefix: 'エラー：', // nostr-login のエラーの前に付ける
-	nsecWord: '秘密鍵（nsec）', // 秘密鍵（nsec）のボタンを見分けるのに使う（「秘密鍵を作る」などは含めない）
+	nsecWord: '秘密鍵（nsec）',
+	readOnlyWord: 'npubログイン', // 見るだけのボタンを見分けるのに使う // 秘密鍵（nsec）のボタンを見分けるのに使う（「秘密鍵を作る」などは含めない）
 	version: (v: string) => `バージョン：${v}`, // ⓘ の画面の「Version: 1.15.3」
 	library: {
 		'Log in': 'ログイン',
 		'Sign up': '新規登録',
 		Connect: 'アプリで接続',
-		'Read only': '見るだけ（npub）',
+		'Read only': 'npubログイン（見るだけ）', // わかっている人しか使わないので、nostrLoginUi.ts で目立たない色にして一番下に置く
 		'With extension': 'ブラウザ拡張（NIP-07）',
 		'With nsec': '秘密鍵（nsec）',
 		"If you don't have a profile please": 'アカウントをお持ちでない方は',
