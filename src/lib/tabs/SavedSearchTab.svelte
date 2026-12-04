@@ -5,13 +5,13 @@
 	import Note from '../components/Note.svelte';
 	import ProfileResult from '../components/ProfileResult.svelte';
 	import { authorWriteRelays } from '../nostr/cache.svelte';
-	import { chunkAuthors, Feed } from '../nostr/feed.svelte';
+	import { Feed, PAGE_SIZE } from '../nostr/feed.svelte';
 	import { followSetDecrypted, followSetError, followSetMembers } from '../nostr/followSets.svelte';
 	import type { LazyFilter } from '../nostr/client';
 	import { planOf, type SavedSearch } from '../nostr/savedSearch';
 	import { savedSearchSummary } from '../nostr/savedSearchSummary';
 	import { savedSearches } from '../nostr/savedSearches.svelte';
-	import { MAX_OR_TERMS, splitOr, userPostFilters } from '../nostr/search';
+	import { MAX_OR_TERMS, searchFilters, splitOr, userPostFilters } from '../nostr/search';
 	import { ownDataRelays, session } from '../nostr/session.svelte';
 	import { dTag } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
@@ -58,13 +58,8 @@
 		const authors = searchAuthors();
 		if (authors && authors.length === 0) return null;
 		allowed = authors ? new Set(authors) : undefined;
-		// OR でつないだ言葉は、言葉ごとに聞く（検索リレーは OR に対応していない）
-		return (splitOr(plan.keyword) ?? []).flatMap((q) =>
-			kinds.flatMap((kind) => {
-				const base: LazyFilter = { kinds: [kind], search: q };
-				return authors ? chunkAuthors(authors, base, 500) : [base];
-			})
-		);
+		// OR でつないだ言葉は、言葉ごとに聞く（検索リレーは OR に対応していない）。件数は言葉の数で割る
+		return searchFilters(splitOr(plan.keyword) ?? [], kinds, { limit: PAGE_SIZE, authors });
 	}
 
 	const feed = new Feed(makeFilters, {

@@ -44,7 +44,7 @@ export interface FeedOptions {
 }
 
 /** 1回の問い合わせでリレー×フィルタごとに求める件数（既定） */
-const PAGE_SIZE = 40;
+export const PAGE_SIZE = 40;
 /** 「もっと見る」1回で、新しく出せた件数が目安に届くまで続けて問い合わせる回数の上限 */
 const MAX_ROUNDS = 4;
 

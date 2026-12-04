@@ -1,4 +1,4 @@
-import { streamEvents, type LazyFilter } from './client';
+import { MAX_SEARCH_FILTERS_PER_REQ, streamEvents, type LazyFilter } from './client';
 import { chunkAuthors } from './feed.svelte';
 import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
@@ -226,9 +226,32 @@ export function refineResults(
 }
 
 /**
+ * 検索リレーに送るフィルタを作る（ふつうの検索と保存したタブで共通）。
+ * 言葉×kind が少なければ kind ごとに分ける（1つにまとめると、多い kind:1 だけで上限に達するため）。
+ * 多いとき（OR・kind を増やしたとき）は言葉ごとに1つにまとめて、1回の REQ に収める（リレーの負荷を抑える。
+ * nostr.wine は1つの REQ に検索フィルタ6つまで）。件数（limit）も言葉の数で割って、全体を元の1語のときと同じくらいにする
+ */
+export function searchFilters(
+	terms: string[],
+	kinds: number[],
+	opts: { limit: number; authors?: string[]; extra?: Partial<LazyFilter> }
+): LazyFilter[] {
+	const perKind = terms.length * kinds.length <= MAX_SEARCH_FILTERS_PER_REQ;
+	const limit = terms.length > 1 ? Math.max(Math.floor(opts.limit / 4), Math.floor(opts.limit / terms.length)) : opts.limit;
+	const out: LazyFilter[] = [];
+	for (const q of terms) {
+		for (const k of perKind ? kinds.map((k) => [k]) : [kinds]) {
+			const base: LazyFilter = { ...opts.extra, kinds: k, search: q, limit };
+			out.push(...(opts.authors ? chunkAuthors(opts.authors, base, 500) : [base]));
+		}
+	}
+	return out;
+}
+
+/**
  * NIP-50 検索。authors を渡すとその人たちの投稿だけから探す
  * （フォロー内検索＝フォロー一覧、個人ページ内検索＝その人1人）。
- * kind はフィルタを分けて送る（1つのフィルタにまとめると、多い kind:1 だけで上限に達するため）。
+ * フィルタの作り方は searchFilters。
  * リレーが authors・kind・期間で絞らなかった場合に備えて、手元でも絞り直す。
  */
 export async function searchNotes(
@@ -241,16 +264,10 @@ export async function searchNotes(
 	if (terms.length === 0) return [];
 	const kinds = opts.kinds?.length ? [...new Set(opts.kinds)] : [1];
 	const cond = { kinds, authors, since: opts.since, until: opts.until };
-	const filters: LazyFilter[] = [];
-	// OR でつないだ言葉は、言葉ごとにフィルタを分けて聞く（結果は下でまとめ、重なりは除く）
-	for (const q of terms) {
-		for (const kind of kinds) {
-			const base: LazyFilter = { kinds: [kind], search: q, limit: 100 };
-			if (opts.since !== undefined) base.since = opts.since;
-			if (opts.until !== undefined) base.until = opts.until;
-			filters.push(...(authors ? chunkAuthors(authors, base, 500) : [base]));
-		}
-	}
+	const extra: Partial<LazyFilter> = {};
+	if (opts.since !== undefined) extra.since = opts.since;
+	if (opts.until !== undefined) extra.until = opts.until;
+	const filters = searchFilters(terms, kinds, { limit: 100, authors, extra });
 	if (filters.length === 0) return [];
 	if (opts.signal?.aborted) return [];
 	const received: NostrEvent[] = [];

@@ -11,6 +11,7 @@ const relay = vi.hoisted(() => ({
 }));
 
 vi.mock('./client', () => ({
+	MAX_SEARCH_FILTERS_PER_REQ: 6,
 	streamEvents: async (
 		filters: Record<string, unknown>[],
 		onBatch: (events: NostrEvent[]) => void,
@@ -29,7 +30,7 @@ vi.mock('../stores/settings.svelte', () => ({
 	settings: { searchRelays: ['wss://search.example'] }
 }));
 
-const { dateToUnix, parseKinds, quotedWord, refineResults, searchNotes, splitOr, todayInput, userPostFilters } = await import('./search');
+const { dateToUnix, parseKinds, quotedWord, refineResults, searchFilters, searchNotes, splitOr, todayInput, userPostFilters } = await import('./search');
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -172,8 +173,8 @@ describe('searchNotes', () => {
 		relay.events = [ev('1', 1, 150), ev('2', 1, 160), ev('1', 1, 150)];
 		const out = await searchNotes('なつき OR natsuki', undefined, { kinds: [1] });
 		expect(relay.filters).toEqual([
-			{ kinds: [1], search: 'なつき', limit: 100 },
-			{ kinds: [1], search: 'natsuki', limit: 100 }
+			{ kinds: [1], search: 'なつき', limit: 50 },
+			{ kinds: [1], search: 'natsuki', limit: 50 }
 		]);
 		expect(out.map((e) => e.id[0])).toEqual(['2', '1']);
 	});
@@ -231,5 +232,24 @@ describe('searchNotes', () => {
 	it('空の検索語では問い合わせない', async () => {
 		expect(await searchNotes('  ')).toEqual([]);
 		expect(relay.filters).toEqual([]);
+	});
+});
+
+describe('searchFilters', () => {
+	it('言葉×kind が6つまでなら kind ごとに分ける', () => {
+		const f = searchFilters(['a', 'b'], [1, 42, 30023], { limit: 100 });
+		expect(f).toHaveLength(6);
+		expect(f.every((x) => x.kinds?.length === 1)).toBe(true);
+		expect(f[0].limit).toBe(50);
+	});
+	it('多いときは言葉ごとに1つにまとめ、件数を割る', () => {
+		const f = searchFilters(['a', 'b', 'c', 'd', 'e'], [1, 42, 1111, 30023], { limit: 100 });
+		expect(f).toHaveLength(5);
+		expect(f[0]).toEqual({ kinds: [1, 42, 1111, 30023], search: 'a', limit: 25 });
+	});
+	it('1語なら件数はそのまま', () => {
+		expect(searchFilters(['a'], [1], { limit: 40, extra: { since: 5 } })).toEqual([
+			{ since: 5, kinds: [1], search: 'a', limit: 40 }
+		]);
 	});
 });
