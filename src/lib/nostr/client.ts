@@ -18,6 +18,27 @@ import { t } from '../i18n';
 
 export type { LazyFilter };
 
+/**
+ * 1つの REQ に入れる検索（NIP-50 の search 付き）フィルタの上限。
+ * nostr.wine は7つ以上だと「only six search filters are permitted in a single request」で何も返さず、
+ * search.nos.today は 20 で「too many filters」で閉じる（2026-12-04 に試した）。OR・kind ごとに分けると超えるので、REQ を分ける
+ */
+export const MAX_SEARCH_FILTERS_PER_REQ = 6;
+
+/** フィルタを、検索フィルタが上限を超えないよう REQ ごとの組に分ける（検索でないフィルタは1つ目の組にまとめる） */
+export function splitSearchFilters(filters: LazyFilter | LazyFilter[]): LazyFilter[][] {
+	const list = Array.isArray(filters) ? filters : [filters];
+	const search = list.filter((f) => typeof f.search === 'string');
+	if (search.length <= MAX_SEARCH_FILTERS_PER_REQ) return [list];
+	const groups: LazyFilter[][] = [];
+	const plain = list.filter((f) => typeof f.search !== 'string');
+	for (let i = 0; i < search.length; i += MAX_SEARCH_FILTERS_PER_REQ) {
+		groups.push(search.slice(i, i + MAX_SEARCH_FILTERS_PER_REQ));
+	}
+	if (plain.length) groups[0] = [...plain, ...groups[0]];
+	return groups;
+}
+
 export const rxNostr = createRxNostr({
 	// 同じイベントを何度も確かめない（読み込みリレーの数だけ届くため。verifyCache.ts）
 	verifier: cachedVerifier(verifier as (event: NostrEvent) => Promise<boolean>) as typeof verifier,
@@ -221,7 +242,8 @@ export function fetchEventsWithStats(
 		});
 		if (opts.signal?.aborted) return finish();
 		opts.signal?.addEventListener('abort', onAbort);
-		req.emit(filters);
+		// 検索フィルタが多いときは REQ を分ける（backward の req は emit ごとに別の REQ になる）
+		for (const group of splitSearchFilters(filters)) req.emit(group);
 		req.over();
 	});
 }
@@ -322,7 +344,9 @@ export function fetchByRelay(
 			complete: finish,
 			error: finish
 		});
-		for (const q of queries) req.emit(q.filters, { relays: [q.relay] });
+		for (const q of queries) {
+			for (const group of splitSearchFilters(q.filters)) req.emit(group, { relays: [q.relay] });
+		}
 		req.over();
 	});
 }
@@ -430,20 +454,35 @@ export function subscribe(
 	onEvent: (event: NostrEvent) => void,
 	opts: QueryOptions = {}
 ): Subscription {
-	const req = createRxForwardReq();
 	const seen = new Set<string>();
-	const sub = rxNostr.use(req, useOptions(opts)).subscribe({
-		next: (packet) => {
-			remember(packet);
-			if (seen.has(packet.event.id)) return;
-			seen.add(packet.event.id);
-			onEvent(packet.event as NostrEvent);
-		}
-	});
-	if (filters) req.emit(filters);
+	// forward の req は emit で REQ を置き換えるので、検索フィルタが多いときは req を組の数だけ持つ
+	let subs: { req: ReturnType<typeof createRxForwardReq>; sub: { unsubscribe(): void } }[] = [];
+	const open = () => {
+		const req = createRxForwardReq();
+		const sub = rxNostr.use(req, useOptions(opts)).subscribe({
+			next: (packet) => {
+				remember(packet);
+				if (seen.has(packet.event.id)) return;
+				seen.add(packet.event.id);
+				onEvent(packet.event as NostrEvent);
+			}
+		});
+		return { req, sub };
+	};
+	const emit = (f: LazyFilter | LazyFilter[]) => {
+		const groups = splitSearchFilters(f);
+		while (subs.length > groups.length) subs.pop()!.sub.unsubscribe();
+		while (subs.length < groups.length) subs.push(open());
+		groups.forEach((g, i) => subs[i].req.emit(g));
+	};
+	subs.push(open());
+	if (filters) emit(filters);
 	return {
-		update: (f) => req.emit(f),
-		close: () => sub.unsubscribe()
+		update: emit,
+		close: () => {
+			for (const s of subs) s.sub.unsubscribe();
+			subs = [];
+		}
 	};
 }
 
