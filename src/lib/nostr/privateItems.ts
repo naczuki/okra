@@ -69,3 +69,18 @@ export async function encryptPrivateTags(
 	if (!nip44) throw new Error(t.errors.noNip44Encrypt(what));
 	return oneAtATime(() => nip44.encrypt(me, JSON.stringify(tags)), t.errors.encryptTimeout);
 }
+
+/** 自分宛てに NIP-44 で暗号化した文字列を読む（アプリ専用データ kind:30078 の中身など） */
+export async function decryptSelfText(content: string, me: string): Promise<string> {
+	if (!isNip44Payload(content)) throw new Error(t.errors.notCiphertext);
+	const nip44 = window.nostr?.nip44;
+	if (!nip44) throw new Error(t.errors.noNip44Decrypt);
+	return oneAtATime(() => nip44.decrypt(me, content), t.errors.decryptTimeout);
+}
+
+/** 文字列を自分宛てに NIP-44 で暗号化する。what はできないときの文言 */
+export async function encryptSelfText(plain: string, me: string, what: string): Promise<string> {
+	const nip44 = window.nostr?.nip44;
+	if (!nip44) throw new Error(t.errors.noNip44Encrypt(what));
+	return oneAtATime(() => nip44.encrypt(me, plain), t.errors.encryptTimeout);
+}

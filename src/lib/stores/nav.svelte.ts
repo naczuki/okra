@@ -15,9 +15,10 @@ export type View =
 	| { type: 'thread'; id: string; relays?: string[]; author?: string }
 	/**
 	 * entry は検索ごとの見分け（その検索の入力・結果を searchState に取っておく）。steps はこの検索画面の中で積んだ検索の数。
-	 * 別の条件で検索し直すたびに履歴に積み、「戻る」で前の検索に戻す（2026-12-02 にユーザーと決めた）
+	 * 別の条件で検索し直すたびに履歴に積み、「戻る」で前の検索に戻す（2026-12-02 にユーザーと決めた）。
+	 * saved は保存した検索のタブから開いたとき（その条件を入れて検索する）
 	 */
-	| { type: 'search'; query?: string; entry?: number; steps?: number }
+	| { type: 'search'; query?: string; entry?: number; steps?: number; saved?: string }
 	| { type: 'article'; address: string; relays?: string[] }
 	/** アプリのリリース（kind:30063） */
 	| { type: 'release'; address: string; relays?: string[] }

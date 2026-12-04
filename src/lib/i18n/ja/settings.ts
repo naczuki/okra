@@ -158,6 +158,8 @@ export const settings = {
 	// ピン留め（設定の「タブ」の中。ふだんはチャンネル・リストのタブのピンから足す）
 	unpin: 'ピン留めを外す',
 	tabUnpin: (name: string) => `${name}のピン留めを外す`, // 読み上げ名
+	searchTabRemove: 'タブから外す', // 検索を保存したタブ
+	searchTabRemoveLabel: (name: string) => `${name}をタブから外す`, // 読み上げ名
 	pinAdd: 'ピン留めしてタブを足す',
 	pinAddHint: 'ふだんはチャンネル・リストのタブのピンから足せます。そのタブを隠しているときはここから足せます。どれをピン留めしたかはアプリ専用データ（kind:30078）に保存し、端末間で同期します。',
 	pinAddNone: 'ピン留めできる参加中のチャンネル・リストはありません',

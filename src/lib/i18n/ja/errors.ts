@@ -7,6 +7,8 @@ export const errors = {
 	// 保存する前に最新版を取り直せなかったとき
 	savedPinsFailed: '保存済みのピン留め（kind:10001）を取得できませんでした。しばらくしてから再度お試しください',
 	savedListPinsFailed: '保存済みのリストのピン留め（アプリ専用データ（kind:30078））を取得できませんでした。しばらくしてから再度お試しください',
+	savedSearchesFailed: '保存済みの検索のタブ（アプリ専用データ（kind:30078））を取得できませんでした。しばらくしてから再度お試しください',
+	savedSearchesUnreadable: '保存済みの検索のタブを復号できませんでした。上書きしないよう、保存を止めました',
 	savedChannelsFailed: '保存済みのチャンネル一覧（kind:10005）を取得できませんでした。しばらくしてから再度お試しください',
 	savedRelaysFailed: '保存済みのリレーリスト（kind:10002）を取得できませんでした。しばらくしてから再度お試しください',
 	savedBadgesFailed: '保存済みのプロフィールバッジ（kind:10008）を取得できませんでした。しばらくしてから再度お試しください',
@@ -53,6 +55,7 @@ export const errors = {
 	whatBookmarkPrivate: '非公開でブックマーク',
 	whatMutePrivate: '非公開でミュート',
 	whatSaveList: '非公開のリストに保存',
+	whatSaveSearch: '検索をタブとして保存',
 	whatCreateList: '非公開のリストを作成',
 
 	// プロフィールの編集（誕生日）

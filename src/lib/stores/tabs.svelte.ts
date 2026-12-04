@@ -1,4 +1,5 @@
 import { channels } from '../nostr/channels.svelte';
+import { savedSearches } from '../nostr/savedSearches.svelte';
 import { session } from '../nostr/session.svelte';
 import { dTag, eventTitle } from '../nostr/tags';
 import { settings } from './settings.svelte';
@@ -8,8 +9,23 @@ import { t } from '../i18n';
 export interface TabDef {
 	key: string;
 	label: string;
-	/** ピン留めしたリストのタブ（頭にリストの印を出し、読み上げでは「リスト」と添える） */
-	list?: boolean;
+	/**
+	 * 頭に出す印。list＝ピン留めしたリスト（読み上げでは「リスト」と添える）、
+	 * search＝検索を保存したタブ（読み上げでは「検索」と添える）
+	 */
+	mark?: 'list' | 'search';
+}
+
+/** 印のあるタブで、読み上げのときに名前の前に添える言葉（「リスト 」「検索 」） */
+export function tabPrefix(tab: TabDef): string {
+	if (tab.mark === 'list') return t.nav.tabListPrefix;
+	if (tab.mark === 'search') return t.nav.tabSearchPrefix;
+	return '';
+}
+
+/** 読み上げ用のタブの名前 */
+export function tabSpokenName(tab: TabDef): string {
+	return tabPrefix(tab) + tab.label;
 }
 
 /** ピン留めしたリストのうち、今もあるもの（削除したリストのタブは出さない） */
@@ -22,7 +38,7 @@ export function pinnedListSets() {
 
 /**
  * もとのタブの並び：ホーム → 通知 → ピン留めチャンネル（1チャンネル1タブ）→ チャンネル一覧 → グローバル
- * → ピン留めリスト（1リスト1タブ）→ リスト
+ * → ピン留めリスト（1リスト1タブ）→ リスト → 保存した検索（1つ1タブ）
  */
 function defaultTabs(): TabDef[] {
 	return [
@@ -34,8 +50,9 @@ function defaultTabs(): TabDef[] {
 		})),
 		{ key: 'channels', label: t.nav.tabChannels },
 		{ key: 'global', label: t.nav.tabGlobal },
-		...pinnedListSets().map((e) => ({ key: `list:${dTag(e)}`, label: eventTitle(e), list: true })),
-		{ key: 'list', label: t.nav.tabList }
+		...pinnedListSets().map((e) => ({ key: `list:${dTag(e)}`, label: eventTitle(e), mark: 'list' as const })),
+		{ key: 'list', label: t.nav.tabList },
+		...savedSearches.items.map((s) => ({ key: `search:${s.id}`, label: s.name, mark: 'search' as const }))
 	];
 }
 
