@@ -66,6 +66,29 @@ const NOSTR_LOGIN_CSS = `
     background-color: var(--bg) !important;
     color: var(--text) !important;
   }
+  /* 見るだけ（npub）のボタン：文字だけ・小さく・上下を詰めて、一番下に置く */
+  .nl-button--read-only {
+    border: none !important;
+    background-color: transparent !important;
+    color: var(--muted) !important;
+    font-weight: 400 !important;
+    font-size: var(--fs-s) !important;
+    padding-top: 0.2rem !important;
+    padding-bottom: 0.2rem !important;
+    min-height: 24px !important;
+    text-decoration: underline !important;
+    text-underline-offset: 0.2em !important;
+  }
+  .nl-button--read-only:hover {
+    color: var(--text) !important;
+  }
+  .nl-button--read-only:focus-visible {
+    outline: 2px solid var(--accent) !important;
+    outline-offset: 2px !important;
+  }
+  .nl-button--read-only svg {
+    display: none !important;
+  }
   .nl-footer {
     display: none !important;
   }
@@ -147,9 +170,15 @@ function translate(sr: ShadowRoot): void {
 		if (!input.hasAttribute('autocomplete')) input.setAttribute('autocomplete', 'off');
 	});
 	// 秘密鍵(nsec)のボタンに目立たせない色を付ける
+	// 見るだけ（npub）のボタンは、わかっている人しか使わないので文字だけの控えめな見た目にして一番下に置く
+	// （並びは CSS の order で変える。nostr-login が描き直しても DOM の順は動かさない）
 	sr.querySelectorAll<HTMLElement>('.nl-button').forEach((btn) => {
 		const text = btn.textContent ?? '';
-		btn.classList.toggle('nl-button--nsec', text.includes('nsec') || text.includes(t.login.nsecWord));
+		const readOnly = text.includes('Read only') || text.includes(t.login.readOnlyWord);
+		btn.classList.toggle('nl-button--nsec', !readOnly && (text.includes('nsec') || text.includes(t.login.nsecWord)));
+		btn.classList.toggle('nl-button--read-only', readOnly);
+		const host = btn.closest('button-base') ?? (btn.getRootNode() as ShadowRoot).host;
+		if (host instanceof HTMLElement && host.tagName === 'BUTTON-BASE') host.style.order = readOnly ? '99' : '';
 	});
 	// <summary> は ▶ が混ざるので部分一致で訳す
 	sr.querySelectorAll('summary').forEach((summary) => {

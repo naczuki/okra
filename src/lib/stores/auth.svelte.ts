@@ -111,11 +111,6 @@ export function login() {
 	document.dispatchEvent(new CustomEvent('nlLaunch', { detail: 'welcome' }));
 }
 
-/** npub で見るだけログインの入力画面を開く */
-export function loginReadOnly() {
-	document.dispatchEvent(new CustomEvent('nlLaunch', { detail: 'login-read-only' }));
-}
-
 /**
  * 今のアカウントの秘密鍵が、この端末（nostr-login の保存領域）にしか無いときの nsec。それ以外は null。
  * 秘密鍵（nsec）の貼り付けと、ログイン画面の新規登録で作った鍵がこれ（authMethod: 'local'）。nostr-login はログアウトで
