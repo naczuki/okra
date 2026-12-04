@@ -134,6 +134,8 @@
 	/** 何も出なかったときに出す、探した先の説明 */
 	const searchedText = $derived.by(() => {
 		if (!searched) return '';
+		// 自分のプロフィールで「このアカウントの書き込みリレーは自分の読み込みリレーと同じ」は当たり前なので、別の文にする
+		if (isMe) return t.profile.searchFromOwn;
 		// 自分の読み込みリレーと重なるものは「自分の読み込みリレー」に含めて、名前を出さない
 		const mine = new Set(readRelays().map(host));
 		const list = searched.relays
