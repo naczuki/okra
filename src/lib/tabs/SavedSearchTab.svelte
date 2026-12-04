@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import FeedList from '../components/FeedList.svelte';
+	import FromPicker from '../components/FromPicker.svelte';
 	import Icon from '../components/Icon.svelte';
 	import Note from '../components/Note.svelte';
 	import ProfileResult from '../components/ProfileResult.svelte';
@@ -188,6 +189,18 @@
 			kinds: [...new Set([...kindsInput, ...parseKinds(otherKindsInput)])]
 		};
 	});
+	/** 畳んだ「絞り込み」の見出しに出す今の中身 */
+	const filterSummary = $derived(
+		[
+			...(fromInput ? [`from ${displayName(fromInput)}`] : []),
+			[
+				...SEARCH_KINDS.filter((k) => kindsInput.includes(k.kind)).map((k) => k.label),
+				...parseKinds(otherKindsInput)
+					.filter((k) => !SEARCH_KINDS.some((x) => x.kind === k))
+					.map((k) => `kind:${k}`)
+			].join('・') || t.search.summaryNoKind
+		].join('／')
+	);
 	/** 条件（名前以外）を変えた */
 	const changed = $derived(conditionKey({ ...draft, id: '' }) !== conditionKey(saved));
 	/** 保存できる条件か（検索ワードか from があり、種類が1つ以上） */
@@ -300,17 +313,6 @@
 			<input type="text" bind:value={queryInput} autocomplete="off" enterkeyhint="done" />
 			<small class="hint">{t.search.orHint}</small>
 		</label>
-		{#if fromInput}
-			<div class="field">
-				<span>from</span>
-				<div class="from">
-					<span class="from-name">{displayName(fromInput)}</span>
-					<button type="button" class="text ghost" aria-label={t.search.removeFrom(displayName(fromInput))} onclick={() => (fromInput = '')}
-						>{t.search.remove}</button
-					>
-				</div>
-			</div>
-		{/if}
 		<fieldset class="field">
 			<legend>{t.search.scope}</legend>
 			<div class="choices">
@@ -328,24 +330,32 @@
 				</select>
 			{/if}
 		</fieldset>
-		<fieldset class="field">
-			<legend>{t.search.kinds}</legend>
-			<div class="choices">
-				{#each SEARCH_KINDS as k (k.kind)}
-					<label><input type="checkbox" bind:group={kindsInput} value={k.kind} /> {k.label}</label>
-				{/each}
+		<!-- 検索画面と同じく、from・種類は「絞り込み」に畳む（初めは閉じる） -->
+		<details class="disclosure filters">
+			<summary><span>{t.search.filters}</span><span class="filters-summary">{filterSummary}</span></summary>
+			<div class="field">
+				<span>from</span>
+				<FromPicker bind:value={fromInput} />
 			</div>
-			<label class="other">
-				<span>{t.search.otherKinds}</span>
-				<input
-					type="text"
-					bind:value={otherKindsInput}
-					placeholder={t.search.otherKindsPlaceholder}
-					inputmode="numeric"
-					autocomplete="off"
-				/>
-			</label>
-		</fieldset>
+			<fieldset class="field">
+				<legend>{t.search.kinds}</legend>
+				<div class="choices">
+					{#each SEARCH_KINDS as k (k.kind)}
+						<label><input type="checkbox" bind:group={kindsInput} value={k.kind} /> {k.label}</label>
+					{/each}
+				</div>
+				<label class="other">
+					<span>{t.search.otherKinds}</span>
+					<input
+						type="text"
+						bind:value={otherKindsInput}
+						placeholder={t.search.otherKindsPlaceholder}
+						inputmode="numeric"
+						autocomplete="off"
+					/>
+				</label>
+			</fieldset>
+		</details>
 		{#if !valid}<p class="hint">{t.search.tabEditInvalid}</p>{/if}
 		<div class="actions">
 			<button type="submit" class="text" disabled={busy || !valid}>{t.search.overwriteSave}</button>
@@ -461,21 +471,27 @@
 		gap: 0.3rem;
 		min-height: 32px;
 	}
-	.other {
+	.filters {
 		display: grid;
-		gap: 0.2rem;
-		margin-top: 0.3rem;
+		gap: 0.7rem;
+		font-size: 0.85rem;
 	}
-	.from {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
+	.filters > summary {
+		min-height: 32px;
+		min-width: 0;
 	}
-	.from-name {
+	.filters-summary {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		color: var(--muted);
+		font-size: 0.8rem;
+	}
+	.other {
+		display: grid;
+		gap: 0.2rem;
+		margin-top: 0.3rem;
 	}
 	.hint {
 		margin: 0;
