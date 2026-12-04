@@ -474,6 +474,30 @@ export interface Subscription {
 	close(): void;
 }
 
+/**
+ * つなぎ直したときに頼み直す since を、最後に受け取った投稿の時刻からこれだけ前にする（時計のずれ・届く順の前後の分）
+ */
+export const RESUME_MARGIN_SEC = 5 * 60;
+
+/**
+ * 新着の購読の since を、つなぎ直したときに「最後に受け取ったところから」になるようにする。
+ * rx-nostr はつなぎ直すと同じ REQ を送り直すので、since が数のままだと、購読を始めた時刻からの分を
+ * リレーの上限（500件ほど）まで毎回受け取り直していた（スマホで画面に戻るたび。2026-12-04）。
+ * since を関数にすると、rx-nostr は送る直前にそのつど求め直す。始めた時刻より前にはしない。
+ * 未来の時刻の投稿で先へ進みすぎないよう、今より先にはしない
+ */
+export function resumableSince(
+	filters: LazyFilter[],
+	newest: () => number,
+	now: () => number = () => Math.floor(Date.now() / 1000)
+): LazyFilter[] {
+	return filters.map((f) => {
+		const start = f.since;
+		if (typeof start !== 'number') return f;
+		return { ...f, since: () => Math.max(start, Math.min(newest(), now()) - RESUME_MARGIN_SEC) };
+	});
+}
+
 /** 新着を購読し続ける */
 export function subscribe(
 	filters: LazyFilter | LazyFilter[] | null,
@@ -481,6 +505,8 @@ export function subscribe(
 	opts: QueryOptions = {}
 ): Subscription {
 	const seen = new Set<string>();
+	/** この購読で受け取ったいちばん新しい created_at（つなぎ直すときの since に使う） */
+	let newest = 0;
 	// forward の req は emit で REQ を置き換えるので、検索フィルタが多いときは req を組の数だけ持つ
 	let subs: { req: ReturnType<typeof createRxForwardReq>; sub: { unsubscribe(): void } }[] = [];
 	const open = () => {
@@ -488,6 +514,7 @@ export function subscribe(
 		const sub = rxNostr.use(req, useOptions(opts)).subscribe({
 			next: (packet) => {
 				remember(packet);
+				if (packet.event.created_at > newest) newest = packet.event.created_at;
 				if (seen.has(packet.event.id)) return;
 				seen.add(packet.event.id);
 				onEvent(packet.event as NostrEvent);
@@ -499,7 +526,7 @@ export function subscribe(
 		const groups = splitSearchFilters(f);
 		while (subs.length > groups.length) subs.pop()!.sub.unsubscribe();
 		while (subs.length < groups.length) subs.push(open());
-		groups.forEach((g, i) => subs[i].req.emit(g));
+		groups.forEach((g, i) => subs[i].req.emit(resumableSince(g, () => newest)));
 	};
 	subs.push(open());
 	if (filters) emit(filters);
