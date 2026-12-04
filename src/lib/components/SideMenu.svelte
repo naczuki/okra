@@ -11,7 +11,7 @@
 	import { layout, toggleNavSide } from '../stores/layout.svelte';
 	import { closeAllViews, openView } from '../stores/nav.svelte';
 	import { settings, showCustomEmoji, toggleDataSaver } from '../stores/settings.svelte';
-	import type { TabDef } from '../stores/tabs.svelte';
+	import { tabPrefix, type TabDef } from '../stores/tabs.svelte';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import { t } from '../i18n';
@@ -46,6 +46,7 @@
 		if (key === 'home') return 'home' as const;
 		if (key === 'notifications') return 'bell' as const;
 		if (key.startsWith('channel:')) return 'pin' as const;
+		if (key.startsWith('search:')) return 'search' as const;
 		if (key === 'channels') return 'chat' as const;
 		if (key === 'global') return 'globe' as const;
 		return 'list' as const;
@@ -157,7 +158,7 @@
 				onclick={() => onselect(tab.key)}
 				onkeydown={onTabKeydown}
 				><Icon name={tabIcon(tab.key)} size="1.3em" /><span class="label"
-					>{#if tab.list}<span class="visually-hidden">{t.nav.tabListPrefix}</span>{/if}{tab.label}</span
+					>{#if tab.mark}<span class="visually-hidden">{tabPrefix(tab)}</span>{/if}{tab.label}</span
 				></button
 			>
 		{/each}

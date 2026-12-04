@@ -32,6 +32,8 @@
 	import HomeTab from '#lib/tabs/HomeTab.svelte';
 	import ListTab from '#lib/tabs/ListTab.svelte';
 	import PinnedListTab from '#lib/tabs/PinnedListTab.svelte';
+	import SavedSearchTab from '#lib/tabs/SavedSearchTab.svelte';
+	import { savedSearches } from '#lib/nostr/savedSearches.svelte.js';
 	import { dTag } from '#lib/nostr/tags.js';
 	import NotificationsTab from '#lib/tabs/NotificationsTab.svelte';
 	import { t } from './i18n';
@@ -219,6 +221,9 @@
 					{:else if tab.key.startsWith('channel:')}
 						{@const pin = session.pinnedChannels.find((p) => `channel:${p.id}` === tab.key)}
 						{#if pin}<ChannelTab {pin} active={visited} />{/if}
+					{:else if tab.key.startsWith('search:')}
+						{@const saved = savedSearches.get(tab.key.slice('search:'.length))}
+						{#if saved}<SavedSearchTab {saved} active={visited} />{/if}
 					{/if}
 				{/if}
 			{/snippet}

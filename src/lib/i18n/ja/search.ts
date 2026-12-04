@@ -4,6 +4,7 @@ export const search = {
 	titleWithQuery: (query: string) => `検索：${query}`,
 	placeholder: 'キーワード・@ユーザー・npub など',
 	userSuggest: 'ユーザーの候補',
+	orHint: 'OR検索は大文字のOR', // 2026-12-04 ユーザー指定
 
 	// 範囲
 	scope: '検索する範囲',
@@ -48,9 +49,36 @@ export const search = {
 	userRelays: 'キーワードが無いので、ユーザーのリレーから新しい順に読み込みます',
 	showingUserPosts: (names: string) => `${names} の投稿を表示しています`,
 
+	// 検索をタブとして保存（2026-12-04 文言はユーザー指定）
+	saveTab: 'タブとして保存',
+	saveTabName: 'タブの名前',
+	saveTabConditions: (summary: string) => `条件：${summary}`,
+	saveTabNoDate: '期間は保存されません',
+	saveTabLocal: 'この端末だけに保存されます（署名方法が暗号化に対応していないため）',
+	toastSavedTab: 'タブとして保存しました',
+	toastSameTab: '既に同じ条件のタブがあります',
+	// 保存した検索の条件の書き方
+	scopeSummaryFrom: (names: string) => `from ${names}`,
+	scopeSummaryList: (name: string) => `リスト ${name}`,
+	scopeSummaryListMissing: 'リスト（見つかりません）',
+
+	// 保存した検索のタブ
+	tabRename: '名前を変える',
+	tabRenameLabel: 'タブの名前',
+	tabOpenInSearch: '検索画面で開く',
+	tabOpenInSearchTip: '検索画面で開く（条件を変えて探せます）',
+	tabRemove: 'タブから外す',
+	toastTabRemoved: 'タブから外しました',
+	toastTabRenamed: '名前を変えました',
+	tabListLoading: 'リストを読み込んでいます…',
+	tabListMissing: 'このリストが見つかりません（削除したかもしれません）',
+	tabEmpty: '条件が読めないため、表示できません',
+
 	// エラー
 	errorNeedKind: '種類を1つ以上選択してください',
 	errorListLoading: 'リストを読み込んでいます。少し待ってからもう一度検索してください',
 	errorListEmpty: 'このリストにはユーザーがいません',
+	errorTooManyOr: (max: number) => `OR の組み合わせが多すぎます（${max}通りまで）`,
+	tabTooManyOr: (max: number) => `OR の組み合わせが多すぎるため表示できません（${max}通りまで）`,
 	errorDateOrder: '期間の始まりが終わりより後になっています'
 };

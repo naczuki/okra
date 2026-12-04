@@ -9,6 +9,7 @@
 	import { decodePointer, npubOf } from '../nostr/nip19';
 	import { normalizeRelayUrl, relayKey } from '../nostr/relays';
 	import {
+		ownDataRelays,
 		session,
 		setListPinned,
 		updatePinnedChannels,
@@ -19,7 +20,8 @@
 	import { auth, deviceOnlyNsec, login, logout } from '../stores/auth.svelte';
 	import LogoutKeyDialog from '../components/LogoutKeyDialog.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
-	import { allTabs, moveTab, resetTabOrder, setTabVisible, tabOrderChanged, type TabDef } from '../stores/tabs.svelte';
+	import { allTabs, moveTab, resetTabOrder, setTabVisible, tabOrderChanged, tabPrefix, tabSpokenName } from '../stores/tabs.svelte';
+	import { savedSearches } from '../nostr/savedSearches.svelte';
 	import {
 		DEFAULT_FALLBACK_RELAYS,
 		DEFAULT_INDEX_RELAYS,
@@ -218,11 +220,25 @@
 	}
 
 	/** ピン留めで増えたタブか */
-	const pinnedKey = (key: string) => key.startsWith('channel:') || key.startsWith('list:');
+	const pinnedKey = (key: string) => key.startsWith('channel:') || key.startsWith('list:') || key.startsWith('search:');
 
 	function unpinTab(key: string) {
 		if (key.startsWith('channel:')) return unpin(key.slice('channel:'.length));
 		if (key.startsWith('list:')) return setList(key.slice('list:'.length), false);
+		if (key.startsWith('search:')) return removeSearch(key.slice('search:'.length));
+	}
+
+	/** 検索を保存したタブを外す */
+	async function removeSearch(id: string) {
+		busy = true;
+		try {
+			await savedSearches.remove(id, ownDataRelays());
+			toast(t.search.toastTabRemoved);
+		} catch (e) {
+			toast(errorText(e), true);
+		} finally {
+			busy = false;
+		}
 	}
 
 	function pinChosen() {
@@ -300,7 +316,7 @@
 	// ---- タブの表示・非表示（この端末だけ） ----
 	const tabList = $derived(allTabs());
 	/** 読み上げ用のタブの名前（ピン留めしたリストには「リスト」と添える） */
-	const tabName = (tab: TabDef) => (tab.list ? t.nav.tabListPrefix + tab.label : tab.label);
+	const tabName = tabSpokenName;
 	const hiddenTabs = $derived(new Set(settings.hiddenTabs));
 	const shownCount = $derived(tabList.filter((t) => !hiddenTabs.has(t.key)).length);
 
@@ -613,8 +629,8 @@
 								onchange={(e) => setTabVisible(tab.key, e.currentTarget.checked)}
 							/>
 							<span
-								>{#if tab.list}<span class="mark"><Icon name="list" size="1em" /></span><span class="visually-hidden"
-										>{t.nav.tabListPrefix}</span
+								>{#if tab.mark}<span class="mark"><Icon name={tab.mark} size="1em" /></span><span class="visually-hidden"
+										>{tabPrefix(tab)}</span
 									>{/if}{tab.label}</span
 							>
 						</label>
@@ -623,8 +639,9 @@
 								type="button"
 								class="unpin"
 								disabled={busy}
-								aria-label={t.settings.tabUnpin(tabName(tab))}
-								onclick={() => unpinTab(tab.key)}><Icon name="pin" size="1em" />{t.settings.unpin}</button
+								aria-label={tab.mark === 'search' ? t.settings.searchTabRemoveLabel(tab.label) : t.settings.tabUnpin(tabName(tab))}
+								onclick={() => unpinTab(tab.key)}
+								><Icon name="pin" size="1em" />{tab.mark === 'search' ? t.settings.searchTabRemove : t.settings.unpin}</button
 							>
 						{/if}
 					</li>

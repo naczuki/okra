@@ -8,9 +8,9 @@
 	import { dateToUnix, parseKinds, quotedWord, SEARCH_KINDS, searchNotes, todayInput, userPostFilters } from '../nostr/search';
 	import { Feed } from '../nostr/feed.svelte';
 	import type { NostrEvent } from '../nostr/types';
-	import { session } from '../nostr/session.svelte';
+	import { ownDataRelays, session } from '../nostr/session.svelte';
 	import { settings } from '../stores/settings.svelte';
-	import { errorText } from '../stores/ui.svelte';
+	import { errorText, toast } from '../stores/ui.svelte';
 	import { isMuted, mutedPubkeys } from '../nostr/mutes.svelte';
 	import { parseInput } from '../nostr/links';
 	import { openInput } from '../stores/openTarget';
@@ -29,6 +29,10 @@
 	import { followSetDecrypted, followSetError, followSetLabel, followSetMembers, listedFollowSets } from '../nostr/followSets.svelte';
 	import { dTag, eventTitle } from '../nostr/tags';
 	import { searchState as s } from '../stores/search.svelte';
+	import Icon from '../components/Icon.svelte';
+	import { planOf, type SavedSearch } from '../nostr/savedSearch';
+	import { savedSearchSummary } from '../nostr/savedSearchSummary';
+	import { savedSearches } from '../nostr/savedSearches.svelte';
 	import { pushView } from '../stores/nav.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 	import { t } from '../i18n';
@@ -36,9 +40,12 @@
 	let {
 		query: initial = '',
 		entry,
-		steps = 0
+		steps = 0,
+		saved
 	}: {
 		query?: string;
+		/** 保存した検索のタブから開いたとき、その検索（条件を入れて検索する） */
+		saved?: string;
 		/** 履歴の検索の見分け（検索し直して積んだもの）。開いたときの最初の検索は無し */
 		entry?: number;
 		/** この画面の中で検索し直して積んだ数 */
@@ -49,10 +56,21 @@
 	// 何も渡されずに開いたときは、設定「直近の検索結果を保持」がオンなら前の検索（入力・絞り込み・結果）をそのまま出し、
 	// オフなら空から始める（重ねた画面を閉じて戻ってきたときは、画面が残っているのでそのまま）
 	const start = untrack(() => initial);
-	if (start || !settings.keepSearch) s.reset();
+	const savedStart = untrack(() => (saved ? savedSearches.get(saved) : undefined));
+	if (start || savedStart || !settings.keepSearch) s.reset();
 	if (start) {
 		s.query = start;
 		if (start.startsWith('#')) s.scope = 'all';
+	}
+	if (savedStart) {
+		s.query = savedStart.query;
+		s.mentions = { ...savedStart.mentions };
+		s.from = savedStart.from;
+		s.scope = savedStart.scope;
+		s.list = savedStart.list;
+		s.kinds = savedStart.kinds.filter((k) => SEARCH_KINDS.some((x) => x.kind === k));
+		s.otherKindsText = savedStart.kinds.filter((k) => !SEARCH_KINDS.some((x) => x.kind === k)).join(' ');
+		if (s.from) requestProfile(s.from);
 	}
 
 	// ---- 前の検索に戻る ----
@@ -456,8 +474,77 @@
 	});
 
 	onMount(() => {
-		if (start) void run();
+		if (start || savedStart) void run();
 	});
+
+	// ---- タブとして保存（2026-12-04 にユーザーと決めた。期間は保存しない） ----
+
+	/** 出している結果の検索を、保存する形にしたもの（保存できない検索なら undefined） */
+	const toSave = $derived.by((): Omit<SavedSearch, 'id'> | undefined => {
+		const ran = s.ran;
+		// タブはログインしているときだけ出るので、保存もログインしているときだけ
+		if (!session.pubkey || !ran || !s.searched || s.error) return undefined;
+		const plan = planOf(ran);
+		if (!plan) return undefined;
+		const kinds = [...new Set([...ran.kinds, ...parseKinds(ran.otherKindsText)])];
+		if (kinds.length === 0) return undefined;
+		const list = lists.find((l) => dTag(l) === ran.list) ?? lists.find((l) => dTag(l) === settings.selectedList) ?? lists[0];
+		const scope = ran.scope === 'list' && !list ? 'follows' : ran.scope;
+		const name = plan.keyword ? ran.query.trim() : plan.users.map((pk) => displayName(pk)).join('、');
+		return {
+			name,
+			query: ran.query,
+			mentions: { ...ran.mentions },
+			from: ran.from,
+			scope,
+			list: scope === 'list' && list ? dTag(list) : '',
+			kinds
+		};
+	});
+	/** 期間を入れて検索していた（保存されないことを知らせる） */
+	const ranWithDates = $derived(!!s.ran && !!(s.ran.sinceDate || s.ran.sinceTime || s.ran.untilDate || s.ran.untilTime));
+	let saveOpen = $state(false);
+	let saveName = $state('');
+	let saveBusy = $state(false);
+	let saveButton = $state<HTMLButtonElement>();
+	let saveNameInput = $state<HTMLInputElement>();
+	// 別の検索の結果になったら、開いていた欄は閉じる
+	$effect(() => {
+		void s.resultKey;
+		void s.searched;
+		untrack(() => (saveOpen = false));
+	});
+
+	function openSave() {
+		if (!toSave) return;
+		saveName = toSave.name;
+		saveOpen = true;
+		requestAnimationFrame(() => {
+			saveNameInput?.focus();
+			saveNameInput?.select();
+		});
+	}
+
+	function closeSave() {
+		saveOpen = false;
+		requestAnimationFrame(() => saveButton?.focus());
+	}
+
+	async function saveTab(e: SubmitEvent) {
+		e.preventDefault();
+		if (!toSave || saveBusy) return;
+		const item = { ...toSave, name: saveName.trim() || toSave.name };
+		saveBusy = true;
+		try {
+			const added = await savedSearches.add(item, ownDataRelays());
+			toast(added ? t.search.toastSavedTab : t.search.toastSameTab);
+			closeSave();
+		} catch (err) {
+			toast(errorText(err), true);
+		} finally {
+			saveBusy = false;
+		}
+	}
 
 	const title = $derived(s.lastQuery ? t.search.titleWithQuery(s.lastQuery) : t.search.title);
 </script>
@@ -513,6 +600,7 @@
 				{/if}
 			</div>
 			{@render userSuggest('bar')}
+			<p class="hint or-hint">{t.search.orHint}</p>
 			<div class="scope" class:off={scopeOff} role="radiogroup" aria-label={t.search.scope}>
 				<label><input type="radio" bind:group={s.scope} value="follows" disabled={scopeOff} /> {t.search.scopeFollows}</label>
 				{#if lists.length > 0}
@@ -619,6 +707,47 @@
 			{s.searching ? (s.restarted ? t.search.restarting : t.common.searching) : s.feed ? t.search.showingUserPosts(userNames) : ''}
 		</p>
 		{#if s.error}<p class="msg error">{s.error}</p>{/if}
+		{#if toSave}
+			<div class="save-tab">
+				<div class="save-row">
+					<button
+						type="button"
+						class="ghost save-open"
+						bind:this={saveButton}
+						aria-expanded={saveOpen}
+						aria-controls="search-save-tab"
+						onclick={() => (saveOpen ? closeSave() : openSave())}><Icon name="pin" size="1em" />{t.search.saveTab}</button
+					>
+					{#if ranWithDates}<span class="hint">{t.search.saveTabNoDate}</span>{/if}
+				</div>
+				{#if saveOpen}
+					<form id="search-save-tab" class="save-form" onsubmit={saveTab}>
+						<label>
+							<span>{t.search.saveTabName}</span>
+							<input
+								type="text"
+								bind:this={saveNameInput}
+								bind:value={saveName}
+								enterkeyhint="done"
+								onkeydown={(e) => {
+									if (e.key === 'Escape') {
+										e.preventDefault();
+										e.stopPropagation();
+										closeSave();
+									}
+								}}
+							/>
+						</label>
+						<p class="hint">{t.search.saveTabConditions(savedSearchSummary({ ...toSave, id: '' }))}</p>
+						{#if !savedSearches.canSync()}<p class="hint">{t.search.saveTabLocal}</p>{/if}
+						<div class="save-actions">
+							<button type="submit" disabled={saveBusy}>{t.common.save}</button>
+							<button type="button" class="ghost" onclick={closeSave}>{t.common.cancel}</button>
+						</div>
+					</form>
+				{/if}
+			</div>
+		{/if}
 		{#if s.users.length}
 			<!-- キーワード無しでユーザーだけを指定したとき：上にその人のプロフィール（押すとプロフィールを開く）、下に投稿 -->
 			<div class="users">
@@ -908,5 +1037,50 @@
 	}
 	.error {
 		color: var(--danger);
+	}
+	/* タブとして保存 */
+	.save-tab {
+		margin: 0 1rem 0.4rem;
+		font-size: 0.9rem;
+	}
+	.save-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 0.6rem;
+	}
+	.save-open {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		min-height: 36px;
+		border: 1px solid var(--border-strong);
+		border-radius: 8px;
+	}
+	.or-hint {
+		margin: 0.1rem 1rem 0;
+	}
+	.save-row .hint,
+	.save-form .hint {
+		margin: 0;
+	}
+	.save-form {
+		margin-top: 0.4rem;
+		padding: 0.6rem 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		display: grid;
+		gap: 0.4rem;
+	}
+	.save-form label {
+		display: grid;
+		gap: 0.2rem;
+	}
+	.save-form input {
+		font-size: 1rem;
+	}
+	.save-actions {
+		display: flex;
+		gap: 0.5rem;
 	}
 </style>

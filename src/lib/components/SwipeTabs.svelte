@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { closeAllViews, viewStack } from '../stores/nav.svelte';
-	import type { TabDef } from '../stores/tabs.svelte';
+	import { tabPrefix, tabSpokenName, type TabDef } from '../stores/tabs.svelte';
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import ToTopButton from './ToTopButton.svelte';
 	import Icon from './Icon.svelte';
@@ -181,7 +181,7 @@
 	<!-- スワイプ（上の script）は補助。同じことはタブの見出しのボタンでできる -->
 	<main class="panels" inert={covered}>
 		{#each tabs as tab, i (tab.key)}
-			<section class="panel" aria-label={tab.list ? t.nav.tabListPrefix + tab.label : tab.label} hidden={i !== index} bind:this={panelEls[i]}>
+			<section class="panel" aria-label={tabSpokenName(tab)} hidden={i !== index} bind:this={panelEls[i]}>
 				{@render panel(tab, !!visited[tab.key])}
 			</section>
 		{/each}
@@ -196,9 +196,9 @@
 				class:active={i === index}
 				aria-current={i === index ? 'page' : undefined}
 				onclick={() => show(tab.key)}
-				>{#if tab.list}<!-- ピン留めしたリストの印。読み上げでは「リスト」と添える --><span class="mark"
-						><Icon name="list" size="1em" /></span
-					><span class="visually-hidden">{t.nav.tabListPrefix}</span>{/if}{tab.label}</button
+				>{#if tab.mark}<!-- ピン留めしたリスト・保存した検索の印。読み上げでは「リスト」「検索」と添える --><span class="mark"
+						><Icon name={tab.mark} size="1em" /></span
+					><span class="visually-hidden">{tabPrefix(tab)}</span>{/if}{tab.label}</button
 			>
 		{/each}
 	</nav>

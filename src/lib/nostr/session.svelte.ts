@@ -23,6 +23,7 @@ import { BOOKMARK_LIST_KIND } from './bookmarklist';
 import { MUTE_LIST_KIND } from './mutelist';
 import { FOLLOW_LIST_KIND, followsOf } from './followlist';
 import { clearFollowSetSecrets, decryptFollowSets, isFollowSet } from './followSets.svelte';
+import { SAVED_SEARCHES_D, savedSearches } from './savedSearches.svelte';
 import { t } from '../i18n';
 
 /** NIP-78 アプリ専用データの d タグ（チャンネルのピン留め） */
@@ -269,6 +270,8 @@ export async function startSession(pubkey: string) {
 	restoreMutes(pubkey);
 	clearKindMutes();
 	kindMuteState.pubkey = pubkey;
+	// 保存した検索のタブも、前回の内容ですぐに出す（最新版はあとで読む）
+	savedSearches.use(pubkey);
 
 	// 前回の内容があれば、それですぐにタイムラインを出す（裏で最新にする）
 	const cached = loadCache(pubkey);
@@ -323,7 +326,7 @@ export async function startSession(pubkey: string) {
 	const events = await fetchEvents(
 		[
 			{ kinds: [FOLLOW_LIST_KIND, MUTE_LIST_KIND, PIN_LIST_KIND, BOOKMARK_LIST_KIND, 10030, 10005], authors: [pubkey] },
-			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D, PINNED_LISTS_D, APP_SETTINGS_D] },
+			{ kinds: [30078], authors: [pubkey], '#d': [PINNED_CHANNELS_D, PINNED_LISTS_D, APP_SETTINGS_D, SAVED_SEARCHES_D] },
 			{ kinds: [30000, 30030], authors: [pubkey] },
 			{
 				kinds: [KIND_MUTE_SET_KIND],
@@ -355,6 +358,8 @@ export async function startSession(pubkey: string) {
 	if (pinnedLists) session.pinnedLists = parsePinnedLists(pinnedLists);
 	const appSettings = latestWithD(events, 30078, APP_SETTINGS_D);
 	if (appSettings) session.appSettings = parseAppSettings(appSettings);
+	// 保存した検索（自分宛てに暗号化してある）。復号は待たない
+	void savedSearches.load(pubkey, latestWithD(events, 30078, SAVED_SEARCHES_D));
 	// 非公開の人だけのリスト（公開の p タグが無く、content に暗号文があるもの）も入れる。
 	// 使われなくなった d（"mute"）や、平文の時刻だけのもの（notifications/lastOpened など）は入れない
 	// 削除したリスト（kind:5 の a タグ）も入れない
@@ -453,6 +458,7 @@ export async function loadReferencedEmojiSets() {
 }
 
 export function endSession() {
+	savedSearches.use(null);
 	clearDeletions();
 	clearMutes();
 	clearKindMutes();

@@ -2,7 +2,7 @@ import type { Feed } from '../nostr/feed.svelte';
 import type { NostrEvent } from '../nostr/types';
 
 /** 検索したときの入力・絞り込み */
-type Inputs = {
+export type Inputs = {
 	query: string;
 	mentions: Record<string, string>;
 	from: string;
@@ -88,7 +88,7 @@ class SearchState {
 	private lastEntry = 0;
 
 	/** 出している結果を検索したときの入力（そのあと欄を書き換えても、戻ったときはこれを出す） */
-	private ranInputs: Inputs | undefined;
+	private ranInputs = $state.raw<Inputs | undefined>();
 
 	private inputs(): Inputs {
 		return {
@@ -104,6 +104,11 @@ class SearchState {
 			untilDate: this.untilDate,
 			untilTime: this.untilTime
 		};
+	}
+
+	/** 出している結果を検索したときの入力（タブとして保存するときに使う） */
+	get ran(): Readonly<Inputs> | undefined {
+		return this.ranInputs;
 	}
 
 	/** 検索を始めたときに呼ぶ（そのときの入力を覚えておく） */
