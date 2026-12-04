@@ -4,6 +4,7 @@ import type { NostrEvent } from './types';
 
 const relay = vi.hoisted(() => ({
 	filters: [] as Record<string, unknown>[],
+	calls: [] as { filters: Record<string, unknown>[]; relays?: string[] }[],
 	relays: undefined as string[] | undefined,
 	events: [] as NostrEvent[],
 	signal: undefined as AbortSignal | undefined,
@@ -18,6 +19,7 @@ vi.mock('./client', () => ({
 		opts: { relays?: string[]; signal?: AbortSignal }
 	) => {
 		relay.filters = filters;
+		relay.calls.push({ filters, relays: opts.relays });
 		relay.relays = opts.relays;
 		relay.signal = opts.signal;
 		relay.beforeBatch?.();
@@ -30,7 +32,7 @@ vi.mock('../stores/settings.svelte', () => ({
 	settings: { searchRelays: ['wss://search.example'] }
 }));
 
-const { dateToUnix, parseKinds, quotedWord, refineResults, searchFilters, searchNotes, splitOr, todayInput, userPostFilters } = await import('./search');
+const { dateToUnix, parseKinds, quotedWord, refineResults, matchesTerm, parseTerm, searchAcceptor, searchFilters, searchNotes, searchRelayRouter, splitOr, todayInput, userPostFilters } = await import('./search');
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -41,6 +43,7 @@ function ev(id: string, kind: number, created_at: number, pubkey = A, tags: stri
 
 beforeEach(() => {
 	relay.filters = [];
+	relay.calls = [];
 	relay.relays = undefined;
 	relay.events = [];
 	relay.signal = undefined;
@@ -251,5 +254,59 @@ describe('searchFilters', () => {
 		expect(searchFilters(['a'], [1], { limit: 40, extra: { since: 5 } })).toEqual([
 			{ since: 5, kinds: [1], search: 'a', limit: 40 }
 		]);
+	});
+});
+
+describe('タグ検索', () => {
+	const tagged = (id: string, tags: string[], content = '', extra: string[][] = []) =>
+		ev(id, 30023, 100, A, [...tags.map((x) => ['t', x]), ...extra]);
+
+	it('言葉をタグとそれ以外に分ける', () => {
+		expect(parseTerm('#matometr ラーメン ＃Nostr')).toEqual({ tags: ['matometr', 'Nostr'], words: ['ラーメン'] });
+	});
+	it('タグだけならタグで聞く（検索リレー用は作らない）', () => {
+		expect(searchFilters(['#Matometr'], [30023], { limit: 40 })).toEqual([
+			{ kinds: [30023], '#t': ['Matometr', 'matometr'], limit: 40 }
+		]);
+	});
+	it('タグ＋言葉なら、タグで聞くものと、言葉とタグで検索リレーに聞くもの', () => {
+		expect(searchFilters(['#matometr ラーメン'], [30023], { limit: 40 })).toEqual([
+			{ kinds: [30023], '#t': ['matometr'], limit: 40 },
+			{ kinds: [30023], '#t': ['matometr'], search: 'ラーメン', limit: 40 }
+		]);
+	});
+	it('タグは全部、言葉は本文か題名に全部（大文字小文字は見ない）', () => {
+		const e = { ...tagged('1', ['matometr', 'nostr']), content: '味噌ラーメン', tags: [['t', 'matometr'], ['t', 'Nostr'], ['title', 'Okra']] };
+		expect(matchesTerm(e, parseTerm('#matometr #nostr'))).toBe(true);
+		expect(matchesTerm(e, parseTerm('#matometr ラーメン okra'))).toBe(true);
+		expect(matchesTerm(e, parseTerm('#matometr うどん'))).toBe(false);
+		expect(matchesTerm(e, parseTerm('#matometr #zap'))).toBe(false);
+	});
+	it('タグの言葉に当てはまらないものは外す。タグの無い言葉の結果は検索リレーに任せる', () => {
+		const ok = searchAcceptor(['#matometr ラーメン', 'okra']);
+		expect(ok({ ...tagged('1', ['matometr']), content: 'ラーメン' })).toBe(true);
+		expect(ok({ ...tagged('2', ['matometr']), content: 'うどん' })).toBe(false);
+		expect(ok({ ...tagged('3', ['matometr']), content: 'okra の話' })).toBe(true);
+		expect(ok({ ...tagged('4', []), content: 'オクラ' })).toBe(true);
+		expect(searchAcceptor(['#matometr'])({ ...tagged('5', ['nostr']) })).toBe(false);
+	});
+	it('search 付きは検索リレーへ、タグだけはそれ以外へ', () => {
+		const use = searchRelayRouter(['wss://search.example/']);
+		expect(use('wss://search.example', { search: 'a' })).toBe(true);
+		expect(use('wss://search.example', { '#t': ['a'] })).toBe(false);
+		expect(use('wss://yabu.me', { '#t': ['a'] })).toBe(true);
+		expect(use('wss://yabu.me', { search: 'a' })).toBe(false);
+	});
+	it('searchNotes：タグだけのフィルタはふつうの読み込みリレーに聞き、手元で絞る', async () => {
+		relay.events = [
+			{ ...tagged('1', ['matometr']), content: 'ラーメン' },
+			{ ...tagged('2', ['matometr']), content: 'うどん' }
+		];
+		const out = await searchNotes('#matometr ラーメン', undefined, { kinds: [30023] });
+		expect(relay.calls).toHaveLength(2);
+		expect(relay.calls[0].relays).toEqual(['wss://search.example']);
+		expect(relay.calls[1].relays).toBeUndefined();
+		expect(relay.calls[1].filters).toEqual([{ kinds: [30023], '#t': ['matometr'], limit: 100 }]);
+		expect(out.map((e) => e.id[0])).toEqual(['1']);
 	});
 });

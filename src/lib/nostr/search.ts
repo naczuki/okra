@@ -1,5 +1,6 @@
 import { MAX_SEARCH_FILTERS_PER_REQ, streamEvents, type LazyFilter } from './client';
 import { chunkAuthors } from './feed.svelte';
+import { relayKey } from './relays';
 import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
@@ -225,11 +226,78 @@ export function refineResults(
 	return [...latest.values()].sort((a, b) => b.created_at - a.created_at);
 }
 
+/** 検索の言葉1つ（空白で区切った AND の組）を、タグ（#…・＃…）とそれ以外の言葉に分ける */
+export function parseTerm(term: string): { tags: string[]; words: string[] } {
+	const tags: string[] = [];
+	const words: string[] = [];
+	for (const w of term.split(/[\s\u3000]+/).filter(Boolean)) {
+		const m = /^[#＃](.+)$/.exec(w);
+		if (m) tags.push(m[1]);
+		else words.push(w);
+	}
+	return { tags: [...new Set(tags)], words };
+}
+
+function norm(s: string): string {
+	return s.normalize('NFKC').toLowerCase();
+}
+
+/** t タグで聞く値（入れたままのものと小文字。t タグは小文字で付けることになっている（NIP-24）） */
+function tagValues(tag: string): string[] {
+	return [...new Set([tag, tag.toLowerCase()])];
+}
+
+/** タグを含む言葉に、イベントが当てはまるか（タグは全部付いていて、言葉は本文・題名・要約に全部入っている） */
+export function matchesTerm(e: NostrEvent, term: { tags: string[]; words: string[] }): boolean {
+	const has = new Set(e.tags.filter((x) => x[0] === 't' && x[1]).map((x) => norm(x[1])));
+	if (!term.tags.every((tag) => has.has(norm(tag)))) return false;
+	if (term.words.length === 0) return true;
+	const text = norm(
+		[e.content, ...e.tags.filter((x) => (x[0] === 'title' || x[0] === 'summary') && x[1]).map((x) => x[1])].join('\n')
+	);
+	return term.words.every((w) => text.includes(norm(w)));
+}
+
 /**
- * 検索リレーに送るフィルタを作る（ふつうの検索と保存したタブで共通）。
+ * 検索の結果として出してよいか（2026-12-04 にユーザーと決めたタグ検索）。
+ * タグを含む言葉は、ふつうのリレーにタグ（#t）だけで聞いて手元で絞るので、ここで確かめる。
+ * タグの無い言葉の結果は、文字の一致を検索リレーに任せる（タグで聞いた分の取りこぼしだけ外す）
+ */
+export function searchAcceptor(terms: string[]): (e: NostrEvent) => boolean {
+	const parsed = terms.map(parseTerm);
+	const tagged = parsed.filter((p) => p.tags.length > 0);
+	const plain = parsed.filter((p) => p.tags.length === 0);
+	if (tagged.length === 0) return () => true;
+	const queried = new Set(tagged.map((p) => norm(p.tags[0])));
+	return (e) => {
+		if (tagged.some((p) => matchesTerm(e, p))) return true;
+		if (plain.length === 0) return false;
+		const fromTag = e.tags.some((x) => x[0] === 't' && x[1] && queried.has(norm(x[1])));
+		return !fromTag || plain.some((p) => matchesTerm(e, p));
+	};
+}
+
+/** 言葉にタグを含むものがあるか */
+export function hasTagTerm(terms: string[]): boolean {
+	return terms.some((q) => parseTerm(q).tags.length > 0);
+}
+
+/**
+ * どのリレーにどのフィルタを聞くか：search 付きは検索リレーだけ、タグだけのもの（search 無し）は検索リレー以外
+ * （検索リレーは search の無いフィルタを断る。search.nos.today は「search filter is required」）
+ */
+export function searchRelayRouter(searchRelays: string[]): (relay: string, f: LazyFilter) => boolean {
+	const set = new Set(searchRelays.map(relayKey));
+	return (relay, f) => (f.search !== undefined) === set.has(relayKey(relay));
+}
+
+/**
+ * 検索で送るフィルタを作る（ふつうの検索と保存したタブで共通）。
  * 言葉×kind が少なければ kind ごとに分ける（1つにまとめると、多い kind:1 だけで上限に達するため）。
  * 多いとき（OR・kind を増やしたとき）は言葉ごとに1つにまとめて、1回の REQ に収める（リレーの負荷を抑える。
- * nostr.wine は1つの REQ に検索フィルタ6つまで）。件数（limit）も言葉の数で割って、全体を元の1語のときと同じくらいにする
+ * nostr.wine は1つの REQ に検索フィルタ6つまで）。件数（limit）も言葉の数で割って、全体を元の1語のときと同じくらいにする。
+ * タグ（#…）を含む言葉は、最初のタグで聞く search 無しのフィルタ（ふつうのリレー用）にし、ほかの言葉もあれば
+ * その言葉とタグで聞く検索リレー用のフィルタも足す（残りのタグ・言葉は searchAcceptor で手元で絞る）
  */
 export function searchFilters(
 	terms: string[],
@@ -239,10 +307,17 @@ export function searchFilters(
 	const perKind = terms.length * kinds.length <= MAX_SEARCH_FILTERS_PER_REQ;
 	const limit = terms.length > 1 ? Math.max(Math.floor(opts.limit / 4), Math.floor(opts.limit / terms.length)) : opts.limit;
 	const out: LazyFilter[] = [];
+	const push = (base: LazyFilter) => out.push(...(opts.authors ? chunkAuthors(opts.authors, base, 500) : [base]));
 	for (const q of terms) {
+		const { tags, words } = parseTerm(q);
 		for (const k of perKind ? kinds.map((k) => [k]) : [kinds]) {
-			const base: LazyFilter = { ...opts.extra, kinds: k, search: q, limit };
-			out.push(...(opts.authors ? chunkAuthors(opts.authors, base, 500) : [base]));
+			if (tags.length === 0) {
+				push({ ...opts.extra, kinds: k, search: q, limit });
+				continue;
+			}
+			const t = tagValues(tags[0]);
+			push({ ...opts.extra, kinds: k, '#t': t, limit });
+			if (words.length) push({ ...opts.extra, kinds: k, '#t': t, search: words.join(' '), limit });
 		}
 	}
 	return out;
@@ -251,7 +326,7 @@ export function searchFilters(
 /**
  * NIP-50 検索。authors を渡すとその人たちの投稿だけから探す
  * （フォロー内検索＝フォロー一覧、個人ページ内検索＝その人1人）。
- * フィルタの作り方は searchFilters。
+ * フィルタの作り方は searchFilters。タグだけのフィルタはふつうの読み込みリレーに聞く。
  * リレーが authors・kind・期間で絞らなかった場合に備えて、手元でも絞り直す。
  */
 export async function searchNotes(
@@ -270,15 +345,22 @@ export async function searchNotes(
 	const filters = searchFilters(terms, kinds, { limit: 100, authors, extra });
 	if (filters.length === 0) return [];
 	if (opts.signal?.aborted) return [];
+	const accept = searchAcceptor(terms);
+	const refine = (list: NostrEvent[]) => refineResults(list.filter(accept), cond);
 	const received: NostrEvent[] = [];
-	const events = await streamEvents(
-		filters,
-		(batch) => {
-			if (!opts.onUpdate || opts.signal?.aborted) return;
-			received.push(...batch);
-			opts.onUpdate(refineResults(received, cond));
-		},
-		{ relays: settings.searchRelays, timeout: 12_000, signal: opts.signal }
-	);
-	return refineResults(events, cond);
+	const onBatch = (batch: NostrEvent[]) => {
+		if (!opts.onUpdate || opts.signal?.aborted) return;
+		received.push(...batch);
+		opts.onUpdate(refine(received));
+	};
+	const bySearch = filters.filter((f) => f.search !== undefined);
+	const byTag = filters.filter((f) => f.search === undefined);
+	const results = await Promise.all([
+		bySearch.length
+			? streamEvents(bySearch, onBatch, { relays: settings.searchRelays, timeout: 12_000, signal: opts.signal })
+			: [],
+		// タグだけ：ふつうの読み込みリレーに聞く
+		byTag.length ? streamEvents(byTag, onBatch, { timeout: 12_000, signal: opts.signal }) : []
+	]);
+	return refine(results.flat());
 }

@@ -25,6 +25,11 @@ export interface FeedOptions {
 	withDefault?: boolean;
 	/** 取り込むかどうか */
 	accept?: (event: NostrEvent) => boolean;
+	/**
+	 * そのリレーにそのフィルタを聞くか（未指定なら全部のリレーに全部聞く）。
+	 * 検索リレーには search 付きだけ、ふつうのリレーにはタグだけのものを聞く、のように分けるとき
+	 */
+	filterRelay?: (relay: string, filter: LazyFilter) => boolean;
 	pageSize?: number;
 	/** 手元に残す件数の上限（既定 200）。超えたら遠い方から外す */
 	maxItems?: number;
@@ -99,6 +104,26 @@ export class Feed {
 		return !!this.#opts.sparse;
 	}
 
+	/** filterRelay があるとき：聞くフィルタが同じリレーをまとめて、まとまりごとに購読する */
+	#subscribeSplit(filters: LazyFilter[], use: (relay: string, filter: LazyFilter) => boolean): Subscription {
+		const groups = new Map<string, { relays: string[]; filters: LazyFilter[] }>();
+		for (const relay of this.#relays()) {
+			const picked = filters.filter((f) => use(relay, f));
+			if (picked.length === 0) continue;
+			const key = picked.map((f) => filters.indexOf(f)).join(',');
+			const g = groups.get(key);
+			if (g) g.relays.push(relay);
+			else groups.set(key, { relays: [relay], filters: picked });
+		}
+		const subs = [...groups.values()].map((g) => subscribe(g.filters, (e) => this.add(e), { relays: g.relays }));
+		return {
+			update: () => {
+				// 差し替えは使わない（条件が変わったら読み直す）
+			},
+			close: () => subs.forEach((s) => s.close())
+		};
+	}
+
 	/** 問い合わせ先：relays の指定（withDefault なら既定の読み込みリレーも）。指定が無ければ既定の読み込みリレー */
 	#relays(): string[] {
 		const extra = this.#opts.relays?.() ?? [];
@@ -123,12 +148,14 @@ export class Feed {
 		// 取り込んだ投稿は、引用・リポスト・通知の対象などで ID 指定で出すときにも使う（リレーに聞き直さない）
 		this.#unregister ??= addEventSource((id) => this.#ids.get(id) ?? this.#waiting.get(id));
 		const gen = ++this.#generation;
-		const paging = new Paging(base, this.#pageSize);
+		const use = this.#opts.filterRelay;
+		const paging = new Paging(base, this.#pageSize, use && ((relay, i) => use(relay, base[i])));
 		this.#paging = paging;
 		if (!this.#opts.noLive) {
 			const since = Math.floor(Date.now() / 1000);
-			this.#sub = subscribe(
-				base.map((f) => ({ ...f, since })),
+			const live = base.map((f) => ({ ...f, since }));
+			this.#sub = use ? this.#subscribeSplit(live, use) : subscribe(
+				live,
 				(e) => this.add(e),
 				{ relays: this.#opts.relays?.(), withDefault: this.#opts.withDefault }
 			);

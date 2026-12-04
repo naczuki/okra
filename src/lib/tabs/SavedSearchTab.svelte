@@ -11,7 +11,15 @@
 	import { planOf, type SavedSearch } from '../nostr/savedSearch';
 	import { savedSearchSummary } from '../nostr/savedSearchSummary';
 	import { savedSearches } from '../nostr/savedSearches.svelte';
-	import { MAX_OR_TERMS, searchFilters, splitOr, userPostFilters } from '../nostr/search';
+	import {
+		hasTagTerm,
+		MAX_OR_TERMS,
+		searchAcceptor,
+		searchFilters,
+		searchRelayRouter,
+		splitOr,
+		userPostFilters
+	} from '../nostr/search';
 	import { ownDataRelays, session } from '../nostr/session.svelte';
 	import { dTag } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
@@ -62,11 +70,21 @@
 		return searchFilters(splitOr(plan.keyword) ?? [], kinds, { limit: PAGE_SIZE, authors });
 	}
 
+	// タグ（#…）を含む言葉は、ふつうの読み込みリレーにタグで聞いて手元で絞る（検索リレーはタグだけでは聞けない）
+	const terms = untrack(() => {
+		const p = planOf(saved);
+		return p && !p.users.length ? (splitOr(p.keyword) ?? []) : [];
+	});
+	const tagged = hasTagTerm(terms);
+	const acceptTerm = searchAcceptor(terms);
+
 	const feed = new Feed(makeFilters, {
 		// キーワードは検索リレー（NIP-50）に、ユーザーだけならその人たちのリレー＋ふだんの読み込みリレーに聞く
 		relays: () => (plan?.users.length ? userRelays : settings.searchRelays),
-		withDefault: untrack(() => !!planOf(saved)?.users.length),
-		accept: (e) => kinds.includes(e.kind) && (!allowed || allowed.has(e.pubkey))
+		withDefault: untrack(() => !!planOf(saved)?.users.length) || tagged,
+		filterRelay: tagged ? (relay, f) => searchRelayRouter(settings.searchRelays)(relay, f) : undefined,
+		sparse: tagged,
+		accept: (e) => kinds.includes(e.kind) && (!allowed || allowed.has(e.pubkey)) && acceptTerm(e)
 	});
 
 	/** 読み直す合図（フォロー・リストの中身が変わったら読み直す） */

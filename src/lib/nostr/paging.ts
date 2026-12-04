@@ -62,9 +62,14 @@ export class Paging {
 	#stalls = new Map<string, number>();
 	/** 表示してよい一番古い時刻。undefined はまだ決まっていない */
 	floor: number | undefined;
+	/** そのリレーに base[i] を聞くか（検索リレーとふつうのリレーで聞くフィルタを分けるとき） */
+	readonly #use: (relay: string, i: number) => boolean;
+	/** relayKey -> リレーの URL（#use に渡す） */
+	#urls = new Map<string, string>();
 
-	constructor(base: LazyFilter[], pageSize: number) {
+	constructor(base: LazyFilter[], pageSize: number, use?: (relay: string, i: number) => boolean) {
 		this.base = base;
+		this.#use = use ?? (() => true);
 		this.#limits = base.map((f) => f.limit ?? pageSize);
 		this.#match = base.map(({ since: _s, until: _u, limit: _l, ...rest }) => rest as MatchFilter);
 	}
@@ -92,11 +97,13 @@ export class Paging {
 
 		const out: PageQuery[] = [];
 		for (const [key, relay] of targets) {
+			this.#urls.set(key, relay);
 			if (this.#gaveUp(key) || !canAsk(relay)) continue;
 			const cursors = this.#cursors.get(key);
 			const indices: number[] = [];
 			const filters: LazyFilter[] = [];
 			this.base.forEach((f, i) => {
+				if (!this.#use(relay, i)) return;
 				const c = cursors?.[i];
 				if (c === 'done') return;
 				let until: number | undefined;
@@ -209,7 +216,10 @@ export class Paging {
 			// あきらめたリレーは、床にも「取り切った」かどうかにも関わらない
 			if (this.#gaveUp(key)) continue;
 			const partial = this.#partial.get(key);
+			const url = this.#urls.get(key);
 			cursors.forEach((c, i) => {
+				// そのリレーには聞かないフィルタは、床にも「取り切った」かどうかにも関わらない
+				if (url !== undefined && !this.#use(url, i)) return;
 				if (c === 'done') done = true;
 				else if (c === undefined) unknown = true;
 				else if (partial?.[i]) {

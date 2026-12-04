@@ -300,3 +300,24 @@ describe('Paging：リレーごとの続きの位置', () => {
 		expect(out).toEqual({ kind: 'floor', floor: 98 });
 	});
 });
+
+describe('Paging：リレーごとに聞くフィルタを分ける', () => {
+	it('聞かないフィルタは送らず、床にも「取り切った」にも関わらない', () => {
+		const p = new Paging([{ kinds: [1], search: 'a' }, { kinds: [1], '#t': ['a'] }], 3, (relay, i) =>
+			relay === 'wss://search' ? i === 0 : i === 1
+		);
+		const q = p.plan(['wss://search', 'wss://normal']);
+		expect(q.map((x) => [x.relay, x.indices])).toEqual([
+			['wss://search', [0]],
+			['wss://normal', [1]]
+		]);
+		const out = p.apply(
+			q,
+			replies([
+				['wss://search', { finished: true, events: [note(100)] }],
+				['wss://normal', { finished: true, events: [note(90)] }]
+			])
+		);
+		expect(out).toEqual({ kind: 'done' });
+	});
+});
