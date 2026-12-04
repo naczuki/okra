@@ -18,7 +18,8 @@
 		alts = {},
 		thumb = false,
 		dim,
-		poster
+		poster,
+		altMark = true
 	}: {
 		url: string;
 		type: 'image' | 'video';
@@ -32,6 +33,8 @@
 		dim?: [number, number];
 		/** 動画のサムネイル（imeta の image）。1コマ目が来る前に出す */
 		poster?: string;
+		/** 説明（alt）が付いた画像の左下に「ALT」の印を出す。記事の見出し画像など、alts を読み上げ名のためだけに渡すときは false */
+		altMark?: boolean;
 	} = $props();
 
 	// 動画は画面に近づいてから読み込み始める（preload を none → metadata）。
@@ -160,7 +163,7 @@
 					{playing}
 					bind:still
 				/>
-			</a>{#if animated}<button
+			</a>{#if altMark && alts[url]?.trim()}<span class="alt-mark" aria-hidden="true">{t.note.altBadge}</span>{/if}{#if animated}<button
 					class="anim-toggle"
 					type="button"
 					aria-label={still ? t.note.animationPlay : t.note.animationStop}
@@ -285,6 +288,23 @@
 		letter-spacing: 0.04em;
 		line-height: 1;
 		cursor: pointer;
+	}
+	/* 説明（alt）がある画像の左下の印。見て分かればよいので押せない飾り（説明は画像の読み上げ名で既に読まれる）。
+	   右下の GIF の札（押せる）と分けるため、枠も丸みも無い半透明の小さな札にする。
+	   下地の濃さ 0.54 は、真っ白な画像の上でも白い字とのコントラストが 4.5:1（WCAG AA）をぎりぎり超える値（4.59:1） */
+	.alt-mark {
+		position: absolute;
+		left: 6px;
+		bottom: 6px;
+		padding: 0.2rem 0.3rem;
+		border-radius: 3px;
+		background: rgb(0 0 0 / 0.54);
+		color: #fff;
+		font-size: 0.66rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		line-height: 1;
+		pointer-events: none;
 	}
 	.anim-toggle:focus-visible {
 		outline: 3px solid #fff;
