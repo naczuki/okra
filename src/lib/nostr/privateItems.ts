@@ -2,6 +2,7 @@
 // 書くときは NIP-44、読むときは NIP-04 の暗号文（"?iv=" を含む）も読む（NIP-51）
 import { isNip04Ciphertext, isNip44Payload, parsePrivateTags } from './mutelist';
 import { askSigner } from './signerQueue';
+import { assertCanSign, isReadOnly, ReadOnlyError } from '../stores/readOnly';
 import { t } from '../i18n';
 
 /**
@@ -37,6 +38,8 @@ function oneAtATime<T>(ask: () => Promise<T>, message: string): Promise<T> {
 /** 非公開の項目を復号して読む（空なら []） */
 export async function decryptPrivateTags(content: string, me: string): Promise<string[][]> {
 	if (!content.trim()) return [];
+	// 見るだけでログインしているときは秘密鍵が無く読めない。公開の項目だけ使う（書き込みは暗号化・署名の前に止まる）
+	if (isReadOnly()) return [];
 	const n = window.nostr;
 	const timeout = t.errors.decryptTimeout;
 	let plain: string;
@@ -65,6 +68,7 @@ export async function encryptPrivateTags(
 	keepEmpty = false
 ): Promise<string> {
 	if (tags.length === 0 && !keepEmpty) return '';
+	assertCanSign();
 	const nip44 = window.nostr?.nip44;
 	if (!nip44) throw new Error(t.errors.noNip44Encrypt(what));
 	return oneAtATime(() => nip44.encrypt(me, JSON.stringify(tags)), t.errors.encryptTimeout);
@@ -73,6 +77,8 @@ export async function encryptPrivateTags(
 /** 自分宛てに NIP-44 で暗号化した文字列を読む（アプリ専用データ kind:30078 の中身など） */
 export async function decryptSelfText(content: string, me: string): Promise<string> {
 	if (!isNip44Payload(content)) throw new Error(t.errors.notCiphertext);
+	// 見るだけのときは読めない（呼んだ側は読めなかったものとして扱う）
+	if (isReadOnly()) throw new ReadOnlyError();
 	const nip44 = window.nostr?.nip44;
 	if (!nip44) throw new Error(t.errors.noNip44Decrypt);
 	return oneAtATime(() => nip44.decrypt(me, content), t.errors.decryptTimeout);
@@ -80,6 +86,7 @@ export async function decryptSelfText(content: string, me: string): Promise<stri
 
 /** 文字列を自分宛てに NIP-44 で暗号化する。what はできないときの文言 */
 export async function encryptSelfText(plain: string, me: string, what: string): Promise<string> {
+	assertCanSign();
 	const nip44 = window.nostr?.nip44;
 	if (!nip44) throw new Error(t.errors.noNip44Encrypt(what));
 	return oneAtATime(() => nip44.encrypt(me, plain), t.errors.encryptTimeout);

@@ -20,6 +20,7 @@
 	} from '../nostr/session.svelte';
 	import type { RelayConfig } from '../nostr/types';
 	import { auth, deviceOnlyNsec, login, logout } from '../stores/auth.svelte';
+	import { relogin } from '../stores/readOnly';
 	import LogoutKeyDialog from '../components/LogoutKeyDialog.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 	import { allTabs, moveTab, resetTabOrder, setTabVisible, tabOrderChanged, markIcon, tabPrefix, tabSpokenName } from '../stores/tabs.svelte';
@@ -1109,7 +1110,13 @@
 				<summary>{t.settings.account}</summary>
 				{#if auth.pubkey}
 					<p class="npub">{npubOf(auth.pubkey)}</p>
-					<p class="muted small">{t.settings.loginMethod(auth.method || t.settings.loginMethodUnknown)}</p>
+					{#if auth.method === 'readOnly'}
+						<p class="muted small">{t.settings.loginMethod(t.readOnly.methodName)}</p>
+						<p class="small">{t.readOnly.settingsNote}</p>
+						<button type="button" onclick={relogin}>{t.readOnly.relogin}</button>
+					{:else}
+						<p class="muted small">{t.settings.loginMethod(auth.method || t.settings.loginMethodUnknown)}</p>
+					{/if}
 					<button type="button" onclick={onLogoutClick}>{t.settings.logout}</button>
 					<LogoutKeyDialog bind:open={logoutKeyOpen} nsec={logoutNsec} onlogout={logout} />
 				{:else}

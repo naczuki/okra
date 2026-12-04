@@ -22,7 +22,7 @@
 	<h2 id="confirm-title">{confirmState.title}</h2>
 	{#if confirmState.message}<p>{confirmState.message}</p>{/if}
 	<div class="actions">
-		<button type="button" onclick={() => settleConfirm(false)}>{t.common.cancel}</button>
+		<button type="button" onclick={() => settleConfirm(false)}>{confirmState.cancelLabel || t.common.cancel}</button>
 		<button type="button" class="ok" class:danger={confirmState.danger} onclick={() => settleConfirm(true)}>
 			{confirmState.okLabel}
 		</button>

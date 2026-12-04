@@ -76,8 +76,8 @@ export async function initAuth() {
 		await init({
 			noBanner: true,
 			darkMode: isDarkTheme(),
-			// まとめたーと同じ。1.16.1 は methods に関係なく nsec のボタンを出す
-			methods: ['connect', 'extension', 'nsec'],
+			// 1.16.1 は methods に関係なく nsec のボタンを出す。readOnly は npub（か NIP-05）で見るだけ（readOnly.ts）
+			methods: ['connect', 'extension', 'readOnly', 'nsec'],
 			title: 'okra',
 			description: t.login.description,
 			// 投稿・フォロー（NIP-02 kind:3）・リポスト・リアクション・チャンネルの編集（kind:41）・チャンネル投稿・コメント（NIP-22 kind:1111）・削除・ミュート・
@@ -109,6 +109,11 @@ export async function initAuth() {
 
 export function login() {
 	document.dispatchEvent(new CustomEvent('nlLaunch', { detail: 'welcome' }));
+}
+
+/** npub で見るだけログインの入力画面を開く */
+export function loginReadOnly() {
+	document.dispatchEvent(new CustomEvent('nlLaunch', { detail: 'login-read-only' }));
 }
 
 /**

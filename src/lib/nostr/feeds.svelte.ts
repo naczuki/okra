@@ -16,8 +16,8 @@ export const FEED_KINDS = [1, 6, 16, 1111, 30023, POLL_KIND];
 /** ホームに出す種類：タイムラインの種類に加えて、チャンネル（NIP-28）への書き込み kind:42 */
 export const HOME_KINDS = [...FEED_KINDS, 42];
 
-/** プロフィール画面の「前後のタイムライン」に出す種類：投稿・リポスト・長文記事・投票 */
-export const PROFILE_KINDS = [1, 6, 16, 30023, POLL_KIND];
+/** プロフィール画面の「前後のタイムライン」に出す種類：投稿・リポスト・NIP-22 コメント・長文記事・投票（ホームと同じ） */
+export const PROFILE_KINDS = [1, 6, 16, 1111, 30023, POLL_KIND];
 
 /** プロフィール画面の「投稿」タブに出す種類：前後のタイムラインの種類に加えて、チャンネル（NIP-28）への書き込み kind:42 */
 export const PROFILE_POST_KINDS = [...PROFILE_KINDS, 42];
@@ -66,11 +66,11 @@ export function profilePostFilters(pubkey: string): LazyFilter[] {
 }
 
 /**
- * プロフィールの「メディア」タブ：その人の投稿（kind:1。リポストは除く）のうち、本文に画像・動画があるもの。
- * リレーでは本文で絞れないので、手元で hasMedia で絞る（Feed の accept）
+ * プロフィールの「メディア」タブ：その人の投稿（kind:1）と NIP-22 コメント（kind:1111）のうち、本文に画像・動画があるもの。
+ * リポストは除く。リレーでは本文で絞れないので、手元で hasMedia で絞る（Feed の accept）
  */
 export function profileMediaFilters(pubkey: string): LazyFilter[] {
-	return [{ kinds: [1], authors: [pubkey] }];
+	return [{ kinds: [1, 1111], authors: [pubkey] }];
 }
 
 /** プロフィールの「リアクション」タブ：その人が付けたリアクション（NIP-25 kind:7） */

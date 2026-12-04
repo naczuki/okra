@@ -4,6 +4,7 @@
 // 対応していない・ログインしていないときは、この端末だけ（localStorage）に保存する
 import { fetchLatest, publish, replaceableCreatedAt } from './client';
 import { decryptSelfText, encryptSelfText } from './privateItems';
+import { isReadOnly } from '../stores/readOnly';
 import {
 	conditionKey,
 	newSavedSearchId,
@@ -101,7 +102,8 @@ class SavedSearches {
 
 	/** 同期できるか（ログインしていて、署名方法が NIP-44 の暗号化に対応している） */
 	canSync(): boolean {
-		return !!this.#pubkey && !!window.nostr?.nip44;
+		// 見るだけでログインしているときは暗号化・署名できないので、この端末にだけ保存する
+		return !!this.#pubkey && !!window.nostr?.nip44 && !isReadOnly();
 	}
 
 	/**

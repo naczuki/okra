@@ -29,6 +29,7 @@ import { notification } from './notification';
 import { poll } from './poll';
 import { profile } from './profile';
 import { reaction } from './reaction';
+import { readOnly } from './readOnly';
 import { search } from './search';
 import { settings } from './settings';
 import { status } from './status';
@@ -53,6 +54,7 @@ export const ja = {
 	poll,
 	profile,
 	reaction,
+	readOnly,
 	search,
 	settings,
 	status,
