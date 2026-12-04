@@ -16,7 +16,7 @@
 	import SwipeTabs from '#lib/components/SwipeTabs.svelte';
 	import { channels, loadChannels } from '#lib/nostr/channels.svelte.js';
 	import { session } from '#lib/nostr/session.svelte.js';
-	import { auth, login } from '#lib/stores/auth.svelte.js';
+	import { auth, login, loginReadOnly } from '#lib/stores/auth.svelte.js';
 	import { composer, openNewPost, openShared } from '#lib/stores/composer.svelte.js';
 	import { openAtStartup } from '#lib/stores/composerWindow.svelte.js';
 	import { SHARE_LOST, sharedText, takeSharedFiles } from '#lib/stores/share.js';
@@ -185,6 +185,8 @@
 			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
 			<button type="button" onclick={login}>{t.nav.login}</button>
+			<!-- npub を入れるだけで見られる（署名が要る操作はできない。readOnly.ts） -->
+			<button type="button" class="read-only" onclick={loginReadOnly}>{t.readOnly.welcomeButton}</button>
 		</main>
 	{:else if !auth.pubkey || !session.ready}
 		<!-- 前回のログインを復元している間（auth.restoring）も、ログインの案内ではなくこちらを出す -->
@@ -332,6 +334,14 @@
 		background: var(--accent);
 		color: var(--on-accent);
 		cursor: pointer;
+	}
+	/* npub で見るだけ：ログインより控えめに（縁取りだけ）。ログインの右、狭ければ下に並ぶ */
+	.welcome button.read-only {
+		margin: 0.5rem 0 0 0.5rem;
+		padding: calc(0.65rem - 1.5px) calc(1.6rem - 1.5px);
+		border: 1.5px solid var(--accent);
+		background: var(--surface);
+		color: var(--accent);
 	}
 	/* 復元・読み込み中：星がゆっくり回る */
 	.welcome.loading {

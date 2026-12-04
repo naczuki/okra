@@ -1,6 +1,7 @@
 // ザップの画面を開く・閉じる
 import type { NostrEvent } from '../nostr/types';
 import { zapRecipient } from '../nostr/zap';
+import { blockIfReadOnly } from './readOnly';
 
 export const zapDialog = $state({
 	open: false,
@@ -16,6 +17,7 @@ export const zapDialog = $state({
 
 /** 投稿へのザップ。zap タグがあればその人へ（NIP-57 Appendix G） */
 export function openZapForEvent(target: NostrEvent) {
+	if (blockIfReadOnly()) return;
 	const r = zapRecipient(target);
 	zapDialog.recipient = r.pubkey;
 	zapDialog.relay = r.relay;
@@ -26,6 +28,7 @@ export function openZapForEvent(target: NostrEvent) {
 
 /** 人へのザップ（プロフィール画面から） */
 export function openZapForUser(pubkey: string) {
+	if (blockIfReadOnly()) return;
 	zapDialog.recipient = pubkey;
 	zapDialog.relay = undefined;
 	zapDialog.split = false;

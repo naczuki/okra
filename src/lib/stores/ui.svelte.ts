@@ -1,5 +1,6 @@
 import type { CustomEmoji, NostrEvent } from '../nostr/types';
 import { t } from '../i18n';
+import { blockIfReadOnly, readOnlyQuiet } from './readOnly';
 
 // ---- 時刻表示用の時計（日付が変わったら表示を「月/日」付きに切り替える） ----
 export const clock = $state({ now: Math.floor(Date.now() / 1000) });
@@ -32,6 +33,8 @@ export const toasts = $state<{ id: number; text: string; error?: boolean }[]>([]
 let toastId = 0;
 
 export function toast(text: string, error = false) {
+	// 見るだけで止めた操作は案内を出してあるので、エラーのトーストは重ねない（readOnly.ts）
+	if (error && readOnlyQuiet()) return;
 	const id = ++toastId;
 	toasts.push({ id, text, error });
 	setTimeout(() => {
@@ -69,6 +72,7 @@ export const picker = $state({
 });
 
 export function openPicker(target: NostrEvent, mode: 'pick' | 'create' = 'pick') {
+	if (blockIfReadOnly()) return;
 	picker.target = target;
 	picker.mode = mode;
 	picker.purpose = 'react';

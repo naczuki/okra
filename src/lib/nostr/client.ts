@@ -13,6 +13,7 @@ import { trimOldest } from './bounded';
 import { cachedVerifier } from './verifyCache';
 import { firstThenNewer, type EarlyLatest } from './latest';
 import { askSigner } from './signerQueue';
+import { assertCanSign } from '../stores/readOnly';
 import { settings } from '../stores/settings.svelte';
 import { t } from '../i18n';
 
@@ -568,6 +569,8 @@ export async function signEvent(params: EventParams): Promise<NostrEvent> {
 		tags: params.tags as never,
 		created_at: params.created_at ?? Math.floor(Date.now() / 1000)
 	};
+	// 見るだけでログインしているときは署名できない。案内を出して止める（readOnly.ts）
+	assertCanSign();
 	const account = signerAccount;
 	const signed = (await askSigner(() => signer.signEvent(event))) as NostrEvent;
 	// 署名を待つ間にアカウントが変わったときも止める

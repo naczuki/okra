@@ -160,10 +160,12 @@
 		>
 	</button>
 	{#if auth.pubkey}
+		<!-- npub で見るだけログインしているときの札。色だけでなく文字で伝える（読み上げはアイコンのボタンの名前に入れる） -->
+		{#if auth.method === 'readOnly'}<span class="read-only" aria-hidden="true">{t.readOnly.badge}</span>{/if}
 		<button
 			type="button"
 			class="icon me"
-			aria-label={t.nav.myProfile}
+			aria-label={auth.method === 'readOnly' ? t.readOnly.myProfileLabel : t.nav.myProfile}
 			onclick={() => auth.pubkey && openView({ type: 'profile', pubkey: auth.pubkey })}
 		>
 			<Avatar pubkey={auth.pubkey} size={30} />
@@ -174,6 +176,17 @@
 </header>
 
 <style>
+	.read-only {
+		flex: none;
+		padding: 0 0.35em;
+		border: 1px solid currentColor;
+		border-radius: 6px;
+		background: var(--warn-soft);
+		color: var(--warn-text);
+		font-size: var(--fs-xs);
+		font-weight: 700;
+		white-space: nowrap;
+	}
 	.header {
 		display: flex;
 		align-items: center;
