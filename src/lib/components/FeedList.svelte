@@ -70,6 +70,9 @@
 			holding = next;
 			cutoff = next ? (shownItems[0]?.created_at ?? Infinity) : Infinity;
 			f?.hold(holder, next);
+			// 古い方を読んで新しい方を外したまま、手で一番上まで戻ってきたら、↑ を押したときと同じく最新を読み直す
+			// （外している間に届いた新着は捨てているので、読み直さないと出ないまま）
+			if (!next && f?.trimmedNewer) void f.restart();
 		};
 		untrack(update);
 		const target: EventTarget = scroller ?? window;
