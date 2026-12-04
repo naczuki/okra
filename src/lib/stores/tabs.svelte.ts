@@ -23,6 +23,11 @@ export function tabPrefix(tab: TabDef): string {
 	return '';
 }
 
+/** 印のアイコン */
+export function markIcon(mark: 'list' | 'search'): 'list' | 'search-feed' {
+	return mark === 'search' ? 'search-feed' : 'list';
+}
+
 /** 読み上げ用のタブの名前 */
 export function tabSpokenName(tab: TabDef): string {
 	return tabPrefix(tab) + tab.label;

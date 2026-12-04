@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { closeAllViews, viewStack } from '../stores/nav.svelte';
-	import { tabPrefix, tabSpokenName, type TabDef } from '../stores/tabs.svelte';
+	import { markIcon, tabPrefix, tabSpokenName, type TabDef } from '../stores/tabs.svelte';
 	import { goTop, setTopHost, TopHost } from '../stores/toTop.svelte';
 	import ToTopButton from './ToTopButton.svelte';
 	import Icon from './Icon.svelte';
@@ -197,7 +197,7 @@
 				aria-current={i === index ? 'page' : undefined}
 				onclick={() => show(tab.key)}
 				>{#if tab.mark}<!-- ピン留めしたリスト・保存した検索の印。読み上げでは「リスト」「検索」と添える --><span class="mark"
-						><Icon name={tab.mark} size="1em" /></span
+						><Icon name={markIcon(tab.mark)} size="1em" /></span
 					><span class="visually-hidden">{tabPrefix(tab)}</span>{/if}{tab.label}</button
 			>
 		{/each}
