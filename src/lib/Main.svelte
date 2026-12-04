@@ -185,7 +185,7 @@
 			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
 			<button type="button" onclick={login}>{t.nav.login}</button>
-			<!-- npub を入れるだけで見られる（署名が要る操作はできない。readOnly.ts） -->
+			<!-- npub を入れるだけで見られる（署名が要る操作はできない。readOnly.ts）。目立たないよう左下の隅に小さく -->
 			<button type="button" class="read-only" onclick={loginReadOnly}>{t.readOnly.welcomeButton}</button>
 		</main>
 	{:else if !auth.pubkey || !session.ready}
@@ -281,10 +281,19 @@
 	.welcome:not(.loading) {
 		min-height: 22rem;
 	}
+	/* ログイン前の画面は下まで伸ばして、「npub で見るだけ」を画面の左下の隅に置く */
+	.app:has(> .welcome:not(.loading)) {
+		display: flex;
+		flex-direction: column;
+	}
+	.app > .welcome:not(.loading) {
+		flex: 1;
+	}
 	/* 右下に半分はみ出す星の輪。細い線で、文字やボタンより目立たせない（文字は左上、星は右下に分ける） */
 	.mark {
 		position: absolute;
-		bottom: -5rem;
+		/* 画面の下まで伸ばしたので、下からではなく上から置く（伸ばす前と同じ位置） */
+		top: 7.5rem;
 		right: -6rem;
 		width: 20rem;
 		aspect-ratio: 1;
@@ -335,13 +344,23 @@
 		color: var(--on-accent);
 		cursor: pointer;
 	}
-	/* npub で見るだけ：ログインより控えめに（縁取りだけ）。ログインの右、狭ければ下に並ぶ */
+	/* npub で見るだけ：目立たないよう左下の隅に小さな文字で（星の線画は右下なので重ならない）。押せる高さは 24px 以上 */
 	.welcome button.read-only {
-		margin: 0.5rem 0 0 0.5rem;
-		padding: calc(0.65rem - 1.5px) calc(1.6rem - 1.5px);
-		border: 1.5px solid var(--accent);
-		background: var(--surface);
-		color: var(--accent);
+		position: absolute;
+		left: 1rem;
+		bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+		min-height: 24px;
+		padding: 0.2rem 0.5rem;
+		border-radius: var(--r-s);
+		background: none;
+		color: var(--muted);
+		font-size: var(--fs-s);
+		font-weight: 400;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.welcome button.read-only:hover {
+		color: var(--text);
 	}
 	/* 復元・読み込み中：星がゆっくり回る */
 	.welcome.loading {
