@@ -208,7 +208,18 @@ export function fetchEventsWithStats(
 		const events = new Map<string, NostrEvent>();
 		const stats: RelayStats = new Map();
 		const answered = new Set<string>();
-		const stopListening = onRelayFinished(id, (from) => answered.add(relayKey(from)));
+		const asked = askedRelays(opts);
+		// 全部のリレーが返事を終えたか、つながらない（落ちている・断られた）なら、timeout を待たずに終える。
+		// 落ちたリレーは EOSE を返さないので、これが無いと保存などのたびに数秒待たされる（2026-12-04）
+		let ready = false;
+		const settled = () => ready && asked.every((r) => answered.has(relayKey(r)) || !relayReachable(r));
+		const stopListening = onRelayFinished(id, (from) => {
+			answered.add(relayKey(from));
+			if (settled()) finish();
+		});
+		const states = rxNostr.createConnectionStateObservable().subscribe(() => {
+			if (settled()) finish();
+		});
 		let finished = false;
 		const onAbort = () => finish();
 		const finish = (timedOut = false) => {
@@ -216,9 +227,10 @@ export function fetchEventsWithStats(
 			finished = true;
 			clearTimeout(timer);
 			stopListening();
+			states.unsubscribe();
 			opts.signal?.removeEventListener('abort', onAbort);
 			sub?.unsubscribe();
-			const unanswered = askedRelays(opts).filter((r) => !answered.has(relayKey(r)));
+			const unanswered = asked.filter((r) => !answered.has(relayKey(r)));
 			resolve({ events: [...events.values()], stats, timedOut, unanswered });
 		};
 		// rx-nostr の eoseTimeout は、ほかの購読も含めてイベントが途切れたときにしか効かない
@@ -245,6 +257,8 @@ export function fetchEventsWithStats(
 		// 検索フィルタが多いときは REQ を分ける（backward の req は emit ごとに別の REQ になる）
 		for (const group of splitSearchFilters(filters)) req.emit(group);
 		req.over();
+		ready = true;
+		if (settled()) finish();
 	});
 }
 
@@ -314,8 +328,16 @@ export function fetchByRelay(
 			buffer = [];
 			opts.onBatch?.(batch);
 		};
+		// 全部のリレーが返事を終えたか、つながらない（落ちている）なら、timeout を待たずに終える
+		let ready = false;
+		const settled = () =>
+			ready && queries.every((q) => replies.get(relayKey(q.relay))?.finished || !relayReachable(q.relay));
 		const stopListening = onRelayFinished(id, (from) => {
 			replyOf(from).finished = true;
+			if (settled()) finish();
+		});
+		const states = rxNostr.createConnectionStateObservable().subscribe(() => {
+			if (settled()) finish();
 		});
 		let finished = false;
 		const finish = () => {
@@ -325,6 +347,7 @@ export function fetchByRelay(
 			clearTimeout(flushTimer);
 			flush();
 			stopListening();
+			states.unsubscribe();
 			sub?.unsubscribe();
 			resolve(replies);
 		};
@@ -348,6 +371,8 @@ export function fetchByRelay(
 			for (const group of splitSearchFilters(q.filters)) req.emit(group, { relays: [q.relay] });
 		}
 		req.over();
+		ready = true;
+		if (settled()) finish();
 	});
 }
 
