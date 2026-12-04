@@ -66,11 +66,11 @@ export function profilePostFilters(pubkey: string): LazyFilter[] {
 }
 
 /**
- * プロフィールの「メディア」タブ：その人の投稿（kind:1。リポストは除く）のうち、本文に画像・動画があるもの。
- * リレーでは本文で絞れないので、手元で hasMedia で絞る（Feed の accept）
+ * プロフィールの「メディア」タブ：その人の投稿（kind:1）と NIP-22 コメント（kind:1111）のうち、本文に画像・動画があるもの。
+ * リポストは除く。リレーでは本文で絞れないので、手元で hasMedia で絞る（Feed の accept）
  */
 export function profileMediaFilters(pubkey: string): LazyFilter[] {
-	return [{ kinds: [1], authors: [pubkey] }];
+	return [{ kinds: [1, 1111], authors: [pubkey] }];
 }
 
 /** プロフィールの「リアクション」タブ：その人が付けたリアクション（NIP-25 kind:7） */
