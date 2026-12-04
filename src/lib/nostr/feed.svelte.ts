@@ -1,4 +1,5 @@
 import { untrack } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 import { addEventSource } from './cache.svelte';
 import {
 	fetchByRelay,
@@ -75,7 +76,7 @@ export class Feed {
 	/** 一番上を見ていない画面（FeedList）。1つでもある間は、新着を差し込まずに取っておく */
 	#holders = new Set<object>();
 	/** 一番上を見ていない間に届いた新着（feedKey -> イベント）。全部の画面が一番上に戻ったら入れる */
-	#waiting = new Map<string, NostrEvent>();
+	#waiting = new SvelteMap<string, NostrEvent>();
 	/** 一番上に戻ったら読み直す（restartAtTop を呼んだとき、一番上を見ていなかった） */
 	#restartPending = false;
 	#sub?: Subscription;
@@ -361,6 +362,11 @@ export class Feed {
 			this.#waiting.clear();
 			for (const e of waiting) this.add(e);
 		});
+	}
+
+	/** 一番上を見ていないので、まだ差し込まずに取っておいている新着（通知の点など、表示より先に知りたいところ向け） */
+	get pendingNew(): NostrEvent[] {
+		return [...this.#waiting.values()];
 	}
 
 	add(event: NostrEvent) {

@@ -15,6 +15,7 @@
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import { t } from '../i18n';
+	import { hasUnreadNotifications } from '../nostr/notifUnread.svelte';
 	import { wheelStepper } from '../wheelTabs';
 
 	let {
@@ -129,6 +130,9 @@
 			? t.nav.saverOnTip(!showCustomEmoji(), settings.showStatus && !settings.showStatusInDataSaver)
 			: t.nav.saverOffTip
 	);
+
+	// 通知タブの新着の点
+	const unread = $derived(hasUnreadNotifications());
 </script>
 
 <!-- 狭い画面のヘッダーと同じく、ページのヘッダー（banner）にする -->
@@ -157,8 +161,15 @@
 				title={compact ? tab.label : undefined}
 				onclick={() => onselect(tab.key)}
 				onkeydown={onTabKeydown}
-				><Icon name={tabIcon(tab.key)} size="1.3em" /><span class="label"
-					>{#if tab.mark}<span class="visually-hidden">{tabPrefix(tab)}</span>{/if}{tab.label}</span
+				><span class="tab-icon"
+					><Icon name={tabIcon(tab.key)} size="1.3em" />{#if tab.key === 'notifications' && unread}<span
+							class="unread-dot"
+							aria-hidden="true"
+						></span>{/if}</span
+				><span class="label"
+					>{#if tab.mark}<span class="visually-hidden">{tabPrefix(tab)}</span>{/if}{tab.label}{#if tab.key === 'notifications' && unread}<span
+							class="visually-hidden">{t.nav.unreadNotifications}</span
+						>{/if}</span
 				></button
 			>
 		{/each}
@@ -312,6 +323,27 @@
 		padding: 0.45rem 0.8rem;
 		border-radius: var(--r-m);
 		text-align: left;
+	}
+	/* 通知の新着の点：アイコンの右上（アイコンだけのときも見える） */
+	.tab-icon {
+		position: relative;
+		display: inline-flex;
+		flex: none;
+	}
+	.unread-dot {
+		position: absolute;
+		top: -2px;
+		right: -3px;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--accent);
+		box-shadow: 0 0 0 2px var(--surface);
+	}
+	@media (forced-colors: active) {
+		.unread-dot {
+			background: CanvasText;
+		}
 	}
 	.item:hover {
 		background: var(--surface-2);

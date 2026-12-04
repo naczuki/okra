@@ -11,6 +11,7 @@
 		type NotificationFilter
 	} from '../nostr/notifications';
 	import { notificationInScope } from '../nostr/notificationScope.svelte';
+	import { markAllNotificationsSeen, watchingTab } from '../nostr/notifUnread.svelte';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { t } from '../i18n';
@@ -19,6 +20,16 @@
 
 	$effect(() => {
 		if (active && session.ready) void notificationFeed.start();
+	});
+
+	// 通知タブを見ている間は、届いた通知も含めて見たことにする（新着の点を消す）
+	$effect(() => {
+		if (!watchingTab('notifications')) return;
+		void notificationFeed.items.length;
+		void notificationFeed.pendingNew.length;
+		markAllNotificationsSeen();
+		// 離れるときも、そこまで見ていたことにする
+		return () => markAllNotificationsSeen();
 	});
 
 	// 「すべて」以外は種類のアイコンだけを出す（読み上げ用の名前は aria-label・title）。

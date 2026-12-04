@@ -1,5 +1,6 @@
 // 上のバー・横のメニュー・タブ・ログイン前の画面
 export const nav = {
+	unreadNotifications: '新着あり', // 通知タブの点の読み上げ（「通知 新着あり」）
 	// タブの名前
 	tabHome: 'ホーム',
 	tabNotifications: '通知',
