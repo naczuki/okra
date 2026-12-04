@@ -107,7 +107,7 @@
 		{:else if view.type === 'thread'}
 			<ThreadView id={view.id} relays={view.relays} author={view.author} />
 		{:else if view.type === 'search'}
-			<SearchView query={view.query} entry={view.entry} steps={view.steps} saved={view.saved} tab={view.tab} />
+			<SearchView query={view.query} entry={view.entry} steps={view.steps} />
 		{:else if view.type === 'follows'}
 			<FollowsView pubkey={view.pubkey} relays={view.relays} />
 		{:else if view.type === 'profile-edit'}
