@@ -52,10 +52,6 @@ export const search = {
 	// 検索をタブとして保存（2026-12-04 文言はユーザー指定）
 	saveTab: 'タブとして保存',
 	saveTabName: 'タブの名前',
-	/** 保存した検索のタブから開いた検索画面：そのタブを今の条件にする・別のタブを作る（2026-12-04 ユーザー指定） */
-	updateTab: 'タブを更新',
-	newTab: '新規タブ作成',
-	updateTabTarget: (name: string) => `「${name}」を今の条件にします`,
 	toastUpdatedTab: 'タブを更新しました',
 	toastTabGone: '元のタブが見つかりません',
 	saveTabConditions: (summary: string) => `条件：${summary}`,
@@ -69,10 +65,14 @@ export const search = {
 	scopeSummaryListMissing: 'リスト（見つかりません）',
 
 	// 保存した検索のタブ
-	tabRename: '名前を変える',
+	/** 鉛筆：名前と条件を変える欄を開く（2026-12-04 ユーザーと決めた） */
+	tabEdit: '編集',
+	tabEditQuery: '検索ワード',
+	tabEditInvalid: '検索ワードか from を入れ、種類を1つ以上選んでください',
+	/** 編集の欄のボタン（文言はユーザー指定） */
+	overwriteSave: '上書き保存',
+	newSave: '新規保存',
 	tabRenameLabel: 'タブの名前',
-	tabOpenInSearch: '検索画面で開く',
-	tabOpenInSearchTip: '検索画面で開く（条件を変えて探せます）',
 	tabRemove: 'タブから外す',
 	toastTabRemoved: 'タブから外しました',
 	toastTabRenamed: '名前を変えました',

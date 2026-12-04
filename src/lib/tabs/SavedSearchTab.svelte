@@ -1,19 +1,33 @@
+<script lang="ts" module>
+	/** 上書き保存で条件が変わると、タブは作り直される。作り直したあと鉛筆にフォーカスを戻すタブ */
+	let refocus: string | undefined;
+</script>
+
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import Icon from '../components/Icon.svelte';
 	import Note from '../components/Note.svelte';
 	import ProfileResult from '../components/ProfileResult.svelte';
 	import { authorWriteRelays } from '../nostr/cache.svelte';
 	import { Feed, PAGE_SIZE } from '../nostr/feed.svelte';
-	import { followSetDecrypted, followSetError, followSetMembers } from '../nostr/followSets.svelte';
+	import { displayName } from '../nostr/cache.svelte';
+	import {
+		followSetDecrypted,
+		followSetError,
+		followSetLabel,
+		followSetMembers,
+		listedFollowSets
+	} from '../nostr/followSets.svelte';
 	import type { LazyFilter } from '../nostr/client';
-	import { planOf, type SavedSearch } from '../nostr/savedSearch';
+	import { conditionKey, planOf, type SavedSearch } from '../nostr/savedSearch';
 	import { savedSearchSummary } from '../nostr/savedSearchSummary';
 	import { savedSearches } from '../nostr/savedSearches.svelte';
 	import {
 		hasTagTerm,
 		MAX_OR_TERMS,
+		parseKinds,
+		SEARCH_KINDS,
 		searchAcceptor,
 		searchFilters,
 		searchRelayRouter,
@@ -23,7 +37,6 @@
 	import { ownDataRelays, session } from '../nostr/session.svelte';
 	import { dTag } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
-	import { openView } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 	import { t } from '../i18n';
@@ -122,36 +135,102 @@
 
 	const summary = $derived(savedSearchSummary(saved));
 
-	// ---- 名前を変える ----
-	let renaming = $state(false);
+	// ---- 名前と条件を変える（2026-12-04 にユーザーと決めた。鉛筆で開く） ----
+	let editing = $state(false);
 	let nameInput = $state('');
+	let queryInput = $state('');
+	let fromInput = $state('');
+	let scopeInput = $state<SavedSearch['scope']>('follows');
+	let listInput = $state('');
+	let kindsInput = $state<number[]>([]);
+	let otherKindsInput = $state('');
 	let nameEl = $state<HTMLInputElement>();
-	let renameButton = $state<HTMLButtonElement>();
+	let editButton = $state<HTMLButtonElement>();
 	let busy = $state(false);
+	const lists = $derived(session.pubkey ? listedFollowSets(session.followSets) : []);
 
-	function startRename() {
+	onMount(() => {
+		if (refocus !== saved.id) return;
+		refocus = undefined;
+		requestAnimationFrame(() => editButton?.focus());
+	});
+
+	function startEdit() {
 		nameInput = saved.name;
-		renaming = true;
+		queryInput = saved.query;
+		fromInput = saved.from;
+		scopeInput = saved.scope === 'list' && lists.length === 0 ? 'follows' : saved.scope;
+		listInput = saved.list || (lists[0] ? dTag(lists[0]) : '');
+		kindsInput = saved.kinds.filter((k) => SEARCH_KINDS.some((x) => x.kind === k));
+		otherKindsInput = saved.kinds.filter((k) => !SEARCH_KINDS.some((x) => x.kind === k)).join(' ');
+		editing = true;
 		requestAnimationFrame(() => {
 			nameEl?.focus();
 			nameEl?.select();
 		});
 	}
 
-	function endRename() {
-		renaming = false;
-		requestAnimationFrame(() => renameButton?.focus());
+	function endEdit() {
+		editing = false;
+		requestAnimationFrame(() => editButton?.focus());
 	}
 
-	async function rename(e: SubmitEvent) {
+	/** 欄の中身を、保存する形にしたもの */
+	const draft = $derived.by((): Omit<SavedSearch, 'id'> => {
+		const scope = scopeInput === 'list' && !listInput ? 'follows' : scopeInput;
+		return {
+			name: nameInput.trim() || queryInput.trim(),
+			query: queryInput,
+			mentions: saved.mentions,
+			from: fromInput,
+			scope,
+			list: scope === 'list' ? listInput : '',
+			kinds: [...new Set([...kindsInput, ...parseKinds(otherKindsInput)])]
+		};
+	});
+	/** 条件（名前以外）を変えた */
+	const changed = $derived(conditionKey({ ...draft, id: '' }) !== conditionKey(saved));
+	/** 保存できる条件か（検索ワードか from があり、種類が1つ以上） */
+	const valid = $derived(!!planOf(draft) && draft.kinds.length > 0);
+
+	/** 上書き保存：このタブを今の名前と条件にする */
+	async function overwrite(e: SubmitEvent) {
 		e.preventDefault();
-		const name = nameInput.trim();
-		if (!name || name === saved.name) return endRename();
+		if (busy || !valid) return;
+		const renamed = draft.name !== saved.name;
+		if (!changed && !renamed) return endEdit();
 		busy = true;
 		try {
-			await savedSearches.rename(saved.id, name, ownDataRelays());
-			toast(t.search.toastTabRenamed);
-			endRename();
+			if (!changed) {
+				await savedSearches.rename(saved.id, draft.name, ownDataRelays());
+				toast(t.search.toastTabRenamed);
+				endEdit();
+				return;
+			}
+			// 条件が変わるとタブは作り直されるので、作り直したあと鉛筆にフォーカスを戻す
+			refocus = saved.id;
+			const updated = await savedSearches.update(saved.id, draft, ownDataRelays());
+			if (!updated) refocus = undefined;
+			toast(updated ? t.search.toastUpdatedTab : t.search.toastSameTab);
+			if (updated) editing = false;
+		} catch (err) {
+			refocus = undefined;
+			toast(errorText(err), true);
+		} finally {
+			busy = false;
+		}
+	}
+
+	/** 新規保存：このタブはそのままで、今の条件のタブを一番後ろに足す */
+	async function saveAsNew() {
+		if (busy || !valid || !changed) return;
+		busy = true;
+		try {
+			// 名前を変えていなければ、元のタブと同じ名前にならないよう検索ワードを名前にする
+			const name = draft.name === saved.name ? draft.query.trim() || draft.name : draft.name;
+			const added = await savedSearches.add({ ...draft, name }, ownDataRelays());
+			toast(added ? t.search.toastSavedTab : t.search.toastSameTab);
+			if (added) endEdit();
 		} catch (err) {
 			toast(errorText(err), true);
 		} finally {
@@ -173,55 +252,110 @@
 </script>
 
 <div class="bar">
-	{#if renaming}
-		<form class="rename" onsubmit={rename}>
-			<input
-				type="text"
-				bind:this={nameEl}
-				bind:value={nameInput}
-				aria-label={t.search.tabRenameLabel}
-				enterkeyhint="done"
-				onkeydown={(e) => {
-					if (e.key === 'Escape') {
-						e.preventDefault();
-						endRename();
-					}
-				}}
-			/>
-			<button type="submit" class="text" disabled={busy || !nameInput.trim()}>{t.common.save}</button>
-			<button type="button" class="text ghost" onclick={endRename}>{t.common.cancel}</button>
-		</form>
-	{:else}
-		<p class="head">
-			<strong class="name" title={saved.name}>{saved.name}</strong>
-			<small class="summary" title={summary}>{summary}</small>
-		</p>
-		<button
-			type="button"
-			class="icon"
-			bind:this={renameButton}
-			aria-label={t.search.tabRename}
-			title={t.search.tabRename}
-			onclick={startRename}><Icon name="pencil" size="1.05em" /></button
-		>
-		<button
-			type="button"
-			class="icon"
-			aria-label={t.search.tabOpenInSearch}
-			title={t.search.tabOpenInSearchTip}
-			onclick={() => openView({ type: 'search', saved: saved.id })}><Icon name="search" size="1.05em" /></button
-		>
-		<!-- 保存中：塗りつぶし（読み上げでは「タブから外す」の名前で分かる） -->
-		<button
-			type="button"
-			class="icon pinned"
-			aria-label={t.search.tabRemove}
-			title={t.search.tabRemove}
-			disabled={busy}
-			onclick={remove}><Icon name="pin" size="1.05em" /></button
-		>
-	{/if}
+	<p class="head">
+		<strong class="name" title={saved.name}>{saved.name}</strong>
+		<small class="summary" title={summary}>{summary}</small>
+	</p>
+	<button
+		type="button"
+		class="icon"
+		class:on={editing}
+		bind:this={editButton}
+		aria-label={t.search.tabEdit}
+		title={t.search.tabEdit}
+		aria-expanded={editing}
+		aria-controls="saved-search-edit-{saved.id}"
+		onclick={() => (editing ? endEdit() : startEdit())}><Icon name="pencil" size="1.05em" /></button
+	>
+	<!-- 保存中：塗りつぶし（読み上げでは「タブから外す」の名前で分かる） -->
+	<button
+		type="button"
+		class="icon pinned"
+		aria-label={t.search.tabRemove}
+		title={t.search.tabRemove}
+		disabled={busy}
+		onclick={remove}><Icon name="pin" size="1.05em" /></button
+	>
 </div>
+{#if editing}
+	<!-- Esc で閉じる（中の欄のキー入力がここまで上がってくるのを受けるだけ） -->
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+	<form
+		id="saved-search-edit-{saved.id}"
+		class="edit"
+		onsubmit={overwrite}
+		onkeydown={(e) => {
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				endEdit();
+			}
+		}}
+	>
+		<label class="field">
+			<span>{t.search.tabRenameLabel}</span>
+			<input type="text" bind:this={nameEl} bind:value={nameInput} enterkeyhint="done" />
+		</label>
+		<label class="field">
+			<span>{t.search.tabEditQuery}</span>
+			<input type="text" bind:value={queryInput} autocomplete="off" enterkeyhint="done" />
+			<small class="hint">{t.search.orHint}</small>
+		</label>
+		{#if fromInput}
+			<div class="field">
+				<span>from</span>
+				<div class="from">
+					<span class="from-name">{displayName(fromInput)}</span>
+					<button type="button" class="text ghost" aria-label={t.search.removeFrom(displayName(fromInput))} onclick={() => (fromInput = '')}
+						>{t.search.remove}</button
+					>
+				</div>
+			</div>
+		{/if}
+		<fieldset class="field">
+			<legend>{t.search.scope}</legend>
+			<div class="choices">
+				<label><input type="radio" bind:group={scopeInput} value="follows" /> {t.search.scopeFollows}</label>
+				{#if lists.length > 0}
+					<label><input type="radio" bind:group={scopeInput} value="list" /> {t.search.scopeList}</label>
+				{/if}
+				<label><input type="radio" bind:group={scopeInput} value="all" /> {t.search.scopeAll}</label>
+			</div>
+			{#if scopeInput === 'list' && lists.length > 0}
+				<select aria-label={t.search.listLabel} bind:value={listInput}>
+					{#each lists as l (dTag(l))}
+						<option value={dTag(l)}>{followSetLabel(l)}</option>
+					{/each}
+				</select>
+			{/if}
+		</fieldset>
+		<fieldset class="field">
+			<legend>{t.search.kinds}</legend>
+			<div class="choices">
+				{#each SEARCH_KINDS as k (k.kind)}
+					<label><input type="checkbox" bind:group={kindsInput} value={k.kind} /> {k.label}</label>
+				{/each}
+			</div>
+			<label class="other">
+				<span>{t.search.otherKinds}</span>
+				<input
+					type="text"
+					bind:value={otherKindsInput}
+					placeholder={t.search.otherKindsPlaceholder}
+					inputmode="numeric"
+					autocomplete="off"
+				/>
+			</label>
+		</fieldset>
+		{#if !valid}<p class="hint">{t.search.tabEditInvalid}</p>{/if}
+		<div class="actions">
+			<button type="submit" class="text" disabled={busy || !valid}>{t.search.overwriteSave}</button>
+			{#if changed}
+				<button type="button" class="text ghost" disabled={busy || !valid} onclick={saveAsNew}>{t.search.newSave}</button>
+			{/if}
+			<button type="button" class="text ghost" onclick={endEdit}>{t.common.cancel}</button>
+		</div>
+	</form>
+{/if}
 {#if !plan}
 	<p class="note">{t.search.tabEmpty}</p>
 {:else if plan.keyword && !splitOr(plan.keyword)}
@@ -281,15 +415,28 @@
 		color: var(--muted);
 		font-size: 0.85rem;
 	}
-	.rename {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
+	.edit {
+		display: grid;
+		gap: 0.7rem;
+		padding: 0.75rem 1rem;
+		border-bottom: 1px solid var(--border);
+		background: var(--surface-2);
 	}
-	.rename input {
-		flex: 1;
+	.field {
+		display: grid;
+		gap: 0.25rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		min-width: 0;
+		font-size: 0.85rem;
+	}
+	.field legend {
+		padding: 0;
+		margin-bottom: 0.25rem;
+	}
+	.edit input[type='text'],
+	.edit select {
 		min-width: 0;
 		font: inherit;
 		font-size: 1rem;
@@ -298,6 +445,47 @@
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
+	}
+	.edit select {
+		width: fit-content;
+		max-width: 100%;
+	}
+	.choices {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.2rem 1rem;
+	}
+	.choices label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		min-height: 32px;
+	}
+	.other {
+		display: grid;
+		gap: 0.2rem;
+		margin-top: 0.3rem;
+	}
+	.from {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.from-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.hint {
+		margin: 0;
+		color: var(--muted);
+		font-size: 0.78rem;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
 	}
 	.text {
 		flex: none;
@@ -329,6 +517,11 @@
 		background: var(--surface);
 		color: var(--text);
 		cursor: pointer;
+	}
+	/* 欄を開いているあいだの鉛筆：枠を濃く（aria-expanded でも伝える） */
+	.icon.on {
+		border-color: var(--accent);
+		background: var(--accent-soft);
 	}
 	.icon.pinned {
 		border-color: var(--accent);
