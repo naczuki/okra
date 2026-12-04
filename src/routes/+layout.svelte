@@ -26,6 +26,7 @@
 	import SearchView from '#lib/views/SearchView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
 	import ProfileEditView from '#lib/views/ProfileEditView.svelte';
+	import FollowsView from '#lib/views/FollowsView.svelte';
 	import ArticleEditView from '#lib/views/ArticleEditView.svelte';
 	import ChannelEditView from '#lib/views/ChannelEditView.svelte';
 	import ThreadView from '#lib/views/ThreadView.svelte';
@@ -107,6 +108,8 @@
 			<ThreadView id={view.id} relays={view.relays} author={view.author} />
 		{:else if view.type === 'search'}
 			<SearchView query={view.query} entry={view.entry} steps={view.steps} saved={view.saved} />
+		{:else if view.type === 'follows'}
+			<FollowsView pubkey={view.pubkey} relays={view.relays} />
 		{:else if view.type === 'profile-edit'}
 			<ProfileEditView />
 		{:else if view.type === 'article-edit'}

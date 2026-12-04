@@ -103,6 +103,8 @@
 	let contactsReady = $state(false);
 	const theirFollows = $derived(followsOf(contacts));
 	const followsMe = $derived(!!auth.pubkey && !isMe && isFollowing(contacts, auth.pubkey));
+	/** 名前の段に出すフォロー数（自分は手元の一覧、ほかのユーザーは読めたら） */
+	const followCount = $derived(isMe ? (session.ready ? session.follows.length : undefined) : contacts ? theirFollows.length : undefined);
 
 	// その人の書き込みリレー（NIP-65）も使って投稿を探す
 	let writeRelays: string[] = [];
@@ -592,6 +594,16 @@
 					</span>
 				{/if}
 				{#if followsMe}<span class="follows-you">{t.profile.followsYou}</span>{/if}
+				<!-- フォローしている数。押すとフォロー一覧（2026-12-04 にユーザーと決めた。ほかのユーザーのものも見られる） -->
+				{#if followCount !== undefined}
+					<button
+						type="button"
+						class="follow-count"
+						aria-label={t.profile.followCountAria(followCount)}
+						onclick={() => openView({ type: 'follows', pubkey, relays: writeRelays.length ? writeRelays : hints })}
+						><b>{followCount}</b> {t.profile.followCountLabel}</button
+					>
+				{/if}
 			</div>
 			<!-- 表示名をアイコンの横に置いたときに何行になるかを測る（見えない） -->
 			<strong
@@ -941,6 +953,29 @@
 	}
 	.follow:disabled {
 		opacity: 0.5;
+	}
+	.follow-count {
+		align-self: flex-start;
+		margin-top: 0.2rem;
+		padding: 0.1rem 0.2rem;
+		margin-left: -0.2rem;
+		font: inherit;
+		font-size: 0.85rem;
+		color: var(--text);
+		background: none;
+		border: none;
+		border-radius: 6px;
+		cursor: pointer;
+		text-decoration: underline;
+		text-decoration-color: var(--border-strong);
+		text-underline-offset: 0.2em;
+	}
+	.follow-count:hover {
+		color: var(--accent);
+		text-decoration-color: var(--accent);
+	}
+	.follow-count b {
+		font-variant-numeric: tabular-nums;
 	}
 	.follows-you {
 		align-self: flex-start;

@@ -39,13 +39,14 @@ const signer = {
 (globalThis as unknown as { window: unknown }).window = { nostr: signer };
 
 const { decryptPrivateTags, encryptPrivateTags } = await import('./privateItems');
-const { signEvent } = await import('./client');
+const { setSignerAccount, signEvent } = await import('./client');
 const { auth } = await import('../stores/auth.svelte');
 
 const enc = (tags: string[][]) => fakeNip44Encrypt(JSON.stringify(tags));
 
 beforeEach(() => {
 	mostAtOnce = 0;
+	setSignerAccount(ME);
 	// 前のテストで使わなかった mockImplementationOnce も消し、Nostash のまねに戻す
 	signer.signEvent.mockReset();
 	signer.nip44.decrypt.mockReset();
@@ -100,6 +101,11 @@ describe('1件ずつ依頼する', () => {
 		expect(reaction).toMatchObject({ kind: 7, content: '+', tags: [['e', B]], pubkey: ME });
 		expect(signer.signEvent).toHaveBeenCalledTimes(2);
 		expect(mostAtOnce).toBe(1);
+	});
+
+	it('okra のアカウントと違う鍵で署名されたら返さない', async () => {
+		setSignerAccount('c'.repeat(64));
+		await expect(signEvent({ kind: 3, content: '', tags: [] })).rejects.toThrow('ログイン中のアカウントと違う');
 	});
 
 	it('前の依頼が失敗しても、次の依頼は止まらない', async () => {

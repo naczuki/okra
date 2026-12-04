@@ -515,6 +515,24 @@ export function withClientTag(tags: string[][]): string[][] {
 }
 
 /**
+ * 今のアカウント（okra がフォロー一覧などを読んで、送るものを組み立てている相手）。署名した鍵がこれと違ったら送らない。
+ * 2026-12-04、本体のアカウントのつもりで読んだフォロー一覧に1人足したものが、テストアカウントの鍵で署名されて
+ * テストアカウントのフォロー一覧を上書きしていた（nostr-login 側のアカウントと okra のアカウントがずれていた）
+ */
+let signerAccount: string | null = null;
+
+/** 今のアカウントを決める（ログイン・ログアウトのたびに session から呼ぶ） */
+export function setSignerAccount(pubkey: string | null) {
+	signerAccount = pubkey;
+}
+
+/** 署名したイベントが今のアカウントのものか確かめる。違えば送らないよう止める */
+export function checkSignedBy(event: { pubkey?: string }, account: string | null): void {
+	if (!account) throw new Error(t.errors.notLoggedIn);
+	if (event.pubkey !== account) throw new Error(t.errors.signerMismatch);
+}
+
+/**
  * window.nostr（nostr-login）で署名だけする（ザップリクエストなど、リレーに送らないもの）。
  * 暗号化・復号やほかの署名と同時には依頼しない（signerQueue.ts）
  */
@@ -525,7 +543,11 @@ export async function signEvent(params: EventParams): Promise<NostrEvent> {
 		tags: params.tags as never,
 		created_at: params.created_at ?? Math.floor(Date.now() / 1000)
 	};
-	return (await askSigner(() => signer.signEvent(event))) as NostrEvent;
+	const account = signerAccount;
+	const signed = (await askSigner(() => signer.signEvent(event))) as NostrEvent;
+	// 署名を待つ間にアカウントが変わったときも止める
+	checkSignedBy(signed, account === signerAccount ? account : null);
+	return signed;
 }
 
 /**

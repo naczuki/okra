@@ -27,6 +27,8 @@ export type View =
 	| { type: 'around'; id: string; at: number; source: TimelineSource }
 	/** 1つのリレーのタイムライン */
 	| { type: 'relay'; url: string }
+	/** その人のフォロー一覧（NIP-02 kind:3）。自分のものなら「編集」でまとめて外せる */
+	| { type: 'follows'; pubkey: string; relays?: string[] }
 	/** 自分のプロフィール（kind:0）の編集 */
 	| { type: 'profile-edit' }
 	/**
@@ -121,6 +123,8 @@ export function viewKey(view: View): string {
 	switch (view.type) {
 		case 'profile':
 			return `profile:${view.pubkey}`;
+		case 'follows':
+			return `follows:${view.pubkey}`;
 		case 'thread':
 		case 'channel':
 		case 'channel-edit':
