@@ -4,7 +4,7 @@ export const search = {
 	titleWithQuery: (query: string) => `検索：${query}`,
 	placeholder: 'キーワード・@ユーザー・npub など',
 	userSuggest: 'ユーザーの候補',
-	orHint: 'OR でつなぐと、どれかを含む投稿を探します（例：なつき OR natsuki）',
+	orHint: 'OR でつなぐと、どれかを含む投稿を探します。（ ）でまとめられます（例：なつき OR natsuki）',
 
 	// 範囲
 	scope: '検索する範囲',
@@ -78,5 +78,7 @@ export const search = {
 	errorNeedKind: '種類を1つ以上選択してください',
 	errorListLoading: 'リストを読み込んでいます。少し待ってからもう一度検索してください',
 	errorListEmpty: 'このリストにはユーザーがいません',
+	errorTooManyOr: (max: number) => `OR の組み合わせが多すぎます（${max}通りまで）`,
+	tabTooManyOr: (max: number) => `OR の組み合わせが多すぎるため表示できません（${max}通りまで）`,
 	errorDateOrder: '期間の始まりが終わりより後になっています'
 };

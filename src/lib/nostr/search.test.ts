@@ -147,6 +147,20 @@ describe('splitOr', () => {
 		expect(splitOr('ORANGE')).toEqual(['ORANGE']);
 		expect(splitOr('a OR a')).toEqual(['a']);
 	});
+	it('中に OR がある（ ）はまとまりとして展開する', () => {
+		expect(splitOr('ラーメン (味噌 OR 醤油)')).toEqual(['ラーメン 味噌', 'ラーメン 醤油']);
+		expect(splitOr('（a OR b） (c OR d) OR e')).toEqual(['a c', 'a d', 'b c', 'b d', 'e']);
+		expect(splitOr('x ((a OR b) y OR z)')).toEqual(['x a y', 'x b y', 'x z']);
+	});
+	it('中に OR が無いカッコ・対応のとれないカッコは文字のまま', () => {
+		expect(splitOr('ラーメン (笑) OR うどん')).toEqual(['ラーメン (笑)', 'うどん']);
+		expect(splitOr('a (b OR c')).toEqual(['a (b', 'c']);
+	});
+	it('組み合わせが多すぎたら undefined', () => {
+		const five = '(a OR b) (c OR d) (e OR f) (g OR h) (i OR j)';
+		expect(splitOr(five)).toBeUndefined();
+		expect(splitOr('(a OR b) (c OR d) (e OR f) (g OR h)')).toHaveLength(16);
+	});
 });
 
 describe('searchNotes', () => {

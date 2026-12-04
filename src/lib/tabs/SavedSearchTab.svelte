@@ -11,7 +11,7 @@
 	import { planOf, type SavedSearch } from '../nostr/savedSearch';
 	import { savedSearchSummary } from '../nostr/savedSearchSummary';
 	import { savedSearches } from '../nostr/savedSearches.svelte';
-	import { splitOr, userPostFilters } from '../nostr/search';
+	import { MAX_OR_TERMS, splitOr, userPostFilters } from '../nostr/search';
 	import { ownDataRelays, session } from '../nostr/session.svelte';
 	import { dTag } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
@@ -59,7 +59,7 @@
 		if (authors && authors.length === 0) return null;
 		allowed = authors ? new Set(authors) : undefined;
 		// OR でつないだ言葉は、言葉ごとに聞く（検索リレーは OR に対応していない）
-		return splitOr(plan.keyword).flatMap((q) =>
+		return (splitOr(plan.keyword) ?? []).flatMap((q) =>
 			kinds.flatMap((kind) => {
 				const base: LazyFilter = { kinds: [kind], search: q };
 				return authors ? chunkAuthors(authors, base, 500) : [base];
@@ -211,6 +211,8 @@
 </div>
 {#if !plan}
 	<p class="note">{t.search.tabEmpty}</p>
+{:else if plan.keyword && !splitOr(plan.keyword)}
+	<p class="note">{t.search.tabTooManyOr(MAX_OR_TERMS)}</p>
 {:else if usesList && !listSet}
 	<p class="note">{session.ready ? t.search.tabListMissing : t.search.tabListLoading}</p>
 {:else if usesList && !listReady}

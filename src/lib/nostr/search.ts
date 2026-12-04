@@ -71,20 +71,99 @@ export function quotedWord(text: string): string | undefined {
 	return m ? m[1] : undefined;
 }
 
+/** OR で分けた言葉がこれより多くなる検索はしない（言葉ごとに検索リレーに聞くので） */
+export const MAX_OR_TERMS = 16;
+
+const OPEN = new Set(['(', '（']);
+const CLOSE = new Set([')', '）']);
+const SPACE = /[\s\u3000]/;
+const OR_RE = /[\s\u3000]OR[\s\u3000]/;
+
+/** カッコの対応がとれているか（とれていなければ、カッコはただの文字として扱う） */
+function balanced(text: string): boolean {
+	let depth = 0;
+	for (const c of text) {
+		if (OPEN.has(c)) depth++;
+		else if (CLOSE.has(c) && --depth < 0) return false;
+	}
+	return depth === 0;
+}
+
+/** i にある開きカッコに対応する閉じカッコの位置 */
+function closeOf(text: string, i: number): number {
+	let depth = 0;
+	for (let j = i; j < text.length; j++) {
+		if (OPEN.has(text[j])) depth++;
+		else if (CLOSE.has(text[j]) && --depth === 0) return j;
+	}
+	return text.length - 1;
+}
+
+/** カッコの外にある「 OR 」で分ける */
+function splitTopOr(text: string, parens: boolean): string[] {
+	const out: string[] = [];
+	let depth = 0;
+	let last = 0;
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i];
+		if (parens && OPEN.has(c)) depth++;
+		else if (parens && CLOSE.has(c)) depth--;
+		else if (depth === 0 && SPACE.test(c) && text.startsWith('OR', i + 1) && SPACE.test(text[i + 3] ?? '')) {
+			out.push(text.slice(last, i));
+			last = i + 4;
+			i += 3;
+		}
+	}
+	out.push(text.slice(last));
+	return out;
+}
+
+/** OR を含む式を、OR の無い言葉の並び（AND の組）に展開する。多すぎたら undefined */
+function expand(text: string, parens: boolean): string[] | undefined {
+	const out: string[] = [];
+	for (const part of splitTopOr(text, parens)) {
+		let combos = [''];
+		let i = 0;
+		let literal = '';
+		while (i < part.length) {
+			const c = part[i];
+			if (parens && OPEN.has(c)) {
+				const j = closeOf(part, i);
+				const inner = part.slice(i + 1, j);
+				// 中に OR があるカッコだけを、まとまりとして扱う（「(笑)」などは文字のまま）
+				if (OR_RE.test(inner)) {
+					const sub = expand(inner, parens);
+					if (!sub) return undefined;
+					const head = literal;
+					literal = '';
+					combos = combos.flatMap((a) => sub.map((b) => `${a} ${head} ${b} `));
+					if (combos.length > MAX_OR_TERMS) return undefined;
+				} else {
+					literal += part.slice(i, j + 1);
+				}
+				i = j + 1;
+				continue;
+			}
+			literal += c;
+			i++;
+		}
+		for (const a of combos) out.push(`${a} ${literal}`);
+		if (out.length > MAX_OR_TERMS * 4) return undefined;
+	}
+	return out;
+}
+
 /**
  * 検索の言葉を OR で分ける（検索リレーは OR に対応していないので、言葉ごとに別々に聞いてまとめる）。
- * OR は半角の大文字で、前後に空白（全角も）があるときだけ。OR の左右の空白区切りはそのまま（AND）。
- * 2026-12-04 にユーザーと決めた（エゴサのタブ用）
+ * OR は半角の大文字で、前後に空白（全角も）があるときだけ。空白区切りは AND で、OR より先にまとまる。
+ * 中に OR がある（ ）はまとまりとして展開する（「ラーメン (味噌 OR 醤油)」→「ラーメン 味噌」「ラーメン 醤油」）。
+ * 展開した言葉が MAX_OR_TERMS より多ければ undefined。2026-12-04 にユーザーと決めた（エゴサのタブ用）
  */
-export function splitOr(query: string): string[] {
-	return [
-		...new Set(
-			query
-				.split(/[\s\u3000]+OR[\s\u3000]+/)
-				.map((s) => s.replace(/[\s\u3000]+/g, ' ').trim())
-				.filter(Boolean)
-		)
-	];
+export function splitOr(query: string): string[] | undefined {
+	const terms = expand(query, balanced(query));
+	if (!terms) return undefined;
+	const out = [...new Set(terms.map((s) => s.replace(/[\s\u3000]+/g, ' ').trim()).filter(Boolean))];
+	return out.length > MAX_OR_TERMS ? undefined : out;
 }
 
 /** 「1, 40 41」のような入力を kind の配列にする（0〜65535 の整数だけ） */
@@ -158,6 +237,7 @@ export async function searchNotes(
 	opts: SearchOptions = {}
 ): Promise<NostrEvent[]> {
 	const terms = splitOr(query);
+	if (!terms) throw new Error(t.search.errorTooManyOr(MAX_OR_TERMS));
 	if (terms.length === 0) return [];
 	const kinds = opts.kinds?.length ? [...new Set(opts.kinds)] : [1];
 	const cond = { kinds, authors, since: opts.since, until: opts.until };
