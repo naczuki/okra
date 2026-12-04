@@ -707,6 +707,42 @@ export async function addEmojiSetRef(address: string, relayHint = ''): Promise<N
 }
 
 /**
+ * 自分の絵文字リスト（kind:10030）から、絵文字セット（a タグ、kind:30030 のアドレス）か
+ * 1つずつ足した絵文字（emoji タグ、ショートコード）を外す。
+ * 丸ごと置き換わる形式なので、必ず最新版を取ってから外す（content と、ほかのタグはそのまま残す）
+ */
+export async function removeFromEmojiList(
+	item: { type: 'a'; address: string } | { type: 'emoji'; shortcode: string }
+): Promise<NostrEvent | undefined> {
+	const pubkey = session.pubkey;
+	if (!pubkey) throw new Error(t.errors.notLoggedIn);
+	const latest = await fetchLatest({ kinds: [10030], authors: [pubkey] }, { ...ownDataRelays(), timeout: 8000 });
+	if (!latest) {
+		// 取得に失敗した可能性があるので、上書きして消してしまわないよう止める
+		throw new Error(t.errors.latestEmojiListFailed);
+	}
+	const hit = (tag: string[]) =>
+		item.type === 'a' ? tag[0] === 'a' && tag[1] === item.address : tag[0] === 'emoji' && tag[1] === item.shortcode;
+	const tags = latest.tags.filter((tag) => !hit(tag)).map((tag) => [...tag]);
+	if (tags.length === latest.tags.length) {
+		// ほかの端末などで、もう外してある
+		session.emojiList = latest;
+	} else {
+		session.emojiList = await publish({
+			kind: 10030,
+			content: latest.content,
+			tags,
+			created_at: replaceableCreatedAt(latest)
+		});
+	}
+	if (item.type === 'a') {
+		session.referencedEmojiSets = session.referencedEmojiSets.filter((e) => addressOf(e) !== item.address);
+	}
+	saveCache(pubkey);
+	return session.emojiList;
+}
+
+/**
  * 絵文字を絵文字リスト／絵文字セットに追記する。
  * どちらも丸ごと置き換わる形式なので、必ず最新版を取得してから追記する。
  * content（非公開項目の暗号文）と既存のタグはそのまま残す。

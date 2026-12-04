@@ -36,7 +36,7 @@ vi.mock('../stores/settings.svelte', () => ({
 	settings: { indexRelays: [], fallbackRelays: [], searchRelays: [] }
 }));
 
-const { addEmojiSetRef, addEmojiTo, emojiTagFor, hasEmojiSetRef, session } = await import('./session.svelte');
+const { addEmojiSetRef, addEmojiTo, emojiTagFor, hasEmojiSetRef, removeFromEmojiList, session } = await import('./session.svelte');
 
 function emojiList(tags: string[][], content = '', created_at = 100): NostrEvent {
 	return { id: `${created_at}`.padStart(64, '0'), pubkey: ME, created_at, kind: 10030, tags, content, sig: '' };
@@ -131,5 +131,43 @@ describe('addEmojiTo（ほかの人の絵文字を1つ追加）', () => {
 			['emoji', 'a', 'https://x.test/a.png'],
 			['emoji', 'blob', 'https://x.test/blob.png', SET]
 		]);
+	});
+});
+
+describe('removeFromEmojiList', () => {
+	const setEvent: NostrEvent = { id: '1'.repeat(64), pubkey: OTHER, created_at: 50, kind: 30030, tags: [['d', 'blobs']], content: '', sig: '' };
+
+	it('セットは a タグだけを外す。ほかのタグと content は残し、ピッカー用に読み込んだセットも外す', async () => {
+		state.latest = emojiList([['a', SET, 'wss://r.test'], ['emoji', 'ok', 'https://x.test/ok.png'], ['a', `30030:${OTHER}:cats`]], 'secret');
+		session.emojiList = state.latest;
+		session.referencedEmojiSets = [setEvent];
+		await removeFromEmojiList({ type: 'a', address: SET });
+		expect(state.published).toHaveLength(1);
+		expect(state.published[0].kind).toBe(10030);
+		expect(state.published[0].content).toBe('secret');
+		expect(state.published[0].tags).toEqual([['emoji', 'ok', 'https://x.test/ok.png'], ['a', `30030:${OTHER}:cats`]]);
+		expect(state.published[0].created_at).toBe(1000);
+		expect(hasEmojiSetRef(SET)).toBe(false);
+		expect(session.referencedEmojiSets).toEqual([]);
+	});
+
+	it('1つずつ足した絵文字は、そのショートコードの emoji タグだけを外す', async () => {
+		state.latest = emojiList([['emoji', 'ok', 'https://x.test/ok.png'], ['emoji', 'ng', 'https://x.test/ng.png'], ['a', SET]]);
+		session.emojiList = state.latest;
+		await removeFromEmojiList({ type: 'emoji', shortcode: 'ok' });
+		expect(state.published[0].tags).toEqual([['emoji', 'ng', 'https://x.test/ng.png'], ['a', SET]]);
+	});
+
+	it('最新版にもう無ければ送らない（ほかの端末で外した）', async () => {
+		state.latest = emojiList([['emoji', 'ng', 'https://x.test/ng.png']]);
+		await removeFromEmojiList({ type: 'emoji', shortcode: 'ok' });
+		expect(state.published).toHaveLength(0);
+		expect(session.emojiList).toBe(state.latest);
+	});
+
+	it('最新版を取れなければ、消してしまわないよう送らない', async () => {
+		session.emojiList = emojiList([['a', SET]]);
+		await expect(removeFromEmojiList({ type: 'a', address: SET })).rejects.toThrow();
+		expect(state.published).toHaveLength(0);
 	});
 });

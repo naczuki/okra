@@ -9,6 +9,8 @@
 	import { errorText, toast } from '../stores/ui.svelte';
 	import Icon from './Icon.svelte';
 	import MenuItem from './MenuItem.svelte';
+	import MenuSection from './MenuSection.svelte';
+	import { undoRepost } from '../stores/reactionRepost';
 	import PopupMenu from './PopupMenu.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import { t } from '../i18n';
@@ -54,6 +56,9 @@
 				openQuote(event);
 			}}>{t.note.quote}</MenuItem
 		>
+		{#if reposted}
+			<MenuSection><MenuItem icon="undo" danger onclick={() => undoRepost(event)}>{t.note.undoRepost}</MenuItem></MenuSection>
+		{/if}
 	</PopupMenu>
 	<ReactionSummary {event} quoted />
 </span>

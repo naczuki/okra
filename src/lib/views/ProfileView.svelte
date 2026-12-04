@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { copyOkraLink } from '../stores/okraLink';
 	import AnimatedImage from '../components/AnimatedImage.svelte';
 	import Avatar from '../components/Avatar.svelte';
 	import EmojiText from '../components/EmojiText.svelte';
@@ -648,6 +649,7 @@
 				<MenuItem icon="relay" onclick={() => (relaysOpen = true)}>{t.profile.relays}</MenuItem>
 				<MenuItem icon="code" onclick={showProfileJson}>{t.profile.profileJson}</MenuItem>
 				<MenuItem icon="copy" onclick={copyNpub}>{t.profile.copyNpub}</MenuItem>
+				<MenuItem icon="link" onclick={() => copyOkraLink(npub)}>{t.common.copyOkraLink}</MenuItem>
 				{#if auth.pubkey && !isMe}
 					<MenuItem icon="plus" onclick={() => (listsOpen = true)}>{t.profile.addToList}</MenuItem>
 					<!-- ミュート→リポストをミュート→リアクションをミュートの順（2026-12-01 にユーザーと決めた） -->

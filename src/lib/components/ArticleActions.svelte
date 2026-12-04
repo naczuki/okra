@@ -5,6 +5,7 @@
 	// 返信（kind:1111）はまだ書けないので、リプライのボタンは無い（投稿でも返信できない kind では出さない）。
 	// ブックマーク（NIP-51 の a タグは kind:30023 の記事）と「前後のタイムライン」（タイムラインに出るのは記事だけ）は記事だけ。
 	// ログインしていないときは「その他」の読むだけの項目だけ。下に via（クライアント名）を右寄せで出す
+	import { copyOkraLink } from '../stores/okraLink';
 	import { repost } from '../nostr/actions';
 	import { matometrEditUrl, naddrOf } from '../nostr/article';
 	import { putEvent } from '../nostr/cache.svelte';
@@ -25,6 +26,7 @@
 	import Icon from './Icon.svelte';
 	import MenuItem from './MenuItem.svelte';
 	import MenuSection from './MenuSection.svelte';
+	import { undoRepost } from '../stores/reactionRepost';
 	import PopupMenu from './PopupMenu.svelte';
 	import ReactionSummary from './ReactionSummary.svelte';
 	import { t } from '../i18n';
@@ -129,6 +131,9 @@
 		<PopupMenu id="{uid}-repost" anchor={repostButton} bind:open={repostOpen} label={t.note.repostQuote}>
 			<MenuItem icon="repost" onclick={doRepost}>{t.note.repost}</MenuItem>
 			<MenuItem icon="quote" onclick={() => openQuote(event)}>{t.note.quote}</MenuItem>
+			{#if reposted}
+				<MenuSection><MenuItem icon="undo" danger onclick={() => undoRepost(event)}>{t.note.undoRepost}</MenuItem></MenuSection>
+			{/if}
 		</PopupMenu>
 		<ReactionSummary {event} zap {open} />
 	{/if}
@@ -146,6 +151,7 @@
 			<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
 		{/if}
 		<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId('naddr')}</MenuItem>
+		<MenuItem icon="link" onclick={() => copyOkraLink(naddrOf(event))}>{t.common.copyOkraLink}</MenuItem>
 		<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
 		<MenuItem icon="external" href={njump}>{t.common.openNjump}</MenuItem>
 		{#if auth.pubkey}

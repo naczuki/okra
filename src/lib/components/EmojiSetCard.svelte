@@ -2,8 +2,9 @@
 	// 投稿に貼られた絵文字セット（NIP-51 kind:30030）の引用カード。セット名・作った人・絵文字（最初の 12 個。残りは「ほか N 個を見る」で開く）。
 	// 絵文字を押すと、今の絵文字の情報（自分のリストに1つ追加など）が開く。
 	// 「セットごと追加」は、自分の絵文字リスト（kind:10030）にこのセットを登録する（絵文字の情報の画面と同じ動き）。
+	// 追加済みなら「リストから外す」で外せる（足した場所で外せるように）。
 	// ログインしていないときと、自分のセットのときは出さない
-	import { addEmojiSetRef, hasEmojiSetRef } from '../nostr/session.svelte';
+	import { addEmojiSetRef, hasEmojiSetRef, removeFromEmojiList } from '../nostr/session.svelte';
 	import { addressOf, emojiTags, eventTitle } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
@@ -32,13 +33,18 @@
 	const added = $derived(hasEmojiSetRef(address));
 	let busy = $state(false);
 
-	async function addSet(e: MouseEvent) {
+	async function toggleSet(e: MouseEvent) {
 		e.stopPropagation();
-		if (busy || added) return;
+		if (busy) return;
 		busy = true;
 		try {
-			await addEmojiSetRef(address, relays.find((r) => r.startsWith('wss://')) ?? '');
-			toast(t.emoji.toastSetAdded(title));
+			if (added) {
+				await removeFromEmojiList({ type: 'a', address });
+				toast(t.emoji.toastSetRemoved(title));
+			} else {
+				await addEmojiSetRef(address, relays.find((r) => r.startsWith('wss://')) ?? '');
+				toast(t.emoji.toastSetAdded(title));
+			}
 		} catch (err) {
 			toast(errorText(err), true);
 		} finally {
@@ -78,9 +84,8 @@
 				>
 			{/if}
 			{#if canAdd}
-				<button type="button" class="primary" disabled={busy || added} onclick={addSet}>
-					{#if added}<Icon name="check" size="1em" />{/if}
-					{added ? t.emoji.setAdded : t.emoji.addSet}
+				<button type="button" class:primary={!added} disabled={busy} onclick={toggleSet}>
+					{added ? t.emoji.removeSet : t.emoji.addSet}
 				</button>
 			{/if}
 		</div>

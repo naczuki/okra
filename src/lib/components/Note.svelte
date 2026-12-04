@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { copyOkraLink } from '../stores/okraLink';
 	import { repost, repostedEvent } from '../nostr/actions';
+	import { undoRepost } from '../stores/reactionRepost';
 	import { channels, loadChannel, type ChannelInfo } from '../nostr/channels.svelte';
 	import { addressCache, addressKey, eventCache, putEvent, requestAddress, requestEvent } from '../nostr/cache.svelte';
 	import { neventOf } from '../nostr/nip19';
@@ -288,6 +290,7 @@
 		>
 		<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
 			<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId('nevent')}</MenuItem>
+			<MenuItem icon="link" onclick={() => copyOkraLink(neventOf(event))}>{t.common.copyOkraLink}</MenuItem>
 			<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
 		</PopupMenu>
 	</footer>
@@ -448,6 +451,9 @@
 					<PopupMenu id="{uid}-repost" anchor={repostButton} bind:open={menuOpen} label={t.note.repostQuote}>
 						<MenuItem icon="repost" onclick={doRepost}>{t.note.repost}</MenuItem>
 						<MenuItem icon="quote" onclick={() => openQuote(event)}>{t.note.quote}</MenuItem>
+						{#if reposted}
+							<MenuSection><MenuItem icon="undo" danger onclick={() => undoRepost(event)}>{t.note.undoRepost}</MenuItem></MenuSection>
+						{/if}
 					</PopupMenu>
 					<!-- 並びは「リプライ・リポスト・リアクション・zap・▽（一覧）」。zap は ReactionSummary がリアクションと ▽ の間に出す -->
 					<ReactionSummary {event} zap open={full} />
@@ -462,6 +468,7 @@
 					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
 						<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
 						<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId('nevent')}</MenuItem>
+						<MenuItem icon="link" onclick={() => copyOkraLink(neventOf(event))}>{t.common.copyOkraLink}</MenuItem>
 						<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
 						{#if event.kind === 1}
 							<!-- ブックマーク（NIP-51 kind:10003 の e タグは kind:1 の投稿） -->

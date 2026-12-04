@@ -83,6 +83,15 @@ export const settings = {
 	defaultReactionHint1: 'リアクションボタンを押すと、ここで選択した絵文字を送信します（もう一度押すと取り消します）。横の ', // このあとに＋のアイコン
 	defaultReactionHint2: ' でほかの絵文字を選択でき、', // このあとに▽のアイコン
 	defaultReactionHint3: ' でリアクション・リポスト・引用・zap の一覧を開けます。この設定はアプリ専用データ（NIP-78 kind:30078）として保存され、端末間で同期されます。',
+	// 自分の絵文字リスト（NIP-51 kind:10030）。「リアクション」の中の折りたたみ。ミュートの一覧と同じ形
+	emojiList: '自分の絵文字リスト',
+	emojiListNone: '絵文字リストに何も入っていません',
+	emojiListSet: (count: number) => `セット・${count}個`,
+	emojiListSetLoading: 'セット・読み込み中',
+	emojiListSingle: '1つずつ足した絵文字',
+	emojiListRemove: '外す',
+	emojiListRemoveLabel: (name: string) => `「${name}」を外す`,
+	toastEmojiListRemoved: (name: string) => `「${name}」を絵文字リストから外しました`,
 
 	// 投稿
 	post: '投稿',
