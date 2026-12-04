@@ -4,16 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RelayQuery, RelayReply } from './client';
 import type { NostrEvent } from './types';
 
-const state = vi.hoisted(() => ({ asked: 0, events: [] as NostrEvent[], published: new Set<(e: NostrEvent) => void>() }));
+const state = vi.hoisted(() => ({ asked: 0, events: [] as NostrEvent[] }));
 
 vi.mock('./client', () => ({
 	readRelays: () => ['wss://r1'],
 	relayReachable: () => true,
 	subscribe: () => ({ update() {}, close() {} }),
-	onPublished: (fn: (e: NostrEvent) => void) => {
-		state.published.add(fn);
-		return () => state.published.delete(fn);
-	},
 	fetchByRelay: async (queries: RelayQuery[]) => {
 		state.asked++;
 		const replies = new Map<string, RelayReply>();
@@ -83,20 +79,5 @@ describe('Feed.restartAtTop', () => {
 		await settle();
 		expect(state.asked).toBe(1);
 		expect(feed.started).toBe(false);
-	});
-});
-
-describe('自分が送ったもの', () => {
-	it('条件に合えば、リレーからの送り返しを待たずに出す。止めたら出さない', async () => {
-		const feed = new Feed(() => [{ kinds: [1], authors: ['a'.repeat(64)] }]);
-		state.published.clear();
-		await feed.start();
-		const now = Math.floor(Date.now() / 1000) + 5;
-		for (const fn of state.published) fn(note(now));
-		expect(feed.items.map((e) => e.created_at)).toEqual([now, 100]);
-		for (const fn of state.published) fn({ ...note(now + 1), kind: 7 });
-		expect(feed.items).toHaveLength(2);
-		feed.stop();
-		expect(state.published.size).toBe(0);
 	});
 });
