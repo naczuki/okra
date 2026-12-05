@@ -53,9 +53,16 @@ export function viewStack(): View[] {
 	return view ? [view] : [];
 }
 
-/** naddr で開く画面（長文記事 kind:30023・アプリのリリース kind:30063）。ほかの種類は undefined */
+/**
+ * naddr で開く画面（長文記事 kind:30023・アプリのリリース kind:30063・プロフィール kind:0）。ほかの種類は undefined。
+ * プロフィールは d を空にした naddr（NIP-19）で指されることがある（lumilumi の引用など）
+ */
 export function viewOfAddress(address: string, relays?: string[]): View | undefined {
 	const kind = address.slice(0, address.indexOf(':'));
+	if (kind === '0') {
+		const a = parseAddress(address);
+		if (a) return { type: 'profile', pubkey: a.pubkey, relays: relays?.length ? relays : undefined };
+	}
 	if (kind === '30023') return { type: 'article', address, relays };
 	if (kind === String(RELEASE_KIND)) return { type: 'release', address, relays };
 	return undefined;

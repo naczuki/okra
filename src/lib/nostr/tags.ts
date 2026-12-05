@@ -137,8 +137,14 @@ export function isAddressable(event: { kind: number }): boolean {
 	return event.kind >= 30000 && event.kind < 40000;
 }
 
+/** d タグで区別する種類（kind:30000〜39999）。それ以外の置き換え型（kind:0・3・10000〜19999）は作った人ごとに1つ */
+export function isAddressableKind(kind: number): boolean {
+	return kind >= 30000 && kind < 40000;
+}
+
+/** kind:pubkey:d。普通の置き換え型は d タグがあっても無視して空にする（NIP-01） */
 export function addressOf(event: NostrEvent): string {
-	return `${event.kind}:${event.pubkey}:${dTag(event)}`;
+	return `${event.kind}:${event.pubkey}:${isAddressableKind(event.kind) ? dTag(event) : ''}`;
 }
 
 export function eventTitle(event: NostrEvent): string {
