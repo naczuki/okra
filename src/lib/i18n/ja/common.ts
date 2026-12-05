@@ -29,8 +29,8 @@ export const common = {
 
 	// 投稿・記事などの「その他」（点3つのアイコン）
 	more: 'その他',
-	copyId: (idType: string) => `${idType} をコピー`, // idType は nevent・naddr
-	toastIdCopied: (idType: string) => `${idType} をコピーしました`,
+	copyId: 'ID をコピー', // nevent・naddr・npub など形を問わず「ID」と呼ぶ（2026-12-05 ユーザー指示）
+	toastIdCopied: 'ID をコピーしました',
 	copyOkraLink: 'okra のリンクをコピー', // okra でそのまま開ける URL（njump などと区別できるように「okra の」を付ける）
 	toastOkraLinkCopied: 'okra のリンクをコピーしました',
 	copyThing: (what: string) => `${what}をコピー`, // 「Lightning アドレスをコピー」など

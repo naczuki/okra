@@ -51,8 +51,8 @@ export const profile = {
 	profileJson: 'JSON・リレー（kind:0）',
 	profileJsonTitle: 'プロフィール（kind:0）',
 	toastProfileNotFound: 'プロフィール（kind:0）が見つかりませんでした',
-	copyNpub: 'npub をコピー',
-	toastNpubCopied: 'npub をコピーしました',
+	copyNpub: 'ID をコピー',
+	toastNpubCopied: 'ID をコピーしました',
 	npubCopied: 'コピーしました', // 自分のプロフィールの見出しのコピーボタンを押したあとの読み上げ名
 	addToList: 'リストに追加',
 	mute: 'ミュート',
