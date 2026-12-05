@@ -19,7 +19,7 @@ export const login = {
 		'log in': 'ログイン',
 		'Select key store:': 'アプリを選んでください',
 		'Other key stores': 'ほかのアプリ', // nostrLoginUi.ts で隠している（Amber の行と同じ動きなので）
-		Amber: 'Amber,nokandroなど、このスマホの署名アプリ', // 接続の一覧。スマホでは入っている署名アプリが開き、PC では QR コードの画面を開く（nostrLoginUi.ts）
+		Amber: 'Amber,nokandroなどの署名アプリ', // 接続の一覧。スマホでは入っている署名アプリが開き、PC では QR コードの画面を開く（nostrLoginUi.ts）
 		offline: 'オフライン',
 		'User name': 'ユーザー名（nsec.app など）', // 「もっと見る」の中。name@nsec.app のような、秘密鍵を預けたサービスの名前でつなぐ
 		'Connection string': '他端末の署名アプリとの接続用QRコード',
