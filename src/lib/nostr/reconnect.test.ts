@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { rxNostr, watchRelayConnections } from './client';
+import { rxNostr, wakeRelays, watchRelayConnections } from './client';
 
 // 本物の rx-nostr で「5回でつなぎ直しをあきらめて error で止まる → reconnect() で戻り、購読が送り直される」ことは、
 // 手元の偽リレー（ws）を止めて・再開して確かめた。ここでは見張りの間隔だけを確かめる
@@ -91,5 +91,70 @@ describe('つながらなくなったリレーをつなぎ直す', () => {
 		stop = undefined;
 		vi.advanceTimersByTime(60_000);
 		expect(reconnect).not.toHaveBeenCalled();
+	});
+});
+
+// 本物の rx-nostr（3.7.8）と手元の偽リレー（ws）で、「既定の読み込みリレーでないリレーが error で止まると、
+// リレーが戻っても問い合わせは0件のまま。中の接続の connectManually() でつなぎ直すと届く」ことを確かめた（2026-12-05）
+describe('問い合わせる前に、止まっているリレーをつなぎ直す', () => {
+	let status: Record<string, string>;
+	let reconnect: ReturnType<typeof vi.fn<(url: string) => void>>;
+	let manual: Record<string, ReturnType<typeof vi.fn>>;
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		status = {
+			'wss://index-down/': 'error',
+			'wss://index-down-2/': 'error',
+			'wss://index-down-3/': 'error',
+			'wss://index-up/': 'connected',
+			'wss://read-down/': 'error',
+			'wss://retrying/': 'retrying'
+		};
+		vi.spyOn(rxNostr, 'getRelayStatus').mockImplementation(
+			(url: string) => ({ connection: status[url] }) as never
+		);
+		vi.spyOn(rxNostr, 'getDefaultRelays').mockReturnValue({
+			'wss://read-down/': { url: 'wss://read-down/', read: true, write: true }
+		});
+		reconnect = vi.fn<(url: string) => void>();
+		vi.spyOn(rxNostr, 'reconnect').mockImplementation(reconnect);
+		manual = {};
+		const connections = {
+			get: (url: string) => {
+				manual[url] ??= vi.fn();
+				return { connectManually: manual[url] };
+			}
+		};
+		Object.defineProperty(rxNostr, 'connections', { value: connections, configurable: true });
+	});
+
+	afterEach(() => {
+		delete (rxNostr as unknown as { connections?: unknown }).connections;
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	it('error のリレーだけをつなぎ直す（既定の読み込みリレーは reconnect、それ以外は中の接続を直接）', () => {
+		wakeRelays(['wss://index-down/', 'wss://index-up/', 'wss://read-down/', 'wss://retrying/']);
+		expect(manual['wss://index-down/']).toHaveBeenCalledTimes(1);
+		expect(manual['wss://index-up/']).toBeUndefined();
+		expect(manual['wss://retrying/']).toBeUndefined();
+		expect(reconnect.mock.calls).toEqual([['wss://read-down/']]);
+	});
+
+	it('同じリレーは10秒あけてからでないと、もう一度つなぎ直さない', () => {
+		wakeRelays(['wss://index-down-2/']);
+		vi.advanceTimersByTime(5_000);
+		wakeRelays(['wss://index-down-2/']);
+		expect(manual['wss://index-down-2/']).toHaveBeenCalledTimes(1);
+		vi.advanceTimersByTime(6_000);
+		wakeRelays(['wss://index-down-2/']);
+		expect(manual['wss://index-down-2/']).toHaveBeenCalledTimes(2);
+	});
+
+	it('rx-nostr の中の接続が見つからなくても止まらない', () => {
+		delete (rxNostr as unknown as { connections?: unknown }).connections;
+		expect(() => wakeRelays(['wss://index-down-3/'])).not.toThrow();
 	});
 });

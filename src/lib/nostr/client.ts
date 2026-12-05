@@ -210,6 +210,7 @@ export function fetchEventsWithStats(
 		const stats: RelayStats = new Map();
 		const answered = new Set<string>();
 		const asked = askedRelays(opts);
+		wakeRelays(asked);
 		// 全部のリレーが返事を終えたか、つながらない（落ちている・断られた）なら、timeout を待たずに終える。
 		// 落ちたリレーは EOSE を返さないので、これが無いと保存などのたびに数秒待たされる（2026-12-04）
 		let ready = false;
@@ -353,6 +354,7 @@ export function fetchByRelay(
 			resolve(replies);
 		};
 		const timer = setTimeout(finish, opts.timeout ?? 12_000);
+		wakeRelays(queries.map((q) => q.relay));
 		const req = createRxBackwardReq(id);
 		let sub: { unsubscribe(): void } | undefined;
 		sub = rxNostr.use(req).subscribe({
@@ -375,6 +377,44 @@ export function fetchByRelay(
 		ready = true;
 		if (settled()) finish();
 	});
+}
+
+/**
+ * 問い合わせる前に、つなぎ直しをあきらめて止まっている（error）リレーをつなぎ直す。
+ * rx-nostr は切れたリレーに5回までつなぎ直し、だめだと error のまま止まる。そのリレーに送る REQ は
+ * ためられるだけで送られず、問い合わせはすぐ「返事なし」で終わる。既定の読み込みリレーは reviveRelays で
+ * つなぎ直しているが、インデックスリレー（purplepag.es など）・検索リレー・人の書き込みリレーは
+ * reconnect() が使えず、ページを開き直すまでずっと止まっていた。PWA を裏に回してスリープすると起きやすく、
+ * リレーリスト（kind:10002）が取れずにプロフィールの投稿が出なかった（2026-12-05）。
+ * 既定の読み込みリレーでないものは reconnect() が使えないので、rx-nostr の中の接続を直接つなぎ直す
+ * （rx-nostr 3.7 の connections と connectManually。無くなっていたら何もしない）
+ */
+const WAKE_MIN_GAP = 10_000;
+const woken = new Map<string, number>();
+
+export function wakeRelays(urls: Iterable<string>) {
+	const now = Date.now();
+	for (const url of urls) {
+		if (rxNostr.getRelayStatus(url)?.connection !== 'error') continue;
+		const key = relayKey(url);
+		if (now - (woken.get(key) ?? -Infinity) < WAKE_MIN_GAP) continue;
+		woken.set(key, now);
+		trimOldest(woken, 500);
+		try {
+			const def = Object.values(rxNostr.getDefaultRelays()).find((r) => relayKey(r.url) === key);
+			if (def?.read) rxNostr.reconnect(def.url);
+			else connectionOf(url)?.connectManually?.();
+		} catch {
+			// つなぎ直せなくても問い合わせは続ける（そのリレーは返事なしで終わる）
+		}
+	}
+}
+
+/** rx-nostr の中の、リレーごとの接続（公開されていないので、無ければ undefined） */
+function connectionOf(url: string): { connectManually?: () => void } | undefined {
+	const connections = (rxNostr as unknown as { connections?: { get(url: string): unknown } }).connections;
+	const conn = connections?.get?.(url);
+	return conn && typeof conn === 'object' ? (conn as { connectManually?: () => void }) : undefined;
 }
 
 /** 問い合わせてすぐ返事が来うる状態か（つなぎ直しを待っている・あきらめたリレーは false） */
@@ -510,6 +550,7 @@ export function subscribe(
 	// forward の req は emit で REQ を置き換えるので、検索フィルタが多いときは req を組の数だけ持つ
 	let subs: { req: ReturnType<typeof createRxForwardReq>; sub: { unsubscribe(): void } }[] = [];
 	const open = () => {
+		wakeRelays(askedRelays(opts));
 		const req = createRxForwardReq();
 		const sub = rxNostr.use(req, useOptions(opts)).subscribe({
 			next: (packet) => {
