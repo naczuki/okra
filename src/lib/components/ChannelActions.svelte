@@ -10,7 +10,16 @@
 	import { errorText, toast } from '../stores/ui.svelte';
 
 	// チャンネルの「一覧に追加／外す」（NIP-51 kind:10005）と「ピン留め」（NIP-78 kind:30078）
-	let { id, relays = [] }: { id: string; relays?: string[] } = $props();
+	let {
+		id,
+		relays = [],
+		menuOnly = false
+	}: {
+		id: string;
+		relays?: string[];
+		/** 「その他」（⋯）だけ出す（ピン留めのタブ・ログインしていないとき。2026-12-05 にユーザーと決めた） */
+		menuOnly?: boolean;
+	} = $props();
 
 	// チャンネルを作ったイベント（kind:40）。ID（nevent）と JSON を「その他」から
 	const createEvent = $derived(channels.get(id)?.createEvent);
@@ -68,28 +77,34 @@
 	<MenuItem icon="pencil" onclick={() => openView({ type: 'channel-edit', id, relays })}>{t.channel.edit}</MenuItem>
 {/snippet}
 
-<div class="actions">
-	<button
-		type="button"
-		aria-pressed={joined}
-		disabled={busy || !session.pubkey}
-		title={joined ? t.nav.channelLeaveTip : t.nav.channelJoinTip}
-		onclick={toggleJoin}
-		>{#if !joined}<Icon name="plus" size="1.05em" />{/if}{joined ? t.nav.channelLeave : t.nav.channelJoin}</button
-	>
-	<button
-		type="button"
-		aria-pressed={pinned}
-		disabled={busy || !session.pubkey}
-		title={pinned ? t.nav.channelUnpinTip : t.nav.channelPinTip}
-		onclick={togglePin}><Icon name="pin" size="1.05em" />{pinned ? t.nav.channelPinned : t.nav.channelPin}</button
-	>
+{#snippet more()}
 	{#if createEvent}
-		<span class="more"
-			><EventMenu event={createEvent} title={t.nav.channelEvent} top={isCreator ? editItem : undefined} /></span
-		>
+		<EventMenu event={createEvent} title={t.nav.channelEvent} top={isCreator ? editItem : undefined} okraLink />
 	{/if}
-</div>
+{/snippet}
+
+{#if menuOnly}
+	{@render more()}
+{:else}
+	<div class="actions">
+		<button
+			type="button"
+			aria-pressed={joined}
+			disabled={busy || !session.pubkey}
+			title={joined ? t.nav.channelLeaveTip : t.nav.channelJoinTip}
+			onclick={toggleJoin}
+			>{#if !joined}<Icon name="plus" size="1.05em" />{/if}{joined ? t.nav.channelLeave : t.nav.channelJoin}</button
+		>
+		<button
+			type="button"
+			aria-pressed={pinned}
+			disabled={busy || !session.pubkey}
+			title={pinned ? t.nav.channelUnpinTip : t.nav.channelPinTip}
+			onclick={togglePin}><Icon name="pin" size="1.05em" />{pinned ? t.nav.channelPinned : t.nav.channelPin}</button
+		>
+		{@render more()}
+	</div>
+{/if}
 
 <style>
 	.actions {
@@ -97,9 +112,6 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: 0.35rem;
-	}
-	.more {
-		display: contents;
 	}
 	.actions > button {
 		font: inherit;
