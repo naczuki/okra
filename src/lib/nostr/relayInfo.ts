@@ -59,3 +59,42 @@ export async function relaysSupporting(relays: string[], nip: number): Promise<s
 	const results = await Promise.all(relays.map((r) => fetchSupportedNips(r)));
 	return relays.filter((_, i) => results[i]?.includes(nip));
 }
+
+/** リレーの画面（わかる人用モード）に出す NIP-11 の項目。無い項目は undefined */
+export interface RelayInfoDetail {
+	software?: string;
+	version?: string;
+	nips: number[];
+	authRequired?: boolean;
+	paymentRequired?: boolean;
+	maxMessageLength?: number;
+	maxContentLength?: number;
+	maxFilters?: number;
+	maxSubscriptions?: number;
+	/** 管理者の公開鍵（16進数64桁のときだけ） */
+	pubkey?: string;
+	contact?: string;
+}
+
+/** NIP-11 の文書から、画面に出す項目を取り出す（形が違うものは捨てる） */
+export function relayInfoDetail(doc: unknown): RelayInfoDetail {
+	const d = (doc && typeof doc === 'object' ? doc : {}) as Record<string, unknown>;
+	const lim = (d.limitation && typeof d.limitation === 'object' ? d.limitation : {}) as Record<string, unknown>;
+	const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+	const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
+	const bool = (v: unknown) => (typeof v === 'boolean' ? v : undefined);
+	const pubkey = str(d.pubkey)?.toLowerCase();
+	return {
+		software: str(d.software),
+		version: str(d.version),
+		nips: supportedNips(d),
+		authRequired: bool(lim.auth_required),
+		paymentRequired: bool(lim.payment_required),
+		maxMessageLength: num(lim.max_message_length),
+		maxContentLength: num(lim.max_content_length),
+		maxFilters: num(lim.max_filters),
+		maxSubscriptions: num(lim.max_subscriptions),
+		pubkey: pubkey && /^[0-9a-f]{64}$/.test(pubkey) ? pubkey : undefined,
+		contact: str(d.contact)
+	};
+}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import RelayMark from '../components/RelayMark.svelte';
+	import { markOf, relayStates } from '../nostr/relayStatus.svelte';
 	import { confirmNsec } from '../stores/nsecGuard';
 	import Icon from '../components/Icon.svelte';
 	import { tick, untrack } from 'svelte';
@@ -62,6 +64,28 @@
 		logoutKeyOpen = true;
 	}
 	let relaysSection = $state<HTMLDetailsElement>();
+
+	// ---- 補助リレー（わかる人用モード）：自分のリレーリスト以外に、アプリを開いてから接続したリレー ----
+	/** 並び：エラー → 再接続中 → 接続中 → 最近使ったもの */
+	const rank = (url: string) => ['error', 'retry', 'ok'].indexOf(markOf(url) ?? '') >>> 0;
+	const auxRelays = $derived.by(() => {
+		const own = new Set(relayDraft.map((r) => relayKey(r.url)));
+		const has = (list: string[], key: string) => list.some((u) => relayKey(u) === key);
+		return Object.entries(relayStates)
+			.filter(([key]) => !own.has(key))
+			.map(([key, { url }]) => ({
+				key,
+				url,
+				use: has(settings.searchRelays, key)
+					? ('search' as const)
+					: has(settings.indexRelays, key)
+						? ('index' as const)
+						: has(settings.fallbackRelays, key)
+							? ('fallback' as const)
+							: ('other' as const)
+			}))
+			.sort((a, b) => rank(a.url) - rank(b.url) || a.url.localeCompare(b.url));
+	});
 
 	/** 「ログイン方法：ブラウザの拡張機能」。わかる人用モードでは nostr-login の値も添える（extension・nostr-login） */
 	function loginMethodText(method: string): string {
@@ -1068,7 +1092,7 @@
 					<ul class="list relay-list">
 						{#each relayDraft as r, i (r.url)}
 							<li>
-								<span class="url">{r.url}</span>
+								<span class="url">{#if settings.expertMode}<RelayMark url={r.url} />{/if}{r.url}</span>
 								<span class="modes">
 									<label><input type="checkbox" bind:checked={r.read} onchange={() => (relaysEdited = true)} /> {t.settings.relayRead}</label>
 									<label><input type="checkbox" bind:checked={r.write} onchange={() => (relaysEdited = true)} /> {t.settings.relayWrite}</label>
@@ -1118,6 +1142,26 @@
 					</div>
 					<p class="muted small">{t.settings.fallbackRelaysNote}</p>
 				</form>
+				<!-- 補助リレー：自分のリレーリストと分けて、読み取り専用。行からそのリレーの画面（タイムラインと NIP-11）へ -->
+				<h3>{t.settings.auxRelays}</h3>
+				<p class="muted small">{t.settings.auxRelaysNote}</p>
+				<ul class="list aux-relays">
+					{#each auxRelays as r (r.key)}
+						<li>
+							<button
+								type="button"
+								class="aux"
+								class:recent={!markOf(r.url)}
+								onclick={() => openView({ type: 'relay', url: r.url })}
+							>
+								<span class="url"><RelayMark url={r.url} />{r.url}</span>
+								<span class="use">{t.settings.auxRelayUse[r.use]}</span>
+							</button>
+						</li>
+					{:else}
+						<li class="muted">{t.settings.auxRelaysNone}</li>
+					{/each}
+				</ul>
 				{/if}
 			</details>
 			{/if}
@@ -1480,10 +1524,43 @@
 			padding: 0.4rem 0;
 			border-bottom: 1px solid var(--border);
 		}
-		.relay-list .url {
+		.relay-list .url,
+		.aux-relays .url {
+			display: flex;
+			align-items: center;
+			gap: 0.4rem;
 			font-family: ui-monospace, monospace;
 			font-size: 0.85rem;
 			overflow-wrap: anywhere;
+		}
+		.aux-relays li {
+			border-bottom: 1px solid var(--border);
+		}
+		.aux {
+			display: grid;
+			justify-items: start;
+			justify-content: start;
+			gap: 0.15rem;
+			width: 100%;
+			min-height: 44px;
+			padding: 0.4rem 0;
+			font: inherit;
+			text-align: left;
+			background: none;
+			border: 0;
+			color: var(--text);
+			cursor: pointer;
+		}
+		.aux:hover {
+			background: var(--surface-2);
+		}
+		/* 最近使ったもの（いまは接続していない）は薄く。文字は muted の色で、コントラストは保つ */
+		.aux.recent .url {
+			color: var(--muted);
+		}
+		.aux .use {
+			font-size: 0.78rem;
+			color: var(--muted);
 		}
 		.relay-list .modes {
 			display: flex;

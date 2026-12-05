@@ -50,6 +50,7 @@
 		syncPlacements,
 		unplace,
 		mediaName,
+		previewDraftEvent,
 		type ArrangeItem,
 		type QuoteItem,
 		type Attachment
@@ -58,10 +59,10 @@
 	import PopupMenu from './PopupMenu.svelte';
 	import MenuItem from './MenuItem.svelte';
 	import { POLL_DURATIONS, POLL_MAX_OPTIONS, POLL_MIN_OPTIONS } from '../nostr/poll';
-	import { showCustomEmoji } from '../stores/settings.svelte';
+	import { settings, showCustomEmoji } from '../stores/settings.svelte';
 	import { longBytes, sizeChange } from '../media/size';
 	import { fetchAnimatedOriginal, pastedImageUrl, pastedMedia } from '../media/paste';
-	import { openPostEmojiPicker, picker } from '../stores/ui.svelte';
+	import { openPostEmojiPicker, picker, toast } from '../stores/ui.svelte';
 	import { openImageViewer } from '../stores/imageViewer.svelte';
 	import Avatar from './Avatar.svelte';
 	import EmojiImage from './EmojiImage.svelte';
@@ -769,6 +770,23 @@
 
 	// サムネイルの幅に収まる短い言葉にする（長い説明は title に出す）
 	const statusLabel = { processing: t.composer.mediaShrinking, uploading: t.composer.mediaUploading, done: '', error: t.composer.mediaFailed } as const;
+
+	// ---- わかる人用モード：送信するイベントを確認 ----
+	let previewOpen = $state(false);
+	let previewEvent = $state<Awaited<ReturnType<typeof previewDraftEvent>>>();
+	const previewJson = $derived(previewEvent ? JSON.stringify(previewEvent, null, 2) : '');
+	async function openEventPreview() {
+		previewEvent = await previewDraftEvent();
+		previewOpen = true;
+	}
+	async function copyPreview() {
+		try {
+			await navigator.clipboard.writeText(previewJson);
+			toast(t.note.toastJsonCopied);
+		} catch {
+			toast(t.common.toastCopyFailed, true);
+		}
+	}
 </script>
 
 <form
@@ -1040,6 +1058,16 @@
 				onclick={togglePoll}><Icon name="poll" size={20} /></button
 			>
 		{/if}
+		{#if settings.expertMode}
+			<button
+				type="button"
+				class="tool"
+				aria-label={t.composer.eventPreview}
+				title={t.composer.eventPreview}
+				disabled={draft.sending}
+				onclick={openEventPreview}><Icon name="code" size={20} /></button
+			>
+		{/if}
 		<span class="spacer"></span>
 		{#if failed}
 			<span class="hint error">{t.composer.removeFailed}</span>
@@ -1153,6 +1181,17 @@
 		>
 	</li>
 {/snippet}
+
+<!-- わかる人用モード：送信するイベント（署名の前の中身） -->
+<Sheet bind:open={previewOpen} title={previewEvent ? t.composer.eventPreviewTitle(previewEvent.kind) : t.composer.eventPreview} wide>
+	{#if previewEvent}
+		<div class="preview-head">
+			<button type="button" class="preview-copy" onclick={copyPreview}><Icon name="copy" size="1em" />{t.common.copy}</button>
+		</div>
+		<pre class="preview-json">{previewJson}</pre>
+		<p class="preview-note">{t.composer.eventPreviewNote}</p>
+	{/if}
+</Sheet>
 
 <Sheet bind:open={altOpen} title={altTarget?.kind === 'video' ? t.composer.altTitleVideo : t.composer.altTitleImage}>
 	{#if altTarget}
@@ -1832,5 +1871,40 @@
 	.send:disabled {
 		opacity: 0.5;
 		cursor: default;
+	}
+	.preview-head {
+		display: flex;
+		justify-content: flex-end;
+	}
+	.preview-copy {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		font: inherit;
+		font-size: 0.85rem;
+		min-height: 36px;
+		padding: 0.2rem 0.8rem;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+	}
+	.preview-json {
+		margin: 0.4rem 0 0;
+		padding: 0.6rem 0.7rem;
+		border-radius: 8px;
+		background: var(--surface-2);
+		font-family: ui-monospace, monospace;
+		font-size: 0.75rem;
+		line-height: 1.5;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.preview-note {
+		margin: 0.5rem 0 0;
+		color: var(--muted);
+		font-size: 0.78rem;
+		line-height: 1.6;
 	}
 </style>

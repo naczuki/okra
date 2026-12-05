@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { watchRelayStates } from '#lib/nostr/relayStatus.svelte.js';
 	import '../app.css';
 	import { untrack } from 'svelte';
 	import type { LayoutProps } from './$types';
@@ -44,6 +45,8 @@
 
 	// つながらなくなったリレーを、画面に戻ったとき・通信が戻ったとき・定期的につなぎ直す
 	$effect(() => watchRelayConnections());
+	// リレーの状態を覚えておく（わかる人用モードの印・補助リレーの一覧）
+	watchRelayStates();
 
 	// ログイン状態に合わせて読み込みを始める／止める
 	$effect(() => {

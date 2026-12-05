@@ -44,6 +44,22 @@ export const views = {
 
 	// リレー
 	relayOnly: 'このリレーだけに問い合わせています（投稿・リポスト・コメント・長文記事）。',
+	// わかる人用モード：リレーの画面の「リレーの情報（NIP-11）」（最初は閉じている）
+	relayInfo: 'リレーの情報（NIP-11）',
+	relayInfoState: '状態',
+	relayInfoSoftware: 'ソフトウェア',
+	relayInfoNips: '対応 NIP',
+	relayInfoLimits: '制限',
+	relayInfoAuth: (on: boolean) => `認証が必要：${on ? 'あり' : 'なし'}`,
+	relayInfoPayment: (on: boolean) => `利用料：${on ? 'あり' : 'なし'}`,
+	relayInfoMaxMessage: (size: string) => `メッセージの最大サイズ：${size}`,
+	relayInfoMaxContent: (n: number) => `本文の最大文字数：${n}`,
+	relayInfoMaxFilters: (n: number) => `フィルタ数の上限：${n}`,
+	relayInfoMaxSubs: (n: number) => `購読数の上限：${n}`,
+	relayInfoAdmin: '管理者',
+	relayInfoContact: '連絡先',
+	relayInfoNone: 'リレーの情報（NIP-11）を取得できませんでした。',
+	relayInfoCopy: 'JSON をコピー',
 
 	// リリース
 	release: 'リリース',
