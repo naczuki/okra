@@ -3,6 +3,7 @@
 	// 絵文字を押すと、今の絵文字の情報（自分のリストに1つ追加など）が開く。
 	// 「セットごと追加」は、自分の絵文字リスト（kind:10030）にこのセットを登録する（絵文字の情報の画面と同じ動き）。
 	// 追加済みなら「リストから外す」で外せる（足した場所で外せるように）。
+	// 設定の「自分の絵文字リスト」からもシートの中で使う（showAll で全部並べる）。
 	// ログインしていないときと、自分のセットのときは出さない
 	import { addEmojiSetRef, hasEmojiSetRef, removeFromEmojiList } from '../nostr/session.svelte';
 	import { addressOf, emojiTags, eventTitle } from '../nostr/tags';
@@ -15,10 +16,19 @@
 	import UserName from './UserName.svelte';
 	import { t } from '../i18n';
 
-	let { event, relays = [] }: { event: NostrEvent; relays?: string[] } = $props();
+	let {
+		event,
+		relays = [],
+		showAll = false
+	}: {
+		event: NostrEvent;
+		relays?: string[];
+		/** 最初から絵文字を全部出す（たたむボタンを出さない）。設定の絵文字リストから開いたとき */
+		showAll?: boolean;
+	} = $props();
 
 	/** たたんでいるときに出す数（2行ほど） */
-	const FOLDED = 12;
+	const FOLDED = $derived(showAll ? Infinity : 12);
 
 	const title = $derived(eventTitle(event));
 	const address = $derived(addressOf(event));

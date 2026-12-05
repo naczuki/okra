@@ -90,6 +90,7 @@ export const settings = {
 	emojiListSetLoading: 'セット・読み込み中',
 	emojiListSingle: '1つずつ足した絵文字',
 	emojiListRemove: '外す',
+	emojiListOpenLabel: (name: string) => `「${name}」の中身を見る`,
 	emojiListRemoveLabel: (name: string) => `「${name}」を外す`,
 	toastEmojiListRemoved: (name: string) => `「${name}」を絵文字リストから外しました`,
 

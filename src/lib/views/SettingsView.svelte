@@ -5,6 +5,8 @@
 	import { listedFollowSets } from '../nostr/followSets.svelte';
 	import { addressOf, dTag, emojiTags, eventTitle } from '../nostr/tags';
 	import EmojiImage from '../components/EmojiImage.svelte';
+	import EmojiSetCard from '../components/EmojiSetCard.svelte';
+	import Sheet from '../components/Sheet.svelte';
 	import { channels, loadChannel } from '../nostr/channels.svelte';
 	import { restartStartedFeeds } from '../nostr/feeds.svelte';
 	import { decodePointer, npubOf } from '../nostr/nip19';
@@ -39,7 +41,7 @@
 	import ViewFrame from './ViewFrame.svelte';
 	import Avatar from '../components/Avatar.svelte';
 	import UserName from '../components/UserName.svelte';
-	import { eventCache, requestEvent } from '../nostr/cache.svelte';
+	import { displayName, eventCache, requestEvent, requestProfile } from '../nostr/cache.svelte';
 	import { isPrivateMute, mutedHashtags, mutedPubkeys, mutedThreads, mutedWords, muteState } from '../nostr/mutes.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import { muteHashtag, muteWord, unmuteHashtag, unmuteThread, unmuteUser, unmuteWord } from '../stores/mute';
@@ -287,6 +289,18 @@
 	const singleEmojis = $derived(session.emojiList ? emojiTags(session.emojiList) : []);
 	const emojiSetOf = (address: string) => session.referencedEmojiSets.find((e) => addressOf(e) === address);
 	let emojiListBusy = $state(false);
+	/** 中身をシートで開いている絵文字セットのアドレス */
+	let openedEmojiSet = $state<string | undefined>();
+	let emojiSetSheetOpen = $state(false);
+	const openedEmojiSetEvent = $derived(openedEmojiSet ? emojiSetOf(openedEmojiSet) : undefined);
+	// 名前の行はボタン（押すと中身）なので、作った人は押せる名前（UserName）ではなく文字で出す。その名前を読み込む
+	$effect(() => {
+		for (const a of emojiSetRefs) requestProfile(a.split(':')[1]);
+	});
+	// シートの中で「リストから外す」を押したら閉じる（一覧からも消えるので）
+	$effect(() => {
+		if (emojiSetSheetOpen && openedEmojiSet && !emojiSetRefs.includes(openedEmojiSet)) emojiSetSheetOpen = false;
+	});
 
 	async function removeEmojiListItem(
 		item: { type: 'a'; address: string } | { type: 'emoji'; shortcode: string },
@@ -780,13 +794,26 @@
 										<EmojiImage shortcode={e.shortcode} url={e.url} />
 									{/each}
 								</span>
-								<span class="name"
-									>{name}<span class="sub"
-										>{set ? t.settings.emojiListSet(emojiTags(set).length) : t.settings.emojiListSetLoading}・<UserName
-											pubkey={author}
-										/></span
-									></span
-								>
+								{#if set}
+									<button
+										type="button"
+										class="name open-set"
+										aria-label={t.settings.emojiListOpenLabel(name)}
+										onclick={() => {
+											openedEmojiSet = address;
+											emojiSetSheetOpen = true;
+										}}
+										><span class="open-set-text"
+											>{name}<span class="sub"
+												>{t.settings.emojiListSet(emojiTags(set).length)}・{displayName(author)}</span
+											></span
+										><Icon name="chevron-right" size="1.1em" /></button
+									>
+								{:else}
+									<span class="name"
+										>{name}<span class="sub">{t.settings.emojiListSetLoading}・<UserName pubkey={author} /></span></span
+									>
+								{/if}
 								<button
 									type="button"
 									disabled={emojiListBusy}
@@ -1134,6 +1161,11 @@
 			</p>
 		</div>
 	</ViewFrame>
+<Sheet bind:open={emojiSetSheetOpen} title={openedEmojiSetEvent ? eventTitle(openedEmojiSetEvent) : ''}>
+	{#if openedEmojiSetEvent}
+		<div class="emoji-set-sheet"><EmojiSetCard event={openedEmojiSetEvent} showAll /></div>
+	{/if}
+</Sheet>
 
 	<style>
 		.settings {
@@ -1510,6 +1542,37 @@
 		.emoji-list .name {
 			white-space: normal;
 			overflow-wrap: anywhere;
+		}
+		/* セットの名前のところ（押すとシートで中身を見る）。右に › */
+		.emoji-list .open-set {
+			display: flex;
+			align-items: center;
+			gap: 0.3rem;
+			min-height: 44px;
+			padding: 0 0.25rem;
+			margin: 0;
+			font: inherit;
+			color: inherit;
+			text-align: left;
+			background: none;
+			border: 0;
+			border-radius: 8px;
+			cursor: pointer;
+		}
+		.emoji-list .open-set:hover {
+			background: var(--surface-2);
+		}
+		.emoji-list .open-set:focus-visible {
+			outline: 2px solid var(--accent);
+			outline-offset: 2px;
+		}
+		.emoji-list .open-set :global(svg) {
+			flex: none;
+			color: var(--muted);
+		}
+		.emoji-list .open-set-text {
+			flex: 1;
+			min-width: 0;
 		}
 		.emoji-list .sub {
 			display: block;
