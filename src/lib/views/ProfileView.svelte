@@ -131,6 +131,8 @@
 	let extraRelays: string[] = [];
 	/** 投稿などを探したリレー（何も出なかったときに出す） */
 	let searched = $state<{ fromList: boolean; relays: string[] } | undefined>();
+	/** 何も出なかったときの説明を開いているか（右下の ⓘ で開け閉めする） */
+	let searchedOpen = $state(false);
 	/** 何も出なかったときに出す、探した先の説明 */
 	const searchedText = $derived.by(() => {
 		if (!searched) return '';
@@ -777,8 +779,20 @@
 				{/snippet}
 			</FeedList>
 			{#if tab !== 'tl' && shown.started && !shown.loading && shown.items.length === 0 && searchedText}
-				<!-- 何も出なかったとき、どこを探したか（リレーリストが見つからない人などで、理由を確かめられるように） -->
-				<p class="searched">{searchedText}</p>
+				<!-- 何も出なかったとき、どこを探したか（リレーリストが見つからない人などで、理由を確かめられるように）。
+				     ふだんは右下の ⓘ だけにして、押したときだけ出す（2026-12-05 にユーザーと決めた案A） -->
+				<div class="searched">
+					<p id="searched-note" class="searched-note" hidden={!searchedOpen}>{searchedText}</p>
+					<button
+						type="button"
+						class="searched-toggle"
+						aria-expanded={searchedOpen}
+						aria-controls="searched-note"
+						aria-label={t.profile.searchedToggle}
+						title={t.profile.searchedToggle}
+						onclick={() => (searchedOpen = !searchedOpen)}><Icon name="info" size="1.15em" /></button
+					>
+				</div>
 			{/if}
 		{/if}
 	</div>
@@ -1058,12 +1072,39 @@
 		border-bottom: none;
 	}
 	.searched {
+		display: flex;
+		align-items: flex-end;
+		justify-content: flex-end;
+		gap: 0.25rem;
+		padding: 0 0.4rem 0.4rem 1rem;
+	}
+	.searched-note {
+		flex: 1;
 		margin: 0;
-		padding: 0 1rem 1rem;
 		color: var(--muted);
 		font-size: 0.8rem;
-		text-align: center;
+		text-align: right;
 		overflow-wrap: anywhere;
+		align-self: center;
+	}
+	.searched-note[hidden] {
+		display: none;
+	}
+	.searched-toggle {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
+	}
+	.searched-toggle[aria-expanded='true'] {
+		color: var(--accent);
 	}
 	.tl-note {
 		margin: 0;
