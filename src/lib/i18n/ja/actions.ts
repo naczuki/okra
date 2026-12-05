@@ -1,15 +1,19 @@
 // ボタンを押したあとの確認とお知らせ（フォロー・ミュート・秘密鍵の入力・開けないもの）
+import { k } from '../detail.svelte';
 export const actions = {
 	// フォロー
 	toastFollowed: (name: string) => `${name} をフォローしました`,
 	confirmUnfollowTitle: (name: string) => `${name} のフォローを解除しますか？`,
-	confirmUnfollowMessage:
-		'フォロー一覧（NIP-02 kind:3）から削除します。ホームのタイムラインにこのアカウントの投稿が表示されなくなります。ほかの端末やクライアントとも共有します。',
+	get confirmUnfollowMessage() {
+		return k('フォロー一覧（NIP-02 kind:3）から削除します。ホームのタイムラインにこのアカウントの投稿が表示されなくなります。ほかの端末やクライアントとも共有します。');
+	},
 	confirmUnfollowOk: 'フォロー解除する',
 	toastUnfollowed: (name: string) => `${name} のフォローを解除しました`,
 
 	// ミュート
-	muteNote: 'ミュートリスト（NIP-51 kind:10000）に非公開（暗号化）で追加し、ほかの端末やクライアントとも共有します。',
+	get muteNote() {
+		return k('ミュートリスト（NIP-51 kind:10000）に非公開（暗号化）で追加し、ほかの端末やクライアントとも共有します。');
+	},
 	confirmMuteUserTitle: (name: string) => `${name} をミュートしますか？`,
 	confirmMuteUserMessage: (note: string) => `このアカウントの投稿・リポスト・リアクション・通知を表示しなくなります。${note}`,
 	confirmMuteThreadTitle: 'このスレッドをミュートしますか？',
@@ -26,12 +30,13 @@ export const actions = {
 
 	// リアクションのリポスト
 	confirmRepostReactionTitle: (name: string) => `${name} のリアクションをリポストしますか？`,
-	confirmRepostReactionMessage: 'リアクション（kind:7）を、リポスト（NIP-18 の kind:16）としてフォロワーに表示します。',
+	get confirmRepostReactionMessage() {
+		return k('リアクション（kind:7）を、リポスト（NIP-18 の kind:16）としてフォロワーに表示します。');
+	},
 	confirmRepostReactionOk: 'リポストする',
 	// リポストのリポスト（OK は confirmRepostReactionOk と同じ）
 	confirmRepostRepostTitle: (name: string) => `${name} のリポストをリポストしますか？`,
-	confirmRepostRepostMessage: (kind: number) =>
-		`リポスト（kind:${kind}）を、リポスト（NIP-18 の kind:16）としてフォロワーに表示します。`,
+	confirmRepostRepostMessage: (kind: number) => k(`リポスト（kind:${kind}）を、リポスト（NIP-18 の kind:16）としてフォロワーに表示します。`),
 
 	// 秘密鍵（nsec）が入っていたとき
 	nsecTitle: '秘密鍵（nsec）が入力されました',

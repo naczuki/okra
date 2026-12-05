@@ -556,6 +556,44 @@ export function composerEmojis(): ComposerEmoji[] {
 	return usableEmojis(customEmojis());
 }
 
+/** いまの入力から、送る中身（ComposerOutput）を組み立てる。アップロードが終わっていない添付は入れない */
+function draftOutput(): ComposerOutput {
+	return composeOutput({
+		text: draft.text,
+		media: draft.media.map((m) => attachmentMedia(m)).filter((m) => !!m),
+		contentWarning: { enabled: draft.contentWarning, reason: draft.contentWarningReason },
+		emojis: draft.emojis,
+		mentions: draft.mentions,
+		catalog: composerEmojis(),
+		placed: draft.poll ? [] : placedItems(),
+		context: {
+			reply: target.reply ? postRefOf(target.reply) : null,
+			quotes: target.quotes.map(quoteRefOf),
+			channel: target.channel ? channelRefOf(target.channel) : null
+		}
+	});
+}
+
+/**
+ * わかる人用モードの「送信するイベント」：いま投稿したら署名に回す中身（kind・content・tags・created_at）。
+ * 組み立ては submitComposerPost・submitPoll と同じ。id・pubkey・sig は署名のときに付く
+ */
+export async function previewDraftEvent(): Promise<{ kind: number; content: string; tags: string[][]; created_at: number }> {
+	const output = draftOutput();
+	const now = Math.floor(Date.now() / 1000);
+	if (draft.poll) {
+		const base = buildPost(output);
+		const endsAt = draft.poll.duration > 0 ? now + draft.poll.duration : undefined;
+		const tags = withClientTag([
+			...base.tags.filter((t) => t[0] !== 'imeta'),
+			...pollTags({ options: draft.poll.options, multiple: draft.poll.multiple, endsAt, relays: writeRelays() })
+		]);
+		return { kind: POLL_KIND, content: base.content, tags, created_at: now };
+	}
+	const params = buildPost(output, { replyTarget: await replyTargetOf(output).catch(() => undefined) });
+	return { kind: params.kind, content: params.content, tags: withClientTag(params.tags), created_at: now };
+}
+
 /** 投稿ボタン。組み立て・署名・送信は eHagaki のときと同じ submitComposerPost */
 export async function submitDraft(): Promise<void> {
 	if (draft.sending) return;
@@ -567,20 +605,7 @@ export async function submitDraft(): Promise<void> {
 	if (!(await confirmNsec('publish', draft.text, draft.contentWarningReason))) return;
 	draft.sending = true;
 	try {
-		const output = composeOutput({
-			text: draft.text,
-			media: draft.media.map((m) => attachmentMedia(m)!),
-			contentWarning: { enabled: draft.contentWarning, reason: draft.contentWarningReason },
-			emojis: draft.emojis,
-			mentions: draft.mentions,
-			catalog: composerEmojis(),
-			placed: draft.poll ? [] : placedItems(),
-			context: {
-				reply: target.reply ? postRefOf(target.reply) : null,
-				quotes: target.quotes.map(quoteRefOf),
-				channel: target.channel ? channelRefOf(target.channel) : null
-			}
-		});
+		const output = draftOutput();
 		if (draft.poll) await submitPoll(output, draft.poll);
 		else await submitComposerPost(output, { signal: new AbortController().signal });
 		toast(draft.poll ? t.composer.toastPollCreated : t.composer.toastPosted);

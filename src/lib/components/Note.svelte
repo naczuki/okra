@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { copyOkraLink } from '../stores/okraLink';
 	import { repost, repostedEvent } from '../nostr/actions';
 	import { undoRepost } from '../stores/reactionRepost';
 	import { channels, loadChannel, type ChannelInfo } from '../nostr/channels.svelte';
@@ -17,6 +16,7 @@
 	import ArticleCard from './ArticleCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import EventMenu from './EventMenu.svelte';
+	import IdMenuItems from './IdMenuItems.svelte';
 	import NaddrEmbed from './NaddrEmbed.svelte';
 	import { parseAddress } from '../nostr/article';
 	import NoteContent from './NoteContent.svelte';
@@ -41,7 +41,6 @@
 	import MenuSection from './MenuSection.svelte';
 	import { timelineSourceGetter } from '../stores/timelineSource';
 	import { addMyRepost, reactionKey, repostedByMe } from '../nostr/reactions.svelte';
-	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { isPinnedByMe, myPins, setPinned } from '../nostr/pins.svelte';
 	import BookmarkMenuItems from './BookmarkMenuItems.svelte';
 	import PollView from './PollView.svelte';
@@ -254,15 +253,6 @@
 		}
 	}
 
-	async function copyLink() {
-		moreOpen = false;
-		try {
-			await navigator.clipboard.writeText(`nostr:${neventOf(event)}`);
-			toast(t.common.toastIdCopied);
-		} catch {
-			toast(t.common.toastCopyFailed, true);
-		}
-	}
 </script>
 
 <!-- via（クライアント名）。カードの右下。「その他」がボタンの行の右端なので、その下の行に右寄せで出す -->
@@ -289,9 +279,7 @@
 			popovertarget="{uid}-more"><Icon name="more" /></button
 		>
 		<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
-			<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId}</MenuItem>
-			<MenuItem icon="link" onclick={() => copyOkraLink(neventOf(event))}>{t.common.copyOkraLink}</MenuItem>
-			<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
+			<IdMenuItems {event} id={neventOf(event)} />
 		</PopupMenu>
 	</footer>
 {/snippet}
@@ -467,9 +455,7 @@
 					>
 					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
 						<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
-						<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId}</MenuItem>
-						<MenuItem icon="link" onclick={() => copyOkraLink(neventOf(event))}>{t.common.copyOkraLink}</MenuItem>
-						<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
+						<IdMenuItems {event} id={neventOf(event)} />
 						{#if event.kind === 1}
 							<!-- ブックマーク（NIP-51 kind:10003 の e タグは kind:1 の投稿） -->
 							<BookmarkMenuItems {event} />

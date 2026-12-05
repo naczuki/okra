@@ -12,6 +12,7 @@ import {
   type WebFont,
 } from "../fonts/webFonts";
 import { validTheme, type Theme } from "../theme";
+import { detail } from "../i18n/detail.svelte";
 
 /** 検索リレーの初期値（仕様：search.nos.today・nostr.wine・r.kojira.io・cagliostr.compile-error.net） */
 export const DEFAULT_SEARCH_RELAYS = [
@@ -120,6 +121,12 @@ export interface Settings {
   theme: Theme;
   /** アニメーション画像の再生（ANIMATION_MODES） */
   animation: AnimationMode;
+  /**
+   * わかる人用モード（2026-12-05 にユーザーから）。オンのときだけ JSON・ブロードキャスト・16進数の ID のコピーを出し、
+   * 「ID（nevent）をコピー」のように形まで書き、説明の文に NIP・kind の補足を添える。
+   * 初期値は新しい端末ではオフ、前から okra を使っている端末（設定が保存済み）ではオン（今までの見た目のまま）
+   */
+  expertMode: boolean;
 }
 
 export type QualityLevel = "none" | "high" | "medium" | "low";
@@ -188,6 +195,7 @@ const defaults: Settings = {
   appFont: null,
   theme: "system",
   animation: "system",
+  expertMode: false,
 };
 
 /**
@@ -223,12 +231,23 @@ function checked(s: Settings): Settings {
   };
 }
 
+/** 前から okra を使っている端末か（わかる人用モードを足す前の設定が保存されている） */
+function savedBeforeExpertMode(): boolean {
+  try {
+    const raw = localStorage.getItem(KEY);
+    return !!raw && !("expertMode" in JSON.parse(raw));
+  } catch {
+    return false;
+  }
+}
+
 export const settings = $state<Settings>(
   typeof localStorage === "undefined"
     ? defaults
     : checked(
         loadJson(KEY, {
           ...defaults,
+          expertMode: savedBeforeExpertMode(),
           uploadServer: initialUploadServer(),
           imageQuality: initialQuality("imageQualityLevel"),
           videoQuality: initialQuality("videoQualityLevel"),
@@ -236,9 +255,14 @@ export const settings = $state<Settings>(
       ),
 );
 
+detail.on = settings.expertMode;
+
 $effect.root(() => {
   $effect(() => {
     saveJson(KEY, $state.snapshot(settings));
+  });
+  $effect(() => {
+    detail.on = settings.expertMode;
   });
 });
 

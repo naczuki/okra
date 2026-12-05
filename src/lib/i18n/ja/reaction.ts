@@ -1,4 +1,5 @@
 // リアクションのボタンと、一覧（▽）：リアクション・リポスト・引用・zap
+import { k } from '../detail.svelte';
 export const reaction = {
 	// ボタン
 	sendDefault: 'デフォルトのリアクションを送信',
@@ -29,7 +30,9 @@ export const reaction = {
 	createFromText: 'この文字で作成',
 	createTip: 'カスタム絵文字を作成',
 	createFromTextTip: (text: string) => `「${text}」から絵文字を作成`,
-	noCustomEmoji: 'カスタム絵文字（kind:10030）が登録されていません',
+	get noCustomEmoji() {
+		return k('カスタム絵文字（kind:10030）が登録されていません');
+	},
 
 	// 取り消し
 	confirmUndoTitle: 'リアクションを取り消しますか？',

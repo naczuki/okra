@@ -1,4 +1,5 @@
 // ステータス（NIP-38）の編集
+import { k } from '../detail.svelte';
 export const status = {
 	title: 'ステータスを編集',
 	text: 'ステータス',
@@ -7,7 +8,9 @@ export const status = {
 	link: 'リンク（任意）',
 	linkError: 'http:// または https:// で始まる URL を入力してください',
 	expiry: '期限',
-	expiryHint: '期限を設定すると、期限（NIP-40）に対応している書き込みリレーにのみ送信します。',
+	get expiryHint() {
+		return k('期限を設定すると、期限（NIP-40）に対応している書き込みリレーにのみ送信します。');
+	},
 	expiryKeep: (time: string) => `今の期限のまま（${time}）`,
 	expiryNone: 'なし',
 	expiry30m: '30分',
@@ -19,5 +22,5 @@ export const status = {
 	save: '保存',
 	toastCleared: 'ステータスをクリアしました',
 	toastChanged: 'ステータスを変更しました',
-	toastChangedSome: (n: number) => `ステータスを変更しました。期限（NIP-40）に対応している${n}個のリレーに送信しました`
+	toastChangedSome: (n: number) => k(`ステータスを変更しました。期限（NIP-40）に対応している${n}個のリレーに送信しました`)
 };

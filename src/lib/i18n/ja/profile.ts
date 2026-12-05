@@ -1,4 +1,5 @@
 // プロフィール画面とプロフィールの編集
+import { k } from '../detail.svelte';
 export const profile = {
 	// 上の段
 	follow: 'フォロー',
@@ -50,8 +51,6 @@ export const profile = {
 	relays: 'リレーリスト',
 	profileJson: 'イベントの JSON',
 	profileJsonTitle: 'プロフィール（kind:0）',
-	copyNpub: 'ID をコピー',
-	toastNpubCopied: 'ID をコピーしました',
 	npubCopied: 'コピーしました', // 自分のプロフィールの見出しのコピーボタンを押したあとの読み上げ名
 	addToList: 'リストに追加',
 	mute: 'ミュート',
@@ -71,8 +70,7 @@ export const profile = {
 	searchFromMine: 'このアカウントの書き込みリレーは自分の読み込みリレーと同じだったため、自分の読み込みリレーから取得しました',
 	/** 何も出なかったときの説明を開くボタン（右下の ⓘ）の読み上げ名・ツールチップ */
 	searchedToggle: 'どこから取得したか',
-	searchFromHints: (relays?: string) =>
-		`このアカウントのリレーリスト（kind:10002）に書き込みリレーがないため、自分の読み込みリレー${relays ? `と、イベントを受け取ったリレーヒント（${relays}）` : 'だけ'}から取得しました`,
+	searchFromHints: (relays?: string) => k(`このアカウントのリレーリスト（kind:10002）に書き込みリレーがないため、自分の読み込みリレー${relays ? `と、イベントを受け取ったリレーヒント（${relays}）` : 'だけ'}から取得しました`),
 
 	// タブ
 	tabs: '表示するもの',
@@ -90,7 +88,9 @@ export const profile = {
 	pinnedLoading: 'ピン留めした投稿を読み込み中…',
 	// TL タブの説明：「（だれの投稿）を、（どこ）から読んでいます」
 	tlFollows: (n: number) => `フォローしている${n}人と本人の投稿`,
-	tlNoFollows: 'フォロー一覧（kind:3）を取得できないため、本人の投稿のみ',
+	get tlNoFollows() {
+		return k('フォロー一覧（kind:3）を取得できないため、本人の投稿のみ');
+	},
 	tlTheirRelays: 'このアカウントの読み込みリレー',
 	tlMyRelays: 'このアカウントのリレーリストが見つからないため、自分の読み込みリレー',
 	tlNote: (who: string, where: string) => `${who}を、${where}から読んでいます`,
@@ -103,7 +103,9 @@ export const profile = {
 	relayReadWrite: '読み込み・書き込み',
 	relayRead: '読み込みのみ',
 	relayWrite: '書き込みのみ',
-	relayListNote: 'リレーリスト（NIP-65 kind:10002）の一覧です。選択すると、該当リレーのタイムラインを表示します。',
+	get relayListNote() {
+		return k('リレーリスト（NIP-65 kind:10002）の一覧です。選択すると、該当リレーのタイムラインを表示します。');
+	},
 	relayListJson: 'リレーリストの JSON',
 	relayListJsonTitle: 'リレーリスト（kind:10002）',
 	relaySettings: 'リレーを設定',
@@ -136,7 +138,9 @@ export const profile = {
 		`${year !== undefined ? `${year}年` : ''}${month !== undefined ? `${month}月` : ''}${day !== undefined ? `${day}日` : ''}`,
 	pubkey: '公開鍵',
 	lightning: 'Lightning アドレス',
-	identities: 'ほかのサービスのアカウント（NIP-39）',
+	get identities() {
+		return k('ほかのサービスのアカウント（NIP-39）');
+	},
 	badges: 'バッジ',
 	manageBadges: 'バッジを管理',
 	badgesShown: 'プロフィールに表示中',

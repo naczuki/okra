@@ -5,7 +5,6 @@
 	// 返信（kind:1111）はまだ書けないので、リプライのボタンは無い（投稿でも返信できない kind では出さない）。
 	// ブックマーク（NIP-51 の a タグは kind:30023 の記事）と「前後のタイムライン」（タイムラインに出るのは記事だけ）は記事だけ。
 	// ログインしていないときは「その他」の読むだけの項目だけ。下に via（クライアント名）を右寄せで出す
-	import { copyOkraLink } from '../stores/okraLink';
 	import { repost } from '../nostr/actions';
 	import { matometrEditUrl, naddrOf } from '../nostr/article';
 	import { putEvent } from '../nostr/cache.svelte';
@@ -17,13 +16,13 @@
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote } from '../stores/composer.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
-	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { muteUser, unmuteUser } from '../stores/mute';
 	import { openView } from '../stores/nav.svelte';
 	import { timelineSourceGetter } from '../stores/timelineSource';
 	import { errorText, toast } from '../stores/ui.svelte';
 	import BookmarkMenuItems from './BookmarkMenuItems.svelte';
 	import Icon from './Icon.svelte';
+	import IdMenuItems from './IdMenuItems.svelte';
 	import MenuItem from './MenuItem.svelte';
 	import MenuSection from './MenuSection.svelte';
 	import { undoRepost } from '../stores/reactionRepost';
@@ -94,16 +93,6 @@
 		}
 	}
 
-	async function copyLink() {
-		moreOpen = false;
-		try {
-			await navigator.clipboard.writeText(`nostr:${naddrOf(event)}`);
-			toast(t.common.toastIdCopied);
-		} catch {
-			toast(t.common.toastCopyFailed, true);
-		}
-	}
-
 	/** 記事を書く画面で書き直す（この端末に書き直し中の下書きがあればその続き） */
 	function rewrite() {
 		moreOpen = false;
@@ -150,9 +139,7 @@
 		{#if auth.pubkey && isArticle}
 			<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
 		{/if}
-		<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId}</MenuItem>
-		<MenuItem icon="link" onclick={() => copyOkraLink(naddrOf(event))}>{t.common.copyOkraLink}</MenuItem>
-		<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
+		<IdMenuItems {event} id={naddrOf(event)} />
 		<MenuItem icon="external" href={njump}>{t.common.openNjump}</MenuItem>
 		{#if auth.pubkey}
 			{#if isArticle}

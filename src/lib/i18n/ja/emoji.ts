@@ -1,4 +1,5 @@
 // カスタム絵文字：作る画面（絵文字メーカー）と、絵文字・絵文字セットの画面
+import { k } from '../detail.svelte';
 export const emoji = {
 	// 作る画面
 	title: '絵文字を作成',
@@ -55,8 +56,10 @@ export const emoji = {
 	destination: '追加先',
 	destNoneInsert: '追加しない（入力のみ）',
 	destNoneReact: '追加しない（リアクションのみ）',
-	destList: '自分の絵文字リスト（kind:10030）',
-	destSet: (name: string) => `絵文字セット「${name}」（kind:30030）`,
+	get destList() {
+		return k('自分の絵文字リスト（kind:10030）');
+	},
+	destSet: (name: string) => k(`絵文字セット「${name}」（kind:30030）`),
 	submitInsert: '作成して入力',
 	submitInsertAdd: '作成して入力、追加する',
 	submitReact: '作成してリアクション',
@@ -93,11 +96,15 @@ export const emoji = {
 	sameName: '同じ名前があります',
 	add: '追加',
 	sameNameNote: (code: string) => `追加先に、同じショートコード（:${code}:）の別の絵文字があります。`,
-	noSetInfo: 'この絵文字には絵文字セットの情報（NIP-30 emoji タグの4番目の要素）がありません。この絵文字単体で追加できます。',
+	get noSetInfo() {
+		return k('この絵文字には絵文字セットの情報（NIP-30 emoji タグの4番目の要素）がありません。この絵文字単体で追加できます。');
+	},
 	setBy: (n: number) => `の絵文字セット（${n}個）`, // 「（名前） の絵文字セット（12個）」
 	removeSet: 'リストから外す', // 追加済みのセット。押すと自分の絵文字リスト（kind:10030）から外す
 	addSet: 'セットごと追加',
-	addSetNote: 'セットごと追加すると、自分の絵文字リスト（kind:10030）にこのセットを登録します。セットを作った人が更新すると、リストの絵文字も変わります。',
+	get addSetNote() {
+		return k('セットごと追加すると、自分の絵文字リスト（kind:10030）にこのセットを登録します。セットを作った人が更新すると、リストの絵文字も変わります。');
+	},
 	setGrid: '絵文字セットの絵文字（押すと選択します）',
 	setGridNote: '選択すると、上で選択中の絵文字が切り替わります。追加は1つずつ行えます。',
 	setNotFound: '絵文字セット（kind:30030）が見つかりませんでした。',
