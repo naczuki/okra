@@ -17,7 +17,8 @@
 		relays = [],
 		active,
 		notFoundHint = '',
-		actions
+		actions,
+		menu
 	}: {
 		id: string;
 		relays?: string[];
@@ -26,6 +27,8 @@
 		notFoundHint?: string;
 		/** チャンネルの説明の下に出すボタンなど */
 		actions?: Snippet;
+		/** 説明の右下に出す「その他」（⋯）。行を増やさないよう、名前・説明の右の列に置く */
+		menu?: Snippet;
 	} = $props();
 
 	const info = $derived(channels.get(id));
@@ -69,9 +72,12 @@
 		{@render actions?.()}
 	</div>
 {:else if info}
-	<div class="about">
-		<strong>{info.name}</strong>
-		{#if info.about}<p>{info.about}</p>{/if}
+	<div class="about" class:with-menu={!!menu}>
+		<div class="text">
+			<strong>{info.name}</strong>
+			{#if info.about}<p>{info.about}</p>{/if}
+		</div>
+		{#if menu}<div class="menu">{@render menu()}</div>{/if}
 		{#if actions}<div class="actions">{@render actions()}</div>{/if}
 	</div>
 {/if}
@@ -104,6 +110,18 @@
 		line-clamp: 2;
 		-webkit-line-clamp: 2;
 		overflow: hidden;
+	}
+	.about.with-menu {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 0.25rem;
+	}
+	.with-menu > .menu {
+		align-self: end;
+		margin-bottom: -0.3rem;
+	}
+	.with-menu > .actions {
+		grid-column: 1 / -1;
 	}
 	.actions {
 		margin-top: 0.5rem;

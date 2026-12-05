@@ -25,8 +25,10 @@
 		type ComposerEmoji,
 		type MentionCandidate
 	} from '../nostr/compose';
-	import { emojiTags, eventTitle } from '../nostr/tags';
+	import { emojiTags } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
+	import { quoteLine, quotedChannelId } from '../nostr/quoteLine';
+	import { loadChannels } from '../nostr/channels.svelte';
 	import {
 		addFiles,
 		addQuoteRefs,
@@ -121,11 +123,15 @@
 	const empty = $derived(!draft.text.trim() && draft.media.length === 0 && target.quotes.length === 0);
 	const canSend = $derived(!draft.sending && !pending && !failed && !empty);
 
-	/** 返信先・引用元の一行の説明 */
-	function summary(e: NostrEvent): string {
-		const text = e.kind === 30023 ? eventTitle(e) : e.content;
-		return text.replace(/\s+/g, ' ').trim();
-	}
+	/** 返信先・引用元の一行の説明（チャンネル・プロフィールなどは JSON でなく名前） */
+	const summary = quoteLine;
+
+	// 引用したチャンネルは、最新の名前・説明（作成者の kind:41）を読み込んでおく
+	$effect(() => {
+		const events = target.quotes.map((q) => quoteEvent(q)).filter((e) => !!e);
+		const ids = events.map(quotedChannelId).filter((id): id is string => !!id);
+		if (ids.length > 0) void untrack(() => loadChannels(ids, { seed: events.filter((e) => e.kind === 40) }));
+	});
 
 	function emojiMap(e: NostrEvent): Record<string, string> {
 		return Object.fromEntries(emojiTags(e).map((t) => [t.shortcode, t.url]));

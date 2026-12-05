@@ -7,6 +7,7 @@
 	import { isAddressable } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { showEventInfo } from '../stores/eventInfo.svelte';
+	import { copyOkraLink } from '../stores/okraLink';
 	import { toast } from '../stores/ui.svelte';
 	import Icon from './Icon.svelte';
 	import MenuItem from './MenuItem.svelte';
@@ -19,6 +20,7 @@
 		title = '',
 		size = 18,
 		top,
+		okraLink = false,
 		children
 	}: {
 		event: NostrEvent;
@@ -28,6 +30,8 @@
 		size?: number;
 		/** ID のコピーより上に出す項目（チャンネルの「チャンネルを編集」など）。あると下と線で区切る */
 		top?: Snippet;
+		/** 「okra のリンクをコピー」も出す（チャンネルなど、okra で開ける画面があるもの） */
+		okraLink?: boolean;
 		children?: Snippet;
 	} = $props();
 
@@ -48,6 +52,11 @@
 
 {#snippet base()}
 	<MenuItem icon="copy" onclick={copyId}>{t.common.copyId(idType)}</MenuItem>
+	{#if okraLink}
+		<MenuItem icon="link" onclick={() => copyOkraLink(idType === 'naddr' ? naddrOf(event) : neventOf(event))}
+			>{t.common.copyOkraLink}</MenuItem
+		>
+	{/if}
 	<MenuItem icon="code" onclick={() => showEventInfo(event, title)}>{t.common.eventInfo}</MenuItem>
 	{@render children?.()}
 {/snippet}

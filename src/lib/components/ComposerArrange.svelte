@@ -19,8 +19,9 @@
 	import Avatar from './Avatar.svelte';
 	import EmojiText from './EmojiText.svelte';
 	import Icon from './Icon.svelte';
-	import { emojiTags, eventTitle } from '../nostr/tags';
+	import { emojiTags } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
+	import { quoteLine } from '../nostr/quoteLine';
 	import { t } from '../i18n';
 
 	let {
@@ -149,10 +150,8 @@
 		message = t.composer.arrangeResetDone;
 	}
 
-	function summary(e: NostrEvent): string {
-		const text = e.kind === 30023 ? eventTitle(e) : e.content;
-		return text.replace(/\s+/g, ' ').trim();
-	}
+	/** 返信先・引用元の一行の説明（チャンネル・プロフィールなどは JSON でなく名前） */
+	const summary = quoteLine;
 
 	const altOf = (a: (typeof draft.media)[number]) => (a.alt !== undefined ? a.alt : (a.media?.alt ?? ''));
 

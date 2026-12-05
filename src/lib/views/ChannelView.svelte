@@ -15,13 +15,24 @@
 	let timeline = $state<ChannelTimeline>();
 </script>
 
+{#snippet actions()}
+	<ChannelActions {id} {relays} />
+{/snippet}
+{#snippet menu()}
+	<ChannelActions {id} {relays} menuOnly />
+{/snippet}
+
 <ViewFrame title={info ? `#${info.name}` : t.views.channel} onrefresh={async () => timeline?.refresh()}>
 	<div>
-		<ChannelTimeline bind:this={timeline} {id} {relays} active>
-			{#snippet actions()}
-				{#if auth.pubkey}<ChannelActions {id} {relays} />{/if}
-			{/snippet}
-		</ChannelTimeline>
+		<!-- ログイン中は参加・ピン留め・⋯ の列、していないときは ⋯ だけを説明の右下に -->
+		<ChannelTimeline
+			bind:this={timeline}
+			{id}
+			{relays}
+			active
+			actions={auth.pubkey ? actions : undefined}
+			menu={auth.pubkey ? undefined : menu}
+		/>
 	</div>
 </ViewFrame>
 
