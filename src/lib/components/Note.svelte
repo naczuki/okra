@@ -258,7 +258,7 @@
 		moreOpen = false;
 		try {
 			await navigator.clipboard.writeText(`nostr:${neventOf(event)}`);
-			toast(t.common.toastIdCopied('nevent'));
+			toast(t.common.toastIdCopied);
 		} catch {
 			toast(t.common.toastCopyFailed, true);
 		}
@@ -289,7 +289,7 @@
 			popovertarget="{uid}-more"><Icon name="more" /></button
 		>
 		<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
-			<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId('nevent')}</MenuItem>
+			<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId}</MenuItem>
 			<MenuItem icon="link" onclick={() => copyOkraLink(neventOf(event))}>{t.common.copyOkraLink}</MenuItem>
 			<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
 		</PopupMenu>
@@ -467,7 +467,7 @@
 					>
 					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
 						<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
-						<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId('nevent')}</MenuItem>
+						<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId}</MenuItem>
 						<MenuItem icon="link" onclick={() => copyOkraLink(neventOf(event))}>{t.common.copyOkraLink}</MenuItem>
 						<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
 						{#if event.kind === 1}

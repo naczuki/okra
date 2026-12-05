@@ -98,7 +98,7 @@
 		moreOpen = false;
 		try {
 			await navigator.clipboard.writeText(`nostr:${naddrOf(event)}`);
-			toast(t.common.toastIdCopied('naddr'));
+			toast(t.common.toastIdCopied);
 		} catch {
 			toast(t.common.toastCopyFailed, true);
 		}
@@ -150,7 +150,7 @@
 		{#if auth.pubkey && isArticle}
 			<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
 		{/if}
-		<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId('naddr')}</MenuItem>
+		<MenuItem icon="copy" onclick={copyLink}>{t.common.copyId}</MenuItem>
 		<MenuItem icon="link" onclick={() => copyOkraLink(naddrOf(event))}>{t.common.copyOkraLink}</MenuItem>
 		<MenuItem icon="code" onclick={() => showEventInfo(event)}>{t.common.eventInfo}</MenuItem>
 		<MenuItem icon="external" href={njump}>{t.common.openNjump}</MenuItem>

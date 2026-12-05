@@ -69,7 +69,7 @@ export const note = {
 	// 書き直した記事の時刻にマウスを置くと出る詳しい日時
 	articleTimeTitle: (published: string, updated: string) => `公開 ${published}、更新 ${updated}`,
 	release: 'アプリのリリース',
-	toastArticleCopied: 'naddr をコピーしました',
+	toastArticleCopied: 'ID をコピーしました',
 
 	// コメント（NIP-22）の宛先
 	commentToArticle: (title?: string) => `記事${title ? `「${title}」` : ''}へのコメント`,

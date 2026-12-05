@@ -43,7 +43,7 @@
 	async function copyId() {
 		try {
 			await navigator.clipboard.writeText(`nostr:${idType === 'naddr' ? naddrOf(event) : neventOf(event)}`);
-			toast(t.common.toastIdCopied(idType));
+			toast(t.common.toastIdCopied);
 		} catch {
 			toast(t.common.toastCopyFailed, true);
 		}
@@ -51,7 +51,7 @@
 </script>
 
 {#snippet base()}
-	<MenuItem icon="copy" onclick={copyId}>{t.common.copyId(idType)}</MenuItem>
+	<MenuItem icon="copy" onclick={copyId}>{t.common.copyId}</MenuItem>
 	{#if okraLink}
 		<MenuItem icon="link" onclick={() => copyOkraLink(idType === 'naddr' ? naddrOf(event) : neventOf(event))}
 			>{t.common.copyOkraLink}</MenuItem
