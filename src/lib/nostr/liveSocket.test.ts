@@ -12,6 +12,8 @@ class FakeSocket extends EventTarget {
 	/** リレーに届いたもの */
 	received: unknown[][] = [];
 	dead = false;
+	/** 遅いだけのリレー：確かめる問い合わせ以外の REQ には返事をしない（検索に時間がかかっているつもり） */
+	slow = false;
 	closeCalls = 0;
 	constructor(public url: string | URL) {
 		super();
@@ -26,7 +28,7 @@ class FakeSocket extends EventTarget {
 		if (this.dead) return;
 		const msg = JSON.parse(data) as unknown[];
 		this.received.push(msg);
-		if (msg[0] === 'REQ') this.reply(['EOSE', msg[1]]);
+		if (msg[0] === 'REQ' && !(this.slow && !String(msg[1]).startsWith('okra-alive-'))) this.reply(['EOSE', msg[1]]);
 		if (msg[0] === 'EVENT') this.reply(['OK', (msg[1] as NostrEvent).id, true, '']);
 	}
 	reply(msg: unknown[]) {
@@ -146,6 +148,46 @@ describe('黙って死んだ接続', () => {
 
 	it('画面に戻ったとき（checkIfQuiet）も、問い合わせに返事が無ければ close を出す', async () => {
 		const { socket, fake, closes } = await openSocket();
+		await vi.advanceTimersByTimeAsync(RESUME_QUIET_MS + 1);
+		fake.dead = true;
+		socket.checkIfQuiet(RESUME_QUIET_MS);
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+		expect(closes).toEqual([1006]);
+	});
+});
+
+describe('すぐには切らない（probeBeforeKill。ふつうのリレー向け）', () => {
+	const Patient = createLiveWebSocket(FakeSocket as unknown as typeof WebSocket, undefined, { probeBeforeKill: true });
+	async function openPatient() {
+		const socket = new Patient('wss://relay.example');
+		const fake = FakeSocket.all.at(-1)!;
+		const closes: number[] = [];
+		socket.addEventListener('close', (e) => closes.push((e as CloseEvent).code));
+		await vi.advanceTimersByTimeAsync(0);
+		return { socket, fake, closes };
+	}
+
+	it('遅いだけのリレーは、確かめる問い合わせに返事が来るので切らない', async () => {
+		const { socket, fake, closes } = await openPatient();
+		fake.slow = true;
+		socket.send(JSON.stringify(['REQ', 'search', { search: 'okra' }]));
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS * 3);
+		expect(probes(fake)).toHaveLength(1);
+		expect(closes).toEqual([]);
+	});
+
+	it('死んだ接続は、確かめる問い合わせにも返事が無ければ close（1006）を出す', async () => {
+		const { socket, fake, closes } = await openPatient();
+		fake.dead = true;
+		socket.send(JSON.stringify(['REQ', 'a', { kinds: [10002] }]));
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+		expect(closes).toEqual([]);
+		await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+		expect(closes).toEqual([1006]);
+	});
+
+	it('画面に戻ったとき（checkIfQuiet）は、問い合わせに返事が無ければそのまま close を出す', async () => {
+		const { socket, fake, closes } = await openPatient();
 		await vi.advanceTimersByTimeAsync(RESUME_QUIET_MS + 1);
 		fake.dead = true;
 		socket.checkIfQuiet(RESUME_QUIET_MS);

@@ -15,6 +15,7 @@ import { firstThenNewer, type EarlyLatest } from './latest';
 import { askSigner } from './signerQueue';
 import { assertCanSign } from '../stores/readOnly';
 import { settings } from '../stores/settings.svelte';
+import { createLiveWebSocket } from './liveSocket';
 import { t } from '../i18n';
 
 export type { LazyFilter };
@@ -46,7 +47,15 @@ export const rxNostr = createRxNostr({
 	connectionStrategy: 'lazy-keep',
 	// 応答の遅いリレーを待ちすぎない（まとめたーと同じ 4 秒）
 	eoseTimeout: 4_000,
-	okTimeout: 15_000
+	okTimeout: 15_000,
+	// 黙って死んだ接続（close が来ないまま、送っても届かない）に気づいてつなぎ直す（liveSocket.ts）。
+	// PWA を裏に回したあとなどにこうなると、rx-nostr は「つながっている」のままつなぎ直さず、問い合わせは
+	// 返事が無いまま時間切れになり、引っ張って更新しても直らず、アプリを落として開き直すまで読めなかった
+	// （2026-12-05 にユーザーから、割とよく起きると聞いた。他人のリレーリストが「見つかりません」になった）。
+	// 検索など返事に時間のかかる問い合わせもあるので、すぐには切らず、確かめる問い合わせにも返事が無いときだけ切る
+	...(typeof WebSocket === 'undefined'
+		? {}
+		: { websocketCtor: createLiveWebSocket(WebSocket, undefined, { probeBeforeKill: true }) })
 });
 
 /**
