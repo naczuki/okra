@@ -70,6 +70,8 @@ export const profile = {
 	searchFromLists: (relays: string) => `このアカウントの書き込みリレー（${relays}）と自分の読み込みリレーから取得しました`,
 	searchFromOwn: '自分の書き込みリレーと読み込みリレーから取得しました',
 	searchFromMine: 'このアカウントの書き込みリレーは自分の読み込みリレーと同じだったため、自分の読み込みリレーから取得しました',
+	/** 何も出なかったときの説明を開くボタン（右下の ⓘ）の読み上げ名・ツールチップ */
+	searchedToggle: 'どこから取得したか',
 	searchFromHints: (relays?: string) =>
 		`このアカウントのリレーリスト（kind:10002）に書き込みリレーがないため、自分の読み込みリレー${relays ? `と、イベントを受け取ったリレーヒント（${relays}）` : 'だけ'}から取得しました`,
 
