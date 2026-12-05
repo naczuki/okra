@@ -92,6 +92,15 @@ const NOSTR_LOGIN_CSS = `
   .nl-footer {
     display: none !important;
   }
+  /* 「アプリで接続」の一覧のアプリ名。nostr-login は1行で「…」にする（truncate）ので、
+     狭い幅や文字を大きくしたときも全文が読めるよう折り返す */
+  li .nl-title.truncate {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: anywhere !important;
+    line-height: 1.4 !important;
+  }
   /* NIP-46 のリレー設定の「追加」ボタンが細く、日本語が縦に折り返すので */
   .nip46-relay-settings button {
     white-space: nowrap !important;
