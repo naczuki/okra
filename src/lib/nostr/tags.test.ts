@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientName, contentWarning, emojiTags, isSafeUrl, pictureSrc, reactionTarget, replyAuthorHint, replyInfo } from './tags';
+import { addressOf, clientName, contentWarning, emojiTags, isAddressableKind, isSafeUrl, pictureSrc, reactionTarget, replyAuthorHint, replyInfo } from './tags';
 import { groupReactions } from './reactions.svelte';
 import { CLIENT_NAME, replaceableCreatedAt, withClientTag } from './client';
 import { settings } from '../stores/settings.svelte';
@@ -165,5 +165,18 @@ describe('contentWarning', () => {
 		expect(contentWarning(ev([['t', 'x']]))).toBeUndefined();
 		expect(contentWarning(ev([['content-warning']]))).toBe('');
 		expect(contentWarning(ev([['content-warning', '  ネタバレ\n注意 ']]))).toBe('ネタバレ 注意');
+	});
+});
+
+describe('addressOf（普通の置き換え型）', () => {
+	const base = { id: 'x', pubkey: 'pk', created_at: 0, content: '', sig: '' };
+	it('kind:0 などは d タグを見ない（NIP-01 の `0:pubkey:`）', () => {
+		expect(addressOf({ ...base, kind: 0, tags: [] })).toBe('0:pk:');
+		expect(addressOf({ ...base, kind: 10002, tags: [['d', 'x']] })).toBe('10002:pk:');
+	});
+	it('kind:30000〜39999 は d タグで区別する', () => {
+		expect(addressOf({ ...base, kind: 30023, tags: [['d', 'a']] })).toBe('30023:pk:a');
+		expect(isAddressableKind(30023)).toBe(true);
+		expect(isAddressableKind(0)).toBe(false);
 	});
 });

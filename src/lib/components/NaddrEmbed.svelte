@@ -1,5 +1,6 @@
 <script lang="ts">
-	// naddr（アドレス指定のイベント）の引用。記事（kind:30023）とアプリのリリース（kind:30063）はカードにする
+	// naddr（アドレス指定のイベント）の引用。記事（kind:30023）とアプリのリリース（kind:30063）はカードにする。
+	// プロフィール（kind:0）を d を空にした naddr で指したもの（NIP-19。lumilumi の引用など）は、nevent の引用と同じプロフィールのカード
 	import { addressCache, addressKey, missingAddresses, refreshAddress, requestAddress } from '../nostr/cache.svelte';
 	import { inThreadView } from '../stores/threadView';
 	import type { Pointer } from '../nostr/nip19';
@@ -10,6 +11,7 @@
 	import KindSummaryCard from './KindSummaryCard.svelte';
 	import LiveCard from './LiveCard.svelte';
 	import EmojiSetCard from './EmojiSetCard.svelte';
+	import ProfileCard from './ProfileCard.svelte';
 	import { summarizeKind } from '../nostr/kindSummary';
 	import { t } from '../i18n';
 
@@ -18,7 +20,10 @@
 	const key = $derived(addressKey(pointer.kind, pointer.pubkey, pointer.identifier));
 	// スレッド画面では、持っていても新しい版が無いか聞き直す（記事・絵文字セットなどは書き直されることがある）
 	const fresh = inThreadView();
+	const isProfile = $derived(pointer.kind === 0);
 	$effect(() => {
+		// プロフィールはカードがその人の今のプロフィールを読み込む
+		if (isProfile) return;
 		if (fresh) void refreshAddress(pointer.kind, pointer.pubkey, pointer.identifier, pointer.relays);
 		else requestAddress(pointer.kind, pointer.pubkey, pointer.identifier, pointer.relays);
 	});
@@ -34,7 +39,9 @@
 	);
 </script>
 
-{#if event && event.kind === 30023}
+{#if isProfile}
+	<ProfileCard pubkey={pointer.pubkey} relays={pointer.relays} />
+{:else if event && event.kind === 30023}
 	<ArticleCard {event} compact relays={pointer.relays} />
 {:else if event && event.kind === RELEASE_KIND}
 	<ReleaseCard {event} relays={pointer.relays} />

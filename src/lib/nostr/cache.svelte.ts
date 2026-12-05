@@ -11,7 +11,7 @@ import {
 import type { Birthday, NostrEvent, Profile } from './types';
 import { settings } from '../stores/settings.svelte';
 import { auth } from '../stores/auth.svelte';
-import { addressOf, emojiSetsOf, emojiTags, isSafeUrl, pictureSrc } from './tags';
+import { addressOf, isAddressableKind, emojiSetsOf, emojiTags, isSafeUrl, pictureSrc } from './tags';
 import { shortNpub } from './links';
 import { parseRelayList, relayKey } from './relays';
 import { trimOldest } from './bounded';
@@ -673,11 +673,12 @@ async function loadAddresses(queue: typeof addressQueue) {
 	const me = auth.pubkey;
 	const ownWrite = ownWriteRelaysFor(me, queue.map((q) => q.pubkey));
 	const hints = [...new Set(wsOnly([...queue.flatMap((q) => q.relays), ...ownWrite]))];
-	const filterOf = (q: (typeof queue)[number]) => ({
-		kinds: [q.kind],
-		authors: [q.pubkey],
-		'#d': [q.identifier]
-	});
+	// 普通の置き換え型（kind:0・3・10000〜19999）は d タグを持たないので、kind と作った人だけで探す
+	// （NIP-19 では d を空にした naddr、NIP-01 では `0:pubkey:` の a タグで指される）
+	const filterOf = (q: (typeof queue)[number]) =>
+		isAddressableKind(q.kind)
+			? { kinds: [q.kind], authors: [q.pubkey], '#d': [q.identifier] }
+			: { kinds: [q.kind], authors: [q.pubkey] };
 	// 届いた分から入れる（あとから新しい版が届いたら置き換わる）
 	for (let i = 0; i < queue.length; i += 30) {
 		await streamEvents(queue.slice(i, i + 30).map(filterOf), putAddressables, {
