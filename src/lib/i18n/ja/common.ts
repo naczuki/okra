@@ -32,12 +32,12 @@ export const common = {
 	more: 'その他',
 	copyId: 'ID をコピー', // nevent・naddr・npub など形を問わず「ID」と呼ぶ（2026-12-05 ユーザー指示）
 	toastIdCopied: 'ID をコピーしました',
-	// くわしいモードでは形（nevent・naddr・npub）まで書く
+	// わかる人用モードでは形（nevent・naddr・npub）まで書く
 	copyIdAs: (type: string) => `ID（${type}）をコピー`,
 	toastIdCopiedAs: (type: string) => `ID（${type}）をコピーしました`,
-	copyHexId: 'ID（16進数）をコピー', // くわしいモードだけ。イベント ID・公開鍵の16進数64桁
+	copyHexId: 'ID（16進数）をコピー', // わかる人用モードだけ。イベント ID・公開鍵の16進数64桁
 	toastHexIdCopied: 'ID（16進数）をコピーしました',
-	broadcast: 'ブロードキャスト', // くわしいモードだけ。⋯ から直接送り直す（JSON のシートが開いて結果が出る）
+	broadcast: 'ブロードキャスト', // わかる人用モードだけ。⋯ から直接送り直す（JSON のシートが開いて結果が出る）
 	copyOkraLink: 'okra のリンクをコピー', // okra でそのまま開ける URL（njump などと区別できるように「okra の」を付ける）
 	toastOkraLinkCopied: 'okra のリンクをコピーしました',
 	copyThing: (what: string) => `${what}をコピー`, // 「Lightning アドレスをコピー」など

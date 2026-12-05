@@ -122,7 +122,7 @@ export interface Settings {
   /** アニメーション画像の再生（ANIMATION_MODES） */
   animation: AnimationMode;
   /**
-   * くわしいモード（2026-12-05 にユーザーから）。オンのときだけ JSON・ブロードキャスト・16進数の ID のコピーを出し、
+   * わかる人用モード（2026-12-05 にユーザーから）。オンのときだけ JSON・ブロードキャスト・16進数の ID のコピーを出し、
    * 「ID（nevent）をコピー」のように形まで書き、説明の文に NIP・kind の補足を添える。
    * 初期値は新しい端末ではオフ、前から okra を使っている端末（設定が保存済み）ではオン（今までの見た目のまま）
    */
@@ -231,7 +231,7 @@ function checked(s: Settings): Settings {
   };
 }
 
-/** 前から okra を使っている端末か（くわしいモードを足す前の設定が保存されている） */
+/** 前から okra を使っている端末か（わかる人用モードを足す前の設定が保存されている） */
 function savedBeforeExpertMode(): boolean {
   try {
     const raw = localStorage.getItem(KEY);

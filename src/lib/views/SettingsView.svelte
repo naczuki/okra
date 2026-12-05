@@ -63,7 +63,7 @@
 	}
 	let relaysSection = $state<HTMLDetailsElement>();
 
-	/** 「ログイン方法：ブラウザの拡張機能」。くわしいモードでは nostr-login の値も添える（extension・nostr-login） */
+	/** 「ログイン方法：ブラウザの拡張機能」。わかる人用モードでは nostr-login の値も添える（extension・nostr-login） */
 	function loginMethodText(method: string): string {
 		const names: Record<string, string> = t.settings.loginMethodNames;
 		const name = names[method] ?? t.settings.loginMethodUnknown;
@@ -1049,7 +1049,7 @@
 		</details>
 
 
-			<!-- ログアウト中は、くわしいモードのときだけ（中身が「ほかのリレー」だけになるので） -->
+			<!-- ログアウト中は、わかる人用モードのときだけ（中身が「ほかのリレー」だけになるので） -->
 			{#if auth.pubkey || settings.expertMode}
 			<details
 				class="disclosure section"
@@ -1097,7 +1097,7 @@
 					</p>
 					{#if settings.expertMode}<h3>{t.settings.otherRelays}</h3>{/if}
 				{/if}
-				<!-- 検索・探しに行く・見つからないときのリレーは、くわしいモードのときだけ -->
+				<!-- 検索・探しに行く・見つからないときのリレーは、わかる人用モードのときだけ -->
 				{#if settings.expertMode}
 				<form class="relays" onsubmit={saveRelays}>
 					<label>

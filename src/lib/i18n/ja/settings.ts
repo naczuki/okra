@@ -66,7 +66,7 @@ export const settings = {
 		return k('フォローしているユーザーのチャンネルへの投稿（kind:42）をホームTLに表示します。');
 	},
 	keepSearch: '直近の検索結果を保持',
-	expertMode: 'くわしいモード',
+	expertMode: 'わかる人用モード',
 	expertModeHint:
 		'Nostr のしくみが分かる人向けです。投稿などの「その他」に、JSON（受け取ったリレー）・ブロードキャスト・16進数の ID のコピーを出し、ID は「ID（nevent）をコピー」のように形まで表示します。説明の文に種類の番号（kind:3 など）を添え、設定の「リレー」に検索などに使うリレーを出します。この端末のみの設定です。',
 	keepSearchHint: '検索画面を閉じても、検索ワード・絞り込み・結果を残し、次に開いたときにそのまま表示します。ページを再読み込みすると消えます。',
@@ -235,7 +235,7 @@ export const settings = {
 
 	// アカウント
 	account: 'アカウント',
-	// raw は nostr-login が返す値（extension など）。くわしいモードのときだけ添える
+	// raw は nostr-login が返す値（extension など）。わかる人用モードのときだけ添える
 	loginMethod: (name: string, raw?: string) => `ログイン方法：${name}${raw ? `（${raw}・nostr-login）` : ''}`,
 	loginMethodNames: {
 		extension: 'ブラウザの拡張機能',

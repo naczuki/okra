@@ -1,4 +1,4 @@
-// 「ID をコピー」。くわしいモード（設定 › 表示）では「ID（nevent）をコピー」のように形まで書き、
+// 「ID をコピー」。わかる人用モード（設定 › 表示）では「ID（nevent）をコピー」のように形まで書き、
 // 16進数の ID（イベント ID・公開鍵）のコピーも出す
 import { settings } from './settings.svelte';
 import { toast } from './ui.svelte';

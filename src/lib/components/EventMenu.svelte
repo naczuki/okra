@@ -1,6 +1,6 @@
 <script lang="ts">
 	// 投稿以外のもの（リポスト・通知の行・チャンネル・記事など）の「その他」（⋯）：
-	// ID（nevent／記事などは naddr）のコピーと、くわしいモードでは JSON・受け取ったリレーの表示（IdMenuItems）。ほかの項目は children で足す
+	// ID（nevent／記事などは naddr）のコピーと、わかる人用モードでは JSON・受け取ったリレーの表示（IdMenuItems）。ほかの項目は children で足す
 	import type { Snippet } from 'svelte';
 	import { naddrOf } from '../nostr/article';
 	import { neventOf } from '../nostr/nip19';

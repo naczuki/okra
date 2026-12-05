@@ -1,6 +1,6 @@
 <script lang="ts">
 	// 「その他」（⋯）の ID・JSON の項目のまとまり：ID をコピー・okra のリンクをコピー。
-	// くわしいモード（設定 › 表示）のときは「ID（nevent）をコピー」のように形まで書き、
+	// わかる人用モード（設定 › 表示）のときは「ID（nevent）をコピー」のように形まで書き、
 	// 16進数の ID のコピー・JSON（受け取ったリレー）・ブロードキャストも出す
 	import { blockedByProtection } from '../nostr/broadcast';
 	import { session } from '../nostr/session.svelte';

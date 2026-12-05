@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { detail, k } from './detail.svelte';
 import { t } from '.';
 
-describe('くわしいモードの補足（k）', () => {
+describe('わかる人用モードの補足（k）', () => {
 	afterEach(() => {
 		detail.on = false;
 	});
