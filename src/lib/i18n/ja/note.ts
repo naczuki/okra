@@ -157,7 +157,7 @@ export const note = {
 	viewerMoveForward: '後ろへ移す',
 	viewerMoved: (n: number, total: number) => `${n}番目に移しました（全${total}件）`,
 
-	// JSON・リレーの画面
+	// JSON（と受け取ったリレー）の画面
 	eventInfoTitle: (kind?: number) => (kind === undefined ? 'イベント' : `イベント（kind:${kind}）`),
 	eventInfoRelays: (n: number) => `受け取ったリレー（${n}）`,
 	eventInfoNoRecord: '記録がありません。',

@@ -35,7 +35,7 @@ export const common = {
 	toastOkraLinkCopied: 'okra のリンクをコピーしました',
 	copyThing: (what: string) => `${what}をコピー`, // 「Lightning アドレスをコピー」など
 	toastThingCopied: (what: string) => `${what}をコピーしました`,
-	eventInfo: 'JSON・リレー',
+	eventInfo: 'JSON', // 投稿などの「その他」。JSON と受け取ったリレーの画面を開く（12-05 に「JSON・リレー」から改名）
 	openNjump: 'njump で開く',
 
 	// 取り消し・削除の確認（NIP-09）
