@@ -60,6 +60,7 @@
 	import MenuItem from '../components/MenuItem.svelte';
 	import Sheet from '../components/Sheet.svelte';
 	import ProfileAbout from '../components/ProfileAbout.svelte';
+	import UserEventsSheet from '../components/UserEventsSheet.svelte';
 	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import type { RelayConfig } from '../nostr/types';
@@ -110,7 +111,7 @@
 	let writeRelays: string[] = [];
 	// その人の読み込みリレー（NIP-65）。「TL」タブは、その人が npub でログインしたときと同じくここから読む
 	let theirReadRelays = $state.raw<string[]>([]);
-	// その人のリレーリスト（NIP-65 kind:10002）そのものと、読み終えたか（「リレー」の一覧に出す）
+	// その人のリレーリスト（NIP-65 kind:10002）そのものと、読み終えたか（「リレーリスト」の一覧に出す）
 	let relayListEvent = $state.raw<NostrEvent | undefined>();
 	let relayListChecked = $state(false);
 	const theirRelays = $derived<RelayConfig[]>(parseRelayList(relayListEvent));
@@ -512,17 +513,14 @@
 		results = null;
 	}
 
-	// 「その他」：プロフィール（kind:0）の JSON・受け取ったリレーと、その人のリレー（kind:10002）
+	// 「その他」：その人のリレーリスト（kind:10002）と、イベントの JSON
 	const uid = $props.id();
 	let moreOpen = $state(false);
 	let moreButton = $state<HTMLElement>();
 	let relaysOpen = $state(false);
 
-	function showProfileJson() {
-		const kind0 = profileEvent(pubkey);
-		if (kind0) showEventInfo(kind0, t.profile.profileJsonTitle);
-		else toast(t.profile.toastProfileNotFound, true);
-	}
+	// 「イベントの JSON」：プロフィール・フォローリスト・リレーリストと、kind を指定して探す（UserEventsSheet）
+	let eventsOpen = $state(false);
 
 	function openRelay(url: string) {
 		relaysOpen = false;
@@ -663,7 +661,7 @@
 			>
 			<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
 				<MenuItem icon="relay" onclick={() => (relaysOpen = true)}>{t.profile.relays}</MenuItem>
-				<MenuItem icon="code" onclick={showProfileJson}>{t.profile.profileJson}</MenuItem>
+				<MenuItem icon="code" onclick={() => (eventsOpen = true)}>{t.profile.profileJson}</MenuItem>
 				<MenuItem icon="copy" onclick={copyNpub}>{t.profile.copyNpub}</MenuItem>
 				<MenuItem icon="link" onclick={() => copyOkraLink(npub)}>{t.common.copyOkraLink}</MenuItem>
 				{#if auth.pubkey && !isMe}
@@ -812,6 +810,17 @@
 {#if auth.pubkey}
 	<PostButton hidden={composer.open} label={t.profile.post} layer={21} onclick={() => openNewPost()} />
 {/if}
+
+<UserEventsSheet
+	bind:open={eventsOpen}
+	{pubkey}
+	name={displayName(pubkey)}
+	follows={contacts}
+	followsReady={contactsReady}
+	relayList={relayListEvent}
+	relayListReady={relayListChecked}
+	relays={() => [...new Set([...writeRelays, ...settings.indexRelays])]}
+/>
 
 <Sheet bind:open={relaysOpen} title={t.profile.relaysOf(displayName(pubkey))}>
 	{#if !relayListChecked}

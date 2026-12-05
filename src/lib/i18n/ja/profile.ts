@@ -47,10 +47,9 @@ export const profile = {
 	nip05Unknown: 'NIP-05：確認できませんでした（サーバーに接続できない、CORS で読めないなど）',
 
 	// 「その他」のメニュー
-	relays: 'リレー',
-	profileJson: 'JSON・リレー（kind:0）',
+	relays: 'リレーリスト',
+	profileJson: 'イベントの JSON',
 	profileJsonTitle: 'プロフィール（kind:0）',
-	toastProfileNotFound: 'プロフィール（kind:0）が見つかりませんでした',
 	copyNpub: 'ID をコピー',
 	toastNpubCopied: 'ID をコピーしました',
 	npubCopied: 'コピーしました', // 自分のプロフィールの見出しのコピーボタンを押したあとの読み上げ名
@@ -98,16 +97,37 @@ export const profile = {
 	post: '投稿', // 右下の投稿ボタン
 
 	// リレーの一覧
-	relaysOf: (name: string) => `${name} のリレー`,
+	relaysOf: (name: string) => `${name} のリレーリスト`,
 	relayListNotFound: 'リレーリスト（NIP-65 kind:10002）が見つかりませんでした。',
 	relayListEmpty: 'リレーリスト（kind:10002）が空です。',
 	relayReadWrite: '読み込み・書き込み',
 	relayRead: '読み込みのみ',
 	relayWrite: '書き込みのみ',
 	relayListNote: 'リレーリスト（NIP-65 kind:10002）の一覧です。選択すると、該当リレーのタイムラインを表示します。',
-	relayListJson: 'JSON・リレー（kind:10002）',
+	relayListJson: 'リレーリストの JSON',
 	relayListJsonTitle: 'リレーリスト（kind:10002）',
 	relaySettings: 'リレーを設定',
+
+	// 「イベントの JSON」のシート（UserEventsSheet.svelte）。最初に並べるのはプロフィール・フォロー・リレーリストだけ。
+	// ほかの kind は番号を入れて探す（いろいろ並べると、その人の様子を詮索しているようになるので。2026-12-05）
+	eventsTitle: (name: string) => `${name} のイベント`,
+	eventsProfile: 'プロフィール',
+	eventsFollows: 'フォローリスト',
+	eventsFollowsTitle: 'フォローリスト（kind:3）',
+	eventsRelayList: 'リレーリスト',
+	eventsLoading: '探しています…',
+	eventsNotFound: '見つかりません',
+	eventsUpdated: (time: string) => `更新 ${time}`,
+	eventsRowAria: (name: string, kind: number, state: string) => `${name}（kind:${kind}）、${state}。JSON を表示`,
+	eventsFindHeading: 'kind を指定して探す',
+	eventsFindLabel: 'kind の番号',
+	eventsFindButton: '探す',
+	eventsFindInvalid: '0〜65535 の数字を入れてください。',
+	eventsFindEphemeral: 'kind:20000〜29999 はその場限りのイベントで、リレーに残りません。',
+	eventsFindNone: (kind: number) => `kind:${kind} のイベントは見つかりませんでした。`,
+	eventsFindCount: (kind: number, n: number, max: number) =>
+		n >= max ? `kind:${kind} を新しい順に ${n} 件表示しています。` : `kind:${kind} が ${n} 件見つかりました。`,
+	eventsFindNote: 'このユーザーの書き込みリレーと、自分の読み込みリレーから探します。',
 
 	// 詳しい情報（もっと見る）
 	petname: '呼び名（petname）',
