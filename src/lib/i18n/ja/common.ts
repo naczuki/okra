@@ -35,8 +35,8 @@ export const common = {
 	// わかる人用モードでは形（nevent・naddr・npub）まで書く
 	copyIdAs: (type: string) => `ID（${type}）をコピー`,
 	toastIdCopiedAs: (type: string) => `ID（${type}）をコピーしました`,
-	copyHexId: 'ID（16進数）をコピー', // わかる人用モードだけ。イベント ID・公開鍵の16進数64桁
-	toastHexIdCopied: 'ID（16進数）をコピーしました',
+	copyHexId: 'ID（Hex）をコピー', // わかる人用モードだけ。イベント ID・公開鍵の16進数64桁
+	toastHexIdCopied: 'ID（Hex）をコピーしました',
 	broadcast: 'ブロードキャスト', // わかる人用モードだけ。⋯ から直接送り直す（JSON のシートが開いて結果が出る）
 	copyOkraLink: 'okra のリンクをコピー', // okra でそのまま開ける URL（njump などと区別できるように「okra の」を付ける）
 	toastOkraLinkCopied: 'okra のリンクをコピーしました',
