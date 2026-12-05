@@ -20,6 +20,15 @@ const PROBE_PREFIX = 'okra-alive-';
 const NO_SUCH_ID = '0'.repeat(64);
 const OPEN = 1;
 
+export interface LiveSocketOptions {
+	/**
+	 * 送ったものに ANSWER_TIMEOUT_MS のうちに何も届かなくても、すぐ死んだとせず、確かめる問い合わせ（EOSE がすぐ返る）を
+	 * 送ってもう一度待つ。返事に時間のかかる問い合わせ（検索・大きな REQ）を送るふつうのリレー向け。
+	 * 遅いだけのリレーを切ってつなぎ直し、同じ REQ をまた送る、を繰り返さないため
+	 */
+	probeBeforeKill?: boolean;
+}
+
 type SocketCtor = new (url: string | URL, protocols?: string | string[]) => WebSocket;
 
 /** 問い合わせへの返事（["EOSE", id]・["CLOSED", id, …]）なら、その種類と ID */
@@ -45,7 +54,11 @@ function closeEvent(code: number, reason: string): Event {
  * 黙って死んだ接続に気づく WebSocket を作る（Base はふつう端末の WebSocket）。
  * 死んだと分かったら、本物の close を待たずに close（1006＝異常な切断）を出す。rx-nostr はそれでつなぎ直す
  */
-export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => Date.now()) {
+export function createLiveWebSocket(
+	Base: SocketCtor,
+	now: () => number = () => Date.now(),
+	opts: LiveSocketOptions = {}
+) {
 	const sockets = new Set<LiveWebSocket>();
 
 	class LiveWebSocket extends Base {
@@ -55,6 +68,8 @@ export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => 
 		/** 返事をまだ受け取っていない問い合わせの ID */
 		#probeIds = new Set<string>();
 		#dead = false;
+		/** 今待っているのは、確かめる問い合わせへの返事か */
+		#probing = false;
 		/** 死んだ接続として close を出したあと（本物の close などは rx-nostr に渡さない） */
 		#closeReported = false;
 
@@ -100,13 +115,24 @@ export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => 
 				return;
 			}
 			this.#probeIds.add(id);
+			this.#probing = true;
 			this.#waitForAnswer();
 		}
 
 		/** ANSWER_TIMEOUT_MS のうちに何も届かなければ、死んだ接続とする（もう待っていればそのまま） */
 		#waitForAnswer(): void {
 			if (this.#dead || this.#answerTimer !== undefined || this.readyState !== OPEN) return;
-			this.#answerTimer = setTimeout(() => this.#kill(), ANSWER_TIMEOUT_MS);
+			this.#answerTimer = setTimeout(() => this.#onSilence(), ANSWER_TIMEOUT_MS);
+		}
+
+		/** 待っても何も届かなかった。確かめる問い合わせをまだ送っていなければ送ってもう一度待ち、送っていれば死んだとする */
+		#onSilence(): void {
+			this.#answerTimer = undefined;
+			if (opts.probeBeforeKill && !this.#probing && !this.#dead && this.readyState === OPEN) {
+				this.check();
+				if (this.#probing) return;
+			}
+			this.#kill();
 		}
 
 		#onMessage(e: MessageEvent): void {
@@ -115,6 +141,7 @@ export function createLiveWebSocket(Base: SocketCtor, now: () => number = () => 
 				return;
 			}
 			this.#heardAt = now();
+			this.#probing = false;
 			// 待っていた返事でなくても、何か届けば生きている
 			clearTimeout(this.#answerTimer);
 			this.#answerTimer = undefined;
