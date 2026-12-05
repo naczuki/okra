@@ -1,16 +1,13 @@
 <script lang="ts">
 	// 投稿以外のもの（リポスト・通知の行・チャンネル・記事など）の「その他」（⋯）：
-	// ID（nevent／記事などは naddr）のコピーと、JSON・受け取ったリレーの表示。ほかの項目は children で足す
+	// ID（nevent／記事などは naddr）のコピーと、くわしいモードでは JSON・受け取ったリレーの表示（IdMenuItems）。ほかの項目は children で足す
 	import type { Snippet } from 'svelte';
 	import { naddrOf } from '../nostr/article';
 	import { neventOf } from '../nostr/nip19';
 	import { isAddressable } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
-	import { showEventInfo } from '../stores/eventInfo.svelte';
-	import { copyOkraLink } from '../stores/okraLink';
-	import { toast } from '../stores/ui.svelte';
 	import Icon from './Icon.svelte';
-	import MenuItem from './MenuItem.svelte';
+	import IdMenuItems from './IdMenuItems.svelte';
 	import MenuSection from './MenuSection.svelte';
 	import PopupMenu from './PopupMenu.svelte';
 	import { t } from '../i18n';
@@ -38,26 +35,11 @@
 	const uid = $props.id();
 	let open = $state(false);
 	let button = $state<HTMLElement>();
-	const idType = $derived(isAddressable(event) ? 'naddr' : 'nevent');
-
-	async function copyId() {
-		try {
-			await navigator.clipboard.writeText(`nostr:${idType === 'naddr' ? naddrOf(event) : neventOf(event)}`);
-			toast(t.common.toastIdCopied);
-		} catch {
-			toast(t.common.toastCopyFailed, true);
-		}
-	}
+	const nip19Id = $derived(isAddressable(event) ? naddrOf(event) : neventOf(event));
 </script>
 
 {#snippet base()}
-	<MenuItem icon="copy" onclick={copyId}>{t.common.copyId}</MenuItem>
-	{#if okraLink}
-		<MenuItem icon="link" onclick={() => copyOkraLink(idType === 'naddr' ? naddrOf(event) : neventOf(event))}
-			>{t.common.copyOkraLink}</MenuItem
-		>
-	{/if}
-	<MenuItem icon="code" onclick={() => showEventInfo(event, title)}>{t.common.eventInfo}</MenuItem>
+	<IdMenuItems {event} id={nip19Id} {title} {okraLink} />
 	{@render children?.()}
 {/snippet}
 

@@ -48,6 +48,13 @@
 		doneFor = '';
 		before = new Set();
 	});
+	// ⋯ の「ブロードキャスト」から開いたときは、開いてすぐ送る（上の、結果を消す処理のあと）
+	$effect(() => {
+		const id = eventInfo.broadcastId;
+		if (!id || !event || event.id !== id) return;
+		eventInfo.broadcastId = '';
+		void broadcast();
+	});
 	const blocked = $derived(event ? blockedByProtection(event, session.pubkey) : false);
 	const justSent = $derived(new Set(results.filter((r) => r.status === 'ok').map((r) => relayKey(r.url))));
 

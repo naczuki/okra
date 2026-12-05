@@ -62,6 +62,13 @@
 		logoutKeyOpen = true;
 	}
 	let relaysSection = $state<HTMLDetailsElement>();
+
+	/** 「ログイン方法：ブラウザの拡張機能」。くわしいモードでは nostr-login の値も添える（extension・nostr-login） */
+	function loginMethodText(method: string): string {
+		const names: Record<string, string> = t.settings.loginMethodNames;
+		const name = names[method] ?? t.settings.loginMethodUnknown;
+		return t.settings.loginMethod(name, settings.expertMode ? method || undefined : undefined);
+	}
 	/** マウスなどで操作している端末か（ホイールの設定はそのときだけ出す） */
 	const canHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 	// 項目を指定して開かれたら（自分のリレー一覧の「リレーを設定」）、その項目を開いてそこまで送る
@@ -569,6 +576,13 @@
 					<small>{t.settings.keepSearchHint}</small>
 				</span>
 			</label>
+			<label class="check">
+				<input type="checkbox" bind:checked={settings.expertMode} />
+				<span>
+					{t.settings.expertMode}
+					<small>{t.settings.expertModeHint}</small>
+				</span>
+			</label>
 		</details>
 
 		<details
@@ -1035,6 +1049,8 @@
 		</details>
 
 
+			<!-- ログアウト中は、くわしいモードのときだけ（中身が「ほかのリレー」だけになるので） -->
+			{#if auth.pubkey || settings.expertMode}
 			<details
 				class="disclosure section"
 				bind:this={relaysSection}
@@ -1079,8 +1095,10 @@
 					<p class="muted small">
 						{t.settings.relayCount(draftRead, draftWrite)}{#if draftRead === 0 || draftWrite === 0}{t.settings.relayNeedBoth}{/if}{#if draftRead > 4 || draftWrite > 4}{t.settings.relayTooMany}{/if}{t.settings.relaySaveNote}
 					</p>
-					<h3>{t.settings.otherRelays}</h3>
+					{#if settings.expertMode}<h3>{t.settings.otherRelays}</h3>{/if}
 				{/if}
+				<!-- 検索・探しに行く・見つからないときのリレーは、くわしいモードのときだけ -->
+				{#if settings.expertMode}
 				<form class="relays" onsubmit={saveRelays}>
 					<label>
 						{t.settings.searchRelays}
@@ -1100,7 +1118,9 @@
 					</div>
 					<p class="muted small">{t.settings.fallbackRelaysNote}</p>
 				</form>
+				{/if}
 			</details>
+			{/if}
 
 			<details
 				class="disclosure section"
@@ -1111,11 +1131,11 @@
 				{#if auth.pubkey}
 					<p class="npub">{npubOf(auth.pubkey)}</p>
 					{#if auth.method === 'readOnly'}
-						<p class="muted small">{t.settings.loginMethod(t.readOnly.methodName)}</p>
+						<p class="muted small">{loginMethodText('readOnly')}</p>
 						<p class="small">{t.readOnly.settingsNote}</p>
 						<button type="button" onclick={relogin}>{t.readOnly.relogin}</button>
 					{:else}
-						<p class="muted small">{t.settings.loginMethod(auth.method || t.settings.loginMethodUnknown)}</p>
+						<p class="muted small">{loginMethodText(auth.method)}</p>
 					{/if}
 					<button type="button" onclick={onLogoutClick}>{t.settings.logout}</button>
 					<LogoutKeyDialog bind:open={logoutKeyOpen} nsec={logoutNsec} onlogout={logout} />

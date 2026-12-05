@@ -1,4 +1,5 @@
 // 設定の画面
+import { k } from '../detail.svelte';
 export const settings = {
 	// 画面
 	title: '設定',
@@ -20,7 +21,9 @@ export const settings = {
 	statusInSaver: 'モバイル用でもステータスを表示する',
 	statusInSaverHint: 'オフにすると、モバイル用モード中はステータスの取得と表示を停止します。',
 	showBirthday: 'タイムラインに誕生日のケーキを表示する',
-	showBirthdayHint1: '誕生日（NIP-24）が今日のユーザーのアイコンの右下に、', // このあとにケーキのアイコン
+	get showBirthdayHint1() { // このあとにケーキのアイコン
+		return k('誕生日（NIP-24）が今日のユーザーのアイコンの右下に、');
+	},
 	showBirthdayHint2: ' を重ねて表示します。プロフィール画面には、この設定にかかわらず表示します。',
 	animation: 'アニメーション画像の再生',
 	animationOption: {
@@ -59,8 +62,13 @@ export const settings = {
 		other: 'バッジ・投票の回答'
 	},
 	channelInHome: 'ホームTLにチャンネルの書き込みを流す',
-	channelInHomeHint: 'フォローしているユーザーのチャンネルへの投稿（kind:42）をホームTLに表示します。',
+	get channelInHomeHint() {
+		return k('フォローしているユーザーのチャンネルへの投稿（kind:42）をホームTLに表示します。');
+	},
 	keepSearch: '直近の検索結果を保持',
+	expertMode: 'くわしいモード',
+	expertModeHint:
+		'Nostr のしくみが分かる人向けです。投稿などの「その他」に、JSON（受け取ったリレー）・ブロードキャスト・16進数の ID のコピーを出し、ID は「ID（nevent）をコピー」のように形まで表示します。説明の文に種類の番号（kind:3 など）を添え、設定の「リレー」に検索などに使うリレーを出します。この端末のみの設定です。',
 	keepSearchHint: '検索画面を閉じても、検索ワード・絞り込み・結果を残し、次に開いたときにそのまま表示します。ページを再読み込みすると消えます。',
 
 	// 文字・タブ
@@ -82,7 +90,9 @@ export const settings = {
 	change: '変更',
 	defaultReactionHint1: 'リアクションボタンを押すと、ここで選択した絵文字を送信します（もう一度押すと取り消します）。横の ', // このあとに＋のアイコン
 	defaultReactionHint2: ' でほかの絵文字を選択でき、', // このあとに▽のアイコン
-	defaultReactionHint3: ' でリアクション・リポスト・引用・zap の一覧を開けます。この設定はアプリ専用データ（NIP-78 kind:30078）として保存され、端末間で同期されます。',
+	get defaultReactionHint3() {
+		return k(' でリアクション・リポスト・引用・zap の一覧を開けます。この設定はアプリ専用データ（NIP-78 kind:30078）として保存され、端末間で同期されます。');
+	},
 	// 自分の絵文字リスト（NIP-51 kind:10030）。「リアクション」の中の折りたたみ。ミュートの一覧と同じ形
 	emojiList: '自分の絵文字リスト',
 	emojiListNone: '絵文字リストに何も入っていません',
@@ -97,7 +107,9 @@ export const settings = {
 	post: '投稿',
 	postHint: '投稿画面では、「:」に続けて文字を打つとカスタム絵文字、「@」に続けて打つとメンションの候補が出ます。Ctrl＋Enter（Mac は ⌘＋Enter）でも投稿できます。',
 	clientTag: '投稿にクライアント名を付ける',
-	clientTagHint: '投稿・リプライ・引用・リポスト・リアクションに、クライアント名「okra」（NIP-89 の client タグ）を付けます。対応しているクライアントでは「via okra」と表示されます。この端末のみの設定です。',
+	get clientTagHint() {
+		return k('投稿・リプライ・引用・リポスト・リアクションに、クライアント名「okra」（NIP-89 の client タグ）を付けます。対応しているクライアントでは「via okra」と表示されます。この端末のみの設定です。');
+	},
 	compress: '画像・動画の圧縮',
 	compressHint: 'アップロードの前に、画像・動画を縮小するサイズを選択します。「オリジナル」は縮小せずにそのまま送信します。この端末のみの設定です。',
 	compressImage: '画像',
@@ -121,7 +133,9 @@ export const settings = {
 
 	// ミュート
 	mute: 'ミュート',
-	muteHint: 'ミュートの一覧です（NIP-51 kind:10000）。このアプリで追加したものは、暗号化（NIP-44）して非公開で保存します。',
+	get muteHint() {
+		return k('ミュートの一覧です（NIP-51 kind:10000）。このアプリで追加したものは、暗号化（NIP-44）して非公開で保存します。');
+	},
 	mutePrivateFailed: (error: string) => `非公開の項目を読み込めませんでした：${error}。読み込めるまでは、ミュートの変更を保存しません。`,
 	muteUsers: 'ユーザー',
 	muteThreads: 'スレッド',
@@ -170,7 +184,9 @@ export const settings = {
 	searchTabRemove: 'タブから外す', // 検索を保存したタブ
 	searchTabRemoveLabel: (name: string) => `${name}をタブから外す`, // 読み上げ名
 	pinAdd: 'ピン留めしてタブを足す',
-	pinAddHint: 'ふだんはチャンネル・リストのタブのピンから足せます。そのタブを隠しているときはここから足せます。どれをピン留めしたかはアプリ専用データ（kind:30078）に保存し、端末間で同期します。',
+	get pinAddHint() {
+		return k('ふだんはチャンネル・リストのタブのピンから足せます。そのタブを隠しているときはここから足せます。どれをピン留めしたかはアプリ専用データ（kind:30078）に保存し、端末間で同期します。');
+	},
 	pinAddNone: 'ピン留めできる参加中のチャンネル・リストはありません',
 	pinPick: 'ピン留めするもの',
 	pinGroupChannels: '参加中のチャンネル',
@@ -185,9 +201,13 @@ export const settings = {
 
 	// リレー
 	relays: 'リレー',
-	relayList: 'リレーリスト（NIP-65 kind:10002）',
+	get relayList() {
+		return k('リレーリスト（NIP-65 kind:10002）');
+	},
 	relayListSaved: '保存済みのリレーリストを使用しています。',
-	relayListFallback: 'リレーリスト（kind:10002）が見つからないため、代替リレーを使用しています。保存すると新しく作成されます。',
+	get relayListFallback() {
+		return k('リレーリスト（kind:10002）が見つからないため、代替リレーを使用しています。保存すると新しく作成されます。');
+	},
 	relayRead: '読み込み',
 	relayWrite: '書き込み',
 	relayRemove: '削除',
@@ -209,14 +229,21 @@ export const settings = {
 	toastNeedWss: 'wss:// で始まる URL を入力してください',
 	toastRelayExists: '既にリストにあるリレーです',
 	confirmRelaysTitle: 'リレーリストを保存しますか？',
-	confirmRelaysMessage: (read: number, write: number, create: boolean) =>
-		`リレーリスト（kind:10002）を送信します（読み込み ${read} 件・書き込み ${write} 件）。${create ? 'リレーリスト（kind:10002）が見つからないため、新規作成します。' : ''}`,
+	confirmRelaysMessage: (read: number, write: number, create: boolean) => k(`リレーリスト（kind:10002）を送信します（読み込み ${read} 件・書き込み ${write} 件）。${create ? 'リレーリスト（kind:10002）が見つからないため、新規作成します。' : ''}`),
 	confirmRelaysOk: '保存する',
 	toastRelayListSaved: 'リレーリストを保存しました',
 
 	// アカウント
 	account: 'アカウント',
-	loginMethod: (method: string) => `ログイン方法：${method}（nostr-login）`,
+	// raw は nostr-login が返す値（extension など）。くわしいモードのときだけ添える
+	loginMethod: (name: string, raw?: string) => `ログイン方法：${name}${raw ? `（${raw}・nostr-login）` : ''}`,
+	loginMethodNames: {
+		extension: 'ブラウザの拡張機能',
+		connect: '署名アプリ（Nostr Connect）',
+		local: '秘密鍵（この端末に保存）',
+		otp: 'ワンタイムコード',
+		readOnly: '見るだけ（npub）'
+	},
 	loginMethodUnknown: '不明',
 	logout: 'ログアウト',
 	// 秘密鍵がこの端末にしか無いとき（秘密鍵の貼り付け・新規登録）に、ログアウトの前に出す確認

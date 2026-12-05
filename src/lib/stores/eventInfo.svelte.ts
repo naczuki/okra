@@ -7,12 +7,15 @@ export const eventInfo = $state({
 	event: undefined as NostrEvent | undefined,
 	/** 見出し（「プロフィール（kind:0）」など。無ければ kind から決める） */
 	title: '',
-	relays: [] as string[]
+	relays: [] as string[],
+	/** 開いたらすぐブロードキャストするイベントの ID（くわしいモードの ⋯ の「ブロードキャスト」から） */
+	broadcastId: ''
 });
 
-export function showEventInfo(event: NostrEvent, title = '') {
+export function showEventInfo(event: NostrEvent, title = '', broadcast = false) {
 	eventInfo.event = event;
 	eventInfo.title = title;
+	eventInfo.broadcastId = broadcast ? event.id : '';
 	eventInfo.relays = seenRelays(event.id);
 	eventInfo.open = true;
 }

@@ -62,6 +62,7 @@
 	import ProfileAbout from '../components/ProfileAbout.svelte';
 	import UserEventsSheet from '../components/UserEventsSheet.svelte';
 	import { showEventInfo } from '../stores/eventInfo.svelte';
+	import { copyHexId, copyId, copyIdLabel } from '../stores/copyId';
 	import { openView } from '../stores/nav.svelte';
 	import type { RelayConfig } from '../nostr/types';
 	import { parseNip05 } from '../nostr/nip05';
@@ -537,15 +538,10 @@
 	onDestroy(() => clearTimeout(npubCopiedTimer));
 
 	async function copyNpub() {
-		try {
-			await navigator.clipboard.writeText(npub);
-			toast(t.profile.toastNpubCopied);
-			npubCopied = true;
-			clearTimeout(npubCopiedTimer);
-			npubCopiedTimer = setTimeout(() => (npubCopied = false), 2000);
-		} catch {
-			toast(t.common.toastCopyFailed, true);
-		}
+		if (!(await copyId(npub))) return;
+		npubCopied = true;
+		clearTimeout(npubCopiedTimer);
+		npubCopiedTimer = setTimeout(() => (npubCopied = false), 2000);
 	}
 </script>
 
@@ -567,8 +563,8 @@
 				type="button"
 				class="copy-npub"
 				class:done={npubCopied}
-				aria-label={npubCopied ? t.profile.npubCopied : t.profile.copyNpub}
-				title={npubCopied ? t.profile.npubCopied : t.profile.copyNpub}
+				aria-label={npubCopied ? t.profile.npubCopied : copyIdLabel(npub)}
+				title={npubCopied ? t.profile.npubCopied : copyIdLabel(npub)}
 				onclick={copyNpub}><Icon name={npubCopied ? 'check' : 'copy'} size="1.25em" /></button
 			>
 			<!-- 自分のページはフォローの場所に「プロフィールを編集」（2026-12-01 にユーザーと決めた） -->
@@ -661,8 +657,13 @@
 			>
 			<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
 				<MenuItem icon="relay" onclick={() => (relaysOpen = true)}>{t.profile.relays}</MenuItem>
-				<MenuItem icon="code" onclick={() => (eventsOpen = true)}>{t.profile.profileJson}</MenuItem>
-				<MenuItem icon="copy" onclick={copyNpub}>{t.profile.copyNpub}</MenuItem>
+				{#if settings.expertMode}
+					<MenuItem icon="code" onclick={() => (eventsOpen = true)}>{t.profile.profileJson}</MenuItem>
+				{/if}
+				<MenuItem icon="copy" onclick={copyNpub}>{copyIdLabel(npub)}</MenuItem>
+				{#if settings.expertMode}
+					<MenuItem icon="copy" onclick={() => copyHexId(pubkey)}>{t.common.copyHexId}</MenuItem>
+				{/if}
 				<MenuItem icon="link" onclick={() => copyOkraLink(npub)}>{t.common.copyOkraLink}</MenuItem>
 				{#if auth.pubkey && !isMe}
 					<MenuItem icon="plus" onclick={() => (listsOpen = true)}>{t.profile.addToList}</MenuItem>
@@ -846,14 +847,16 @@
 		<p class="sheet-note">
 			{t.profile.relayListNote}
 		</p>
+		{#if settings.expertMode}
 		<button
-			type="button"
-			class="sheet-link"
-			onclick={() => {
-				relaysOpen = false;
-				if (relayListEvent) showEventInfo(relayListEvent, t.profile.relayListJsonTitle);
-			}}><Icon name="code" size="1em" />{t.profile.relayListJson}</button
-		>
+				type="button"
+				class="sheet-link"
+				onclick={() => {
+					relaysOpen = false;
+					if (relayListEvent) showEventInfo(relayListEvent, t.profile.relayListJsonTitle);
+				}}><Icon name="code" size="1em" />{t.profile.relayListJson}</button
+			>
+		{/if}
 	{/if}
 	{#if isMe}
 		<!-- 自分のリレーは、設定の「リレー」で変える（リレーリストが無いときもここから作れる） -->

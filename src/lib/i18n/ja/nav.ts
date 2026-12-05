@@ -1,4 +1,5 @@
 // 上のバー・横のメニュー・タブ・ログイン前の画面
+import { k } from '../detail.svelte';
 export const nav = {
 	// タブの名前
 	tabHome: 'ホーム',
@@ -77,18 +78,26 @@ export const nav = {
 	closeSearchResults: '検索結果を閉じる',
 	channelList: 'チャンネル一覧',
 	channelListCount: (n: number) => `チャンネル一覧（${n}）`,
-	channelListEmpty: '参加中のチャンネル（kind:10005）はありません。検索から追加できます。',
+	get channelListEmpty() {
+		return k('参加中のチャンネル（kind:10005）はありません。検索から追加できます。');
+	},
 	channelJoin: '一覧に追加',
 	channelLeave: '一覧から削除',
-	channelJoinTip: '公開チャットリスト（kind:10005）に追加',
-	channelLeaveTip: '公開チャットリスト（kind:10005）から削除',
+	get channelJoinTip() {
+		return k('公開チャットリスト（kind:10005）に追加');
+	},
+	get channelLeaveTip() {
+		return k('公開チャットリスト（kind:10005）から削除');
+	},
 	channelPin: 'ピン留め',
 	channelPinned: 'ピン留め中',
 	channelPinTip: 'ピン留めしてタブに表示',
 	channelUnpinTip: 'ピン留めを解除',
 	channelEvent: 'チャンネル（kind:40）',
 	confirmLeaveTitle: 'チャンネル一覧から削除しますか？',
-	confirmLeaveMessage: '公開チャットリスト（kind:10005）から削除します。ピン留めはそのままです。',
+	get confirmLeaveMessage() {
+		return k('公開チャットリスト（kind:10005）から削除します。ピン留めはそのままです。');
+	},
 	confirmLeaveOk: '削除する',
 	toastPinned: 'ピン留めしました',
 	toastUnpinned: 'ピン留めを解除しました',

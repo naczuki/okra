@@ -1,4 +1,5 @@
 // zap（Lightning で sats を送る）の画面・ボタン・引用カード
+import { k } from '../detail.svelte';
 export const zap = {
 	// ⚡ ボタン（アイコンだけなので、読み上げ名とツールチップ）
 	buttonNoteLabel: 'この投稿に zap',
@@ -12,8 +13,12 @@ export const zap = {
 
 	// 送る画面：準備
 	asking: '送信先のウォレットに問い合わせています…',
-	splitUnsupported: 'この投稿は、zap の受け取り手が複数指定されています（分割 zap、NIP-57）。分割 zap には対応していません。',
-	notZapWallet: '送信先のウォレットは zap（NIP-57）に対応していないため、通常の送金になります。Nostr 上には記録が残りません。',
+	get splitUnsupported() {
+		return k('この投稿は、zap の受け取り手が複数指定されています（分割 zap、NIP-57）。分割 zap には対応していません。');
+	},
+	get notZapWallet() {
+		return k('送信先のウォレットは zap（NIP-57）に対応していないため、通常の送金になります。Nostr 上には記録が残りません。');
+	},
 
 	// 送る画面：金額とコメント
 	amountLabel: '金額',
@@ -35,9 +40,15 @@ export const zap = {
 	payWebLN: 'WebLN（拡張機能）で送金',
 	paying: '送金中…',
 	paid: '送金しました',
-	waitingReceipt: '送金しました。zap の受取確認（kind:9735）を待っています…',
-	autoClose: '受取確認（kind:9735）後、自動で閉じられます。',
-	noReceipt: 'この送信先からは受取確認（kind:9735）が届かないため、送金後ポップアップを閉じてください。',
+	get waitingReceipt() {
+		return k('送金しました。zap の受取確認（kind:9735）を待っています…');
+	},
+	get autoClose() {
+		return k('受取確認（kind:9735）後、自動で閉じられます。');
+	},
+	get noReceipt() {
+		return k('この送信先からは受取確認（kind:9735）が届かないため、送金後ポップアップを閉じてください。');
+	},
 
 	// 送り終わり
 	sent: (sats: string) => `${sats} sats の zap を送りました`,
