@@ -1,7 +1,13 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
 	import { settings } from '../stores/settings.svelte';
-	import { youtubeEmbedUrl, youtubeThumbnail, type YouTubeVideo } from '../nostr/youtube';
+	import {
+		youtubeEmbedUrl,
+		youtubeInfo,
+		youtubeThumbnail,
+		type YouTubeInfo,
+		type YouTubeVideo
+	} from '../nostr/youtube';
 	import { t } from '../i18n';
 
 	let { video }: { video: YouTubeVideo } = $props();
@@ -9,6 +15,20 @@
 	// 最初はサムネイルだけ出し、押したらプレーヤーを読み込んで再生する（タイムラインを重くしない）
 	let playing = $state(false);
 	let thumbFailed = $state(false);
+	// タイトルとチャンネル名（取れなければサムネだけ）
+	let info = $state<YouTubeInfo | undefined>();
+
+	$effect(() => {
+		const v = video;
+		let alive = true;
+		info = undefined;
+		youtubeInfo(v).then((i) => {
+			if (alive) info = i;
+		});
+		return () => {
+			alive = false;
+		};
+	});
 
 	function play(e: MouseEvent) {
 		// 引用カードの中では、外側のタップ（スレッドを開く）は動かさない
@@ -17,41 +37,58 @@
 	}
 </script>
 
+{#snippet band()}
+	{#if info}
+		<span class="band">
+			<strong>{info.title}</strong>
+			<span class="site">{t.note.youtubeSite}{#if info.author}&nbsp;· {info.author}{/if}</span>
+		</span>
+	{/if}
+{/snippet}
+
 {#if playing}
 	<div class="youtube" class:short={video.short}>
-		<!-- YouTube は埋め込み側に HTTP Referer を求める（無いと error 153）。アプリのオリジンだけ送る -->
-		<iframe
-			src={youtubeEmbedUrl(video)}
-			title={t.note.youtubeTip}
-			allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-			referrerpolicy="strict-origin-when-cross-origin"
-			allowfullscreen
-		></iframe>
+		<div class="frame">
+			<!-- YouTube は埋め込み側に HTTP Referer を求める（無いと error 153）。アプリのオリジンだけ送る -->
+			<iframe
+				src={youtubeEmbedUrl(video)}
+				title={info ? info.title : t.note.youtubeTip}
+				allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+				referrerpolicy="strict-origin-when-cross-origin"
+				allowfullscreen
+			></iframe>
+		</div>
+		{@render band()}
 	</div>
 {:else if settings.dataSaver}
-	<!-- 通信量を抑えるモードではサムネイルも読み込まず、押したらすぐプレーヤーを開く -->
+	<!-- 通信量を抑えるモードではサムネイルも読み込まず、押したらすぐプレーヤーを開く（タイトルは小さな JSON なので取る） -->
 	<button class="placeholder" type="button" onclick={play}>
-		<Icon name="video" size="1.15em" />{t.note.loadVideo}<small>YouTube</small>
+		<Icon name="video" size="1.15em" /><span class="ph-text"
+			>{t.note.loadVideo}{#if info}<span class="ph-title">{info.title}</span>{/if}</span
+		><small>YouTube</small>
 	</button>
 {:else}
 	<button
 		class="youtube poster"
 		class:short={video.short}
 		type="button"
-		aria-label={t.note.youtubePlay}
+		aria-label={info ? t.note.youtubePlayTitled(info.title) : t.note.youtubePlay}
 		onclick={play}
 	>
-		{#if !thumbFailed}
-			<img
-				src={youtubeThumbnail(video)}
-				alt=""
-				loading="lazy"
-				decoding="async"
-				referrerpolicy="no-referrer"
-				onerror={() => (thumbFailed = true)}
-			/>
-		{/if}
-		<span class="play"><Icon name="play" size={26} fill /></span>
+		<span class="frame">
+			{#if !thumbFailed}
+				<img
+					src={youtubeThumbnail(video)}
+					alt=""
+					loading="lazy"
+					decoding="async"
+					referrerpolicy="no-referrer"
+					onerror={() => (thumbFailed = true)}
+				/>
+			{/if}
+			<span class="play"><Icon name="play" size={26} fill /></span>
+		</span>
+		{@render band()}
 	</button>
 {/if}
 
@@ -61,17 +98,51 @@
 		position: relative;
 		width: 100%;
 		max-width: 560px;
-		aspect-ratio: 16 / 9;
 		margin-top: 0.4rem;
 		border: 1px solid var(--border);
 		border-radius: 10px;
 		overflow: hidden;
+		background: var(--surface-2);
+		color: var(--text);
+		text-align: left;
+	}
+	.frame {
+		display: block;
+		position: relative;
+		aspect-ratio: 16 / 9;
 		background: #000;
 	}
 	/* ショート動画は縦長 */
 	.youtube.short {
 		max-width: 240px;
+	}
+	.short .frame {
 		aspect-ratio: 9 / 16;
+	}
+	/* サムネの下の帯（リンクのカードと同じ色・字の大きさ） */
+	.band {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		padding: 0.45rem 0.6rem;
+		border-top: 1px solid var(--border);
+		font-size: 0.85rem;
+		line-height: 1.4;
+	}
+	.band strong {
+		overflow: hidden;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		line-clamp: 2;
+		-webkit-line-clamp: 2;
+		overflow-wrap: anywhere;
+	}
+	.site {
+		color: var(--muted);
+		font-size: 0.75rem;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 	iframe {
 		display: block;
@@ -125,5 +196,20 @@
 	}
 	.placeholder small {
 		color: var(--muted);
+	}
+	.ph-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		text-align: left;
+	}
+	.ph-title {
+		font-size: 0.85rem;
+		overflow: hidden;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		line-clamp: 2;
+		-webkit-line-clamp: 2;
+		overflow-wrap: anywhere;
 	}
 </style>

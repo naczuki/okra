@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { youtubeEmbedUrl, youtubeVideo } from './youtube';
+import { parseYouTubeOembed, youtubeEmbedUrl, youtubeVideo } from './youtube';
 
 describe('youtubeVideo', () => {
 	it('いろいろな形の動画の URL から ID を取る', () => {
@@ -61,5 +61,22 @@ describe('youtubeEmbedUrl', () => {
 		expect(youtubeEmbedUrl({ id: 'dQw4w9WgXcQ', short: false, start: 90 })).toBe(
 			'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&start=90'
 		);
+	});
+});
+
+describe('parseYouTubeOembed', () => {
+	it('タイトルとチャンネル名を取る', () => {
+		expect(
+			parseYouTubeOembed({ title: ' 動画の題 ', author_name: 'チャンネル', type: 'video' })
+		).toEqual({ title: '動画の題', author: 'チャンネル' });
+	});
+	it('チャンネル名が無くてもタイトルだけ返す', () => {
+		expect(parseYouTubeOembed({ title: '題' })).toEqual({ title: '題' });
+	});
+	it('タイトルが無い・形が違うときは undefined', () => {
+		expect(parseYouTubeOembed({ title: '' })).toBeUndefined();
+		expect(parseYouTubeOembed({ title: 1 })).toBeUndefined();
+		expect(parseYouTubeOembed(null)).toBeUndefined();
+		expect(parseYouTubeOembed('Unauthorized')).toBeUndefined();
 	});
 });

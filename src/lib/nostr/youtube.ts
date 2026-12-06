@@ -70,3 +70,41 @@ export function youtubeEmbedUrl(video: YouTubeVideo): string {
 	if (video.start) params.set('start', String(video.start));
 	return `https://www.youtube-nocookie.com/embed/${video.id}?${params}`;
 }
+
+/** カードに出す動画のタイトルとチャンネル名（YouTube の oEmbed から） */
+export interface YouTubeInfo {
+	title: string;
+	author?: string;
+}
+
+/** oEmbed の応答から使う項目だけ取り出す。形が違えば undefined */
+export function parseYouTubeOembed(body: unknown): YouTubeInfo | undefined {
+	if (!body || typeof body !== 'object') return undefined;
+	const { title, author_name } = body as Record<string, unknown>;
+	if (typeof title !== 'string' || !title.trim()) return undefined;
+	const author = typeof author_name === 'string' && author_name.trim() ? author_name.trim().slice(0, 100) : undefined;
+	return { title: title.trim().slice(0, 200), ...(author ? { author } : {}) };
+}
+
+/** タブを開いている間は、同じ動画を何度も取りに行かない */
+const infoCache = new Map<string, Promise<YouTubeInfo | undefined>>();
+
+/**
+ * 動画のタイトルとチャンネル名。YouTube の oEmbed は CORS を許しているので、端末から直接取る
+ * （サーバーの /api/ogp からは YouTube のページが取れない）。
+ * 非公開・削除済みなどで取れなければ undefined（カードはサムネだけになる）
+ */
+export function youtubeInfo(video: YouTubeVideo): Promise<YouTubeInfo | undefined> {
+	const hit = infoCache.get(video.id);
+	if (hit) return hit;
+	const watch = `https://www.youtube.com/watch?v=${video.id}`;
+	const p = fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watch)}`, {
+		credentials: 'omit',
+		referrerPolicy: 'no-referrer'
+	})
+		.then((r) => (r.ok ? r.json() : undefined))
+		.then(parseYouTubeOembed)
+		.catch(() => undefined);
+	infoCache.set(video.id, p);
+	return p;
+}
