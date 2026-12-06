@@ -73,8 +73,8 @@
 		/** 引用カードの名前の行に出す小さい形（▽ と zap は出さず、読み上げ名を「引用先に〜」にする） */
 		quoted?: boolean;
 		/**
-		 * 一覧を、カード（枠・背景）ではなく投稿の下半分の帯として出す（投稿のボタン列で使う）。
-		 * 帯の色と左右の広げ方は、外（Note）が --band-bg・--band-left・--band-right で決める
+		 * 投稿のボタン列の一覧。背景を引用カードと違う「投稿よりほんの少し薄い色」にする
+		 * （色は外（Note）が --band-bg・--band-line で決める）
 		 */
 		band?: boolean;
 	} = $props();
@@ -548,20 +548,11 @@
 		order: 1;
 		flex-basis: 100%;
 	}
-	/* 投稿の下半分の帯：投稿の端から端まで、投稿よりほんの少し違う色で塗る。境目は細い線（色の差が小さいので）。
-	   中身は名前の列にそろえる（左を --band-left だけ空ける） */
+	/* 投稿のボタン列の一覧：引用カード（surface-2）と同じ色だと一体化するので、投稿の色よりほんの少し薄い色にする。
+	   色は外（Note）が --band-bg・--band-line で決める */
 	.breakdown.band {
-		border: none;
-		border-top: 1px solid var(--band-line, var(--border));
-		border-radius: 0;
 		background: var(--band-bg, var(--surface-2));
-		gap: 0.5rem;
-		margin: 0.45rem calc(-1 * var(--band-right, 0px)) 0 calc(-1 * var(--band-left, 0px));
-		padding: 0.5rem var(--band-right, 0.6rem) 0.6rem var(--band-left, 0.6rem);
-		/* ボタンの行（flex）の中で、左右に広げたぶんも幅に入れる */
-		width: auto;
-		flex-basis: calc(100% + var(--band-left, 0px) + var(--band-right, 0px));
-		box-sizing: border-box;
+		border-color: var(--band-line, var(--border));
 	}
 	h4 {
 		display: inline-flex;

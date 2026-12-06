@@ -473,28 +473,14 @@
 		border-bottom: 1px solid var(--border);
 		min-width: 0;
 	}
-	/* ボタンの行の下に開く反応の一覧（帯）の色と広げ方。投稿の色よりほんの少しだけ違う色にする。
-	   左はアバター＋隙間＋余白のぶん広げて、投稿の端までにする */
+	/* ボタンの行の下に開く反応の一覧の色。引用カードと見分けられるように、投稿の色よりほんの少しだけ薄い色にする */
 	.note {
 		--band-bg: color-mix(in srgb, var(--surface-2) 60%, var(--surface) 40%);
 		--band-line: var(--border);
-		--band-left: calc(1rem + 40px + 0.75rem);
-		--band-right: 1rem;
 	}
 	.note.highlight {
 		--band-bg: color-mix(in srgb, var(--accent-soft) 55%, var(--surface) 45%);
-		--band-line: color-mix(in srgb, var(--accent) 18%, transparent);
-		/* 左端の太線（5px）は塗らない */
-		--band-left: calc(1rem + 40px + 0.75rem - 5px);
-	}
-	/* 帯を開いているときは、投稿の下の余白も帯の色にして、via の行も帯の中に入れる */
-	.note:has(:global(.breakdown.band)) {
-		padding-bottom: 0;
-	}
-	.note:has(:global(.breakdown.band)) .via-line {
-		background: var(--band-bg);
-		margin: 0 calc(-1 * var(--band-right)) 0 calc(-1 * var(--band-left));
-		padding: 0 var(--band-right) 0.6rem var(--band-left);
+		--band-line: color-mix(in srgb, var(--accent) 22%, transparent);
 	}
 	/* 押すとスレッドを開く投稿 */
 	.note.tappable {
