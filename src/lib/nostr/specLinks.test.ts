@@ -38,6 +38,22 @@ describe('splitSpecs：NIP', () => {
 	it('日本語に続いていても拾う', () => {
 		expect(urlOf('仕様はNIP-23を見て')).toEqual([`${NIPS}23.md`]);
 	});
+
+	it('本体に無い番号（提案中のドラフト）は PR の一覧につなぐ', () => {
+		expect(links('NIP-5D')).toEqual([
+			{
+				text: 'NIP-5D',
+				url: 'https://github.com/nostr-protocol/nips/pulls?q=is%3Apr+NIP-5D+in%3Atitle',
+				label: 'NIP-5D の提案（PR）を GitHub で探す'
+			}
+		]);
+		expect(urlOf('nip-5d')).toEqual(['https://github.com/nostr-protocol/nips/pulls?q=is%3Apr+NIP-5D+in%3Atitle']);
+		expect(urlOf('NIP-12')).toEqual(['https://github.com/nostr-protocol/nips/pulls?q=is%3Apr+NIP-12+in%3Atitle']);
+	});
+
+	it('unrecommended の NIP も本体にあるのでページにつなぐ', () => {
+		expect(urlOf('NIP-04 NIP-EE NIP-BE')).toEqual([`${NIPS}04.md`, `${NIPS}EE.md`, `${NIPS}BE.md`]);
+	});
 });
 
 describe('splitSpecs：kind', () => {
@@ -81,6 +97,8 @@ describe('読み上げ名', () => {
 		expect(specAriaLabel(low)).toBe('nip05、NIP-05 を GitHub で開く');
 		const [kind] = links('kind:30023');
 		expect(specAriaLabel(kind)).toBe('kind:30023 の NIP-23 を GitHub で開く');
+		const [draft] = links('nip5d');
+		expect(specAriaLabel(draft)).toBe('nip5d、NIP-5D の提案（PR）を GitHub で探す');
 	});
 });
 
