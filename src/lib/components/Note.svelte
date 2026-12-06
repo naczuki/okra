@@ -4,7 +4,7 @@
 	import { channels, loadChannel, type ChannelInfo } from '../nostr/channels.svelte';
 	import { addressCache, addressKey, eventCache, putEvent, requestAddress, requestEvent } from '../nostr/cache.svelte';
 	import { neventOf } from '../nostr/nip19';
-	import { channelRef, clientName, replyAuthorHint, replyInfo } from '../nostr/tags';
+	import { channelRef, clientName } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
 	import { openQuote, openReply } from '../stores/composer.svelte';
@@ -25,7 +25,7 @@
 	import ActivityActions from './ActivityActions.svelte';
 	import UserName from './UserName.svelte';
 	import Note from './Note.svelte';
-	import CommentTarget from './CommentTarget.svelte';
+	import ReplyTo from './ReplyTo.svelte';
 	import { deleteEvents, isDeleted } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 	import { mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
@@ -109,7 +109,6 @@
 		if (p) openView({ type: 'channel', id: p.id, relays: p.relay ? [p.relay] : [] });
 	}
 
-	const reply = $derived(event.kind === 1 ? replyInfo(event).reply : undefined);
 	// 送ったクライアントの名前（NIP-89 の client タグ）。カードの右下（ボタンの行の下）に「via 〇〇」で出す。
 	// リポストは、リポストした人の行（上の行）の時刻の左に出す（右下は中の投稿の via になるため）
 	const via = $derived(clientName(event));
@@ -130,15 +129,6 @@
 	let moreOpen = $state(false);
 	let moreButton = $state<HTMLElement>();
 	let repostButton = $state<HTMLElement>();
-	// 「〜への返信」に出す人。p タグ（NIP-10）が無い返信もあるので、そのときは
-	// 返信先の e タグの5番目の値（作者）、それも無ければ手元にある返信先の投稿の作者にする
-	const replyTo = $derived.by(() => {
-		const ps = [...new Set(event.tags.filter((t) => t[0] === 'p' && t[1]).map((t) => t[1]))];
-		if (ps.length > 0) return ps.slice(0, 3);
-		if (!reply) return [];
-		const author = replyAuthorHint(event) ?? eventCache.get(reply)?.pubkey;
-		return author ? [author] : [];
-	});
 	let menuOpen = $state(false);
 
 	// ミュート（「⋯」から）。スレッドは最初の投稿の ID で登録する
@@ -396,25 +386,7 @@
 					#{ownChannel?.name ?? t.note.channelFallback}
 				</button>
 			{/if}
-			{#if event.kind === 1111}
-				<CommentTarget {event} />
-			{:else if reply}
-				<!-- 名前はそれぞれプロフィールを開くボタンなので、全体をボタンにすると入れ子になる。
-				     行のどこを押しても返信先を開き、キーボードでは「へのリプライ」のボタンで開く -->
-				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div
-					class="reply-to"
-					onclick={(e) => {
-						e.stopPropagation();
-						openView({ type: 'thread', id: reply });
-					}}
-				>
-					<Icon name="reply-to" size="1.1em" /> {#if replyTo.length > 0}{#each replyTo as pk, i (pk)}{#if i > 0}、{/if}<UserName pubkey={pk} at />{/each}
-						<button type="button" class="reply-link">{t.note.replyTo}</button>{:else}<button type="button" class="reply-link"
-							>{t.note.replyToNote}</button
-						>{/if}
-				</div>
-			{/if}
+			<ReplyTo {event} />
 			<Collapsible {full}><NoteContent {event} /></Collapsible>
 			{#if event.kind === 1068}
 				<!-- 投票（NIP-88）：本文が質問、その下に選択肢と結果 -->
@@ -608,36 +580,9 @@
 		font-variant-numeric: tabular-nums;
 		cursor: pointer;
 	}
-	.reply-to {
-		display: block;
-		font-size: 0.8rem;
-		color: var(--muted);
-		cursor: pointer;
-		margin: 0.1rem 0 0.2rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.reply-link {
-		all: unset;
-		cursor: pointer;
-	}
-	/* 行は1行で切る（overflow: hidden）ので、枠は内側に描く */
-	.reply-link:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: -2px;
-		border-radius: 3px;
-	}
 	.time:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
-	}
-	.reply-to :global(.name:focus-visible) {
-		outline-offset: -2px;
-		border-radius: 3px;
-	}
-	.reply-to :global(.name) {
-		font-weight: 500;
 	}
 	.channel-chip {
 		all: unset;

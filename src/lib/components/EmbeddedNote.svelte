@@ -12,6 +12,7 @@
 	import { mutedPubkeys } from '../nostr/mutes.svelte';
 	import UserName from './UserName.svelte';
 	import BridgeBadge from './BridgeBadge.svelte';
+	import ReplyTo from './ReplyTo.svelte';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
 	import { reactionEmoji as reactionEmojiOf } from '../nostr/tags';
@@ -166,6 +167,8 @@
 			{#if actions && depth === 1 && auth.pubkey}<QuoteActions {event} />{/if}
 		</div>
 		<BridgeBadge {event} />
+		<!-- 引用先がリプライ・コメントなら、タイムラインと同じ「↩ @名前 へのリプライ」の行 -->
+		<ReplyTo {event} />
 		{#if mediaTitle}<p class="media-title">{mediaTitle}</p>{/if}
 		<div class="body"><NoteContent {event} {depth} /></div>
 		{#if event.kind === 1068}
