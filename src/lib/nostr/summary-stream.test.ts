@@ -31,6 +31,7 @@ vi.mock('./client', () => ({
 	signEvent: vi.fn(),
 	publish: vi.fn(),
 	relayHint: () => '',
+	seenRelays: () => [],
 	subscribe: () => ({ update() {}, close() {} }),
 	readRelays: () => ['wss://a.test', 'wss://b.test'],
 	relayReachable: () => true,

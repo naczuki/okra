@@ -6,6 +6,7 @@ vi.mock('../nostr/client', () => ({
 	fetchEventsWithStats: vi.fn(async () => ({ events: [], stats: new Map() })),
 	publish: vi.fn(),
 	relayHint: () => '',
+	seenRelays: () => [],
 	subscribe: () => ({ update() {}, close() {} })
 }));
 

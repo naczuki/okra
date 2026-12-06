@@ -1172,6 +1172,10 @@
 				<!-- 補助リレー：自分のリレーリストと分けて、読み取り専用。行からそのリレーの画面（タイムラインと NIP-11）へ -->
 				<h3>{t.settings.auxRelays}</h3>
 				<p class="muted small">{t.settings.auxRelaysNote}</p>
+				<ul class="muted small aux-uses">
+					{#each t.settings.auxRelaysUses as use (use)}<li>{use}</li>{/each}
+				</ul>
+				<p class="muted small">{t.settings.auxRelaysLegend}</p>
 				<ul class="list aux-relays">
 					{#each auxRelays as r (r.key)}
 						<li>
@@ -1345,6 +1349,13 @@
 		.small {
 			font-size: 0.8rem;
 			overflow-wrap: anywhere;
+		}
+		.aux-uses {
+			margin: 0.25rem 0;
+			padding-left: 1.25rem;
+		}
+		.aux-uses li + li {
+			margin-top: 0.15rem;
 		}
 		.list {
 			list-style: none;

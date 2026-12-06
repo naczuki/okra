@@ -33,6 +33,7 @@ vi.mock('./client', () => ({
 	}),
 	publish: vi.fn(),
 	relayHint: () => '',
+	seenRelays: () => [],
 	subscribe: () => ({ update() {}, close() {} })
 }));
 
