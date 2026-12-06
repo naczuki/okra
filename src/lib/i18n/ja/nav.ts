@@ -42,7 +42,6 @@ export const nav = {
 	toastShareFailed: '共有されたファイルを読み込めません',
 
 	// ホーム・通知
-	noFollowList: 'フォローリスト（kind:3）が見つかりませんでした',
 	notificationFilters: '通知の種類',
 	noNotifications: 'まだ通知がありません',
 	// 通知の種類

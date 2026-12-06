@@ -1,4 +1,5 @@
 import { verifyEvent } from 'nostr-tools/pure';
+import { assertCanSign } from '../stores/readOnly';
 import { publish, relayHint, withClientTag } from './client';
 import { addMyRepost } from './reactions.svelte';
 import { addressOf, isAddressable } from './tags';
@@ -6,6 +7,7 @@ import type { NostrEvent } from './types';
 
 /** NIP-18：kind:1 は kind:6、それ以外は kind:16 でリポスト */
 export async function repost(target: NostrEvent): Promise<NostrEvent> {
+	assertCanSign('repost');
 	const hint = relayHint(target.id);
 	const tags: string[][] = [
 		['e', target.id, hint],

@@ -162,7 +162,7 @@ function show() {
 
 function apply(label: string, next: { reply: NostrEvent | null; quotes: QuoteItem[]; channel: ChannelInfo | null }) {
 	// 見るだけでログインしているときは、書き始める前に案内する（readOnly.ts）
-	if (blockIfReadOnly()) return;
+	if (blockIfReadOnly('post')) return;
 	target.setAll(next);
 	composer.label = label;
 	show();
@@ -175,7 +175,7 @@ export function openNewPost(channel?: ChannelInfo) {
 
 /** 共有で受け取った文を書きかけの後ろに足し、画像・動画を添付して、新規投稿を開く */
 export function openShared(text: string, files: File[] = []) {
-	if (blockIfReadOnly()) return;
+	if (blockIfReadOnly('post')) return;
 	if (text) draft.text = draft.text.trim() ? `${draft.text.trimEnd()}\n${text}` : text;
 	if (files.length > 0) addFiles(files);
 	openNewPost();
@@ -189,7 +189,7 @@ export function openReply(event: NostrEvent, channel?: ChannelInfo) {
  * 投稿を引用する。引用で書いている途中（リプライ・チャンネルでない）なら、今の引用を置き換えずに引用欄の最後に足す
  */
 export function openQuote(event: NostrEvent) {
-	if (blockIfReadOnly()) return;
+	if (blockIfReadOnly('post')) return;
 	const hint = relayHint(event.id);
 	const item: QuoteItem = { id: event.id, relays: hint ? [hint] : [], author: event.pubkey, event };
 	if (isQuoteMode()) {
