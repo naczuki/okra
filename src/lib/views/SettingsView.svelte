@@ -67,6 +67,11 @@
 	}
 	let relaysSection = $state<HTMLDetailsElement>();
 
+	/** 追加のリレー（検索・予備・プロフィール探索）の数。たたんだ見出しに出す */
+	const extraRelayCount = $derived(
+		new Set([...settings.searchRelays, ...settings.fallbackRelays, ...settings.indexRelays].map(relayKey)).size
+	);
+
 	// ---- 補助リレー（わかる人用モード）：自分のリレーリスト以外に、アプリを開いてから接続したリレー ----
 	/** 並び：エラー → 再接続中 → 接続中 → 最近使ったもの */
 	const rank = (url: string) => ['error', 'retry', 'ok'].indexOf(markOf(url) ?? '') >>> 0;
@@ -1146,10 +1151,20 @@
 					<p class="muted small">
 						{t.settings.relayCount(draftRead, draftWrite)}{#if draftRead === 0 || draftWrite === 0}{t.settings.relayNeedBoth}{/if}{#if draftRead > 4 || draftWrite > 4}{t.settings.relayTooMany}{/if}{t.settings.relaySaveNote}
 					</p>
-					{#if settings.expertMode}<h3>{t.settings.otherRelays}</h3>{/if}
 				{/if}
-				<!-- 検索・探しに行く・見つからないときのリレーは、わかる人用モードのときだけ -->
+				<!-- 検索・探しに行く・見つからないときのリレーは、わかる人用モードのときだけ。
+				     自分のリレーリストはいつも開いたまま、わかる人用の2つの区画だけたためる（開いた状態はこの端末に覚えておく） -->
 				{#if settings.expertMode}
+				<details
+					class="disclosure mute-cat relay-cat"
+					open={openSections.has('relays-extra')}
+					ontoggle={(e) => setSectionOpen('relays-extra', e.currentTarget.open)}
+				>
+					<summary
+						><span class="cat-title">{t.settings.otherRelays}<span class="count">（{extraRelayCount}）</span></span><span
+							class="cat-sub">{t.settings.otherRelaysSub}</span
+						></summary
+					>
 				<form class="relays" onsubmit={saveRelays}>
 					<label>
 						{t.settings.searchRelays}
@@ -1169,8 +1184,18 @@
 					</div>
 					<p class="muted small">{t.settings.fallbackRelaysNote}</p>
 				</form>
+				</details>
 				<!-- 補助リレー：自分のリレーリストと分けて、読み取り専用。行からそのリレーの画面（タイムラインと NIP-11）へ -->
-				<h3>{t.settings.auxRelays}</h3>
+				<details
+					class="disclosure mute-cat relay-cat"
+					open={openSections.has('relays-aux')}
+					ontoggle={(e) => setSectionOpen('relays-aux', e.currentTarget.open)}
+				>
+					<summary
+						><span class="cat-title">{t.settings.auxRelays}<span class="count">（{auxRelays.length}）</span></span><span
+							class="cat-sub">{t.settings.auxRelaysSub}</span
+						></summary
+					>
 				<p class="muted small">{t.settings.auxRelaysNote}</p>
 				<ul class="muted small aux-uses">
 					{#each t.settings.auxRelaysUses as use (use)}<li>{use}</li>{/each}
@@ -1193,6 +1218,7 @@
 						<li class="muted">{t.settings.auxRelaysNone}</li>
 					{/each}
 				</ul>
+				</details>
 				{/if}
 			</details>
 			{/if}
@@ -1268,6 +1294,25 @@
 		.mute-cat > summary .count {
 			color: var(--muted);
 			font-weight: 400;
+		}
+		/* リレーの区画：見出しの下に、設定か状態かが分かる小さい説明を出す */
+		.relay-cat > summary {
+			flex-wrap: wrap;
+			padding: 0.35rem 0;
+			min-height: 44px;
+		}
+		.relay-cat > summary .cat-title {
+			flex: 1 1 auto;
+		}
+		.relay-cat > summary .cat-sub {
+			flex-basis: 100%;
+			padding-left: 1.3rem;
+			color: var(--muted);
+			font-size: 0.8rem;
+			font-weight: 400;
+		}
+		.relay-cat > :not(summary) {
+			margin-left: 1.3rem;
 		}
 		.mute-cat > .list {
 			margin: 0.1rem 0 0.6rem 1.3rem;
