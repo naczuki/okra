@@ -55,7 +55,8 @@
 		open = false,
 		part = 'all',
 		expanded = $bindable(false),
-		quoted = false
+		quoted = false,
+		band = false
 	}: {
 		event: NostrEvent;
 		/** リアクションと ▽ の間に zap のボタンを出す（投稿のボタン列で使う） */
@@ -71,6 +72,11 @@
 		expanded?: boolean;
 		/** 引用カードの名前の行に出す小さい形（▽ と zap は出さず、読み上げ名を「引用先に〜」にする） */
 		quoted?: boolean;
+		/**
+		 * 投稿のボタン列の一覧。背景を引用カードと違う「投稿よりほんの少し薄い色」にする
+		 * （色は外（Note）が --band-bg・--band-line で決める）
+		 */
+		band?: boolean;
 	} = $props();
 
 	const undoLabel = $derived(quoted ? t.embed.quotedUndo : t.reaction.undo);
@@ -251,7 +257,7 @@
 
 {#if expanded && part !== 'buttons'}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<div class="breakdown" onclick={(e) => e.stopPropagation()}>
+	<div class="breakdown" class:band onclick={(e) => e.stopPropagation()}>
 		<section>
 			<!-- 見出しは種類のアイコンと件数（読み上げ用に「リアクション」などを残す）。
 			     届いた分から出す。取っている間の件数は途中のもので、同じ行に「読み込み中…」を出す（0件なら取り終えてから「0」） -->
@@ -541,6 +547,12 @@
 		/* 親（ポストの下のボタン列）の中で、ほかのボタンより後ろの行に出す */
 		order: 1;
 		flex-basis: 100%;
+	}
+	/* 投稿のボタン列の一覧：引用カード（surface-2）と同じ色だと一体化するので、投稿の色よりほんの少し薄い色にする。
+	   色は外（Note）が --band-bg・--band-line で決める */
+	.breakdown.band {
+		background: var(--band-bg, var(--surface-2));
+		border-color: var(--band-line, var(--border));
 	}
 	h4 {
 		display: inline-flex;

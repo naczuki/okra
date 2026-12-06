@@ -416,7 +416,7 @@
 						{/if}
 					</PopupMenu>
 					<!-- 並びは「リプライ・リポスト・リアクション・zap・▽（一覧）」。zap は ReactionSummary がリアクションと ▽ の間に出す -->
-					<ReactionSummary {event} zap open={full} />
+					<ReactionSummary {event} zap open={full} band />
 					<button
 						bind:this={moreButton}
 						type="button"
@@ -473,6 +473,15 @@
 		border-bottom: 1px solid var(--border);
 		min-width: 0;
 	}
+	/* ボタンの行の下に開く反応の一覧の色。引用カードと見分けられるように、投稿の色よりほんの少しだけ薄い色にする */
+	.note {
+		--band-bg: color-mix(in srgb, var(--surface-2) 60%, var(--surface) 40%);
+		--band-line: var(--border);
+	}
+	.note.highlight {
+		--band-bg: color-mix(in srgb, var(--accent-soft) 55%, var(--surface) 45%);
+		--band-line: color-mix(in srgb, var(--accent) 22%, transparent);
+	}
 	/* 押すとスレッドを開く投稿 */
 	.note.tappable {
 		cursor: pointer;
@@ -514,6 +523,8 @@
 		max-width: 40%;
 		color: var(--text);
 		font-size: 1rem;
+		/* 絵文字とアイコンがくっつかないように、少しあける */
+		margin-right: 0.2rem;
 	}
 	.reaction-mark :global(.custom-emoji) {
 		height: 1.3rem;
