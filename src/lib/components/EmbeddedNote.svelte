@@ -184,7 +184,7 @@
 	<KindSummaryCard {event} {summary} />
 {:else if shown && event}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (キーボードでは時刻のボタンで開く) -->
-	<div class="embed" onclick={onEmbedClick}>
+	<div class="embed" class:chain-end={flat} onclick={onEmbedClick}>
 		<div class="head">
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} full />
@@ -289,6 +289,10 @@
 	.flat {
 		margin: 0.15rem 0 0;
 	}
+	/* リポストが続いたあとの元の投稿：線の行より少しだけ右に寄せる */
+	.chain-end {
+		margin-left: 0.6rem;
+	}
 	.chained {
 		padding-left: 0.55rem;
 		border-left: 2px solid var(--border-strong);
@@ -301,6 +305,7 @@
 		flex: none;
 		max-width: 40%;
 		color: var(--muted);
+		margin-right: 0.15rem;
 	}
 	.mark :global(.custom-emoji) {
 		height: 1.3em;

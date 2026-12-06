@@ -514,6 +514,8 @@
 		max-width: 40%;
 		color: var(--text);
 		font-size: 1rem;
+		/* 絵文字とアイコンがくっつかないように、少しあける */
+		margin-right: 0.2rem;
 	}
 	.reaction-mark :global(.custom-emoji) {
 		height: 1.3rem;

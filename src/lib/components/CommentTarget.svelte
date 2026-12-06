@@ -2,8 +2,9 @@
 	import Icon from './Icon.svelte';
 	// NIP-22 コメント（kind:1111）の「何へのコメントか」の表示
 	import { parseAddress } from '../nostr/article';
-	import { addressCache, requestAddress } from '../nostr/cache.svelte';
-	import { commentInfo, firstTag, isSafeUrl } from '../nostr/tags';
+	import { addressCache, eventCache, requestAddress, requestEvent } from '../nostr/cache.svelte';
+	import ReactionContent from './ReactionContent.svelte';
+	import { commentInfo, firstTag, isSafeUrl, reactionEmoji } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { openView } from '../stores/nav.svelte';
 	import UserName from './UserName.svelte';
@@ -33,6 +34,20 @@
 		return e ? (firstTag(e, 'title')?.[1] ?? '') : '';
 	});
 
+	// コメント先がリアクション（kind:7）なら、その絵文字を名前の後ろに出す（「@名前 🦙 へのコメント」）
+	const parentReactionTag = $derived(
+		info.parentKind === '7' && info.parentId ? event.tags.find((t) => t[0] === 'e' && t[1] === info.parentId) : undefined
+	);
+	$effect(() => {
+		const tag = parentReactionTag;
+		if (tag) requestEvent(tag[1], tag[2]?.startsWith('wss://') ? [tag[2]] : [], info.parentPubkey);
+	});
+	const parentReaction = $derived.by(() => {
+		const e = parentReactionTag ? eventCache.get(parentReactionTag[1]) : undefined;
+		return e?.kind === 7 ? e : undefined;
+	});
+	const parentEmoji = $derived(parentReaction ? reactionEmoji(parentReaction) : undefined);
+
 	function openArticle(e: MouseEvent) {
 		e.stopPropagation();
 		if (article) openView({ type: 'article', address: article });
@@ -53,7 +68,13 @@
 				if (info.parentId) openView({ type: 'thread', id: info.parentId });
 			}}
 		>
-			<Icon name="reply" size="1.1em" /> {#if info.parentPubkey}<UserName pubkey={info.parentPubkey} at />{:else}{t.note.commentToNoteFallback}{/if}<span class="suffix">{t.note.commentTo}</span>
+			<Icon name="reply" size="1.1em" /> {#if info.parentPubkey}<UserName pubkey={info.parentPubkey} at />{:else}{t.note.commentToNoteFallback}{/if}{#if parentReaction}<span class="reaction"
+					><ReactionContent
+						content={parentReaction.content}
+						emojiUrl={parentEmoji?.url}
+						emojiSet={parentEmoji?.address}
+					/></span
+				>{/if}<span class="suffix">{t.note.commentTo}</span>
 		</button>
 		{#if rootArticle}
 			<button type="button" class="sub" onclick={openArticle}>
@@ -109,8 +130,19 @@
 		min-width: 0;
 	}
 	button.to :global(svg),
-	button.to .suffix {
+	button.to .suffix,
+	button.to .reaction {
 		flex: none;
+	}
+	button.to .reaction {
+		display: inline-flex;
+		align-items: center;
+		max-width: 30%;
+		color: var(--text);
+	}
+	button.to .reaction :global(.custom-emoji) {
+		height: 1.2em;
+		max-width: 100%;
 	}
 	.sub {
 		font-size: 0.75rem;
