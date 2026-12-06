@@ -12,7 +12,7 @@
 	import OkraStar from '#lib/components/OkraStar.svelte';
 	import PostButton from '#lib/components/PostButton.svelte';
 	import PeekTimeline from '#lib/components/PeekTimeline.svelte';
-	import { guest } from '#lib/stores/guest.svelte.js';
+	import { guest, PEEK_PATH } from '#lib/stores/guest.svelte.js';
 	import SideMenu from '#lib/components/SideMenu.svelte';
 	import { layout } from '#lib/stores/layout.svelte.js';
 	import SwipeTabs from '#lib/components/SwipeTabs.svelte';
@@ -113,6 +113,13 @@
 		});
 	});
 
+	// ログインせずにのぞく TL は /peek で出す（ご新規さんに URL で紹介できるように。「戻る」ではじめの画面に戻る）。
+	// ログインしていれば、/peek でもいつもの画面
+	$effect(() => {
+		const on = page.url.pathname === PEEK_PATH && !auth.pubkey;
+		untrack(() => (guest.peeking = on));
+	});
+
 	// 上に画面を重ねて開いている間は、下のタイムラインと投稿ボタンを読み上げ・Tab の対象から外す
 	const covered = $derived(viewStack().length > 0);
 
@@ -192,7 +199,7 @@
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
 			<div class="welcome-actions">
 				<button type="button" onclick={login}>{t.nav.login}</button>
-				<button type="button" class="sub" onclick={() => (guest.peeking = true)}>{t.peek.peekButton}</button>
+				<button type="button" class="sub" onclick={() => goto(PEEK_PATH)}>{t.peek.peekButton}</button>
 			</div>
 		</main>
 	{:else if !auth.pubkey || !session.ready}

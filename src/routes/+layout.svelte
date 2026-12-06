@@ -55,8 +55,7 @@
 		const pk = auth.pubkey;
 		untrack(() => {
 			stopAllFeeds();
-			// ログイン・ログアウトしたら、のぞいていた画面と案内は閉じる（ログアウトしたら、はじめの画面から）
-			guest.peeking = false;
+			// ログイン・ログアウトしたら、のぞいている人への案内は閉じる
 			guest.prompt = null;
 			if (pk) void startSession(pk);
 			else endSession();

@@ -2,8 +2,11 @@
 // リアクションなど署名が要る操作を押したら、新規作成を主役にした案内（GuestDialog）を出す
 export type GuestAction = 'reaction' | 'repost' | 'post' | 'zap' | 'other';
 
+/** ログインせずにのぞく TL を直接開く URL のパス（routes/peek） */
+export const PEEK_PATH = '/peek';
+
 export const guest = $state({
-	/** ログイン前の画面で「ログインせずにのぞく」を押して、TL を出している */
+	/** ログインせずに、のぞく TL（/peek）を出している。Main.svelte が URL から決める */
 	peeking: false,
 	/** 出している案内（null は出していない） */
 	prompt: null as GuestAction | null

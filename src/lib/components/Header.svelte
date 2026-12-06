@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { asset } from '$app/paths';
+	import { goto } from '$app/navigation';
 	import { auth } from '../stores/auth.svelte';
 	import { guest, loginExisting, signup } from '../stores/guest.svelte';
 	import { closeAllViews, closeView, openView, viewStack } from '../stores/nav.svelte';
@@ -27,9 +28,12 @@
 	}
 
 	function home() {
+		// ログインせずにのぞいているときは、はじめの画面に戻る（重ねた画面も一緒に閉じる）
+		if (guest.peeking) {
+			void goto('/');
+			return;
+		}
 		closeAllViews();
-		// ログインせずにのぞいているときは、はじめの画面に戻る
-		if (!auth.pubkey) guest.peeking = false;
 		onhome?.();
 	}
 
