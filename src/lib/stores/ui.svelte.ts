@@ -72,7 +72,7 @@ export const picker = $state({
 });
 
 export function openPicker(target: NostrEvent, mode: 'pick' | 'create' = 'pick') {
-	if (blockIfReadOnly()) return;
+	if (blockIfReadOnly('reaction')) return;
 	picker.target = target;
 	picker.mode = mode;
 	picker.purpose = 'react';

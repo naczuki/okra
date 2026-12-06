@@ -17,7 +17,7 @@ export const zapDialog = $state({
 
 /** 投稿へのザップ。zap タグがあればその人へ（NIP-57 Appendix G） */
 export function openZapForEvent(target: NostrEvent) {
-	if (blockIfReadOnly()) return;
+	if (blockIfReadOnly('zap')) return;
 	const r = zapRecipient(target);
 	zapDialog.recipient = r.pubkey;
 	zapDialog.relay = r.relay;
@@ -28,7 +28,7 @@ export function openZapForEvent(target: NostrEvent) {
 
 /** 人へのザップ（プロフィール画面から） */
 export function openZapForUser(pubkey: string) {
-	if (blockIfReadOnly()) return;
+	if (blockIfReadOnly('zap')) return;
 	zapDialog.recipient = pubkey;
 	zapDialog.relay = undefined;
 	zapDialog.split = false;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { guest } from '../stores/guest.svelte';
 	import { repost, repostedEvent } from '../nostr/actions';
 	import { undoRepost } from '../stores/reactionRepost';
 	import { channels, loadChannel, type ChannelInfo } from '../nostr/channels.svelte';
@@ -392,7 +393,8 @@
 				<!-- 投票（NIP-88）：本文が質問、その下に選択肢と結果 -->
 				<PollView {event} />
 			{/if}
-			{#if auth.pubkey}
+			<!-- ログインせずにのぞいているときも同じボタンを出す（押すと新規作成の案内。stores/readOnly.ts） -->
+			{#if auth.pubkey || guest.peeking}
 				<footer>
 					{#if canReply}
 						<button type="button" aria-label={t.note.reply} title={t.note.reply} onclick={() => openReply(event, ownChannel)}

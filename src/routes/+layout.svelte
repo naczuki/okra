@@ -5,6 +5,8 @@
 	import type { LayoutProps } from './$types';
 	import Composer from '#lib/components/Composer.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import GuestDialog from '#lib/components/GuestDialog.svelte';
+	import { guest } from '#lib/stores/guest.svelte.js';
 	import ReactionPicker from '#lib/components/ReactionPicker.svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
 	import ZapDialog from '#lib/components/ZapDialog.svelte';
@@ -53,6 +55,9 @@
 		const pk = auth.pubkey;
 		untrack(() => {
 			stopAllFeeds();
+			// ログイン・ログアウトしたら、のぞいていた画面と案内は閉じる（ログアウトしたら、はじめの画面から）
+			guest.peeking = false;
+			guest.prompt = null;
 			if (pk) void startSession(pk);
 			else endSession();
 		});
@@ -142,6 +147,7 @@
 <EmojiInfoDialog />
 <ImageViewer />
 <ConfirmDialog />
+<GuestDialog />
 <Toasts />
 
 <style>

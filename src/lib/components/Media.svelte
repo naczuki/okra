@@ -10,6 +10,7 @@
 	import AnimatedImage from './AnimatedImage.svelte';
 	import { animatedByName } from '../stores/animation.svelte';
 	import { sniffAnimated } from '../media/sniff';
+	import { inPeekBlur } from '../stores/peekBlur';
 
 	let {
 		url,
@@ -74,6 +75,11 @@
 		retried = url;
 		if (untrack(() => isBroken(url))) unmarkBroken(url);
 	});
+
+	// 覗く TL の中では、ぼかして「画像を表示」を押すまで見せない（stores/peekBlur.ts）
+	const blurred = inPeekBlur();
+	let unblurred = $state(false);
+	const veiled = $derived(blurred && !unblurred);
 
 	// 通信量を抑えるモードではタップしたときだけ読み込む
 	let revealed = $state(false);
@@ -147,6 +153,30 @@
 				onclick={(e) => e.stopPropagation()}>{t.note.imageOpen}<Icon name="external" size="0.95em" /></a
 			>
 		</span>
+	{:else if veiled && type === 'image'}
+		<span class="veil-wrap" class:thumb
+			><span class="veil" aria-hidden="true"
+				><img src={imageSrc(url)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span
+			><button
+				type="button"
+				class="unveil"
+				aria-label={alts[url]?.trim() ? `${t.peek.showImage}（${t.peek.altLine(alts[url]!.trim())}）` : t.peek.showImage}
+				onclick={(e) => {
+					e.stopPropagation();
+					unblurred = true;
+				}}>{t.peek.showImage}</button
+			></span
+		>{#if alts[url]?.trim()}<span class="veil-alt" aria-hidden="true">{t.peek.altLine(alts[url]!.trim())}</span>{/if}
+	{:else if veiled}
+		<button
+			class="placeholder"
+			class:thumb
+			type="button"
+			onclick={(e) => {
+				e.stopPropagation();
+				unblurred = true;
+			}}><Icon name="video" size="1.15em" />{t.peek.showVideo}<small>{host}</small></button
+		>
 	{:else if type === 'image'}
 		<span class="media-wrap" class:thumb
 			><a class="media" class:thumb href={url} target="_blank" rel="noopener noreferrer" onclick={view}>
@@ -199,6 +229,61 @@
 {/if}
 
 <style>
+	/* 覗く TL：ぼかした画像と、真ん中の「画像を表示」 */
+	.veil-wrap {
+		position: relative;
+		display: inline-grid;
+		place-items: center;
+		margin-top: 0.4rem;
+		max-width: 100%;
+		overflow: hidden;
+		border-radius: 10px;
+		border: 1px solid var(--border);
+		background: var(--surface-2);
+		vertical-align: top;
+	}
+	.veil-wrap.thumb {
+		margin-top: 0;
+		border-radius: 8px;
+	}
+	.veil {
+		grid-area: 1 / 1;
+		display: block;
+		min-width: 160px;
+		min-height: 110px;
+	}
+	.veil img {
+		display: block;
+		max-width: 100%;
+		max-height: 180px;
+		min-width: 160px;
+		min-height: 110px;
+		object-fit: cover;
+		filter: blur(18px);
+		transform: scale(1.15);
+	}
+	.unveil {
+		grid-area: 1 / 1;
+		position: relative;
+		font: inherit;
+		font-size: var(--fs-s);
+		font-weight: 700;
+		padding: 0.4rem 1rem;
+		min-height: 40px;
+		border-radius: 999px;
+		border: 1px solid var(--accent);
+		background: var(--surface);
+		color: var(--accent);
+		cursor: pointer;
+	}
+	.veil-alt {
+		display: block;
+		margin-top: 0.2rem;
+		font-size: var(--fs-s);
+		color: var(--muted);
+		overflow-wrap: anywhere;
+	}
+
 	.media {
 		display: block;
 		margin-top: 0.4rem;

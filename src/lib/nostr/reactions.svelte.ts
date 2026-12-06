@@ -12,6 +12,7 @@ import {
 	type Subscription
 } from './client';
 import { isDeleted } from './deletions.svelte';
+import { assertCanSign } from '../stores/readOnly';
 import { relayKey } from './relays';
 import { addressOf, isAddressable, reactionEmojiUrl, reactionTarget } from './tags';
 import type { NostrEvent, ReactionChoice } from './types';
@@ -374,6 +375,7 @@ export function sameReaction(event: NostrEvent, choice: ReactionChoice): boolean
 
 /** NIP-25 のリアクションを送る。リアクション（kind:7）自体にも送れる */
 export async function react(target: NostrEvent, choice: ReactionChoice): Promise<NostrEvent> {
+	assertCanSign('reaction');
 	const hint = relayHint(target.id);
 	const tags: string[][] = [['e', target.id, hint, target.pubkey]];
 	// NIP-25：アドレス指定のイベント（記事など）には a タグも付ける

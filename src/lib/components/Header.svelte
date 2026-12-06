@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { asset } from '$app/paths';
-	import { auth, login } from '../stores/auth.svelte';
+	import { auth } from '../stores/auth.svelte';
+	import { guest, loginExisting, signup } from '../stores/guest.svelte';
 	import { closeAllViews, closeView, openView, viewStack } from '../stores/nav.svelte';
 	import { settings, showCustomEmoji, toggleDataSaver } from '../stores/settings.svelte';
 	import Avatar from './Avatar.svelte';
@@ -27,6 +28,8 @@
 
 	function home() {
 		closeAllViews();
+		// ログインせずにのぞいているときは、はじめの画面に戻る
+		if (!auth.pubkey) guest.peeking = false;
 		onhome?.();
 	}
 
@@ -102,7 +105,8 @@
 		>
 	</h1>
 
-	<!-- 通信量モード：1タップで切り替え -->
+	<!-- 通信量モード：1タップで切り替え（ログイン前は画像の多い画面が無いので出さない） -->
+	{#if auth.pubkey}
 	<button
 		type="button"
 		class="saver"
@@ -117,6 +121,7 @@
 			>{settings.dataSaver ? t.nav.saverOn : t.nav.saverOff}</span
 		>
 	</button>
+	{/if}
 
 	<button
 		type="button"
@@ -170,8 +175,11 @@
 		>
 			<Avatar pubkey={auth.pubkey} size={30} />
 		</button>
-	{:else if !auth.restoring}
-		<button type="button" class="login" onclick={login}>{t.nav.login}</button>
+	{:else if !auth.restoring && guest.peeking}
+		<!-- ログインせずにのぞいているとき：主役は新規登録の「はじめる」。ログインは文字だけで小さく。
+		     ログイン前のはじめの画面は真ん中に大きなログインがあるので、ここには出さない -->
+		<button type="button" class="login-link" onclick={loginExisting}>{t.peek.login}</button>
+		<button type="button" class="start" onclick={signup}>{t.peek.start}</button>
 	{/if}
 </header>
 
@@ -287,7 +295,20 @@
 	.tight .icon {
 		width: 34px;
 	}
-	.login {
+	.login-link {
+		flex: none;
+		min-height: 40px;
+		padding: 0.25rem 0.35rem;
+		color: var(--accent);
+		font-weight: 700;
+		font-size: var(--fs-s);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		white-space: nowrap;
+	}
+	.start {
+		flex: none;
+		white-space: nowrap;
 		padding: 0.35rem 0.9rem;
 		border-radius: 999px;
 		background: var(--accent);

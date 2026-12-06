@@ -11,6 +11,8 @@
 	import Header from '#lib/components/Header.svelte';
 	import OkraStar from '#lib/components/OkraStar.svelte';
 	import PostButton from '#lib/components/PostButton.svelte';
+	import PeekTimeline from '#lib/components/PeekTimeline.svelte';
+	import { guest } from '#lib/stores/guest.svelte.js';
 	import SideMenu from '#lib/components/SideMenu.svelte';
 	import { layout } from '#lib/stores/layout.svelte.js';
 	import SwipeTabs from '#lib/components/SwipeTabs.svelte';
@@ -173,7 +175,13 @@
 <svelte:window onkeydown={onShortcut} />
 
 <div class="app">
-	{#if !auth.pubkey && !auth.restoring}
+	{#if !auth.pubkey && !auth.restoring && guest.peeking}
+		<!-- ログインせずにのぞく：タブは出さず、「いまの日本語 Nostr」の TL 1本だけ -->
+		<Header />
+		<main class="peek">
+			<PeekTimeline />
+		</main>
+	{:else if !auth.pubkey && !auth.restoring}
 		<Header />
 		<main class="welcome">
 			<!-- 右にはみ出す大きな星の線画（飾り）。文字より後ろに置く -->
@@ -182,7 +190,10 @@
 			<p class="lead">{t.nav.lead}</p>
 			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
-			<button type="button" onclick={login}>{t.nav.login}</button>
+			<div class="welcome-actions">
+				<button type="button" onclick={login}>{t.nav.login}</button>
+				<button type="button" class="sub" onclick={() => (guest.peeking = true)}>{t.peek.peekButton}</button>
+			</div>
 		</main>
 	{:else if !auth.pubkey || !session.ready}
 		<!-- 前回のログインを復元している間（auth.restoring）も、ログインの案内ではなくこちらを出す -->
@@ -302,6 +313,13 @@
 		font-weight: 600;
 		font-feature-settings: 'palt';
 	}
+	.welcome-actions {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.75rem;
+	}
 	.welcome button {
 		position: relative;
 		font: inherit;
@@ -312,6 +330,12 @@
 		background: var(--accent);
 		color: var(--on-accent);
 		cursor: pointer;
+	}
+	/* 「ログインせずにのぞく」：枠だけ（主役のログインより控えめに） */
+	.welcome button.sub {
+		background: var(--surface);
+		color: var(--accent);
+		box-shadow: inset 0 0 0 1.5px var(--accent);
 	}
 	/* 復元・読み込み中：星がゆっくり回る */
 	.welcome.loading {
