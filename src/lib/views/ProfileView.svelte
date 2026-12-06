@@ -32,7 +32,7 @@
 	} from '../nostr/feeds.svelte';
 	import { followState, loadFollowList } from '../nostr/follows.svelte';
 	import { followsOf, isFollowing } from '../nostr/followlist';
-	import { parseRelayList, relayKey } from '../nostr/relays';
+	import { parseLegacyRelays, parseRelayList, relayKey } from '../nostr/relays';
 	import { session } from '../nostr/session.svelte';
 	import { followUser, unfollowUser } from '../stores/follow';
 	import { hasMedia } from '../nostr/content';
@@ -116,6 +116,8 @@
 	let relayListEvent = $state.raw<NostrEvent | undefined>();
 	let relayListChecked = $state(false);
 	const theirRelays = $derived<RelayConfig[]>(parseRelayList(relayListEvent));
+	// kind:10002 が無い人は、フォロー一覧（kind:3）の content に書かれた古い形式のリレーを見せる（見せるだけで、探す先には使わない）
+	const legacyRelays = $derived<RelayConfig[]>(relayListEvent ? [] : parseLegacyRelays(contacts));
 	/**
 	 * リレーリスト（kind:10002）が見つからないときに、自分の読み込みリレーに加えて探すリレー：
 	 * 開いたときのヒント（nprofile・その人のイベントを受け取ったリレー）と、プロフィール（kind:0）を受け取ったリレー
@@ -828,6 +830,34 @@
 		<p class="sheet-note">{t.common.loading}</p>
 	{:else if !relayListEvent}
 		<p class="sheet-note">{t.profile.relayListNotFound}</p>
+		{#if !contactsReady}
+			<p class="sheet-note">{t.common.loading}</p>
+		{:else if contacts && legacyRelays.length > 0}
+			{@const legacy = contacts}
+			<h3 class="relay-sub">{t.profile.relayLegacyHeading}</h3>
+			<ul class="relay-list">
+				{#each legacyRelays as r (r.url)}
+					<li>
+						<button type="button" class="relay-row" onclick={() => openRelay(r.url)} title={t.note.eventInfoOpenRelay}>
+							<Icon name="relay" size="1.05em" />
+							<span class="relay-url">{r.url}</span>
+							<span class="relay-mode">{relayMode(r)}</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+			<p class="sheet-note">{t.profile.relayLegacyNote}</p>
+			{#if settings.expertMode}
+				<button
+					type="button"
+					class="sheet-link"
+					onclick={() => {
+						relaysOpen = false;
+						showEventInfo(legacy, t.profile.followListJsonTitle);
+					}}><Icon name="code" size="1em" />{t.profile.followListJson}</button
+				>
+			{/if}
+		{/if}
 	{:else}
 		{#if theirRelays.length === 0}
 			<p class="sheet-note">{t.profile.relayListEmpty}</p>
@@ -1216,6 +1246,13 @@
 		color: var(--muted);
 		font-size: 0.8rem;
 		line-height: 1.6;
+	}
+	/* 古い形式のリレー（kind:3）の小見出し */
+	.relay-sub {
+		margin: 0.75rem 0 0.35rem;
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: var(--muted);
 	}
 	.sheet-link {
 		display: inline-flex;
