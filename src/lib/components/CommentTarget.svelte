@@ -47,12 +47,13 @@
 	{:else if info.parentId}
 		<button
 			type="button"
+			class="to"
 			onclick={(e) => {
 				e.stopPropagation();
 				if (info.parentId) openView({ type: 'thread', id: info.parentId });
 			}}
 		>
-			<Icon name="reply" size="1.1em" /> {#if info.parentPubkey}<UserName pubkey={info.parentPubkey} at />{:else}{t.note.commentToNoteFallback}{/if} {t.note.commentTo}
+			<Icon name="reply" size="1.1em" /> {#if info.parentPubkey}<UserName pubkey={info.parentPubkey} at />{:else}{t.note.commentToNoteFallback}{/if}<span class="suffix">{t.note.commentTo}</span>
 		</button>
 		{#if rootArticle}
 			<button type="button" class="sub" onclick={openArticle}>
@@ -99,6 +100,17 @@
 	a:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
+	}
+	/* 「（名前） へのコメント」：名前が長いときは名前のほうを切って、「へのコメント」は残す */
+	button.to {
+		display: flex;
+		align-items: center;
+		gap: 0.25em;
+		min-width: 0;
+	}
+	button.to :global(svg),
+	button.to .suffix {
+		flex: none;
 	}
 	.sub {
 		font-size: 0.75rem;

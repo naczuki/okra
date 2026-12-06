@@ -98,7 +98,9 @@
 {:else if event?.kind === 7 && !isDeleted(event) && !mutedPubkeys.has(event.pubkey)}
 	<!-- リアクション（kind:7）の引用：タイムラインと同じく「絵文字・アイコン・名前・時刻」の行と、その下に対象。
 	     「がリアクション」は画面には出さない（左の絵文字で分かる）。読み上げ用に残す -->
-	<div class="embed reaction">
+	<!-- 名前が長くて行が埋まっても開けるように、時刻はボタン（キーボードでもここで開く）。枠のボタン・リンクではない所を押しても開く -->
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (キーボードでは時刻のボタンで開く) -->
+	<div class="embed reaction" onclick={onEmbedClick}>
 		<div class="head">
 			<span class="mark"
 				><ReactionContent
@@ -111,7 +113,14 @@
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} />
 			<span class="visually-hidden">{t.note.reactedRead}</span>
-			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
+			<button
+				type="button"
+				class="time"
+				title={fullTime(event.created_at)}
+				aria-label={t.note.timeOpenThreadLabel(absoluteTime(event.created_at, clock.now))}
+				onclick={openThread}
+				>{absoluteTime(event.created_at, clock.now)}</button
+			>
 		</div>
 		{#if depth < 2}
 			<ReactionTarget {event} depth={depth + 1} />
@@ -120,13 +129,22 @@
 {:else if (event?.kind === 6 || event?.kind === 16) && !isDeleted(event) && !mutedPubkeys.has(event.pubkey)}
 	<!-- リポスト（kind:6・16）の引用：タイムラインと同じく「リポストの印・アイコン・名前・時刻」の行と、その下にリポストされたもの。
 	     前は中身の JSON をそのまま本文に出していた。「がリポスト」は画面には出さない（左の印で分かる）。読み上げ用に残す -->
-	<div class="embed reaction">
+	<!-- 名前が長くて行が埋まっても開けるように、時刻はボタン（キーボードでもここで開く）。枠のボタン・リンクではない所を押しても開く -->
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (キーボードでは時刻のボタンで開く) -->
+	<div class="embed reaction" onclick={onEmbedClick}>
 		<div class="head">
 			<span class="mark"><Icon name="repost" size="1.1em" /></span>
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} />
 			<span class="visually-hidden">{t.note.repostedRead}</span>
-			<time title={fullTime(event.created_at)}>{absoluteTime(event.created_at, clock.now)}</time>
+			<button
+				type="button"
+				class="time"
+				title={fullTime(event.created_at)}
+				aria-label={t.note.timeOpenThreadLabel(absoluteTime(event.created_at, clock.now))}
+				onclick={openThread}
+				>{absoluteTime(event.created_at, clock.now)}</button
+			>
 		</div>
 		{#if depth < 2}
 			{#if repostInner}
@@ -230,12 +248,6 @@
 		min-width: 0;
 		margin-bottom: 0.2rem;
 	}
-	time {
-		color: var(--muted);
-		font-size: 0.8em;
-		margin-left: auto;
-		flex: none;
-	}
 	.time {
 		all: unset;
 		margin-left: auto;
@@ -256,7 +268,6 @@
 	.muted {
 		color: var(--muted);
 	}
-	.reaction,
 	.zap {
 		cursor: default;
 	}

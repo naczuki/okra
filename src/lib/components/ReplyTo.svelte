@@ -45,8 +45,12 @@
 {/if}
 
 <style>
+	/* 名前が長いときは名前のほうを切って、「へのリプライ」は残す */
 	.reply-to {
-		display: block;
+		display: flex;
+		align-items: center;
+		gap: 0.25em;
+		min-width: 0;
 		font-size: 0.8rem;
 		color: var(--muted);
 		cursor: pointer;
@@ -57,7 +61,11 @@
 	}
 	.reply-link {
 		all: unset;
+		flex: none;
 		cursor: pointer;
+	}
+	.reply-to :global(svg) {
+		flex: none;
 	}
 	/* 行は1行で切る（overflow: hidden）ので、枠は内側に描く */
 	.reply-link:focus-visible {
