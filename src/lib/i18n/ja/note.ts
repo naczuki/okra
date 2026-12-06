@@ -101,6 +101,8 @@ export const note = {
 	tweetTip: 'X のポスト',
 	youtubeTip: 'YouTube の動画',
 	youtubePlay: 'YouTube の動画を再生',
+	youtubePlayTitled: (title: string) => `YouTube の動画を再生：${title}`,
+	youtubeSite: 'YouTube', // カード下の帯の「YouTube · チャンネル名」
 	hiddenShow: 'セクシー餃子の中身を表示',
 	hiddenClose: 'セクシー餃子を閉じる',
 	naddrFallback: (kind: number) => `kind:${kind} のイベント`,
