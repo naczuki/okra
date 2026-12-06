@@ -343,9 +343,12 @@
 		border-radius: 0 3px 3px 0;
 		background: var(--accent);
 	}
+	/* アイコン（26px）は他のアイコン（1.3em）より大きい。枠は他と同じ幅にして、はみ出す分を左右に均等に出す
+	   （grid だとはみ出しが右にだけ出て、アイコンだけの表示で中心が右にずれる） */
 	.me {
-		display: grid;
-		place-items: center;
+		display: flex;
+		justify-content: center;
+		align-items: center;
 		width: 1.3em;
 		flex: none;
 	}
