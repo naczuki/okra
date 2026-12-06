@@ -180,8 +180,6 @@
 			<span class="mark" aria-hidden="true"><OkraStar size="100%" ring ridges /></span>
 			<h2>okra</h2>
 			<p class="lead">{t.nav.lead}</p>
-			<!-- 本気の警告ではなく、お遊びの注意書き。黄色い札に太字で -->
-			<p class="note"><span aria-hidden="true">※</span>{t.nav.warning}</p>
 			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
 			<button type="button" onclick={login}>{t.nav.login}</button>
@@ -299,28 +297,10 @@
 	}
 	.lead {
 		position: relative;
-		margin: 0.45rem 0 0;
+		margin: 0.45rem 0 1.75rem;
 		font-size: 1.1rem;
 		font-weight: 600;
 		font-feature-settings: 'palt';
-	}
-	/* 注意書きの札。色は警告用の黄色（文字と背景のコントラストはライト・ダークとも 7:1 以上） */
-	.note {
-		position: relative;
-		display: flex;
-		gap: 0.15em;
-		max-width: 19rem;
-		margin: 0.9rem 0 1.75rem;
-		padding: 0.55rem 0.8rem;
-		border-radius: var(--r-m);
-		background: var(--warn-soft);
-		color: var(--warn-text);
-		font-size: var(--fs-s);
-		font-weight: 700;
-		line-height: 1.65;
-	}
-	.note span {
-		flex: none;
 	}
 	.welcome button {
 		position: relative;
