@@ -29,6 +29,7 @@ vi.mock('./client', () => ({
 	readRelays: () => [],
 	writeRelays: () => [],
 	relayHint: () => '',
+	seenRelays: () => [],
 	replaceableCreatedAt: (latest?: { created_at: number }) => Math.max(1000, (latest?.created_at ?? 0) + 1)
 }));
 

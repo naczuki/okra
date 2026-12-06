@@ -25,6 +25,7 @@ vi.mock('./client', () => ({
 	readRelays: () => ['wss://r.example'],
 	relayReachable: () => true,
 	relayHint: () => '',
+	seenRelays: () => [],
 	subscribe: () => ({ update() {}, close() {} }),
 	fetchEvents: async () => [],
 	fetchByRelay: async (qs: RelayQuery[]) => {
