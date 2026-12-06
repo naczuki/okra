@@ -103,7 +103,7 @@ export const profile = {
 	},
 	// kind:10002 が無い人の、フォロー一覧（kind:3）の content に書かれた古い形式のリレー（見せるだけ。2026-12-06 B案）
 	get relayLegacyHeading() {
-		return k('古い形式のリレー（kind:3）');
+		return k('古い形式のリレーリスト（kind:3）');
 	},
 	relayLegacyNote: '選択すると、該当リレーのタイムラインを表示します。',
 	followListJson: 'フォロー一覧の JSON',
