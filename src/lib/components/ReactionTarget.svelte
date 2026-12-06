@@ -5,7 +5,16 @@
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import NaddrEmbed from './NaddrEmbed.svelte';
 
-	let { event, depth = 1 }: { event: NostrEvent; depth?: number } = $props();
+	let {
+		event,
+		depth = 1,
+		chain = 0
+	}: {
+		event: NostrEvent;
+		depth?: number;
+		/** リポスト・リアクションが何個続いたか。1 以上なら、対象は続きの行として出す（EmbeddedNote の flat） */
+		chain?: number;
+	} = $props();
 
 	const wsHint = (r: string | undefined) => (r?.startsWith('wss://') ? [r] : []);
 	const address = $derived.by(() => {
@@ -20,5 +29,5 @@
 {#if address}
 	<NaddrEmbed pointer={address} />
 {:else if eTag}
-	<EmbeddedNote id={eTag[1]} relays={wsHint(eTag[2])} {author} {depth} />
+	<EmbeddedNote id={eTag[1]} relays={wsHint(eTag[2])} {author} {depth} {chain} flat={chain > 0} />
 {/if}

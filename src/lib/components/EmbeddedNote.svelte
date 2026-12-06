@@ -35,7 +35,9 @@
 		author,
 		depth = 1,
 		event: given,
-		actions = false
+		actions = false,
+		flat = false,
+		chain = 0
 	}: {
 		id: string;
 		relays?: string[];
@@ -44,7 +46,17 @@
 		event?: NostrEvent;
 		/** 名前の行に、引用先へのリアクション・リポストのボタンを出す（投稿の本文の引用だけ。2段目の引用には出さない） */
 		actions?: boolean;
+		/**
+		 * リポスト・リアクションの対象として出す。これもリポスト・リアクションなら、枠を重ねずに
+		 * 左の線でつないだ1行にする（段に数えず、元の投稿まで出す）
+		 */
+		flat?: boolean;
+		/** リポスト・リアクションが何個続いたか（flat のとき）。続きすぎたら止める */
+		chain?: number;
 	} = $props();
+
+	/** リポスト・リアクションが続くときは、何個まで続けてたどるか */
+	const MAX_CHAIN = 5;
 
 	// スレッド画面では、前に見つからなかった引用ももう一度探す（開くたびに1回）
 	const fresh = inThreadView();
@@ -67,6 +79,8 @@
 	const summary = $derived(event ? summarizeKind(event) : undefined);
 	const reactionEmoji = $derived(event?.kind === 7 ? reactionEmojiOf(event) : undefined);
 	/** 中身（名前・本文）を出しているか。出していないとき（読み込み中・削除・ミュートなど）は、枠全体を1つのリンクにする */
+	/** リポスト・リアクションの対象を出すか。続いているときは段の数ではなく、続いた数で止める */
+	const showTarget = $derived(flat ? chain < MAX_CHAIN : depth < 2);
 	const shown = $derived(!!event && !isDeleted(event) && !mutedPubkeys.has(event.pubkey));
 
 	function openThread() {
@@ -100,8 +114,8 @@
 	     「がリアクション」は画面には出さない（左の絵文字で分かる）。読み上げ用に残す -->
 	<!-- 名前が長くて行が埋まっても開けるように、時刻はボタン（キーボードでもここで開く）。枠のボタン・リンクではない所を押しても開く -->
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (キーボードでは時刻のボタンで開く) -->
-	<div class="embed reaction" onclick={onEmbedClick}>
-		<div class="head">
+	<div class={flat ? 'flat' : 'embed reaction'} onclick={onEmbedClick}>
+		<div class="head" class:chained={flat}>
 			<span class="mark"
 				><ReactionContent
 					content={event.content}
@@ -122,8 +136,8 @@
 				>{absoluteTime(event.created_at, clock.now)}</button
 			>
 		</div>
-		{#if depth < 2}
-			<ReactionTarget {event} depth={depth + 1} />
+		{#if showTarget}
+			<ReactionTarget {event} depth={depth + 1} chain={chain + 1} />
 		{/if}
 	</div>
 {:else if (event?.kind === 6 || event?.kind === 16) && !isDeleted(event) && !mutedPubkeys.has(event.pubkey)}
@@ -131,8 +145,8 @@
 	     前は中身の JSON をそのまま本文に出していた。「がリポスト」は画面には出さない（左の印で分かる）。読み上げ用に残す -->
 	<!-- 名前が長くて行が埋まっても開けるように、時刻はボタン（キーボードでもここで開く）。枠のボタン・リンクではない所を押しても開く -->
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (キーボードでは時刻のボタンで開く) -->
-	<div class="embed reaction" onclick={onEmbedClick}>
-		<div class="head">
+	<div class={flat ? 'flat' : 'embed reaction'} onclick={onEmbedClick}>
+		<div class="head" class:chained={flat}>
 			<span class="mark"><Icon name="repost" size="1.1em" /></span>
 			<Avatar pubkey={event.pubkey} seenIn={event.id} size={20} link />
 			<UserName pubkey={event.pubkey} seenIn={event.id} />
@@ -146,12 +160,12 @@
 				>{absoluteTime(event.created_at, clock.now)}</button
 			>
 		</div>
-		{#if depth < 2}
+		{#if showTarget}
 			{#if repostInner}
-				<EmbeddedNote id={repostInner.id} event={repostInner} depth={depth + 1} />
+				<EmbeddedNote id={repostInner.id} event={repostInner} depth={depth + 1} chain={chain + 1} flat />
 			{:else}
 				<!-- 中身が無い・壊れているときは e タグ（記事などは a タグ）から読み込む -->
-				<ReactionTarget {event} depth={depth + 1} />
+				<ReactionTarget {event} depth={depth + 1} chain={chain + 1} />
 			{/if}
 		{/if}
 	</div>
@@ -270,6 +284,15 @@
 	}
 	.zap {
 		cursor: default;
+	}
+	/* リポスト・リアクションが続くとき：枠を重ねず、左の線でつないだ行にする。元の投稿の枠は線の外（左端）に揃える */
+	.flat {
+		margin: 0.15rem 0 0;
+	}
+	.chained {
+		padding-left: 0.55rem;
+		border-left: 2px solid var(--border-strong);
+		margin-bottom: 0;
 	}
 	/* リポストの印・付けたリアクション。タイムラインと同じく、アイコンの左に出す */
 	.mark {
