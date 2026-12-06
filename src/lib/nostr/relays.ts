@@ -46,6 +46,36 @@ export function parseRelayList(event: NostrEvent | undefined): RelayConfig[] {
 	return [...map.values()];
 }
 
+/**
+ * 古い形式のリレー：NIP-65 より前のクライアントが、フォロー一覧（kind:3）の content に
+ * {"wss://…":{"read":true,"write":true}} の形で書いていたもの。読めなければ空。
+ * kind:10002 を出していない人のリレーを見せるためだけに使う（書かれたのが古く、止まっているリレーも多いので、探す先には使わない）
+ */
+export function parseLegacyRelays(event: NostrEvent | undefined): RelayConfig[] {
+	if (!event?.content) return [];
+	let data: unknown;
+	try {
+		data = JSON.parse(event.content);
+	} catch {
+		return [];
+	}
+	if (!data || typeof data !== 'object' || Array.isArray(data)) return [];
+	const map = new Map<string, RelayConfig>();
+	for (const [url, v] of Object.entries(data as Record<string, unknown>)) {
+		const norm = normalizeRelayUrl(url);
+		if (!norm) continue;
+		const mode = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+		// read・write が書かれていなければ読み書き両方とみなす
+		const read = mode.read === undefined ? true : mode.read === true;
+		const write = mode.write === undefined ? true : mode.write === true;
+		if (!read && !write) continue;
+		const key = relayKey(norm);
+		const prev = map.get(key);
+		map.set(key, { url: prev?.url ?? norm, read: read || !!prev?.read, write: write || !!prev?.write });
+	}
+	return [...map.values()];
+}
+
 /** 保存する r タグを作る。読み書きどちらでもないリレーは入れない */
 export function relayListTags(relays: RelayConfig[]): string[][] {
 	const seen = new Set<string>();

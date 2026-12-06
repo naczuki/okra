@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeRelayUrl, parseRelayList, relayListTags } from './relays';
+import { normalizeRelayUrl, parseLegacyRelays, parseRelayList, relayListTags } from './relays';
 import { channelRef } from './tags';
 import type { NostrEvent } from './types';
 
@@ -99,5 +99,33 @@ describe('channelRef', () => {
 		expect(channelRef(ev(1, [['e', A, '', 'root']]))).toBeUndefined();
 		expect(channelRef(ev(42, [['p', A]]))).toBeUndefined();
 		expect(channelRef(ev(42, [['e', 'not-hex', '', 'root']]))).toBeUndefined();
+	});
+});
+
+describe('parseLegacyRelays', () => {
+	const contacts = (content: string): NostrEvent => ({ ...ev(3, []), content });
+	it('kind:3 の content に書かれた古い形式のリレーを読む', () => {
+		const list = parseLegacyRelays(
+			contacts(
+				JSON.stringify({
+					'wss://both.example/': { read: true, write: true },
+					'wss://read.example': { read: true, write: false },
+					'wss://nomode.example': {},
+					'wss://none.example': { read: false, write: false },
+					'https://not-relay.example': { read: true, write: true }
+				})
+			)
+		);
+		expect(list).toEqual([
+			{ url: 'wss://both.example', read: true, write: true },
+			{ url: 'wss://read.example', read: true, write: false },
+			{ url: 'wss://nomode.example', read: true, write: true }
+		]);
+	});
+	it('空・JSON でない・配列は空', () => {
+		expect(parseLegacyRelays(undefined)).toEqual([]);
+		expect(parseLegacyRelays(contacts(''))).toEqual([]);
+		expect(parseLegacyRelays(contacts('hello'))).toEqual([]);
+		expect(parseLegacyRelays(contacts('[]'))).toEqual([]);
 	});
 });

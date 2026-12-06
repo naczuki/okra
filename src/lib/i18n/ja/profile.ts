@@ -98,7 +98,15 @@ export const profile = {
 
 	// リレーの一覧
 	relaysOf: (name: string) => `${name} のリレーリスト`,
-	relayListNotFound: 'リレーリスト（NIP-65 kind:10002）が見つかりませんでした。',
+	relayListNotFound: 'リレーリスト（NIP-65 kind:10002）は公開されていないか、見つかりませんでした。',
+	// kind:10002 が無い人の、フォロー一覧（kind:3）の content に書かれた古い形式のリレー（見せるだけ。2026-12-06 B案）
+	get relayLegacyHeading() {
+		return k('古い形式のリレー（kind:3）');
+	},
+	relayLegacyNote: (time: string) =>
+		k(`フォロー一覧（kind:3）に書かれていたリレーです（${time} 時点）。選択すると、該当リレーのタイムラインを表示します。`),
+	followListJson: 'フォロー一覧の JSON',
+	followListJsonTitle: 'フォロー一覧（kind:3）',
 	relayListEmpty: 'リレーリスト（kind:10002）が空です。',
 	relayReadWrite: '読み込み・書き込み',
 	relayRead: '読み込みのみ',
