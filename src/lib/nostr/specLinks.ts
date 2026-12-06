@@ -3,6 +3,7 @@
 // URL・nostr:・ハッシュタグは content.ts / markdown.ts が先に取るので、ここに来るのはそれ以外の文字だけ。
 // ここでは ` ` で囲んだコードと :shortcode: の中を外す。
 import { nipOfKind } from './kindNips';
+import mergedNips from './mergedNips.json';
 import { t } from '../i18n';
 
 export interface SpecLink {
@@ -16,16 +17,10 @@ export interface SpecLink {
 const NIPS_BASE = 'https://github.com/nostr-protocol/nips/blob/master/';
 export const KIND_TABLE_URL = 'https://github.com/nostr-protocol/nips#event-kinds';
 
-// nips の本体（master）にある NIP の番号。README の NIP の一覧（取り消し線の「unrecommended」も含む）から作った（2026-12-06）。
+// nips の本体（master）にある NIP の番号。ビルドのたびに README の一覧から作り直す（scripts/update-nips.mjs、prebuild）。
 // ここに無い番号（提案中のドラフトなど。例 NIP-5D）は本体のページが 404 になるので、タイトルにその番号を含む PR の一覧につなぐ。
-// 新しい NIP がマージされたら、README の一覧を見てここに足す（足し忘れても PR 一覧から開けるので壊れはしない）。
-const MERGED_NIPS = new Set(
-	(
-		'01 02 03 04 05 06 07 08 09 10 11 13 14 15 17 18 19 21 22 23 24 25 26 27 28 29 30 31 32 34 35 36 37 38 39 40 ' +
-		'42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 5A 60 61 62 64 65 66 67 68 69 70 71 72 73 75 77 78 7D ' +
-		'84 85 86 87 88 89 90 92 94 96 98 99 A0 A3 A4 B0 B7 BE C0 C7 CC CD EE F4'
-	).split(' ')
-);
+// 取れなかったときは前回の一覧のまま。古くても、あとから本体に入った NIP は PR 一覧からマージ済みの PR をたどれる。
+const MERGED_NIPS = new Set<string>(mergedNips);
 
 /** 本体に無い NIP 番号のときの行き先：タイトルにその番号を含む nips の PR の一覧 */
 export function nipPullsUrl(id: string): string {
