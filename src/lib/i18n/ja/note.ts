@@ -117,6 +117,8 @@ export const note = {
 
 	// 本文の「NIP-01」「kind:1」を GitHub の仕様書へのリンクにしたもの（読み上げ名・ツールチップ）
 	specNip: (nip: string) => `NIP-${nip} を GitHub で開く`,
+	/** nips の本体にまだ無い番号（提案中など）。行き先は PR の一覧 */
+	specNipDraft: (nip: string) => `NIP-${nip} の提案（PR）を GitHub で探す`,
 	specKind: (nip: string, kind: number) => `kind:${kind} の NIP-${nip} を GitHub で開く`,
 	specKindTable: (kind: number) => `kind:${kind}、NIP の kind の表を GitHub で開く`,
 	emojiOpen: (name: string) => `${name} を見る`, // カスタム絵文字の読み上げ名
