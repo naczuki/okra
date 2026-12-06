@@ -20,7 +20,7 @@
 	// 開くボタンには popovertarget={id} を付け、このメニューはそのボタンのすぐ後ろに置く
 	// （離れていると、ブラウザが読み上げ用の関連付け aria-details を自動で付けるため）。
 	// ボタンをもう一度押すと閉じ、外を押すか Esc でも閉じる。
-	// ボタンの右端にそろえて下に出し、入らなければ上（・左右を反対）に出す。
+	// ボタンの右端にそろえて下に出し、入らなければ上（・左右を反対）に出す。上下どちらにも入らなければ、広いほうに収まる高さにして中をスクロールさせる。
 	// 矢印キーで項目を移る「メニュー」ではなく、ボタンの集まりを浮かせて出す形なので、role="menu" は付けない。
 	// 中身（MenuItem など）は開いている間だけ作る（タイムラインの投稿ごとに置くため）
 
@@ -62,16 +62,21 @@
 			open = false;
 			return;
 		}
+		// 上下どちらにも入りきらない（項目が多い・ボタンが画面の中ほど）ときは、広いほうに収まる高さにして
+		// メニューの中をスクロールさせる（入りきらないまま下に出て、画面の下の項目が押せなくなるのを防ぐ）
+		const below = vh - r.bottom - GAP - MARGIN;
+		const above = r.top - GAP - MARGIN;
+		const full = menu.scrollHeight + (menu.offsetHeight - menu.clientHeight);
+		const fits = full <= below || full <= above;
+		menu.style.maxHeight = fits ? '' : `${Math.max(below, above)}px`;
 		if (anchorPositioning) return;
 		const w = menu.offsetWidth;
 		const h = menu.offsetHeight;
 		// 右端をボタンの右端にそろえる
 		const left = Math.min(Math.max(MARGIN, r.right - w), vw - w - MARGIN);
-		let top = r.bottom + GAP;
-		if (top + h > vh - MARGIN) {
-			const above = r.top - GAP - h;
-			top = above >= MARGIN ? above : Math.max(MARGIN, vh - MARGIN - h);
-		}
+		// 下に入れば下、入らなければ上。どちらにも入らなければ広いほう
+		const down = h <= below || (h > above && below >= above);
+		const top = down ? r.bottom + GAP : Math.max(MARGIN, r.top - GAP - h);
 		menu.style.left = `${Math.max(MARGIN, left)}px`;
 		menu.style.top = `${top}px`;
 		placed = true;
