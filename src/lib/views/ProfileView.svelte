@@ -54,7 +54,7 @@
 	import PostButton from '../components/PostButton.svelte';
 	import { refreshStatus, statuses } from '../nostr/statuses.svelte';
 	import { isActiveStatus } from '../nostr/status';
-	import { absoluteTime, clock } from '../stores/ui.svelte';
+	import { clock } from '../stores/ui.svelte';
 	import { provideTimelineSource } from '../stores/timelineSource';
 	import PopupMenu from '../components/PopupMenu.svelte';
 	import MenuItem from '../components/MenuItem.svelte';
@@ -846,7 +846,7 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="sheet-note">{t.profile.relayLegacyNote(absoluteTime(legacy.created_at, clock.now))}</p>
+			<p class="sheet-note">{t.profile.relayLegacyNote}</p>
 			{#if settings.expertMode}
 				<button
 					type="button"

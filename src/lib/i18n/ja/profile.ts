@@ -103,8 +103,7 @@ export const profile = {
 	get relayLegacyHeading() {
 		return k('古い形式のリレー（kind:3）');
 	},
-	relayLegacyNote: (time: string) =>
-		k(`フォロー一覧（kind:3）に書かれていたリレーです（${time} 時点）。選択すると、該当リレーのタイムラインを表示します。`),
+	relayLegacyNote: '選択すると、該当リレーのタイムラインを表示します。',
 	followListJson: 'フォロー一覧の JSON',
 	followListJsonTitle: 'フォロー一覧（kind:3）',
 	relayListEmpty: 'リレーリスト（kind:10002）が空です。',
