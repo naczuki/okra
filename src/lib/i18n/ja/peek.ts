@@ -26,5 +26,9 @@ export const peek = {
 	// 画像・動画のぼかし
 	showImage: '画像を表示',
 	showVideo: '動画を表示',
-	altLine: (alt: string) => `画像の説明：${alt}`
+	altLine: (alt: string) => `画像の説明：${alt}`,
+	// ログイン中に開く画面・紹介用のリンク
+	copyLink: 'リンクをコピー',
+	toastLinkCopied: 'リンクをコピーしました',
+	openPeek: '開いてみる'
 };

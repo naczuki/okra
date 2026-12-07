@@ -33,6 +33,7 @@
 	import ArticleEditView from '#lib/views/ArticleEditView.svelte';
 	import ChannelEditView from '#lib/views/ChannelEditView.svelte';
 	import ThreadView from '#lib/views/ThreadView.svelte';
+	import PeekView from '#lib/views/PeekView.svelte';
 	import { settings } from '#lib/stores/settings.svelte.js';
 	import { setFontLink } from '#lib/fonts/appFont.js';
 	import { applyTheme } from '#lib/theme.js';
@@ -135,6 +136,8 @@
 			<AroundView id={view.id} at={view.at} source={view.source} />
 		{:else if view.type === 'relay'}
 			<RelayView url={view.url} />
+		{:else if view.type === 'peek'}
+			<PeekView />
 		{/if}
 	</div>
 {/each}
