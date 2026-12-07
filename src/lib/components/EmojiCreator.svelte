@@ -13,7 +13,10 @@
 	import { drawTextEmoji, loadEmojiFont, shrinkEmojiImage, textEmojiFile } from '../emoji/render';
 	import { t } from '../i18n';
 	import {
+		EXTRA_FONTS,
 		FONTS,
+		FONT_GROUPS,
+		MAIN_FONTS,
 		MAX_CHARS,
 		PRESETS,
 		defaultShortcode,
@@ -84,6 +87,10 @@
 	/** 空のときは見本の文字でプレビューする */
 	const layout = $derived(withOverrides(isEmpty ? layoutOf(PLACEHOLDER, true) : layoutOf(text, autoBreak)));
 	const spec = $derived<EmojiSpec>({ ...style, ...layout });
+	/** 「他」の書体を選んでいる */
+	const otherFont = $derived(!MAIN_FONTS.includes(style.font));
+	// svelte-ignore state_referenced_locally
+	let showOthers = $state(otherFont);
 	const outlineMode = $derived(style.outline === 'auto' ? 'auto' : style.outline === null ? 'none' : 'pick');
 
 	function withOverrides(l: TextLayout): TextLayout {
@@ -114,9 +121,11 @@
 	const previewChars = $derived(layout.lines.join(''));
 	$effect(() => {
 		const chars = previewChars;
+		// 「他」を開いているときは一覧の書体も、選んでいる「他」の書体も読む
+		const fonts: FontId[] = showOthers ? [...MAIN_FONTS, ...EXTRA_FONTS] : [...MAIN_FONTS];
+		if (otherFont && !showOthers) fonts.push(style.font);
 		let cancelled = false;
 		const t = setTimeout(() => {
-			const fonts: FontId[] = ['gothic', 'rounded', 'serif'];
 			Promise.all(fonts.map((f) => loadEmojiFont(f, chars))).then((ok) => {
 				if (cancelled) return;
 				fontFailed = !ok.some(Boolean);
@@ -131,6 +140,24 @@
 
 	let previewUrl = $state('');
 	let presetUrls = $state<string[]>([]);
+	/** 「他」の一覧の見本（いまの色・縁取り・並べ方で描く） */
+	let otherUrls = $state<Record<FontId, string>>({});
+	$effect(() => {
+		if (!showOthers) return;
+		const s = style;
+		const l = layout;
+		void fontTick;
+		const t = setTimeout(() => {
+			try {
+				otherUrls = Object.fromEntries(
+					EXTRA_FONTS.map((f) => [f, drawTextEmoji({ ...s, font: f, ...l }, 0.5).toDataURL('image/png')])
+				);
+			} catch (err) {
+				message = errorText(err);
+			}
+		}, 150);
+		return () => clearTimeout(t);
+	});
 	$effect(() => {
 		const s = spec;
 		const l = layout;
@@ -367,17 +394,51 @@
 			</div>
 		</fieldset>
 
-		<div class="row wrap">
-			<span class="label">{t.emoji.font}</span>
-			{#each Object.entries(FONTS) as [id, f] (id)}
+		<div class="row wrap" role="group" aria-labelledby="emoji-font-label">
+			<span class="label" id="emoji-font-label">{t.emoji.font}</span>
+			{#each MAIN_FONTS as id (id)}
 				<button
 					type="button"
 					class="seg"
 					aria-pressed={style.font === id}
-					onclick={() => (style.font = id as FontId)}>{f.label}</button
+					onclick={() => (style.font = id)}>{FONTS[id].label}</button
 				>
 			{/each}
+			<button
+				type="button"
+				class="seg"
+				aria-pressed={otherFont}
+				aria-expanded={showOthers}
+				aria-controls="emoji-other-fonts"
+				aria-label={otherFont ? t.emoji.fontOtherChosen(FONTS[style.font].label) : t.emoji.fontOtherAria}
+				onclick={() => (showOthers = !showOthers)}
+				>{otherFont ? FONTS[style.font].label : t.emoji.fontOther}
+				<Icon name={showOthers ? 'chevron-up' : 'chevron-down'} size="1em" /></button
+			>
 		</div>
+		{#if showOthers}
+			<div class="other-fonts" id="emoji-other-fonts">
+				{#each FONT_GROUPS as g (g.id)}
+					<div class="font-group" role="group" aria-labelledby="emoji-font-group-{g.id}">
+						<span class="group-label" id="emoji-font-group-{g.id}">{g.label}</span>
+						<div class="font-tiles">
+							{#each EXTRA_FONTS.filter((f) => FONTS[f].group === g.id) as id (id)}
+								<button
+									type="button"
+									class="font-tile"
+									aria-pressed={style.font === id}
+									onclick={() => (style.font = id)}
+								>
+									{#if otherUrls[id]}<img src={otherUrls[id]} alt="" />{:else}<span class="img-space"></span>{/if}
+									<span>{FONTS[id].label}</span>
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/each}
+				<p class="note">{t.emoji.fontMissingChars}</p>
+			</div>
+		{/if}
 
 		<div class="row wrap">
 			<label class="inline">
@@ -720,6 +781,56 @@
 	}
 	.seg {
 		padding: 0.3rem 0.65rem;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+	}
+	.other-fonts {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		padding: 0.5rem 0 0.25rem;
+		border-top: 1px solid var(--border);
+	}
+	.group-label {
+		display: block;
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: var(--muted);
+		margin-bottom: 0.2rem;
+	}
+	.font-tiles {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+		gap: 0.35rem;
+	}
+	.font-tile {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.15rem;
+		padding: 0.3rem;
+		background: var(--surface-2);
+		font-size: 0.7rem;
+		line-height: 1.25;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		text-align: center;
+	}
+	.font-tile img,
+	.font-tile .img-space {
+		height: 44px;
+		width: auto;
+		max-width: 100%;
+	}
+	.font-tile[aria-pressed='true']::after {
+		content: '✓';
+		position: absolute;
+		top: 0.1rem;
+		right: 0.3rem;
+		font-weight: 700;
+		color: var(--accent);
 	}
 	details summary {
 		cursor: pointer;
