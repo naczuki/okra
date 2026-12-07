@@ -177,7 +177,7 @@ Nov 19, 2026 · @なつき（更新：2026-11-21 日本時間、PR #1・#2 の�
 | タブの表示・非表示 | 使わないタブを隠す | — | — |
 | リレーリストの編集 | 読み込み・書き込みリレーを編集して保存する | — | [NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md) kind:10002 |
 | ミュート・ミュート解除 | ユーザーとスレッドをミュートする・解除する。端末・クライアント間で共有 | — | [NIP-51](https://github.com/nostr-protocol/nips/blob/master/51.md) kind:10000、[NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md) |
-| 画像のサムネイル・拡大 | タイムラインでは本文の画像を小さいサムネイル（高さ 120px まで、切り抜かずに全体）にして横に並べ、押すとアプリの中で大きく出す（前後に送れる）。スレッド画面は今までどおり大きく出す（2026-11-21 にユーザーと決めた。「TL では画像の全体サムネイル表示」と頼まれ、小さく切らずに全体・押したらアプリ内で拡大、を選んでもらった） | — | — |
+| 画像のサムネイル・拡大 | タイムラインでは本文の画像を小さいサムネイル（高さ 180px まで、切り抜かずに全体）にして縦に1枚ずつ並べ（2026-12-07 に横並びから変えた）、押すとアプリの中で大きく出す（前後に送れる）。スレッド画面は今までどおり大きく出す（2026-11-21 にユーザーと決めた。「TL では画像の全体サムネイル表示」と頼まれ、小さく切らずに全体・押したらアプリ内で拡大、を選んでもらった） | — | — |
 | YouTube の動画 | 本文の YouTube の動画のリンクに、サムネイルと再生のボタンを出し、押したらその場でプレーヤーを読み込む（2026-11-21 にユーザーから頼まれた） | — | [YouTube の埋め込みプレーヤーのパラメータ](https://developers.google.com/youtube/player_parameters)・[Embed videos & playlists](https://support.google.com/youtube/answer/171780) |
 | アイコンからプロフィール | タイムラインのアイコンをタップしてもユーザーページを開く | — | — |
 | display_nameとnameの表示 | 両方出す（同じなら1つだけ） | — | [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md)・[NIP-24](https://github.com/nostr-protocol/nips/blob/master/24.md)（kind:0） |
