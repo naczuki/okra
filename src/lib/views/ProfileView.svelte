@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { copyOkraLink } from '../stores/okraLink';
+	import { viewImageLink } from '../stores/imageViewer.svelte';
+	import { isSafeUrl } from '../nostr/tags';
 	import AnimatedImage from '../components/AnimatedImage.svelte';
 	import Avatar from '../components/Avatar.svelte';
 	import EmojiText from '../components/EmojiText.svelte';
@@ -575,11 +577,25 @@
 	{/snippet}
 	<div>
 		{#if profile?.banner && !settings.dataSaver}
-			<AnimatedImage class="banner" src={profile.banner} alt="" referrerpolicy="no-referrer" cover />
+			<!-- アイコン・バナーも投稿の画像と同じく、押すと大きく出し、長押しでブラウザのメニュー（2026-12-07 にユーザーと決めた） -->
+			{#if isSafeUrl(profile.banner)}
+				{@const banner = profile.banner}
+				<a
+					class="banner-link"
+					href={banner}
+					target="_blank"
+					rel="noopener noreferrer"
+					aria-label={t.profile.viewBanner}
+					onclick={(e) => viewImageLink(e, banner)}
+					><AnimatedImage class="banner" src={profile.banner} alt="" referrerpolicy="no-referrer" cover /></a
+				>
+			{:else}
+				<AnimatedImage class="banner" src={profile.banner} alt="" referrerpolicy="no-referrer" cover />
+			{/if}
 		{/if}
 		<!-- 名前の段：アイコン・名前・@name・nip05・「フォローされています」 -->
 		<div class="profile" class:stacked bind:clientWidth={bandWidth}>
-			<Avatar {pubkey} size={AVATAR} birthdayAlways />
+			<Avatar {pubkey} size={AVATAR} birthdayAlways viewable />
 			<div class="names">
 				<strong><EmojiText text={displayName(pubkey)} emojis={profile?.emojis} sets={profile?.emojiSets} tappable /></strong>
 				{#if handle}<span class="sub">@<EmojiText text={handle} emojis={profile?.emojis} sets={profile?.emojiSets} tappable /></span>{/if}
@@ -903,6 +919,13 @@
 
 <style>
 	/* img と止めたときの canvas は AnimatedImage の中にあるので :global */
+	.banner-link {
+		display: block;
+		cursor: zoom-in;
+	}
+	.banner-link:focus-visible {
+		outline-offset: -3px;
+	}
 	:global(.banner) {
 		display: block;
 		width: 100%;
