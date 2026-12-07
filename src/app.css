@@ -299,8 +299,9 @@ html.composer-open iframe:not(.composer-sheet iframe) {
 
 /*
  * ロゴの「okra」の字（ヘッダー・横のメニュー・ログイン前の画面）。紹介画像と同じ Fredoka（SIL OFL 1.1、static/fonts/okra-logo-OFL.txt）。
- * o・k・r・a の4文字だけを切り出したもの（約1KB）。文字の書体の設定（--app-font）には連動させない（ロゴなので）。
- * 大きさは親に合わせるので、文字の大きさの設定には連動する。読み込めないあいだ・読み込めないときはアプリの書体で出す
+ * o・k・r・a の4文字だけを切り出したもの（約1KB）。大きさは親に合わせるので、文字の大きさの設定には連動する。
+ * 文字の書体を設定しているとき（html に data-app-font。+layout.svelte）は、その書体の太字で出す（2026-12-07 ユーザーの選択）。
+ * 読み込めないあいだ・読み込めないときはアプリの書体で出す
  */
 @font-face {
 	font-family: 'okra-logo';
@@ -316,4 +317,11 @@ html.composer-open iframe:not(.composer-sheet iframe) {
 	font-size: 1.12em;
 	letter-spacing: 0;
 	line-height: 1;
+}
+/* 書体を設定しているときは、ロゴの字もその書体（前と同じ太さ・大きさ） */
+:root[data-app-font] .logo-word {
+	font-family: var(--app-font);
+	font-weight: 700;
+	font-size: 1em;
+	letter-spacing: inherit;
 }
