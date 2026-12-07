@@ -115,7 +115,24 @@ export function requestZapVerification(event: NostrEvent) {
 	if (!recipient) return;
 	requestProfile(recipient);
 	const url = payUrlOf(profiles.get(recipient));
-	if (url && !payStates.has(url)) void fetchPayInfo(url).catch(() => {});
+	if (url && !payStates.has(url)) verifyPayInfo(url, 0);
+}
+
+/**
+ * 検証のための問い合わせ。失敗したら間をあけて何度か聞き直す（つながりの悪いときに一度失敗しただけで、
+ * リロードするまでその人宛ての zap の通知が出なかった。2026-12-07）
+ */
+const VERIFY_RETRY_MS = [15_000, 60_000, 5 * 60_000];
+
+function verifyPayInfo(url: string, attempt: number) {
+	fetchPayInfo(url, { retry: attempt > 0 }).catch(() => {
+		const wait = VERIFY_RETRY_MS[attempt];
+		if (wait === undefined) return;
+		setTimeout(() => {
+			// その間にほかで聞き直して分かっていれば、それでよい
+			if (payStates.get(url)?.status === 'error') verifyPayInfo(url, attempt + 1);
+		}, wait);
+	});
 }
 
 // ---- 投稿へのザップ（▽ の一覧で、開いたときだけ取る） ----
