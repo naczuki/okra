@@ -18,7 +18,7 @@ export async function copyOkraLink(id: string) {
 	}
 }
 
-/** ご新規さんに紹介する、ログインせずにのぞける画面のリンク（https://（okra のドメイン）/peek） */
+/** ご新規さんに紹介する、ログインせずにのぞける画面のリンク（https://（okra のドメイン）/nozoku） */
 export function peekLink(origin = location.origin): string {
 	return `${origin}${PEEK_PATH}`;
 }

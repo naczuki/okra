@@ -1268,7 +1268,7 @@
 				{/if}
 			</details>
 
-			<!-- ご新規さんに送るリンク（ログインせずにのぞける画面 /peek）。設定の項目とは区切って、バージョンの上に小さく置く（12-07） -->
+			<!-- ご新規さんに送るリンク（ログインせずにのぞける画面 /nozoku）。設定の項目とは区切って、バージョンの上に小さく置く（12-07） -->
 			<section class="introduce" aria-labelledby="introduce-heading">
 				<h3 id="introduce-heading">{t.settings.introduce}</h3>
 				<p class="muted small">{t.settings.introduceNote}</p>
