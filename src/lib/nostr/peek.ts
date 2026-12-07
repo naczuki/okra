@@ -52,8 +52,12 @@ export function repostInner(event: NostrEvent): NostrEvent | undefined {
 /** ハッシュタグがこの数以上ある投稿は出さない */
 export const PEEK_MAX_HASHTAGS = 10;
 
-/** この人数以上に通報（kind:1984）されているユーザーは出さない */
-export const PEEK_REPORT_THRESHOLD = 3;
+/**
+ * この人数以上に通報（kind:1984）されているユーザーは出さない。
+ * 3人だと、ふつうのユーザーにも冗談や押し間違いの通報で届く（12-07、あるユーザーのフォロー535人で5人）。
+ * 5人ならその中は0人で、スパムは20人ほどに通報されているので落とせる
+ */
+export const PEEK_REPORT_THRESHOLD = 5;
 
 const hashtagCount = (event: Pick<NostrEvent, 'tags'>) => event.tags.filter((t) => t[0] === 't').length;
 

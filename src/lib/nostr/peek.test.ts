@@ -128,13 +128,15 @@ describe('ハッシュタグの多い投稿', () => {
 describe('reportedUsers', () => {
 	const report = (by: string, target: string) => ev({ kind: 1984, pubkey: by, tags: [['p', target, 'spam']] });
 
-	it('3人以上に通報されたユーザーだけ', () => {
-		const out = reportedUsers([report('x', 's'), report('y', 's'), report('z', 's'), report('x', 'n'), report('y', 'n')]);
+	it('5人以上に通報されたユーザーだけ', () => {
+		const by5 = ['a', 'b', 'c', 'd', 'e'].map((r) => report(r, 's'));
+		const by4 = ['a', 'b', 'c', 'd'].map((r) => report(r, 'n'));
+		const out = reportedUsers([...by5, ...by4]);
 		expect([...out]).toEqual(['s']);
 	});
 
 	it('同じ人の何度もの通報・自分への通報は数えない', () => {
 		expect(reportedUsers([report('x', 's'), report('x', 's'), report('x', 's')]).size).toBe(0);
-		expect(reportedUsers([report('s', 's'), report('x', 's'), report('y', 's')]).size).toBe(0);
+		expect(reportedUsers(['s', 'w', 'x', 'y', 'z'].map((r) => report(r, 's'))).size).toBe(0);
 	});
 });
