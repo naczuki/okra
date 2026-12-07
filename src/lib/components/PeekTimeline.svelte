@@ -9,10 +9,17 @@
 	import { untrack, type Snippet } from 'svelte';
 	import FeedList from './FeedList.svelte';
 	import Note from './Note.svelte';
-	import { missingProfiles, profiles, requestProfile } from '../nostr/cache.svelte';
+	import {
+		eventCache,
+		missingEvents,
+		missingProfiles,
+		profiles,
+		requestEvent,
+		requestProfile
+	} from '../nostr/cache.svelte';
 	import { peekFeed } from '../nostr/feeds.svelte';
 	import { reportBlocked, reportChecked, requestReportCheck } from '../nostr/peekReports.svelte';
-	import { kanaWriters, PEEK_RELAYS, showInPeek } from '../nostr/peek';
+	import { acceptPeekInner, kanaWriters, PEEK_RELAYS, repostTarget, showInPeek } from '../nostr/peek';
 	import type { NostrEvent } from '../nostr/types';
 	import { providePeekBlur } from '../stores/peekBlur';
 	import { provideTimelineSource } from '../stores/timelineSource';
@@ -58,24 +65,40 @@
 		for (const e of peekFeed.items) {
 			requestProfile(e.pubkey);
 			requestReportCheck(e.pubkey);
+			// 中身の無いリポストは、元の投稿を取ってきて proxy などを見る（届くまでは出さない）
+			const target = repostTarget(e);
+			if (target) requestEvent(target.id, [...target.relays, ...PEEK_RELAYS], target.author);
 		}
 	});
+
+	/**
+	 * リポストの元の投稿で決まる分。true は出してよい、false は出さない、undefined はまだ届いていない。
+	 * 見つからなかった元の投稿のリポストも出さない（中身の分からないリポストを見せても仕方がないので）
+	 */
+	function innerOk(e: NostrEvent): boolean | undefined {
+		const target = repostTarget(e);
+		if (!target) return true;
+		const inner = eventCache.get(target.id);
+		if (inner) return acceptPeekInner(inner);
+		return missingEvents.has(target.id) ? false : undefined;
+	}
 
 	const writers = $derived(kanaWriters(peekFeed.items));
 	const items = $derived(peekFeed.items.filter(
 			(e) =>
 				reportChecked.has(e.pubkey) &&
 				!reportBlocked.has(e.pubkey) &&
+				innerOk(e) === true &&
 				showInPeek(e, profiles.get(e.pubkey), writers)
 		)
 	);
 
 	// プロフィールか通報をまだ待っているユーザー
 	const undecided = (pk: string) => !reportChecked.has(pk) || (!profiles.has(pk) && !missingProfiles.has(pk));
-	// 読み込んだのに、まだ出すか決まっていない投稿があるあいだは「読み込み中」にする。
+	// 読み込んだのに、まだ出すか決まっていない投稿（リポストは元の投稿を待っているものも）があるあいだは「読み込み中」にする。
 	// 終わったことにすると、TL は「出ている一番古い投稿が変わらなかった＝進めなかった」と見て、
 	// 下まで来ても続きを読まずに「もっと見る」で止まる（12-07 のぞく TL で毎回そうなっていた）
-	const deciding = $derived(peekFeed.items.some((e) => undecided(e.pubkey)));
+	const deciding = $derived(peekFeed.items.some((e) => undecided(e.pubkey) || innerOk(e) === undefined));
 </script>
 
 {#if about}

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
 	acceptPeekEvent,
+	acceptPeekInner,
 	hasKana,
 	isBotValue,
 	kanaWriters,
 	recentUsers,
 	reportedUsers,
+	repostTarget,
 	showInPeek
 } from './peek';
 import type { NostrEvent } from './types';
@@ -62,6 +64,33 @@ describe('acceptPeekEvent', () => {
 	it('リポストの中の投稿の proxy・content-warning も見る', () => {
 		const inner = ev({ tags: [['proxy', 'https://example.com', 'activitypub']] });
 		expect(acceptPeekEvent(ev({ kind: 6, content: JSON.stringify(inner) }))).toBe(false);
+	});
+});
+
+describe('中身の無いリポスト', () => {
+	// 12-07 実物：momostr で転送された Mastodon の投稿を、中身なし（e・p タグだけ）でリポストしたもの
+	const repost = ev({
+		kind: 6,
+		tags: [
+			['e', 'inner', 'wss://relay.momostr.pink/', 'author'],
+			['p', 'author']
+		]
+	});
+
+	it('元の投稿の ID・リレーヒント・作者を取り出す', () => {
+		expect(repostTarget(repost)).toEqual({ id: 'inner', relays: ['wss://relay.momostr.pink/'], author: 'author' });
+		expect(repostTarget(ev({ kind: 6, tags: [['e', 'x'], ['p', 'q']] }))).toEqual({ id: 'x', relays: [], author: 'q' });
+	});
+
+	it('中身があるリポスト・投稿は対象外（acceptPeekEvent で見る）', () => {
+		expect(repostTarget(ev({ kind: 6, content: JSON.stringify(ev({})), tags: [['e', 'id']] }))).toBeUndefined();
+		expect(repostTarget(ev({ kind: 1, tags: [['e', 'x']] }))).toBeUndefined();
+	});
+
+	it('元の投稿の proxy・content-warning・ハッシュタグの多さを見る', () => {
+		expect(acceptPeekInner(ev({ tags: [['proxy', 'https://mstdn.jp/@a/1', 'activitypub']] }))).toBe(false);
+		expect(acceptPeekInner(ev({ tags: [['content-warning', '']] }))).toBe(false);
+		expect(acceptPeekInner(ev({ tags: [['t', 'naza']] }))).toBe(true);
 	});
 });
 

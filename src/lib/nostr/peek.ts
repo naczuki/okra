@@ -74,6 +74,24 @@ export function acceptPeekEvent(event: NostrEvent): boolean {
 	return !inner || plainEnough(inner);
 }
 
+/**
+ * 中身を content に入れていないリポスト（kind:6）の、元の投稿の場所（e タグの ID・リレーヒント、p タグの作者）。
+ * 中身が content にあるリポストや、リポストでないものは undefined
+ * （12-07 中身の無いリポストは元の投稿の proxy を見ていなかった。momostr で転送された Mastodon の投稿が出ていた）
+ */
+export function repostTarget(event: NostrEvent): { id: string; relays: string[]; author?: string } | undefined {
+	if (event.kind !== 6 || repostInner(event)) return undefined;
+	const e = event.tags.find((t) => t[0] === 'e' && t[1]);
+	if (!e) return undefined;
+	const author = e[3] || event.tags.find((t) => t[0] === 'p' && t[1])?.[1];
+	return { id: e[1], relays: e[2]?.startsWith('wss://') ? [e[2]] : [], author };
+}
+
+/** リポストの元の投稿を出してよいか（proxy・content-warning・ハッシュタグの多さ。acceptPeekEvent と同じ） */
+export function acceptPeekInner(inner: NostrEvent): boolean {
+	return plainEnough(inner);
+}
+
 function plainEnough(event: Pick<NostrEvent, 'tags'>): boolean {
 	return !hasTag(event, 'proxy') && !hasTag(event, 'content-warning') && hashtagCount(event) < PEEK_MAX_HASHTAGS;
 }
