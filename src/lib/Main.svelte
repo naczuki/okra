@@ -117,7 +117,12 @@
 	// ログインしていれば、/nozoku でもいつもの画面
 	$effect(() => {
 		const on = page.url.pathname === PEEK_PATH && !auth.pubkey;
-		untrack(() => (guest.peeking = on));
+		const loggedIn = !!auth.pubkey;
+		untrack(() => {
+			// のぞいている画面から「はじめる」「ログイン」でログインしたら、ホームへ（/nozoku のままだと、のぞく TL を重ねた画面になる）
+			if (guest.peeking && loggedIn && page.url.pathname === PEEK_PATH) void goto('/', { replaceState: true });
+			guest.peeking = on;
+		});
 	});
 
 	// 上に画面を重ねて開いている間は、下のタイムラインと投稿ボタンを読み上げ・Tab の対象から外す

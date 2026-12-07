@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** 出している PeekTimeline の数（peekFeed を止めるのは最後の1つ） */
+	let peekUsers = 0;
+</script>
+
 <script lang="ts">
 	// ご新規さんが覗ける TL（「いまの日本語 Nostr」）。絞り込みの決まりは nostr/peek.ts。
 	// ログイン前の「ログインせずにのぞく」と、フォローが0人のホームの両方で使う
@@ -33,10 +38,16 @@
 	if (untrack(() => blur)) providePeekBlur();
 	provideTimelineSource(() => ({ type: 'global', relays: [...PEEK_RELAYS] }));
 
+	// 同じ peekFeed を、ホーム（フォロー0人）と重ねた画面（/nozoku）の両方で使うことがある。
+	// 片方を閉じたときにもう片方の読み込みまで止めないよう、使っている数を数えて最後の1つで止める
+	// （12-07 のぞく画面で鍵を作ってホームに戻ると「投稿を探しています…」のまま止まっていた）
 	$effect(() => {
 		if (!active) return;
+		peekUsers++;
 		void peekFeed.start();
-		return () => peekFeed.stop();
+		return () => {
+			if (--peekUsers === 0) peekFeed.stop();
+		};
 	});
 
 	// 投稿したユーザーのプロフィールと通報を取りに行く（届くまでは出さない。届いたら bot・日本語か・通報の多さを見る）
