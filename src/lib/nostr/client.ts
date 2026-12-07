@@ -552,6 +552,43 @@ export function resumableSince(
 	});
 }
 
+/** つないでいるリレーが切れたあと、つなぎ直しの REQ を送り終えるまで待つ時間 */
+const RESUME_SETTLE_MS = 10_000;
+
+/**
+ * 新着の購読の「どこから頼み直すか」を覚える。
+ * 受け取ったいちばん新しい時刻（newest）は購読ぜんたいで1つなので、それだけだと、
+ * 先につなぎ直したリレーが新着を届けたあとに遅れてつなぎ直したリレーは、切れていたあいだの分を頼まない
+ * （そのリレーにしか無い通知を取りこぼす。スマホで画面に戻ったときなど。2026-12-07）。
+ * そこで、リレーが切れたときの newest を覚えておき、つなぎ直しが済むまではいちばん古いものから頼む
+ */
+export class ResumePoint {
+	newest = 0;
+	/** relayKey -> 切れたときの newest */
+	#dropped = new Map<string, number>();
+
+	saw(createdAt: number) {
+		if (createdAt > this.newest) this.newest = createdAt;
+	}
+
+	/** リレーが切れた（すでに覚えていれば、最初に切れたときのまま） */
+	drop(key: string) {
+		if (!this.#dropped.has(key)) this.#dropped.set(key, this.newest);
+	}
+
+	/** つなぎ直しが済んだ・あきらめた */
+	settle(key: string) {
+		this.#dropped.delete(key);
+	}
+
+	/** 頼み直す基準の時刻 */
+	base(): number {
+		let base = this.newest;
+		for (const v of this.#dropped.values()) if (v < base) base = v;
+		return base;
+	}
+}
+
 /** 新着を購読し続ける */
 export function subscribe(
 	filters: LazyFilter | LazyFilter[] | null,
@@ -559,8 +596,27 @@ export function subscribe(
 	opts: QueryOptions = {}
 ): Subscription {
 	const seen = new Set<string>();
-	/** この購読で受け取ったいちばん新しい created_at（つなぎ直すときの since に使う） */
-	let newest = 0;
+	/** この購読で受け取ったいちばん新しい created_at と、切れたリレーの分（つなぎ直すときの since に使う） */
+	const resume = new ResumePoint();
+	const asked = new Set(askedRelays(opts).map(relayKey));
+	const settleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+	const states = rxNostr.createConnectionStateObservable().subscribe(({ from, state }) => {
+		const key = relayKey(from);
+		if (!asked.has(key)) return;
+		clearTimeout(settleTimers.get(key));
+		settleTimers.delete(key);
+		if (state === 'waiting-for-retrying' || state === 'retrying') resume.drop(key);
+		else if (state === 'connected') {
+			// つながった直後に REQ を送り直すので、それが済むまでは切れたときの分を残す
+			settleTimers.set(
+				key,
+				setTimeout(() => {
+					settleTimers.delete(key);
+					resume.settle(key);
+				}, RESUME_SETTLE_MS)
+			);
+		} else if (state !== 'connecting') resume.settle(key);
+	});
 	// forward の req は emit で REQ を置き換えるので、検索フィルタが多いときは req を組の数だけ持つ
 	let subs: { req: ReturnType<typeof createRxForwardReq>; sub: { unsubscribe(): void } }[] = [];
 	const open = () => {
@@ -569,7 +625,7 @@ export function subscribe(
 		const sub = rxNostr.use(req, useOptions(opts)).subscribe({
 			next: (packet) => {
 				remember(packet);
-				if (packet.event.created_at > newest) newest = packet.event.created_at;
+				resume.saw(packet.event.created_at);
 				if (seen.has(packet.event.id)) return;
 				seen.add(packet.event.id);
 				onEvent(packet.event as NostrEvent);
@@ -581,7 +637,7 @@ export function subscribe(
 		const groups = splitSearchFilters(f);
 		while (subs.length > groups.length) subs.pop()!.sub.unsubscribe();
 		while (subs.length < groups.length) subs.push(open());
-		groups.forEach((g, i) => subs[i].req.emit(resumableSince(g, () => newest)));
+		groups.forEach((g, i) => subs[i].req.emit(resumableSince(g, () => resume.base())));
 	};
 	subs.push(open());
 	if (filters) emit(filters);
@@ -590,6 +646,9 @@ export function subscribe(
 		close: () => {
 			for (const s of subs) s.sub.unsubscribe();
 			subs = [];
+			states.unsubscribe();
+			for (const t of settleTimers.values()) clearTimeout(t);
+			settleTimers.clear();
 		}
 	};
 }
