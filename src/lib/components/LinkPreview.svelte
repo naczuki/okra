@@ -23,6 +23,7 @@
 </script>
 
 <script lang="ts">
+	import { openOkraLink } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { inThreadView } from '../stores/threadView';
 
@@ -45,7 +46,16 @@
 </script>
 
 {#if !settings.dataSaver && ogp && (ogp.title || ogp.description)}
-	<a class="card" href={url} target="_blank" rel="noopener noreferrer">
+	<a
+		class="card"
+		href={url}
+		target="_blank"
+		rel="noopener noreferrer"
+		onclick={(e) => {
+			// okra 自身のリンク（/nozoku・/npub1… など）は新しいタブではなくこの画面の中で開く
+			if (!e.ctrlKey && !e.metaKey && !e.shiftKey && openOkraLink(url)) e.preventDefault();
+		}}
+	>
 		{#if ogp.image}
 			<img src={ogp.image} alt="" loading="lazy" referrerpolicy="no-referrer" />
 		{/if}

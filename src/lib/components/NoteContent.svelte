@@ -2,7 +2,7 @@
 	import { groupImages, hashtagColor, tokenize, type ContentPart } from '../nostr/content';
 	import { inThreadView } from '../stores/threadView';
 	import type { NostrEvent } from '../nostr/types';
-	import { openView } from '../stores/nav.svelte';
+	import { openOkraLink, openView } from '../stores/nav.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import NaddrEmbed from './NaddrEmbed.svelte';
 	import LinkPreview from './LinkPreview.svelte';
@@ -83,7 +83,10 @@
 				href={t.url}
 				target="_blank"
 				rel="noopener noreferrer"
-				onclick={(e) => e.stopPropagation()}>{shortUrl(t.url)}</a
+				onclick={(e) => {
+					e.stopPropagation();
+					if (!e.ctrlKey && !e.metaKey && !e.shiftKey && openOkraLink(t.url)) e.preventDefault();
+				}}>{shortUrl(t.url)}</a
 			>{:else if t.type === 'spec'}<a
 				class="spec-link"
 				href={t.url}

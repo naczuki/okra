@@ -182,6 +182,31 @@ function goBack(delta: number) {
 	history.go(-delta);
 }
 
+/**
+ * 投稿の中の okra 自身のリンク（https://（okra のドメイン）/nozoku・/npub1… など）を、新しいタブではなくこの画面の中で開く。
+ * 新しいタブだとログインの復元（拡張機能・リモート署名の返事）を待つ間ずっと「読み込み中」になり、
+ * 返事が来ないとそのまま止まっていた（12-07 /nozoku のリンクで）。開けたら true（呼ぶ側はリンクの既定の動きを止める）
+ */
+export function openOkraLink(url: string): boolean {
+	let target: URL;
+	try {
+		target = new URL(url, location.href);
+	} catch {
+		return false;
+	}
+	if (target.origin !== location.origin) return false;
+	if (target.pathname === PEEK_PATH) {
+		if (auth.pubkey) openView({ type: 'peek' });
+		else void goto(PEEK_PATH);
+		return true;
+	}
+	const pointer = pointerFromPath(target.pathname);
+	const view = pointer ? viewOfPointer(pointer) : undefined;
+	if (!view) return false;
+	openView(view);
+	return true;
+}
+
 export function openView(view: View) {
 	const stack = [...viewStack(), view];
 	void goto(pathOfStack(stack), { shallow: true, state: { stack, depth: depth() + 1 } });
