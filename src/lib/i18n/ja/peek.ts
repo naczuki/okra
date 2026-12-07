@@ -33,6 +33,7 @@ export const peek = {
 	openPeek: '開いてみる',
 	// グローバルタブの切り替え
 	globalViewLabel: 'グローバルで見るもの',
-	globalAll: 'すべて',
-	globalJapanese: 'いまの日本語'
+	globalAll: 'リレーTL',
+	globalJapanese: '日本語TL',
+	globalAbout: '日本語TLの説明'
 };

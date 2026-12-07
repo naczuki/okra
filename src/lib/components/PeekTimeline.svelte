@@ -22,12 +22,15 @@
 		active = true,
 		blur = true,
 		heading = true,
+		about = true,
 		top
 	}: {
 		/** 画像・動画をぼかす（ログインしていない人に見せるとき。ログイン中の画面ではぼかさない） */
 		blur?: boolean;
 		/** 見出し（いまの日本語 Nostr）を出す。画面の題名に出しているときは出さない */
 		heading?: boolean;
+		/** 説明（見出し＋説明文）を出す。グローバルの日本語TL では ⓘ を押したときだけ自分で出すので出さない */
+		about?: boolean;
 		/** 出している間だけ読み込む */
 		active?: boolean;
 		/** 説明の下・TL の上に出すもの（フォローが0人のホームのカード） */
@@ -75,10 +78,12 @@
 	const deciding = $derived(peekFeed.items.some((e) => undecided(e.pubkey)));
 </script>
 
-<div class="about">
-	{#if heading}<h2>{t.peek.title}</h2>{/if}
-	<p>{t.peek.explain}</p>
-</div>
+{#if about}
+	<div class="about">
+		{#if heading}<h2>{t.peek.title}</h2>{/if}
+		<p>{t.peek.explain}</p>
+	</div>
+{/if}
 
 {@render top?.(items)}
 

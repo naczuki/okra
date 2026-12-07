@@ -22,6 +22,7 @@
 	// 出している間だけ読み込む。離れたら止めて（新着の購読も外す）、戻ったら読み直す。
 	// 一度開いたあとずっと流れ込み続けて、1分に約140KB（ホームだけなら約3KB）受け取っていた（2026-12-04）
 	const japanese = $derived(settings.globalView === 'japanese');
+	let aboutOpen = $state(false);
 
 	$effect(() => {
 		if (!shown || !session.ready || japanese) return;
@@ -106,16 +107,36 @@
 	}
 </script>
 
-<div class="views" role="group" aria-label={t.peek.globalViewLabel}>
-	<button type="button" aria-pressed={!japanese} onclick={() => (settings.globalView = 'all')}>{t.peek.globalAll}</button>
-	<button type="button" aria-pressed={japanese} onclick={() => (settings.globalView = 'japanese')}
-		>{t.peek.globalJapanese}</button
-	>
+<div class="head">
+	<div class="views-row">
+		<div class="views" role="group" aria-label={t.peek.globalViewLabel}>
+			<button type="button" aria-pressed={!japanese} onclick={() => (settings.globalView = 'all')}>{t.peek.globalAll}</button>
+			<button type="button" aria-pressed={japanese} onclick={() => (settings.globalView = 'japanese')}
+				>{t.peek.globalJapanese}</button
+			>
+		</div>
+		<!-- 日本語TL の説明は、毎日見る人には要らないので ⓘ を押したときだけ出す（開いたかは覚えない） -->
+		<button
+			type="button"
+			class="about-btn"
+			aria-label={t.peek.globalAbout}
+			title={t.peek.globalAbout}
+			aria-expanded={aboutOpen}
+			aria-controls="global-peek-about"
+			onclick={() => (aboutOpen = !aboutOpen)}><Icon name="info" size="1.25em" /></button
+		>
+	</div>
+	{#if aboutOpen}
+		<div class="about" id="global-peek-about">
+			<h2>{t.peek.title}</h2>
+			<p>{t.peek.explain}</p>
+		</div>
+	{/if}
 </div>
 
 {#if japanese}
 	<!-- のぞく TL と同じ中身。ログイン中に毎日見る場所なので画像はぼかさない（紹介前の確かめは /nozoku で、そちらはぼかす） -->
-	<PeekTimeline active={shown} blur={false} />
+	<PeekTimeline active={shown} blur={false} about={false} />
 {:else}
 <div class="relays">
 	<button type="button" class="summary" aria-expanded={open} onclick={() => (open = !open)}>
@@ -178,11 +199,20 @@
 {/if}
 
 <style>
-	/* すべて｜いまの日本語。選んでいる方は白く浮かせ、太字・枠でも分かるように（色だけに頼らない） */
+	/* リレーTL｜日本語TL。選んでいる方は白く浮かせ、太字・枠でも分かるように（色だけに頼らない） */
+	.head {
+		border-bottom: 1px solid var(--border);
+	}
+	.views-row {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		margin: 0.5rem 0.5rem 0.5rem 1rem;
+	}
 	.views {
+		flex: 1;
 		display: flex;
 		gap: 2px;
-		margin: 0.5rem 1rem;
 		padding: 3px;
 		border-radius: 10px;
 		background: var(--bg);
@@ -206,6 +236,39 @@
 		color: var(--text);
 		font-weight: 700;
 		box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+	}
+	.about-btn {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		border: none;
+		border-radius: 50%;
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
+	}
+	.about-btn[aria-expanded='true'] {
+		color: var(--text);
+		background: var(--surface-2);
+	}
+	.about-btn:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
+	.about {
+		padding: 0 1rem 0.6rem;
+	}
+	.about h2 {
+		margin: 0;
+		font-size: var(--fs-m);
+	}
+	.about p {
+		margin: 0.15rem 0 0;
+		color: var(--muted);
+		font-size: var(--fs-s);
+		line-height: 1.6;
 	}
 	.views button:focus-visible {
 		outline: 2px solid var(--accent);
