@@ -82,6 +82,9 @@
 		setFontLink('okra-app-font', font ? fontCssUrl(font) : null);
 		if (font) root.style.setProperty('--app-font', `${fontFamilyCss(font.family)}, var(--font-system)`);
 		else root.style.removeProperty('--app-font');
+		// ロゴの「okra」の字（.logo-word）も書体の設定に合わせる。端末の標準のときだけ Fredoka（app.css）
+		if (font) root.dataset.appFont = '';
+		else delete root.dataset.appFont;
 	});
 
 	// 画面の幅に合わせたレイアウト（広い画面では左にメニュー）。切り替える幅は文字の大きさで変わるので、文字サイズを変えたら決め直す

@@ -198,7 +198,7 @@
 		<main class="welcome">
 			<!-- 右にはみ出す大きな星の線画（飾り）。文字より後ろに置く -->
 			<span class="mark" aria-hidden="true"><OkraStar size="100%" ring ridges /></span>
-			<h2>okra</h2>
+			<h2><span class="logo-word">okra</span></h2>
 			<p class="lead">{t.nav.lead}</p>
 			<!-- 右上のボタンと同じく、nostr-login の準備（init）が終わるのを待たない。
 			     init は前回のログインの確かめ（拡張機能の返事など）を待つので、終わらないと押せないままになる -->
@@ -312,6 +312,7 @@
 	}
 	.welcome h2 {
 		position: relative;
+		color: var(--logo);
 		margin: 0;
 		font-size: 2.8rem;
 		line-height: 1.1;

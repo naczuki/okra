@@ -10,6 +10,8 @@
 	--surface-2: #eef3e6;
 	--text: #18231d;
 	--muted: #5b6a60;
+	/* ロゴの「okra」の字（ログイン前の画面の大きな題字）。紹介画像（static/ogp.png）の字と同じ緑 */
+	--logo: #2f7a34;
 	--border: #dde5d4;
 	--border-strong: #869580;
 	--accent: #2f7466;
@@ -48,6 +50,7 @@
 		--surface-2: #1d2723;
 		--text: #e4ece5;
 		--muted: #9aaa9f;
+		--logo: #8fd07a;
 		--border: #26332b;
 		--border-strong: #58705f;
 		--accent: #6cc2ae;
@@ -75,6 +78,7 @@
 	--surface-2: #1d2723;
 	--text: #e4ece5;
 	--muted: #9aaa9f;
+	--logo: #8fd07a;
 	--border: #26332b;
 	--border-strong: #58705f;
 	--accent: #6cc2ae;
@@ -291,4 +295,33 @@ html.composer-open iframe:not(.composer-sheet iframe) {
 	select {
 		font-size: max(16px, 1rem) !important;
 	}
+}
+
+/*
+ * ロゴの「okra」の字（ヘッダー・横のメニュー・ログイン前の画面）。紹介画像と同じ Fredoka（SIL OFL 1.1、static/fonts/okra-logo-OFL.txt）。
+ * o・k・r・a の4文字だけを切り出したもの（約1KB）。大きさは親に合わせるので、文字の大きさの設定には連動する。
+ * 文字の書体を設定しているとき（html に data-app-font。+layout.svelte）は、その書体の太字で出す（2026-12-07 ユーザーの選択）。
+ * 読み込めないあいだ・読み込めないときはアプリの書体で出す
+ */
+@font-face {
+	font-family: 'okra-logo';
+	src: url('/fonts/okra-logo.woff2') format('woff2');
+	font-weight: 600;
+	font-display: swap;
+	unicode-range: U+61, U+6B, U+6F, U+72;
+}
+.logo-word {
+	font-family: 'okra-logo', var(--app-font);
+	font-weight: 600;
+	/* Fredoka は同じ大きさだと字が小さく見えるので少し大きく */
+	font-size: 1.12em;
+	letter-spacing: 0;
+	line-height: 1;
+}
+/* 書体を設定しているときは、ロゴの字もその書体（前と同じ太さ・大きさ） */
+:root[data-app-font] .logo-word {
+	font-family: var(--app-font);
+	font-weight: 700;
+	font-size: 1em;
+	letter-spacing: inherit;
 }

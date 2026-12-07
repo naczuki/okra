@@ -9,12 +9,16 @@
 		<meta name="theme-color" content="#151c18" media="(prefers-color-scheme: dark)" />
 		<meta name="description" content="機能寄せあつめ系Nostrクライアント" />
 		<!-- サイトの紹介画像。Safari のスタートページのカードやリンクのプレビューに出る（絶対 URL が要る） -->
+		<meta property="og:site_name" content="okra" />
 		<meta property="og:title" content="okra" />
 		<meta property="og:description" content="機能寄せあつめ系Nostrクライアント" />
 		<meta property="og:image" content="https://okra.naczuki.workers.dev/ogp.png" />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="okra" />
 		<link rel="icon" href="%sveltekit.assets%/icon-transparent.svg" type="image/svg+xml" />
+		<!-- ロゴの「okra」の字の書体（約1KB）。ヘッダーで最初から使うので先に読む -->
+		<link rel="preload" href="%sveltekit.assets%/fonts/okra-logo.woff2" as="font" type="font/woff2" crossorigin />
 		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
 		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
 		<title>okra</title>
