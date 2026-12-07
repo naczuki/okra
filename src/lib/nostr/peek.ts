@@ -12,7 +12,8 @@
 //   ふだんの日本語 TL では多くて8個：地方ごとに付ける気象情報の bot）
 // - 通報（NIP-56 の kind:1984）をしたユーザーが PEEK_REPORT_THRESHOLD 人より少ないユーザー
 //   （12-07 かなを書くスパムが通った。yabu.me で20人近くに通報されていた。ふつうのユーザーは多くて2人）。
-//   通報を確かめ終わるまでは出さない
+//   yabu.me は何人分もまとめて聞くと返事の終わり（EOSE）がなかなか来ないので、待つのは少しだけにして、
+//   あとから届いた通報でも消す
 // リプライ・リポストは出す。同じユーザーの連投も絞らない（エアリプの連投も日本語 TL の味なので）。
 // 作者のミュートは当てない（ミュートしている相手が分かってしまうため）
 import type { NostrEvent } from './types';
@@ -73,12 +74,15 @@ function plainEnough(event: Pick<NostrEvent, 'tags'>): boolean {
 	return !hasTag(event, 'proxy') && !hasTag(event, 'content-warning') && hashtagCount(event) < PEEK_MAX_HASHTAGS;
 }
 
+/** 通報されたユーザー → 通報した人。addReports で少しずつ足していく */
+export type Reporters = Map<string, Set<string>>;
+
 /**
- * 通報（kind:1984）から、PEEK_REPORT_THRESHOLD 人以上に通報されたユーザーを集める。
+ * 通報（kind:1984）を数えに足し、PEEK_REPORT_THRESHOLD 人以上になったユーザーを返す。
  * 同じ人の何度もの通報は1人と数える。自分で自分を通報したものは数えない
  */
-export function reportedUsers(reports: NostrEvent[]): Set<string> {
-	const reporters = new Map<string, Set<string>>();
+export function addReports(reporters: Reporters, reports: NostrEvent[]): string[] {
+	const out: string[] = [];
 	for (const r of reports) {
 		if (r.kind !== 1984) continue;
 		for (const t of r.tags) {
@@ -86,9 +90,15 @@ export function reportedUsers(reports: NostrEvent[]): Set<string> {
 			let set = reporters.get(t[1]);
 			if (!set) reporters.set(t[1], (set = new Set()));
 			set.add(r.pubkey);
+			if (set.size >= PEEK_REPORT_THRESHOLD) out.push(t[1]);
 		}
 	}
-	return new Set([...reporters].filter(([, s]) => s.size >= PEEK_REPORT_THRESHOLD).map(([pk]) => pk));
+	return out;
+}
+
+/** 通報の一覧から、PEEK_REPORT_THRESHOLD 人以上に通報されたユーザー */
+export function reportedUsers(reports: NostrEvent[]): Set<string> {
+	return new Set(addReports(new Map(), reports));
 }
 
 /** そのユーザー自身が書いた文（リポストは中身が他人の文なので数えない） */
