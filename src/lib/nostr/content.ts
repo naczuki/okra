@@ -218,11 +218,11 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 /** 画像・動画が imeta タグにある投稿の種類（NIP-68・NIP-71） */
 const MEDIA_KINDS = new Set([20, 21, 22]);
 
-/** 本文の部品。gallery はタイムラインで横に並べる画像のまとまり */
+/** 本文の部品。gallery はタイムラインで縦に1枚ずつ並べる画像のまとまり */
 export type ContentPart = Token | { type: 'gallery'; urls: string[] };
 
 /**
- * 続いている画像（間が空白・改行だけのもの）を1つの gallery にまとめる（タイムラインで小さいサムネイルを横に並べる）。
+ * 続いている画像（間が空白・改行だけのもの）を1つの gallery にまとめる（タイムラインで小さいサムネイルを縦に1枚ずつ並べる）。
  * 間の空白・改行は消す。1枚だけの画像も gallery にする
  */
 export function groupImages(tokens: Token[]): ContentPart[] {

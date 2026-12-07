@@ -340,7 +340,7 @@
 	}
 	.media.thumb :global(img.sized),
 	.media.thumb :global(canvas.sized) {
-		/* 横に並べるまとまり（.gallery）の中では % が効かないので、幅は 180px の高さから決める（狭い画面では max-width で縮む） */
+		/* 並べるまとまり（.gallery、flex）の中では % が効かないので、幅は 180px の高さから決める（狭い画面では max-width で縮む） */
 		width: min(calc(var(--w) * 1px), calc(180px * var(--w) / var(--h)));
 		min-width: 48px;
 		min-height: 48px;

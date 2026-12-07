@@ -26,7 +26,7 @@
 	let revealed = $state(false);
 
 	const tokens = $derived(tokenize(event));
-	// タイムラインでは画像を小さいサムネイル（切らずに全体）にして横に並べる。スレッド画面では今までどおり大きく
+	// タイムラインでは画像を小さいサムネイル（切らずに全体）にして縦に1枚ずつ並べる。スレッド画面では今までどおり大きく
 	const thumbs = !inThreadView();
 	const parts = $derived<ContentPart[]>(thumbs ? groupImages(tokens) : tokens);
 	/** 押したときに大きく出す画面で前後に送る画像（この投稿の画像全部） */
@@ -189,10 +189,11 @@
 	.content a {
 		color: var(--link);
 	}
-	/* タイムラインの画像のサムネイルを横に並べる（入りきらなければ次の行へ） */
+	/* タイムラインの画像のサムネイルを縦に1枚ずつ並べる（横に並べると、投稿欄の「並べ替え」で決めた順が分かりにくくなるため。
+	   長くなったら、ほかの投稿と同じく Collapsible の「続きを見る」で畳む） */
 	.gallery {
 		display: flex;
-		flex-wrap: wrap;
+		flex-direction: column;
 		align-items: flex-start;
 		gap: 4px;
 		margin-top: 0.4rem;
