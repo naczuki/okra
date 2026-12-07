@@ -10,7 +10,7 @@
 	import { loadJson, saveJson } from '../stores/storage';
 	import { rememberReaction } from '../stores/recentReactions.svelte';
 	import { closePicker, errorText, toast } from '../stores/ui.svelte';
-	import { drawTextEmoji, loadEmojiFont, shrinkEmojiImage, textEmojiFile } from '../emoji/render';
+	import { drawTextEmoji, loadEmojiFont, loadEmojiFontSample, shrinkEmojiImage, textEmojiFile } from '../emoji/render';
 	import { t } from '../i18n';
 	import {
 		EXTRA_FONTS,
@@ -118,12 +118,14 @@
 	// 書体（使う字の分だけ）を読み込んだら描き直す
 	let fontTick = $state(0);
 	let fontFailed = $state(false);
+	let sampleTick = $state(0);
 	const previewChars = $derived(layout.lines.join(''));
 	$effect(() => {
 		const chars = previewChars;
-		// 「他」を開いているときは一覧の書体も、選んでいる「他」の書体も読む
-		const fonts: FontId[] = showOthers ? [...MAIN_FONTS, ...EXTRA_FONTS] : [...MAIN_FONTS];
-		if (otherFont && !showOthers) fonts.push(style.font);
+		const fonts: FontId[] = [...MAIN_FONTS];
+		if (otherFont) fonts.push(style.font);
+		// 「他」の一覧の見本は、使う字の分だけの小さな書体で描く
+		const samples = showOthers ? EXTRA_FONTS : [];
 		let cancelled = false;
 		const t = setTimeout(() => {
 			Promise.all(fonts.map((f) => loadEmojiFont(f, chars))).then((ok) => {
@@ -131,6 +133,11 @@
 				fontFailed = !ok.some(Boolean);
 				fontTick++;
 			});
+			if (samples.length) {
+				Promise.all(samples.map((f) => loadEmojiFontSample(f, chars))).then(() => {
+					if (!cancelled) sampleTick++;
+				});
+			}
 		}, 200);
 		return () => {
 			cancelled = true;
@@ -147,10 +154,11 @@
 		const s = style;
 		const l = layout;
 		void fontTick;
+		void sampleTick;
 		const t = setTimeout(() => {
 			try {
 				otherUrls = Object.fromEntries(
-					EXTRA_FONTS.map((f) => [f, drawTextEmoji({ ...s, font: f, ...l }, 0.5).toDataURL('image/png')])
+					EXTRA_FONTS.map((f) => [f, drawTextEmoji({ ...s, font: f, ...l }, 0.5, true).toDataURL('image/png')])
 				);
 			} catch (err) {
 				message = errorText(err);

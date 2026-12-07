@@ -161,10 +161,23 @@ export function fontCssUrl(font: FontId): string {
 	return `https://fonts.googleapis.com/css2?family=${name}${weight}&display=swap`;
 }
 
-/** canvas の font に入れる文字列 */
-export function fontString(font: FontId, px: number): string {
+/**
+ * 「他」の一覧の見本用の CSS の URL。text= でこの字の分だけの小さな書体にする
+ * （字ごとに分かれた書体を27種ぶん読むと重いため）
+ */
+export function sampleCssUrl(font: FontId, chars: string): string {
+	return `${fontCssUrl(font)}&text=${encodeURIComponent(chars)}`;
+}
+
+/** 見本用の書体の、ページの中での名前 */
+export function sampleAlias(font: FontId): string {
+	return `okra-emoji-sample-${font}`;
+}
+
+/** canvas の font に入れる文字列。sample なら見本用の書体（sampleAlias）で描く */
+export function fontString(font: FontId, px: number, sample = false): string {
 	const f = FONTS[font];
-	return `${f.weight} ${px}px "${f.alias}", ${f.fallback}`;
+	return `${f.weight} ${px}px "${sample ? sampleAlias(font) : f.alias}", ${f.fallback}`;
 }
 
 /** Google Fonts の CSS に書かれた書体名を、絵文字用の名前（alias）に書き換える */
