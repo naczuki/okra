@@ -42,7 +42,7 @@ export type View =
 	| { type: 'channel-edit'; id: string; relays?: string[] }
 	/** section は開いてそこまで送る設定の項目（自分のリレー一覧の「リレーを設定」から） */
 	| { type: 'settings'; section?: 'relays' }
-	/** ログイン中に /peek を開いたとき：のぞく TL（「いまの日本語 Nostr」）を重ねて出す（12-07 案C） */
+	/** ログイン中に /nozoku を開いたとき：のぞく TL（「いまの日本語 Nostr」）を重ねて出す（12-07 案C） */
 	| { type: 'peek' };
 
 /**
@@ -52,7 +52,7 @@ export type View =
 export function viewStack(): View[] {
 	const stack = page.state.stack;
 	if (stack) return stack;
-	// ログインしていなければ /peek はのぞく画面そのもの（Main.svelte）。ログイン中は重ねた画面で出す
+	// ログインしていなければ /nozoku はのぞく画面そのもの（Main.svelte）。ログイン中は重ねた画面で出す
 	if (page.url.pathname === PEEK_PATH) return auth.pubkey ? [{ type: 'peek' }] : [];
 	const pointer = pointerFromPath(page.url.pathname);
 	const view = pointer ? viewOfPointer(pointer) : undefined;

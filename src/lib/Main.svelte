@@ -113,8 +113,8 @@
 		});
 	});
 
-	// ログインせずにのぞく TL は /peek で出す（ご新規さんに URL で紹介できるように。「戻る」ではじめの画面に戻る）。
-	// ログインしていれば、/peek でもいつもの画面
+	// ログインせずにのぞく TL は /nozoku で出す（ご新規さんに URL で紹介できるように。「戻る」ではじめの画面に戻る）。
+	// ログインしていれば、/nozoku でもいつもの画面
 	$effect(() => {
 		const on = page.url.pathname === PEEK_PATH && !auth.pubkey;
 		untrack(() => (guest.peeking = on));
