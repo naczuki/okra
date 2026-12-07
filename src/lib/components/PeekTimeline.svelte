@@ -4,7 +4,7 @@
 	import type { Snippet } from 'svelte';
 	import FeedList from './FeedList.svelte';
 	import Note from './Note.svelte';
-	import { profiles, requestProfile } from '../nostr/cache.svelte';
+	import { missingProfiles, profiles, requestProfile } from '../nostr/cache.svelte';
 	import { peekFeed } from '../nostr/feeds.svelte';
 	import { reportBlocked, reportChecked, requestReportCheck } from '../nostr/peekReports.svelte';
 	import { kanaWriters, PEEK_RELAYS, showInPeek } from '../nostr/peek';
@@ -46,7 +46,15 @@
 				reportChecked.has(e.pubkey) &&
 				!reportBlocked.has(e.pubkey) &&
 				showInPeek(e, profiles.get(e.pubkey), writers)
-		));
+		)
+	);
+
+	// プロフィールか通報をまだ待っているユーザー
+	const undecided = (pk: string) => !reportChecked.has(pk) || (!profiles.has(pk) && !missingProfiles.has(pk));
+	// 読み込んだのに、まだ出すか決まっていない投稿があるあいだは「読み込み中」にする。
+	// 終わったことにすると、TL は「出ている一番古い投稿が変わらなかった＝進めなかった」と見て、
+	// 下まで来ても続きを読まずに「もっと見る」で止まる（12-07 のぞく TL で毎回そうなっていた）
+	const deciding = $derived(peekFeed.items.some((e) => undecided(e.pubkey)));
 </script>
 
 <div class="about">
@@ -59,7 +67,7 @@
 <FeedList
 	feed={peekFeed}
 	{items}
-	loading={peekFeed.loading || (peekFeed.items.length > 0 && items.length === 0)}
+	loading={peekFeed.loading || deciding}
 	exhausted={peekFeed.exhausted}
 	empty={t.peek.empty}
 	onmore={() => peekFeed.loadMore()}
