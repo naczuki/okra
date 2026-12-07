@@ -26,6 +26,7 @@
 	import { auth, deviceOnlyNsec, login, logout } from '../stores/auth.svelte';
 	import { relogin } from '../stores/readOnly';
 	import LogoutKeyDialog from '../components/LogoutKeyDialog.svelte';
+	import NsecCopyDialog from '../components/NsecCopyDialog.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
 	import { allTabs, moveTab, resetTabOrder, setTabVisible, tabOrderChanged, markIcon, tabPrefix, tabSpokenName } from '../stores/tabs.svelte';
 	import { savedSearches } from '../nostr/savedSearches.svelte';
@@ -64,6 +65,16 @@
 		if (!nsec) return logout();
 		logoutNsec = nsec;
 		logoutKeyOpen = true;
+	}
+	/** 秘密鍵がこの端末にあるときは、いつでもコピーできる（NsecCopyDialog）。押したときに読み直す */
+	let nsecCopyOpen = $state(false);
+	let copyNsec = $state('');
+	const hasDeviceKey = $derived(auth.method === 'local' && !!auth.pubkey && deviceOnlyNsec() !== null);
+	function onNsecCopyClick() {
+		const nsec = deviceOnlyNsec();
+		if (!nsec) return;
+		copyNsec = nsec;
+		nsecCopyOpen = true;
 	}
 	let relaysSection = $state<HTMLDetailsElement>();
 
@@ -1237,8 +1248,19 @@
 						<button type="button" onclick={relogin}>{t.readOnly.relogin}</button>
 					{:else}
 						<p class="muted small">{loginMethodText(auth.method)}</p>
+						{#if t.settings.nsecElsewhere[auth.method]}
+							<p class="muted small">{t.settings.nsecElsewhere[auth.method]}</p>
+						{/if}
 					{/if}
-					<button type="button" onclick={onLogoutClick}>{t.settings.logout}</button>
+					<div class="account-actions">
+						{#if hasDeviceKey}
+							<button type="button" class="nsec-copy" onclick={onNsecCopyClick}
+								><Icon name="key" size="1.1em" />{t.settings.nsecCopy}</button
+							>
+						{/if}
+						<button type="button" onclick={onLogoutClick}>{t.settings.logout}</button>
+					</div>
+					<NsecCopyDialog bind:open={nsecCopyOpen} nsec={copyNsec} />
 					<LogoutKeyDialog bind:open={logoutKeyOpen} nsec={logoutNsec} onlogout={logout} />
 				{:else}
 					<button type="button" onclick={login}>{t.nav.login}</button>
@@ -1801,6 +1823,16 @@
 		.version a:focus-visible {
 			outline: 2px solid var(--accent);
 			outline-offset: 2px;
+		}
+		.account-actions {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.5rem;
+		}
+		.nsec-copy {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.4rem;
 		}
 		.npub {
 			font-family: ui-monospace, monospace;
