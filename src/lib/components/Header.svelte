@@ -104,6 +104,7 @@
 		<button type="button" class="home" title={t.nav.toHome} onclick={home}
 			><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="24" height="24" /><span
 				bind:this={wordEl}
+				class="logo-word"
 				class:visually-hidden={squeeze >= 1}>okra</span
 			></button
 		>

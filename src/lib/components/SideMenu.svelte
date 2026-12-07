@@ -137,7 +137,7 @@
 		<h1>
 			<button type="button" class="item home" title={t.nav.toHome} onclick={home}
 				><img class="app-icon" src={asset('icon-transparent.svg')} alt="" width="26" height="26" /><span class="label"
-					>okra</span
+					><span class="logo-word">okra</span></span
 				></button
 			>
 		</h1>
