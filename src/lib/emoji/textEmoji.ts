@@ -18,7 +18,10 @@ export const MAX_CHARS = 30;
 /** 打った行のとおりに並べるときの行数 */
 export const MAX_LINES = 3;
 
-export type FontId = 'gothic' | 'rounded' | 'serif';
+/** いつも出す3つの書体（gothic・rounded・serif）と、「他」の一覧の書体（EXTRA_FONTS の id） */
+export type FontId = string;
+/** 書体の行にいつも出す3つ */
+export const MAIN_FONTS: readonly FontId[] = ['gothic', 'rounded', 'serif'];
 /** square＝正方形、wide＝横長（高さの2〜3倍）、line＝1行で高さいっぱい（幅は字に合わせる） */
 export type Shape = 'square' | 'wide' | 'line';
 export type Fit = 'stretch' | 'keep';
@@ -59,6 +62,53 @@ export interface FontInfo {
 	weight: number;
 	/** 書体が読み込めなかったときや、書体に無い字のときに使う書体 */
 	fallback: string;
+	/** 「他」の一覧で並べる分け方。いつもの3つには無い */
+	group?: FontGroup;
+}
+
+export type FontGroup = 'gothic' | 'rounded' | 'serif' | 'hand' | 'deco';
+export const FONT_GROUPS: readonly { id: FontGroup; label: string }[] = [
+	{ id: 'gothic', label: t.emoji.fontGroupGothic },
+	{ id: 'rounded', label: t.emoji.fontGroupRounded },
+	{ id: 'serif', label: t.emoji.fontGroupSerif },
+	{ id: 'hand', label: t.emoji.fontGroupHand },
+	{ id: 'deco', label: t.emoji.fontGroupDeco }
+];
+
+/** 「他」の一覧の書体（Google Fonts の日本語書体）。名前は書体名のまま。太さはその書体でいちばん太いもの */
+const EXTRA: readonly [FontGroup, string, number][] = [
+	['gothic', 'Zen Kaku Gothic New', 900],
+	['gothic', 'Dela Gothic One', 400],
+	['gothic', 'RocknRoll One', 400],
+	['gothic', 'Mochiy Pop One', 400],
+	['gothic', 'DotGothic16', 400],
+	['rounded', 'Zen Maru Gothic', 900],
+	['rounded', 'Kiwi Maru', 500],
+	['rounded', 'Kosugi Maru', 400],
+	['rounded', 'Potta One', 400],
+	['rounded', 'Hachi Maru Pop', 400],
+	['rounded', 'Darumadrop One', 400],
+	['serif', 'Shippori Mincho B1', 800],
+	['serif', 'Zen Antique', 400],
+	['serif', 'Kaisei Decol', 700],
+	['serif', 'New Tegomin', 400],
+	['serif', 'Yuji Syuku', 400],
+	['serif', 'Yuji Boku', 400],
+	['hand', 'Yusei Magic', 400],
+	['hand', 'Klee One', 600],
+	['hand', 'Zen Kurenaido', 400],
+	['hand', 'Yomogi', 400],
+	['hand', 'Slackside One', 400],
+	['deco', 'Rampart One', 400],
+	['deco', 'Train One', 400],
+	['deco', 'Reggae One', 400],
+	['deco', 'Stick', 400],
+	['deco', 'Chokokutai', 400]
+];
+
+/** 書体名から id（保存する値）を作る。例：'Dela Gothic One' → 'dela-gothic-one' */
+function fontIdOf(family: string): FontId {
+	return family.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 }
 
 export const FONTS: Record<FontId, FontInfo> = {
@@ -83,8 +133,33 @@ export const FONTS: Record<FontId, FontInfo> = {
 		alias: 'okra-emoji-serif',
 		weight: 900,
 		fallback: 'serif'
-	}
+	},
+	...Object.fromEntries(
+		EXTRA.map(([group, family, weight]) => [
+			fontIdOf(family),
+			{
+				label: family,
+				family,
+				alias: `okra-emoji-${fontIdOf(family)}`,
+				weight,
+				// 書体に無い字（漢字など）はゴシックで描く
+				fallback: '"okra-emoji-gothic", sans-serif',
+				group
+			} satisfies FontInfo
+		])
+	)
 };
+
+/** 「他」の一覧に出す書体の id */
+export const EXTRA_FONTS: readonly FontId[] = EXTRA.map(([, family]) => fontIdOf(family));
+
+/** Google Fonts の CSS の URL（書体ごと。字ごとに分かれていて、使う字の分だけ読み込まれる） */
+export function fontCssUrl(font: FontId): string {
+	const f = FONTS[font];
+	const name = f.family.replace(/ /g, '+');
+	const weight = f.weight === 400 ? '' : `:wght@${f.weight}`;
+	return `https://fonts.googleapis.com/css2?family=${name}${weight}&display=swap`;
+}
 
 /** canvas の font に入れる文字列 */
 export function fontString(font: FontId, px: number): string {
@@ -156,7 +231,7 @@ export function validStyle(s: unknown): EmojiStyle | undefined {
 	if (typeof v.outlineWidth !== 'number' || !(v.outlineWidth >= 1 && v.outlineWidth <= 12)) {
 		return undefined;
 	}
-	if (v.font !== 'gothic' && v.font !== 'rounded' && v.font !== 'serif') return undefined;
+	if (typeof v.font !== 'string' || !Object.hasOwn(FONTS, v.font)) return undefined;
 	return { color: v.color, outline, outlineWidth: Math.round(v.outlineWidth), font: v.font };
 }
 

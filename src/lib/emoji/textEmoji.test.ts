@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+	EXTRA_FONTS,
+	FONTS,
+	fontCssUrl,
 	autoLayout,
 	autoOutline,
 	defaultShortcode,
@@ -131,6 +134,8 @@ describe('validStyle', () => {
 		expect(validStyle({ ...s, outline: null })).toEqual({ ...s, outline: null });
 		expect(validStyle({ ...s, color: 'red' })).toBeUndefined();
 		expect(validStyle({ ...s, font: 'comic' })).toBeUndefined();
+		expect(validStyle({ ...s, font: 'toString' })).toBeUndefined();
+		expect(validStyle({ ...s, font: 'dela-gothic-one' })).toEqual({ ...s, font: 'dela-gothic-one' });
 		expect(validStyle({ ...s, outlineWidth: 100 })).toBeUndefined();
 		expect(validStyle(null)).toBeUndefined();
 	});
@@ -262,5 +267,20 @@ describe('renameFontFamilies', () => {
 	it('canvas に渡す書体名も絵文字用の名前になる', () => {
 		expect(fontString('gothic', 100)).toBe('900 100px "okra-emoji-gothic", sans-serif');
 		expect(fontString('rounded', 50)).toBe('800 50px "okra-emoji-rounded", "okra-emoji-gothic", sans-serif');
+	});
+});
+
+describe('他の書体', () => {
+	it('id は重ならず、CSS の URL は書体名と太さから作る', () => {
+		expect(new Set(EXTRA_FONTS).size).toBe(EXTRA_FONTS.length);
+		expect(EXTRA_FONTS.every((f) => FONTS[f].group)).toBe(true);
+		expect(fontCssUrl('dela-gothic-one')).toBe('https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap');
+		expect(fontCssUrl('zen-maru-gothic')).toBe(
+			'https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@900&display=swap'
+		);
+		expect(fontCssUrl('gothic')).toBe('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@900&display=swap');
+	});
+	it('書体名を絵文字用の名前に書き換える', () => {
+		expect(renameFontFamilies("  font-family: 'Dela Gothic One';")).toContain("font-family: 'okra-emoji-dela-gothic-one';");
 	});
 });

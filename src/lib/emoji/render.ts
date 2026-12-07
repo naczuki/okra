@@ -5,7 +5,9 @@ import { isAnimatedImage } from './imageFormat';
 import { t } from '../i18n';
 import {
 	EMOJI_HEIGHT,
+	FONTS,
 	MAX_WIDE,
+	fontCssUrl,
 	fontString,
 	placeRows,
 	renameFontFamilies,
@@ -18,32 +20,30 @@ import {
 /** 字の大きさを測るときの文字サイズ（描くときは枠に合わせて拡大・縮小する） */
 const MEASURE_PX = 100;
 
-/** 3つの書体（Google Fonts）。字ごとに分かれていて、使う字の分だけ読み込まれる */
-const FONTS_CSS =
-	'https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@900&family=M+PLUS+Rounded+1c:wght@800&family=Noto+Serif+JP:wght@900&display=swap';
-
-let stylesheet: Promise<void> | null = null;
+/** 書体ごとに、CSS を読み込んだかどうか（読み込み中も含む） */
+const stylesheets = new Map<FontId, Promise<void>>();
 
 /**
  * 書体の CSS を取ってきて、書体名を絵文字用の名前に変えてからページに入れる。
  * <link> でそのまま入れると、アプリ本体の 'Noto Sans JP' まで極太になってしまうため。
  */
-function loadStylesheet(): Promise<void> {
-	if (stylesheet) return stylesheet;
-	const p = fetchStylesheet();
-	stylesheet = p;
+function loadStylesheet(font: FontId): Promise<void> {
+	const had = stylesheets.get(font);
+	if (had) return had;
+	const p = fetchStylesheet(font);
+	stylesheets.set(font, p);
 	// 失敗したら、次に開いたときにもう一度試す
 	p.catch(() => {
-		if (stylesheet === p) stylesheet = null;
+		if (stylesheets.get(font) === p) stylesheets.delete(font);
 	});
 	return p;
 }
 
-async function fetchStylesheet(): Promise<void> {
+async function fetchStylesheet(font: FontId): Promise<void> {
 	const ctrl = new AbortController();
 	const timer = setTimeout(() => ctrl.abort(), 10_000);
 	try {
-		const res = await fetch(FONTS_CSS, { signal: ctrl.signal });
+		const res = await fetch(fontCssUrl(font), { signal: ctrl.signal });
 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
 		const style = document.createElement('style');
 		style.textContent = renameFontFamilies(await res.text());
@@ -55,16 +55,28 @@ async function fetchStylesheet(): Promise<void> {
 	}
 }
 
-/** 書体のうち、この文字に要る部分を読み込む。読めなければ false（そのときは端末の書体で描く） */
-export async function loadEmojiFont(font: FontId, text: string): Promise<boolean> {
-	const chars = text.replace(/\s/g, '') || 'あ';
+async function loadOne(font: FontId, chars: string): Promise<boolean> {
 	try {
-		await loadStylesheet();
+		await loadStylesheet(font);
 		const faces = await document.fonts.load(fontString(font, MEASURE_PX), chars);
 		return faces.length > 0;
 	} catch {
 		return false;
 	}
+}
+
+/**
+ * 書体のうち、この文字に要る部分を読み込む。読めなければ false（そのときは端末の書体で描く）。
+ * 「他」の書体は、書体に無い字をゴシックで描くので、ゴシックも読み込む
+ */
+export async function loadEmojiFont(font: FontId, text: string): Promise<boolean> {
+	const chars = text.replace(/\s/g, '') || 'あ';
+	if (!FONTS[font]) return false;
+	const [ok] = await Promise.all([
+		loadOne(font, chars),
+		font !== 'gothic' && FONTS[font].group ? loadOne('gothic', chars) : true
+	]);
+	return ok;
 }
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
