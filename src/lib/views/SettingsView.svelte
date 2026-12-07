@@ -47,6 +47,7 @@
 	import { displayName, eventCache, requestEvent, requestProfile } from '../nostr/cache.svelte';
 	import { isPrivateMute, mutedHashtags, mutedPubkeys, mutedThreads, mutedWords, muteState } from '../nostr/mutes.svelte';
 	import { openView } from '../stores/nav.svelte';
+	import { copyPeekLink, peekLink } from '../stores/okraLink';
 	import { muteHashtag, muteWord, unmuteHashtag, unmuteThread, unmuteUser, unmuteWord } from '../stores/mute';
 	import { describeOtherMuteTag, normalizeMuteValue } from '../nostr/mutelist';
 	import { NIP96_PRESETS, type UploadProtocol } from '../nostr/uploadServers';
@@ -1267,6 +1268,17 @@
 				{/if}
 			</details>
 
+			<!-- ご新規さんに送るリンク（ログインせずにのぞける画面 /peek）。設定の項目とは区切って、バージョンの上に小さく置く（12-07） -->
+			<section class="introduce" aria-labelledby="introduce-heading">
+				<h3 id="introduce-heading">{t.settings.introduce}</h3>
+				<p class="muted small">{t.settings.introduceNote}</p>
+				<p class="introduce-url">{peekLink()}</p>
+				<div class="account-actions">
+					<button type="button" onclick={copyPeekLink}>{t.peek.copyLink}</button>
+					<button type="button" onclick={() => openView({ type: 'peek' })}>{t.peek.openPeek}</button>
+				</div>
+			</section>
+
 			<p class="version">
 				v.{__APP_VERSION__}{#if __APP_COMMIT__}（<a
 						href="https://github.com/naczuki/okra/commit/{__APP_COMMIT__}"
@@ -1807,6 +1819,22 @@
 		}
 		.link:hover {
 			text-decoration: underline;
+		}
+		/* okra を紹介する：設定の項目とは線で区切る */
+		.introduce {
+			margin-top: 2rem;
+			padding-top: 1rem;
+			border-top: 1px solid var(--border);
+		}
+		.introduce h3 {
+			margin: 0 0 0.25rem;
+			font-size: var(--fs-s);
+		}
+		.introduce-url {
+			margin: 0.4rem 0;
+			font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+			font-size: var(--fs-xs);
+			overflow-wrap: anywhere;
 		}
 		/* 一番下のバージョン。目立たないよう説明文と同じ薄い色・小さめ */
 		.version {

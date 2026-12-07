@@ -259,6 +259,9 @@ export const settings = {
 
 	// アカウント
 	account: 'アカウント',
+	// 一番下（バージョンの上）。ご新規さんに送る、ログインせずにのぞける画面のリンク
+	introduce: 'okra を紹介する',
+	introduceNote: 'ログインしなくても、日本語のユーザーの投稿をのぞける画面のリンクです。初めての人に送るときに。',
 	// raw は nostr-login が返す値（extension など）。わかる人用モードのときだけ添える
 	loginMethod: (name: string, raw?: string) => `ログイン方法：${name}${raw ? `（${raw}・nostr-login）` : ''}`,
 	loginMethodNames: {

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// ご新規さんが覗ける TL（「いまの日本語 Nostr」）。絞り込みの決まりは nostr/peek.ts。
 	// ログイン前の「ログインせずにのぞく」と、フォローが0人のホームの両方で使う
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import FeedList from './FeedList.svelte';
 	import Note from './Note.svelte';
 	import { missingProfiles, profiles, requestProfile } from '../nostr/cache.svelte';
@@ -15,15 +15,22 @@
 
 	let {
 		active = true,
+		blur = true,
+		heading = true,
 		top
 	}: {
+		/** 画像・動画をぼかす（ログインしていない人に見せるとき。ログイン中の画面ではぼかさない） */
+		blur?: boolean;
+		/** 見出し（いまの日本語 Nostr）を出す。画面の題名に出しているときは出さない */
+		heading?: boolean;
 		/** 出している間だけ読み込む */
 		active?: boolean;
 		/** 説明の下・TL の上に出すもの（フォローが0人のホームのカード） */
 		top?: Snippet<[NostrEvent[]]>;
 	} = $props();
 
-	providePeekBlur();
+	// ぼかすかは最初に決めたまま（Media が初期化のときに読むため）
+	if (untrack(() => blur)) providePeekBlur();
 	provideTimelineSource(() => ({ type: 'global', relays: [...PEEK_RELAYS] }));
 
 	$effect(() => {
@@ -58,7 +65,7 @@
 </script>
 
 <div class="about">
-	<h2>{t.peek.title}</h2>
+	{#if heading}<h2>{t.peek.title}</h2>{/if}
 	<p>{t.peek.explain}</p>
 </div>
 

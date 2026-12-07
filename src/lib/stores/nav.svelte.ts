@@ -6,6 +6,8 @@ import { relayHint } from '../nostr/client';
 import { RELEASE_KIND } from '../nostr/release';
 import { pathOfPointer, pointerFromPath, type Pointer } from '../nostr/links';
 import type { TimelineSource } from './timelineSource';
+import { auth } from './auth.svelte';
+import { PEEK_PATH } from './guest.svelte';
 
 /** タブの上に重ねて開く画面。ブラウザの「戻る」で閉じられるよう履歴に積む */
 export type View =
@@ -39,7 +41,9 @@ export type View =
 	/** 自分が作ったチャンネル（NIP-28）の名前・説明・画像の編集 */
 	| { type: 'channel-edit'; id: string; relays?: string[] }
 	/** section は開いてそこまで送る設定の項目（自分のリレー一覧の「リレーを設定」から） */
-	| { type: 'settings'; section?: 'relays' };
+	| { type: 'settings'; section?: 'relays' }
+	/** ログイン中に /peek を開いたとき：のぞく TL（「いまの日本語 Nostr」）を重ねて出す（12-07 案C） */
+	| { type: 'peek' };
 
 /**
  * 重ねて開いている画面。履歴の状態（page.state）に積んである。
@@ -48,6 +52,8 @@ export type View =
 export function viewStack(): View[] {
 	const stack = page.state.stack;
 	if (stack) return stack;
+	// ログインしていなければ /peek はのぞく画面そのもの（Main.svelte）。ログイン中は重ねた画面で出す
+	if (page.url.pathname === PEEK_PATH) return auth.pubkey ? [{ type: 'peek' }] : [];
 	const pointer = pointerFromPath(page.url.pathname);
 	const view = pointer ? viewOfPointer(pointer) : undefined;
 	return view ? [view] : [];
@@ -119,6 +125,7 @@ function pointerOfView(view: View): Pointer | undefined {
  */
 export function pathOfStack(stack: View[]): string {
 	for (let i = stack.length - 1; i >= 0; i--) {
+		if (stack[i].type === 'peek') return PEEK_PATH;
 		const p = pointerOfView(stack[i]);
 		if (p) return pathOfPointer(p);
 	}
@@ -147,6 +154,7 @@ export function viewKey(view: View): string {
 		case 'search':
 		case 'settings':
 		case 'profile-edit':
+		case 'peek':
 			return view.type;
 	}
 }
