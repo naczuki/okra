@@ -94,6 +94,9 @@ export interface Settings {
   globalRelays: string[];
   /** グローバルタブの候補に足したリレー（読み込みリレー以外） */
   globalExtraRelays: string[];
+  /** グローバルタブで見ているもの。all は「リレーTL」（ふつうのグローバル）、japanese は「日本語TL」（/nozoku と同じ TL）。
+   *  はじめは日本語TL（はじめての人がいきなり外国語やスパムの流れを見て驚かないように）。次に開いたときも前の選択のまま */
+  globalView: "all" | "japanese";
   /** 設定画面で開いている項目（それ以外は折りたたむ） */
   openSettingsSections: string[];
   /** タイムラインの名前の下にステータス（NIP-38）を出す */
@@ -180,6 +183,7 @@ const defaults: Settings = {
   selectedList: "",
   globalRelays: [],
   globalExtraRelays: [],
+  globalView: "japanese",
   openSettingsSections: [],
   showStatus: true,
   showStatusInDataSaver: false,
