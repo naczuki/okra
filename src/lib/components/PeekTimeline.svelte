@@ -6,6 +6,7 @@
 	import Note from './Note.svelte';
 	import { profiles, requestProfile } from '../nostr/cache.svelte';
 	import { peekFeed } from '../nostr/feeds.svelte';
+	import { reportBlocked, reportChecked, requestReportCheck } from '../nostr/peekReports.svelte';
 	import { kanaWriters, PEEK_RELAYS, showInPeek } from '../nostr/peek';
 	import type { NostrEvent } from '../nostr/types';
 	import { providePeekBlur } from '../stores/peekBlur';
@@ -31,13 +32,21 @@
 		return () => peekFeed.stop();
 	});
 
-	// 投稿したユーザーのプロフィールを取りに行く（届くまでは出さない。届いたら bot・日本語かを見る）
+	// 投稿したユーザーのプロフィールと通報を取りに行く（届くまでは出さない。届いたら bot・日本語か・通報の多さを見る）
 	$effect(() => {
-		for (const e of peekFeed.items) requestProfile(e.pubkey);
+		for (const e of peekFeed.items) {
+			requestProfile(e.pubkey);
+			requestReportCheck(e.pubkey);
+		}
 	});
 
 	const writers = $derived(kanaWriters(peekFeed.items));
-	const items = $derived(peekFeed.items.filter((e) => showInPeek(e, profiles.get(e.pubkey), writers)));
+	const items = $derived(peekFeed.items.filter(
+			(e) =>
+				reportChecked.has(e.pubkey) &&
+				!reportBlocked.has(e.pubkey) &&
+				showInPeek(e, profiles.get(e.pubkey), writers)
+		));
 </script>
 
 <div class="about">

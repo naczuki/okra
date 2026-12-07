@@ -8,6 +8,11 @@
 // - bot フラグ（NIP-24 の bot）が無いユーザー。文字列の "true" で入れている bot もいる
 // - NIP-48 の proxy タグが無い投稿（RSS・Mastodon などから転送したもの）
 // - content-warning（NIP-36）が無い投稿
+// - ハッシュタグ（t タグ）が PEEK_MAX_HASHTAGS 個より少ない投稿（12-07 宣伝スパムがタグを20個付けていた。
+//   ふだんの日本語 TL では多くて8個：地方ごとに付ける気象情報の bot）
+// - 通報（NIP-56 の kind:1984）をしたユーザーが PEEK_REPORT_THRESHOLD 人より少ないユーザー
+//   （12-07 かなを書くスパムが通った。yabu.me で20人近くに通報されていた。ふつうのユーザーは多くて2人）。
+//   通報を確かめ終わるまでは出さない
 // リプライ・リポストは出す。同じユーザーの連投も絞らない（エアリプの連投も日本語 TL の味なので）。
 // 作者のミュートは当てない（ミュートしている相手が分かってしまうため）
 import type { NostrEvent } from './types';
@@ -43,6 +48,14 @@ export function repostInner(event: NostrEvent): NostrEvent | undefined {
 	}
 }
 
+/** ハッシュタグがこの数以上ある投稿は出さない */
+export const PEEK_MAX_HASHTAGS = 10;
+
+/** この人数以上に通報（kind:1984）されているユーザーは出さない */
+export const PEEK_REPORT_THRESHOLD = 3;
+
+const hashtagCount = (event: Pick<NostrEvent, 'tags'>) => event.tags.filter((t) => t[0] === 't').length;
+
 const hasTag = (event: Pick<NostrEvent, 'tags'>, name: string) => event.tags.some((t) => t[0] === name);
 
 /**
@@ -51,10 +64,31 @@ const hasTag = (event: Pick<NostrEvent, 'tags'>, name: string) => event.tags.som
  */
 export function acceptPeekEvent(event: NostrEvent): boolean {
 	if (!PEEK_KINDS.includes(event.kind)) return false;
-	if (hasTag(event, 'proxy') || hasTag(event, 'content-warning')) return false;
+	if (!plainEnough(event)) return false;
 	const inner = repostInner(event);
-	if (inner && (hasTag(inner, 'proxy') || hasTag(inner, 'content-warning'))) return false;
-	return true;
+	return !inner || plainEnough(inner);
+}
+
+function plainEnough(event: Pick<NostrEvent, 'tags'>): boolean {
+	return !hasTag(event, 'proxy') && !hasTag(event, 'content-warning') && hashtagCount(event) < PEEK_MAX_HASHTAGS;
+}
+
+/**
+ * 通報（kind:1984）から、PEEK_REPORT_THRESHOLD 人以上に通報されたユーザーを集める。
+ * 同じ人の何度もの通報は1人と数える。自分で自分を通報したものは数えない
+ */
+export function reportedUsers(reports: NostrEvent[]): Set<string> {
+	const reporters = new Map<string, Set<string>>();
+	for (const r of reports) {
+		if (r.kind !== 1984) continue;
+		for (const t of r.tags) {
+			if (t[0] !== 'p' || !t[1] || t[1] === r.pubkey) continue;
+			let set = reporters.get(t[1]);
+			if (!set) reporters.set(t[1], (set = new Set()));
+			set.add(r.pubkey);
+		}
+	}
+	return new Set([...reporters].filter(([, s]) => s.size >= PEEK_REPORT_THRESHOLD).map(([pk]) => pk));
 }
 
 /** そのユーザー自身が書いた文（リポストは中身が他人の文なので数えない） */

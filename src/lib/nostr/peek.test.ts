@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { acceptPeekEvent, hasKana, isBotValue, kanaWriters, recentUsers, showInPeek } from './peek';
+import {
+	acceptPeekEvent,
+	hasKana,
+	isBotValue,
+	kanaWriters,
+	recentUsers,
+	reportedUsers,
+	showInPeek
+} from './peek';
 import type { NostrEvent } from './types';
 
 const ev = (over: Partial<NostrEvent>): NostrEvent => ({
@@ -104,5 +112,29 @@ describe('recentUsers', () => {
 
 	it('skip のユーザーは入れない', () => {
 		expect(recentUsers([ev({ pubkey: 'a' })], new Set(['a']))).toEqual([]);
+	});
+});
+
+describe('ハッシュタグの多い投稿', () => {
+	const tags = (n: number) => Array.from({ length: n }, (_, i) => ['t', `tag${i}`]);
+
+	it('10個以上は出さない（リポストの中身も）', () => {
+		expect(acceptPeekEvent(ev({ tags: tags(8) }))).toBe(true);
+		expect(acceptPeekEvent(ev({ tags: tags(10) }))).toBe(false);
+		expect(acceptPeekEvent(ev({ kind: 6, content: JSON.stringify(ev({ tags: tags(20) })) }))).toBe(false);
+	});
+});
+
+describe('reportedUsers', () => {
+	const report = (by: string, target: string) => ev({ kind: 1984, pubkey: by, tags: [['p', target, 'spam']] });
+
+	it('3人以上に通報されたユーザーだけ', () => {
+		const out = reportedUsers([report('x', 's'), report('y', 's'), report('z', 's'), report('x', 'n'), report('y', 'n')]);
+		expect([...out]).toEqual(['s']);
+	});
+
+	it('同じ人の何度もの通報・自分への通報は数えない', () => {
+		expect(reportedUsers([report('x', 's'), report('x', 's'), report('x', 's')]).size).toBe(0);
+		expect(reportedUsers([report('s', 's'), report('x', 's'), report('y', 's')]).size).toBe(0);
 	});
 });
