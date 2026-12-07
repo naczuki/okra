@@ -284,5 +284,21 @@ export const settings = {
 	logoutKeyFieldLabel: '秘密鍵', // コピーできなかったときに出す欄の読み上げ名
 	logoutKeySaved: '保存しました',
 	logoutKeyOk: 'ログアウトする',
+	// いつでも秘密鍵をコピーする（鍵がこの端末にあるときだけ。ほかのクライアントにログインするときなど）
+	nsecCopy: '秘密鍵をコピー…',
+	nsecCopyTitle: '秘密鍵をコピー',
+	nsecCopyMessage: '秘密鍵はアカウントのパスワードのようなものです。ほかのクライアントにログインするときや、控えておくときに使います。',
+	nsecCopyWarnings: [
+		'人に見せたり送ったりしないでください。知られるとアカウントを乗っ取られ、取り戻せません',
+		'貼り付けるのは、信頼できるクライアントやパスワード管理アプリだけにしてください'
+	],
+	nsecCopyOk: 'コピーする',
+	nsecCopied: 'コピーしました',
+	nsecCopyClipboardNote: 'コピーした内容は、Windows のクリップボード履歴などに残ることがあります。',
+	// 拡張機能・署名アプリでログインしているとき。okra からは取り出せない
+	nsecElsewhere: {
+		extension: '秘密鍵はブラウザの拡張機能の中にあります。取り出すときは拡張機能から。',
+		connect: '秘密鍵は署名アプリの中にあります。取り出すときは署名アプリから。'
+	} as Record<string, string>,
 	commitLink: (commit: string) => `コミット ${commit} を GitHub で見る`
 };
