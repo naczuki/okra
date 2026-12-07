@@ -9,6 +9,8 @@ import {
 	MAX_WIDE,
 	fontCssUrl,
 	fontString,
+	sampleAlias,
+	sampleCssUrl,
 	placeRows,
 	renameFontFamilies,
 	resolveOutline,
@@ -79,6 +81,42 @@ export async function loadEmojiFont(font: FontId, text: string): Promise<boolean
 	return ok;
 }
 
+/** 書体ごとの、見本用に読み込んだ字と、その読み込み */
+const samples = new Map<FontId, { chars: string; done: Promise<boolean> }>();
+
+/**
+ * 「他」の一覧の見本用に、この字の分だけの書体を読み込む（drawTextEmoji の sample で使う）。
+ * 字が変わったら読み直す。読めなければ false（そのときはゴシックなどで描く）
+ */
+export function loadEmojiFontSample(font: FontId, text: string): Promise<boolean> {
+	const chars = [...new Set(text.replace(/\s/g, '') || 'あ')].sort().join('');
+	const had = samples.get(font);
+	if (had && had.chars === chars) return had.done;
+	const done = (async () => {
+		try {
+			const res = await fetch(sampleCssUrl(font, chars), { signal: AbortSignal.timeout(10_000) });
+			if (!res.ok) return false;
+			const css = (await res.text()).replace(/font-family:\s*[^;]+;/g, `font-family: '${sampleAlias(font)}';`);
+			let style = document.head.querySelector<HTMLStyleElement>(`style[data-okra-emoji-sample="${font}"]`);
+			if (!style) {
+				style = document.createElement('style');
+				style.dataset.okraEmojiSample = font;
+				document.head.append(style);
+			}
+			style.textContent = css;
+			const faces = await document.fonts.load(fontString(font, MEASURE_PX, true), chars);
+			return faces.length > 0;
+		} catch {
+			return false;
+		}
+	})();
+	samples.set(font, { chars, done });
+	done.then((ok) => {
+		if (!ok && samples.get(font)?.done === done) samples.delete(font);
+	});
+	return done;
+}
+
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
 	const c = document.createElement('canvas');
 	c.width = w;
@@ -121,13 +159,13 @@ function outlineOf(src: HTMLCanvasElement, r: number, color: string): HTMLCanvas
 
 /**
  * 文字から絵文字の画像を描く。背景は透明。
- * scale は小さいプレビュー用（1 で高さ 128px）。
+ * scale は小さいプレビュー用（1 で高さ 128px）。sample は「他」の一覧の見本（loadEmojiFontSample で読んだ書体）で描く
  */
-export function drawTextEmoji(spec: EmojiSpec, scale = 1): HTMLCanvasElement {
+export function drawTextEmoji(spec: EmojiSpec, scale = 1, sample = false): HTMLCanvasElement {
 	const height = Math.round(EMOJI_HEIGHT * scale);
 	// 字の大きさを測る（幅は字で決まることがあるので、先に測る）
 	const measure = context(makeCanvas(1, 1));
-	measure.font = fontString(spec.font, MEASURE_PX);
+	measure.font = fontString(spec.font, MEASURE_PX, sample);
 		const metrics = spec.lines.map((l) => measure.measureText(l));
 	// 行の頭や終わりの空白も1字分の幅として数える（空白は塗られないので、インクの外まで広げる）
 	const lefts = spec.lines.map((l, i) =>

@@ -3,6 +3,7 @@ import {
 	EXTRA_FONTS,
 	FONTS,
 	fontCssUrl,
+	sampleCssUrl,
 	autoLayout,
 	autoOutline,
 	defaultShortcode,
@@ -279,6 +280,11 @@ describe('他の書体', () => {
 			'https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@900&display=swap'
 		);
 		expect(fontCssUrl('gothic')).toBe('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@900&display=swap');
+	});
+	it('見本は使う字の分だけ取る', () => {
+		expect(sampleCssUrl('dela-gothic-one', 'えらい')).toBe(
+			'https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap&text=%E3%81%88%E3%82%89%E3%81%84'
+		);
 	});
 	it('書体名を絵文字用の名前に書き換える', () => {
 		expect(renameFontFamilies("  font-family: 'Dela Gothic One';")).toContain("font-family: 'okra-emoji-dela-gothic-one';");
