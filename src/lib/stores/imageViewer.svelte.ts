@@ -26,3 +26,16 @@ export function openImageViewer(
 	imageViewer.index = Math.min(Math.max(index, 0), urls.length - 1);
 	imageViewer.open = true;
 }
+
+/**
+ * 画像の URL へのリンク（<a href>）を押したとき、アプリの中で大きく出す。
+ * 新しいタブで開く操作（Ctrl・⌘・Shift・Alt 付き、中ボタン）はブラウザに任せる。
+ * リンクにしておくと、長押し・右クリックでブラウザのいつものメニュー（アドレスのコピーなど）も出る
+ */
+export function viewImageLink(e: MouseEvent, url: string) {
+	if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+	e.preventDefault();
+	// 引用カードの中などでは、外側のタップは動かさない
+	e.stopPropagation();
+	openImageViewer([url], 0);
+}

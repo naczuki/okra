@@ -13,13 +13,16 @@
 	import Icon from './Icon.svelte';
 	import AnimatedImage from './AnimatedImage.svelte';
 	import { t } from '../i18n';
+	import { viewImageLink } from '../stores/imageViewer.svelte';
+	import { isSafeUrl } from '../nostr/tags';
 
 	let {
 		pubkey,
 		size = 40,
 		link = false,
 		seenIn,
-		birthdayAlways = false
+		birthdayAlways = false,
+		viewable = false
 	}: {
 		pubkey: string;
 		size?: number;
@@ -32,6 +35,11 @@
 		seenIn?: string;
 		/** 誕生日のケーキを、設定（showBirthday）にかかわらず出す（プロフィール画面の大きいアイコン） */
 		birthdayAlways?: boolean;
+		/**
+		 * タップで画像を大きく出す（プロフィール画面の大きいアイコン）。投稿の画像と同じく画像の URL へのリンクにするので、
+		 * 長押し・右クリックでブラウザのいつものメニュー（アドレスのコピーなど）も出る
+		 */
+		viewable?: boolean;
 	} = $props();
 
 	// スレッド画面では、持っていても取り直す（アイコン・名前を変えた直後でも、投稿を開けば新しいものが出る）
@@ -125,6 +133,17 @@
 		style:height="{size}px"
 		onclick={open}>{@render face()}</button
 	>
+{:else if viewable && isSafeUrl(picture)}
+	<a
+		class="avatar-link zoom"
+		href={picture}
+		target="_blank"
+		rel="noopener noreferrer"
+		aria-label={t.profile.viewPicture}
+		style:width="{size}px"
+		style:height="{size}px"
+		onclick={(e) => viewImageLink(e, picture)}>{@render face()}</a
+	>
 {:else}
 	{@render face()}
 {/if}
@@ -162,6 +181,9 @@
 		flex: none;
 		border-radius: var(--avatar-radius);
 		cursor: pointer;
+	}
+	.avatar-link.zoom {
+		cursor: zoom-in;
 	}
 	.avatar-link:focus-visible {
 		outline: 2px solid var(--accent);

@@ -36,6 +36,9 @@ export const profile = {
 	followsDiscardTitle: '外す予定のユーザーを保存せずに戻りますか？',
 	followsDiscard: '保存せずに戻る',
 	edit: 'プロフィールを編集',
+	/** プロフィール画面のアイコン・バナーを押したとき（投稿の画像と同じく大きく出す。長押しでブラウザのメニュー） */
+	viewPicture: 'アイコンを大きく表示',
+	viewBanner: 'バナーを大きく表示',
 	muted: 'ミュート中',
 	unmute: 'ミュート解除',
 	setStatus: 'ステータスを設定',
