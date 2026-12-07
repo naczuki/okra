@@ -9,6 +9,7 @@ import type { NostrEvent } from './types';
 import { POLL_KIND, POLL_RESPONSE_KIND } from './poll';
 import { myPolls, onMyPollsChange } from './polls.svelte';
 import { settings } from '../stores/settings.svelte';
+import { acceptPeekEvent, PEEK_KINDS, PEEK_RELAYS } from './peek';
 
 /** タイムラインに出す種類：投稿・リポスト・NIP-22 コメント・長文記事（NIP-23）・投票（NIP-88） */
 export const FEED_KINDS = [1, 6, 16, 1111, 30023, POLL_KIND];
@@ -133,6 +134,15 @@ export const globalFeed = new Feed(globalFilters, {
 	relays: () => (settings.globalRelays.length > 0 ? [...settings.globalRelays] : undefined)
 });
 
+/**
+ * ご新規さんが覗ける TL（「いまの日本語 Nostr」。peek.ts）。ログインしていなくても読める。
+ * プロフィールが要る絞り込み（日本語のユーザー・bot）は出すときに見る（PeekTimeline.svelte）
+ */
+export const peekFeed = new Feed(() => [{ kinds: PEEK_KINDS }], {
+	relays: () => [...PEEK_RELAYS],
+	accept: acceptPeekEvent
+});
+
 /** リスト：選んでいるフォローセット（kind:30000） */
 let listD = '';
 export const listFeed = new Feed(() => listFilters(listD));
@@ -150,7 +160,7 @@ export function selectList(d: string, version = '') {
 
 /** 読み込み中のタイムラインを読み直す（リレーリストを変えたときなど） */
 export function restartStartedFeeds() {
-	for (const feed of [homeFeed, notificationFeed, globalFeed, listFeed]) {
+	for (const feed of [homeFeed, notificationFeed, globalFeed, listFeed, peekFeed]) {
 		if (feed.started) void feed.restart();
 	}
 }
@@ -160,4 +170,5 @@ export function stopAllFeeds() {
 	notificationFeed.stop();
 	globalFeed.stop();
 	listFeed.stop();
+	peekFeed.stop();
 }

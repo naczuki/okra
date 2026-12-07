@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
 	import NotificationItem from '../components/NotificationItem.svelte';
+	import PeekTimeline from '../components/PeekTimeline.svelte';
+	import PeekUsersCard from '../components/PeekUsersCard.svelte';
 	import { homeFeed, notificationFeed } from '../nostr/feeds.svelte';
 	import { classify, homeNotificationGroup } from '../nostr/notifications';
 	import { notificationInScope } from '../nostr/notificationScope.svelte';
@@ -12,8 +15,22 @@
 
 	let { active }: { active: boolean } = $props();
 
+	// フォローが0人なら、ホームのかわりに「いまの日本語 Nostr」（覗く TL）と、そこで見かけたユーザーのカードを出す。
+	// カードからフォローしても、その場ではいつものホームに切り替えない（続けてフォローできるように。次に開いたときから）。
+	// フォロー一覧が後から届いた（もともとフォローがあった）ときは、いつものホームにする
+	let peeking = $state(false);
+	let followedHere = false;
 	$effect(() => {
-		if (active && session.ready) {
+		if (!session.ready) return;
+		const n = session.follows.length;
+		untrack(() => {
+			if (n === 0) peeking = true;
+			else if (peeking && !followedHere) peeking = false;
+		});
+	});
+
+	$effect(() => {
+		if (active && session.ready && !peeking) {
 			void homeFeed.start();
 			if (settings.mixNotificationsInHome) void notificationFeed.start();
 		}
@@ -49,10 +66,13 @@
 	});
 </script>
 
-{#if session.follows.length === 0 && session.ready}
-	<p class="hint">{t.nav.noFollowList}</p>
-{/if}
-
+{#if peeking}
+	<PeekTimeline {active}>
+		{#snippet top(items: NostrEvent[])}
+			<PeekUsersCard {items} onfollow={() => (followedHere = true)} />
+		{/snippet}
+	</PeekTimeline>
+{:else}
 <FeedList
 	feed={homeFeed}
 	{items}
@@ -68,13 +88,4 @@
 		{/if}
 	{/snippet}
 </FeedList>
-
-<style>
-	.hint {
-		margin: 0;
-		padding: 0.75rem 1rem;
-		color: var(--muted);
-		font-size: 0.85rem;
-		border-bottom: 1px solid var(--border);
-	}
-</style>
+{/if}

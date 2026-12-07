@@ -25,6 +25,7 @@ import { lists } from './lists';
 import { login } from './login';
 import { nav } from './nav';
 import { note } from './note';
+import { peek } from './peek';
 import { notification } from './notification';
 import { poll } from './poll';
 import { profile } from './profile';
@@ -51,6 +52,7 @@ export const ja = {
 	nav,
 	note,
 	notification,
+	peek,
 	poll,
 	profile,
 	reaction,

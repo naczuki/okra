@@ -29,6 +29,8 @@ export interface Profile {
 	lud06?: string;
 	/** 誕生日（NIP-24。年・月・日のどれも無いことがある） */
 	birthday?: Birthday;
+	/** bot（NIP-24）。文字列の "true" も bot と見る */
+	bot?: boolean;
 	/** kind:0 の emoji タグ（shortcode -> url） */
 	emojis: Record<string, string>;
 	/** kind:0 の emoji タグの絵文字セット（shortcode -> kind:30030 のアドレス。NIP-30 の4つ目の値があるものだけ） */

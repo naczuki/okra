@@ -1,3 +1,4 @@
+import { isBotValue } from './peek';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import {
 	fetchEvents,
@@ -100,6 +101,7 @@ export function parseProfile(event: NostrEvent): Profile | undefined {
 			lud16: str(json.lud16),
 			lud06: str(json.lud06),
 			birthday: birthdayOf(json.birthday),
+			bot: isBotValue(json.bot) || undefined,
 			emojis: Object.fromEntries(emojiTags(event).map((e) => [e.shortcode, e.url])),
 			emojiSets: emojiSetsOf(event),
 			created_at: event.created_at

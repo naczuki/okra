@@ -260,7 +260,8 @@ export function fetchEventsWithStats(
 					if (opts.done?.(events)) finish();
 				}
 			},
-			complete: () => finish(),
+			// fetchByRelay と同じく、EOSE が全メッセージの流れに届くのを待ってから終える（unanswered を正しくする）
+			complete: () => setTimeout(() => finish(), 0),
 			error: () => finish()
 		});
 		if (opts.signal?.aborted) return finish();
@@ -376,7 +377,11 @@ export function fetchByRelay(
 					flushTimer ??= setTimeout(flush, 120);
 				}
 			},
-			complete: finish,
+			// rx-nostr は EOSE を受けると、全メッセージの流れ（onRelayFinished）に出すより先に、この購読を終えることがある。
+			// すぐ終えると「返事を終えた」の印が付かず、リレーが途中で切れた扱いになる。2回続くとそのリレーには
+			// もう聞かなくなり、下まで来ても続きを読まずに「もっと見る」で止まっていた（12-07 のぞく TL で毎回）。
+			// なので、同じ流れの EOSE が届くのを待ってから終える
+			complete: () => setTimeout(finish, 0),
 			error: finish
 		});
 		for (const q of queries) {
