@@ -1,6 +1,6 @@
 <script lang="ts">
 	// ログイン中に /peek を開いたとき：のぞく TL（「いまの日本語 Nostr」）を重ねて出す（2026-12-07 にユーザーと決めた案C）。
-	// ログインしていない人に見せるものと同じ絞り込み。ログイン中は画像をぼかさない
+	// ログインしていない人に見せるものと同じ絞り込み・同じぼかし（紹介する前にどう見えるか確かめられるように）。リアクションなどはそのままできる
 	import PeekTimeline from '../components/PeekTimeline.svelte';
 	import { peekFeed } from '../nostr/feeds.svelte';
 	import { copyPeekLink } from '../stores/okraLink';
@@ -12,7 +12,7 @@
 	{#snippet actions()}
 		<button type="button" class="copy" onclick={copyPeekLink}>{t.peek.copyLink}</button>
 	{/snippet}
-	<PeekTimeline blur={false} heading={false} />
+	<PeekTimeline heading={false} />
 </ViewFrame>
 
 <style>
