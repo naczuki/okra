@@ -15,6 +15,17 @@
 	// 最初はサムネイルだけ出し、押したらプレーヤーを読み込んで再生する（タイムラインを重くしない）
 	let playing = $state(false);
 	let thumbFailed = $state(false);
+	// 高画質のサムネが無かったら hqdefault に戻す
+	let thumbFallback = $state(false);
+
+	function thumbError() {
+		if (thumbFallback) thumbFailed = true;
+		else thumbFallback = true;
+	}
+	// 無い動画では 120×90 の灰色の画像が返ることがあるので、小さすぎたら無いとみなす
+	function thumbLoad(e: Event) {
+		if (!thumbFallback && (e.currentTarget as HTMLImageElement).naturalWidth <= 120) thumbFallback = true;
+	}
 	// タイトルとチャンネル名（取れなければサムネだけ）
 	let info = $state<YouTubeInfo | undefined>();
 
@@ -78,12 +89,13 @@
 		<span class="frame">
 			{#if !thumbFailed}
 				<img
-					src={youtubeThumbnail(video)}
+					src={youtubeThumbnail(video, thumbFallback)}
 					alt=""
 					loading="lazy"
 					decoding="async"
 					referrerpolicy="no-referrer"
-					onerror={() => (thumbFailed = true)}
+					onload={thumbLoad}
+					onerror={thumbError}
 				/>
 			{/if}
 			<span class="play"><Icon name="play" size={26} fill /></span>

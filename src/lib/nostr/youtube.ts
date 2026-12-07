@@ -59,9 +59,14 @@ export function youtubeVideo(url: string): YouTubeVideo | undefined {
 	return { id, short, ...(start ? { start } : {}) };
 }
 
-/** サムネイル（i.ytimg.com の hqdefault） */
-export function youtubeThumbnail(video: YouTubeVideo): string {
-	return `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
+/**
+ * サムネイル。まず高画質（1280×720 の WebP、hqdefault の JPEG とほぼ同じ大きさ）。
+ * 古い動画などで無いときは hqdefault（480×360、上下に黒帯）に戻す
+ */
+export function youtubeThumbnail(video: YouTubeVideo, fallback = false): string {
+	return fallback
+		? `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`
+		: `https://i.ytimg.com/vi_webp/${video.id}/maxresdefault.webp`;
 }
 
 /** 埋め込みのプレーヤー（プライバシー強化モードの youtube-nocookie.com）。押してから開くので自動再生にする */

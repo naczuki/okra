@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseYouTubeOembed, youtubeEmbedUrl, youtubeVideo } from './youtube';
+import { parseYouTubeOembed, youtubeEmbedUrl, youtubeThumbnail, youtubeVideo } from './youtube';
 
 describe('youtubeVideo', () => {
 	it('いろいろな形の動画の URL から ID を取る', () => {
@@ -78,5 +78,13 @@ describe('parseYouTubeOembed', () => {
 		expect(parseYouTubeOembed({ title: 1 })).toBeUndefined();
 		expect(parseYouTubeOembed(null)).toBeUndefined();
 		expect(parseYouTubeOembed('Unauthorized')).toBeUndefined();
+	});
+});
+
+describe('youtubeThumbnail', () => {
+	it('まず高画質の WebP、戻すときは hqdefault', () => {
+		const v = { id: 'dQw4w9WgXcQ', short: false };
+		expect(youtubeThumbnail(v)).toBe('https://i.ytimg.com/vi_webp/dQw4w9WgXcQ/maxresdefault.webp');
+		expect(youtubeThumbnail(v, true)).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
 	});
 });
