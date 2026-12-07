@@ -3,6 +3,7 @@
 	import Icon from '../components/Icon.svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
+	import PeekTimeline from '../components/PeekTimeline.svelte';
 	import { globalFeed } from '../nostr/feeds.svelte';
 	import { normalizeRelayUrl, relayKey } from '../nostr/relays';
 	import { session } from '../nostr/session.svelte';
@@ -20,8 +21,10 @@
 
 	// 出している間だけ読み込む。離れたら止めて（新着の購読も外す）、戻ったら読み直す。
 	// 一度開いたあとずっと流れ込み続けて、1分に約140KB（ホームだけなら約3KB）受け取っていた（2026-12-04）
+	const japanese = $derived(settings.globalView === 'japanese');
+
 	$effect(() => {
-		if (!shown || !session.ready) return;
+		if (!shown || !session.ready || japanese) return;
 		void globalFeed.start();
 		return () => globalFeed.stop();
 	});
@@ -103,6 +106,17 @@
 	}
 </script>
 
+<div class="views" role="group" aria-label={t.peek.globalViewLabel}>
+	<button type="button" aria-pressed={!japanese} onclick={() => (settings.globalView = 'all')}>{t.peek.globalAll}</button>
+	<button type="button" aria-pressed={japanese} onclick={() => (settings.globalView = 'japanese')}
+		>{t.peek.globalJapanese}</button
+	>
+</div>
+
+{#if japanese}
+	<!-- のぞく TL と同じ中身。ログイン中に毎日見る場所なので画像はぼかさない（紹介前の確かめは /nozoku で、そちらはぼかす） -->
+	<PeekTimeline active={shown} blur={false} />
+{:else}
 <div class="relays">
 	<button type="button" class="summary" aria-expanded={open} onclick={() => (open = !open)}>
 		<span class="label">{t.nav.globalLabel(label)}</span>
@@ -161,8 +175,42 @@
 		<Note {event} />
 	{/snippet}
 </FeedList>
+{/if}
 
 <style>
+	/* すべて｜いまの日本語。選んでいる方は白く浮かせ、太字・枠でも分かるように（色だけに頼らない） */
+	.views {
+		display: flex;
+		gap: 2px;
+		margin: 0.5rem 1rem;
+		padding: 3px;
+		border-radius: 10px;
+		background: var(--bg);
+		border: 1px solid var(--border);
+	}
+	.views button {
+		flex: 1;
+		font: inherit;
+		font-size: 0.85rem;
+		min-height: 32px;
+		padding: 0.2rem 0.6rem;
+		border-radius: 7px;
+		border: 1px solid transparent;
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
+	}
+	.views button[aria-pressed='true'] {
+		background: var(--surface);
+		border-color: var(--border-strong);
+		color: var(--text);
+		font-weight: 700;
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+	}
+	.views button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
 	.relays {
 		border-bottom: 1px solid var(--border);
 		font-size: 0.85rem;

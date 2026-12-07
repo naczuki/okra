@@ -7,7 +7,7 @@ export const peek = {
 	login: 'ログイン',
 	backLabel: 'はじめの画面に戻る', // 左上の okra の読み上げ名
 	title: 'いまの日本語 Nostr',
-	explain: '日本語ユーザーの投稿を機械的に絞っています。bot・ほかのサービスから転送された投稿は表示していません。',
+	explain: '日本語のユーザーの投稿を機械的に絞って流しています。bot・ほかのサービスから転送された投稿は出しません。',
 	empty: '投稿を探しています…',
 	// フォローが0人のホームのカード
 	cardTitle: 'まだ誰もフォローしていません',
@@ -30,5 +30,9 @@ export const peek = {
 	// ログイン中に開く画面・紹介用のリンク
 	copyLink: 'リンクをコピー',
 	toastLinkCopied: 'リンクをコピーしました',
-	openPeek: '開いてみる'
+	openPeek: '開いてみる',
+	// グローバルタブの切り替え
+	globalViewLabel: 'グローバルで見るもの',
+	globalAll: 'すべて',
+	globalJapanese: 'いまの日本語'
 };
