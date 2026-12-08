@@ -1058,23 +1058,27 @@
 				onclick={togglePoll}><Icon name="poll" size={20} /></button
 			>
 		{/if}
-		{#if settings.expertMode}
-			<button
-				type="button"
-				class="tool"
-				aria-label={t.composer.eventPreview}
-				title={t.composer.eventPreview}
-				disabled={draft.sending}
-				onclick={openEventPreview}><Icon name="code" size={20} /></button
-			>
-		{/if}
 		<span class="spacer"></span>
 		{#if failed}
 			<span class="hint error">{t.composer.removeFailed}</span>
 		{:else if pending}
 			<span class="hint">{t.composer.uploading}</span>
 		{/if}
-		<button type="submit" class="send" disabled={!canSend}>{draft.sending ? t.common.sending : t.composer.send}</button>
+		<!-- わかる人用モード：送信するイベントの確認は添付の仲間ではないので、投稿ボタンの左に置く。
+		     文字を大きくして1行に入らないときは、この組ごと次の行の右に回す -->
+		<span class="tools-end">
+			{#if settings.expertMode}
+				<button
+					type="button"
+					class="tool"
+					aria-label={t.composer.eventPreview}
+					title={t.composer.eventPreview}
+					disabled={draft.sending}
+					onclick={openEventPreview}><Icon name="code" size={20} /></button
+				>
+			{/if}
+			<button type="submit" class="send" disabled={!canSend}>{draft.sending ? t.common.sending : t.composer.send}</button>
+		</span>
 	</div>
 
 	<input bind:this={fileInput} type="file" accept="image/*,video/*" multiple hidden onchange={onFiles} />
@@ -1733,6 +1737,7 @@
 	}
 	.tools {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.4rem;
 		padding: 0.4rem 0.75rem;
@@ -1849,6 +1854,12 @@
 	.spacer {
 		flex: 1;
 	}
+	.tools-end {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin-left: auto;
+	}
 	.hint {
 		font-size: 0.8rem;
 		color: var(--muted);
@@ -1858,6 +1869,8 @@
 		color: var(--danger);
 	}
 	.send {
+		flex: none;
+		white-space: nowrap;
 		font: inherit;
 		font-weight: 600;
 		min-height: 36px;
