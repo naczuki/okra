@@ -39,7 +39,7 @@ export const composer = {
 	customEmoji: 'カスタム絵文字',
 	poll: '投票',
 	send: '投稿',
-	// わかる人用モード：ツールバーの { } で、送信するイベントを確認する
+	// わかる人用モード：投稿ボタンの左の { } で、送信するイベントを確認する
 	eventPreview: '送信するイベントを確認', // ボタンの読み上げ名・ツールチップ
 	eventPreviewTitle: (kind: number) => `送信するイベント（kind:${kind}）`,
 	eventPreviewNote: 'この内容で送信されます。id・pubkey・sig は署名時に付きます。created_at は投稿時刻になります。画像はアップロード後の URL と imeta で入ります。',
