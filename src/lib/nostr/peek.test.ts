@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
 	acceptPeekEvent,
+	acceptPeekInner,
 	hasKana,
 	isBotValue,
 	kanaWriters,
 	recentUsers,
 	reportedUsers,
+	repostTarget,
+	showInnerInPeek,
 	showInPeek
 } from './peek';
 import type { NostrEvent } from './types';
@@ -62,6 +65,50 @@ describe('acceptPeekEvent', () => {
 	it('リポストの中の投稿の proxy・content-warning も見る', () => {
 		const inner = ev({ tags: [['proxy', 'https://example.com', 'activitypub']] });
 		expect(acceptPeekEvent(ev({ kind: 6, content: JSON.stringify(inner) }))).toBe(false);
+	});
+});
+
+describe('中身の無いリポスト', () => {
+	// 12-07 実物：momostr で転送された Mastodon の投稿を、中身なし（e・p タグだけ）でリポストしたもの
+	const repost = ev({
+		kind: 6,
+		tags: [
+			['e', 'inner', 'wss://relay.momostr.pink/', 'author'],
+			['p', 'author']
+		]
+	});
+
+	it('元の投稿の ID・リレーヒント・作者を取り出す', () => {
+		expect(repostTarget(repost)).toEqual({ id: 'inner', relays: ['wss://relay.momostr.pink/'], author: 'author' });
+		expect(repostTarget(ev({ kind: 6, tags: [['e', 'x'], ['p', 'q']] }))).toEqual({ id: 'x', relays: [], author: 'q' });
+	});
+
+	it('中身があるリポスト・投稿は対象外（acceptPeekEvent で見る）', () => {
+		expect(repostTarget(ev({ kind: 6, content: JSON.stringify(ev({})), tags: [['e', 'id']] }))).toBeUndefined();
+		expect(repostTarget(ev({ kind: 1, tags: [['e', 'x']] }))).toBeUndefined();
+	});
+
+	it('元の投稿の proxy・content-warning・ハッシュタグの多さを見る', () => {
+		expect(acceptPeekInner(ev({ tags: [['proxy', 'https://mstdn.jp/@a/1', 'activitypub']] }))).toBe(false);
+		expect(acceptPeekInner(ev({ tags: [['content-warning', '']] }))).toBe(false);
+		expect(acceptPeekInner(ev({ tags: [['t', 'naza']] }))).toBe(true);
+	});
+});
+
+describe('showInnerInPeek（リポストの元の投稿にも外側と同じ条件）', () => {
+	const inner = ev({ pubkey: 'x', content: 'きょうは寒い' });
+	it('proxy・bot・プロフィールなしは出さない', () => {
+		expect(showInnerInPeek(ev({ pubkey: 'x', content: 'あ', tags: [['proxy', 'u', 'activitypub']] }), {}, new Set())).toBe(false);
+		expect(showInnerInPeek(inner, { bot: true }, new Set())).toBe(false);
+		expect(showInnerInPeek(inner, undefined, new Set())).toBe(false);
+	});
+	it('日本語のユーザー：自己紹介・TL の投稿・元の投稿そのもののどれかにかな', () => {
+		expect(showInnerInPeek(inner, {}, new Set())).toBe(true);
+		const kanji = ev({ pubkey: 'x', content: '寒波' });
+		expect(showInnerInPeek(kanji, {}, new Set())).toBe(false);
+		expect(showInnerInPeek(kanji, { about: 'ねこ' }, new Set())).toBe(true);
+		expect(showInnerInPeek(kanji, {}, new Set(['x']))).toBe(true);
+		expect(showInnerInPeek(ev({ pubkey: 'x', content: 'hello' }), {}, new Set())).toBe(false);
 	});
 });
 

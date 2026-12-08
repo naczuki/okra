@@ -65,13 +65,31 @@ const hasTag = (event: Pick<NostrEvent, 'tags'>, name: string) => event.tags.som
 
 /**
  * プロフィールを見なくても決められる分：種類、proxy タグ、content-warning。
- * リポストは中の投稿の proxy・content-warning も見る
+ * リポストは中の投稿の proxy・content-warning も見る（中身の無いリポストと、元の投稿の作者は PeekTimeline で showInnerInPeek を使って見る）
  */
 export function acceptPeekEvent(event: NostrEvent): boolean {
 	if (!PEEK_KINDS.includes(event.kind)) return false;
 	if (!plainEnough(event)) return false;
 	const inner = repostInner(event);
 	return !inner || plainEnough(inner);
+}
+
+/**
+ * 中身を content に入れていないリポスト（kind:6）の、元の投稿の場所（e タグの ID・リレーヒント、p タグの作者）。
+ * 中身が content にあるリポストや、リポストでないものは undefined
+ * （12-07 中身の無いリポストは元の投稿の proxy を見ていなかった。momostr で転送された Mastodon の投稿が出ていた）
+ */
+export function repostTarget(event: NostrEvent): { id: string; relays: string[]; author?: string } | undefined {
+	if (event.kind !== 6 || repostInner(event)) return undefined;
+	const e = event.tags.find((t) => t[0] === 'e' && t[1]);
+	if (!e) return undefined;
+	const author = e[3] || event.tags.find((t) => t[0] === 'p' && t[1])?.[1];
+	return { id: e[1], relays: e[2]?.startsWith('wss://') ? [e[2]] : [], author };
+}
+
+/** リポストの元の投稿を出してよいか（proxy・content-warning・ハッシュタグの多さ。acceptPeekEvent と同じ） */
+export function acceptPeekInner(inner: NostrEvent): boolean {
+	return plainEnough(inner);
 }
 
 function plainEnough(event: Pick<NostrEvent, 'tags'>): boolean {
@@ -129,6 +147,17 @@ export interface PeekProfile {
 export function showInPeek(event: NostrEvent, profile: PeekProfile | undefined, writers: Set<string>): boolean {
 	if (!profile || profile.bot) return false;
 	return hasKana(profile.about) || writers.has(event.pubkey);
+}
+
+/**
+ * リポストの元の投稿を出すか（外側のリポストと同じ条件。12-08 ユーザー指定）：proxy・content-warning・
+ * ハッシュタグの多さ、プロフィールがあり bot でない、日本語のユーザー。
+ * 日本語かは、元の投稿そのものにかながあるときも数える（TL にその人の投稿が流れていないことが多いので）。
+ * 通報の多さは呼ぶ側で見る
+ */
+export function showInnerInPeek(inner: NostrEvent, profile: PeekProfile | undefined, writers: Set<string>): boolean {
+	if (!acceptPeekInner(inner)) return false;
+	return showInPeek(inner, profile, writers.has(inner.pubkey) ? writers : kanaWriters([inner]));
 }
 
 /**
