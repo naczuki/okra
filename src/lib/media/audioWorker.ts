@@ -4,6 +4,7 @@
  * m4a・wav・ogg などを画面と別のスレッドで直す。ブラウザは mp3 を書き出せないので LAME（wasm）を足す
  */
 import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp3OutputFormat, Output } from 'mediabunny';
+import { registerMp3Encoder } from '@mediabunny/mp3-encoder';
 import { MP3_BITRATE } from './audioCore';
 
 type Request = { type: 'convert'; file: File };
@@ -12,17 +13,20 @@ type Reply = { type: 'progress'; value: number } | { type: 'done'; buffer: Array
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = (reply: Reply, transfer: Transferable[] = []) => scope.postMessage(reply, transfer);
 
-// ブラウザが mp3 を書き出せると言っても使わず、いつも LAME を足す。
-// iPadOS の Safari（27.2.1）では、ブラウザに書き出せるか聞いて「できる」と答えた設定（ステレオ・48kHz）と、
-// 実際の音声の設定（モノラル・44.1kHz など）で答えが違うらしく、LAME を足さずに進んで「mp3 に直せません」になっていた（12-08）
-let mp3Ready: Promise<void> | null = null;
-function ensureMp3Encoder(): Promise<void> {
-	mp3Ready ??= import('@mediabunny/mp3-encoder').then(({ registerMp3Encoder }) => registerMp3Encoder());
-	return mp3Ready;
+// LAME（mp3 のエンコーダ）は、Worker の入口と同じファイルに入れて、ブラウザの答えによらずいつも足す。
+// 前は必要なときだけ import() で読んでいたが、ビルドすると LAME の部分が別のファイルになり、そこから Worker の入口のファイルを
+// import し直す形になる。iPadOS 27.2.1 の Safari では、その import で Mediabunny がもう1つ読み込まれ、LAME がそちらに登録されて
+// 「mp3 に直せません（no_encodable_target_codec）」になった（12-08。Chromium は同じファイルを1つとして扱うので起きない）。
+// Worker は音声を直すときだけ作るので、いっしょに読んでも普段の読み込みは重くならない
+let mp3Ready = false;
+function ensureMp3Encoder() {
+	if (mp3Ready) return;
+	registerMp3Encoder();
+	mp3Ready = true;
 }
 
 async function convert(file: File): Promise<Reply> {
-	await ensureMp3Encoder();
+	ensureMp3Encoder();
 	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
 	try {
 		if ((await input.getAudioTracks()).length === 0) return { type: 'error', message: '音声がありません' };
