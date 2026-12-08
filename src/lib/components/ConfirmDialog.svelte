@@ -1,7 +1,15 @@
 <script lang="ts">
-	import { confirmState, settleConfirm } from '../stores/confirm.svelte';
+	import { confirmState as globalState, settleConfirm as globalSettle } from '../stores/confirm.svelte';
 	import { t } from '../i18n';
 
+	/**
+	 * ふつうはアプリ全体で1つ（stores/confirm.svelte.ts）。投稿欄のように別の窓（常に手前）でも開く画面は、
+	 * その中に自分用の state・onsettle を渡して置く（アプリ全体の確認は元の窓にしか出ないため）
+	 */
+	let { state: confirmState = globalState, onsettle: settleConfirm = globalSettle }: { state?: typeof globalState; onsettle?: (ok: boolean) => void } =
+		$props();
+
+	const uid = $props.id();
 	let dialog = $state<HTMLDialogElement>();
 
 	$effect(() => {
@@ -14,12 +22,12 @@
 <dialog
 	bind:this={dialog}
 	class="confirm"
-	aria-labelledby="confirm-title"
+	aria-labelledby="{uid}-title"
 	onclose={() => {
 		if (confirmState.open) settleConfirm(false);
 	}}
 >
-	<h2 id="confirm-title">{confirmState.title}</h2>
+	<h2 id="{uid}-title">{confirmState.title}</h2>
 	{#if confirmState.message}<p>{confirmState.message}</p>{/if}
 	<div class="actions">
 		<button type="button" onclick={() => settleConfirm(false)}>{confirmState.cancelLabel || t.common.cancel}</button>

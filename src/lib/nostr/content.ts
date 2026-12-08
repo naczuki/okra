@@ -13,6 +13,8 @@ export type Token =
 	| { type: 'image'; url: string; alt?: string; dim?: [number, number] }
 	/** poster は imeta の image（動画のサムネイル。NIP-92・NIP-71）。1コマ目が来る前に出す */
 	| { type: 'video'; url: string; alt?: string; poster?: string }
+	/** 音声（mp3・m4a など）。ブラウザ標準の再生欄で出す */
+	| { type: 'audio'; url: string; alt?: string }
 	| { type: 'nostr'; raw: string; pointer: Pointer }
 	/** address は絵文字セット（kind:30030）のアドレス（NIP-30 の4つ目の値。あれば） */
 	| { type: 'emoji'; shortcode: string; url: string; address?: string }
@@ -24,6 +26,8 @@ export type Token =
 
 const IMAGE_EXT = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)$/i;
 const VIDEO_EXT = /\.(?:mp4|webm|mov|m4v|ogv)$/i;
+// 音声（nostter・lumilumi と同じ並び。.ogg は動画のこともあるが、たいてい音声なので音声にする）
+const AUDIO_EXT = /\.(?:mp3|m4a|wav|ogg|oga|opus|aac|flac)$/i;
 
 // URL とハッシュタグは、埋め込みの文字（U+E00F0〜U+E01EF。hiddenText.ts）の前で終わりにする
 const PATTERN =
@@ -70,14 +74,16 @@ function trimUrl(url: string): string {
 	return url.replace(/[)\].,!?、。）」]+$/, '');
 }
 
-function mediaType(url: string, imeta: Map<string, { m?: string }>): 'image' | 'video' | undefined {
+function mediaType(url: string, imeta: Map<string, { m?: string }>): 'image' | 'video' | 'audio' | undefined {
 	const m = imeta.get(url)?.m;
 	if (m?.startsWith('image/')) return 'image';
 	if (m?.startsWith('video/')) return 'video';
+	if (m?.startsWith('audio/')) return 'audio';
 	try {
 		const path = new URL(url).pathname;
 		if (IMAGE_EXT.test(path)) return 'image';
 		if (VIDEO_EXT.test(path)) return 'video';
+		if (AUDIO_EXT.test(path)) return 'audio';
 	} catch {
 		return undefined;
 	}
@@ -199,11 +205,12 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 	// 画像・動画の投稿（NIP-68 kind:20、NIP-71 kind:21・22）は、画像・動画が本文ではなく imeta タグにある。
 	// 本文に無いものを本文の後ろに足す（前は本文の字だけが出て、画像が出なかった）
 	if (MEDIA_KINDS.has(event.kind)) {
-		const inContent = new Set(tokens.flatMap((t) => (t.type === 'image' || t.type === 'video' ? [t.url] : [])));
+		const inContent = new Set(tokens.flatMap((t) => (t.type === 'image' || t.type === 'video' || t.type === 'audio' ? [t.url] : [])));
 		for (const [url, fields] of imeta) {
 			if (inContent.has(url) || !/^https?:\/\//i.test(url)) continue;
 			const media = mediaType(url, imeta) ?? (event.kind === 20 ? 'image' : 'video');
-			if (tokens.length > 0 && tokens.at(-1)?.type !== 'image' && tokens.at(-1)?.type !== 'video') {
+			const prev = tokens.at(-1)?.type;
+			if (tokens.length > 0 && prev !== 'image' && prev !== 'video' && prev !== 'audio') {
 				tokens.push({ type: 'text', text: '\n' });
 			}
 			const dim = media === 'image' ? fields.dim : undefined;
@@ -267,9 +274,9 @@ export function mediaName(type: 'image' | 'video', n: number, total: number, alt
 	return total > 1 ? t.note.mediaAltPos(alt, word, n, total, video) : alt;
 }
 
-/** 本文に画像・動画があるか（表示のとき Media で出すものと同じ判定。プロフィールの「メディア」タブで使う） */
+/** 本文に画像・動画・音声があるか（表示のとき Media・AudioPlayer で出すものと同じ判定。プロフィールの「メディア」タブで使う） */
 export function hasMedia(event: NostrEvent): boolean {
-	return tokenize(event).some((t) => t.type === 'image' || t.type === 'video');
+	return tokenize(event).some((t) => t.type === 'image' || t.type === 'video' || t.type === 'audio');
 }
 
 /**

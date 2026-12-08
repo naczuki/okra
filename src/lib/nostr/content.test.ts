@@ -18,6 +18,24 @@ describe('tokenize：URL', () => {
 		expect(types(t)).toEqual(['text', 'image', 'text', 'video', 'text', 'link']);
 	});
 
+	it('拡張子で音声と分かる（mp3・m4a・wav・ogg・opus など）', () => {
+		for (const ext of ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'MP3']) {
+			const url = `https://x.test/a.${ext}`;
+			expect(tokenize(ev(url))).toEqual([{ type: 'audio', url }]);
+		}
+	});
+
+	it('拡張子が無くても imeta の m で音声と分かり、alt を説明として持つ', () => {
+		const url = 'https://x.test/blob/abc';
+		const t = tokenize(ev(url, [['imeta', `url ${url}`, 'm audio/mp4', 'alt 鳥の声']]));
+		expect(t).toEqual([{ type: 'audio', url, alt: '鳥の声' }]);
+	});
+
+	it('imeta の m が動画なら .ogg でも動画（m が拡張子より先）', () => {
+		const url = 'https://x.test/a.ogg';
+		expect(types(tokenize(ev(url, [['imeta', `url ${url}`, 'm video/ogg']])))).toEqual(['video']);
+	});
+
 	it('拡張子が無くても imeta の m で画像と分かる', () => {
 		const url = 'https://x.test/blob/abc';
 		const t = tokenize(ev(url, [['imeta', `url ${url}`, 'm image/webp']]));
@@ -156,6 +174,10 @@ describe('hasMedia：プロフィールの「メディア」タブに出すか',
 	it('本文に画像か動画の URL があれば出す', () => {
 		expect(hasMedia(ev('写真 https://x.test/a.jpg'))).toBe(true);
 		expect(hasMedia(ev('https://x.test/v.webm'))).toBe(true);
+	});
+
+	it('音声の URL も出す', () => {
+		expect(hasMedia(ev('録音 https://x.test/a.m4a'))).toBe(true);
 	});
 
 	it('拡張子が無くても imeta の m で画像・動画と分かれば出す', () => {

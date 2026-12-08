@@ -7,6 +7,7 @@
 	import NaddrEmbed from './NaddrEmbed.svelte';
 	import LinkPreview from './LinkPreview.svelte';
 	import Media from './Media.svelte';
+	import AudioPlayer from './AudioPlayer.svelte';
 	import YouTube from './YouTube.svelte';
 	import Tweet from './Tweet.svelte';
 	import { tweetPost } from '../nostr/twitter';
@@ -104,7 +105,7 @@
 				{alts}
 				dim={t.type === 'image' ? t.dim : undefined}
 				poster={t.type === 'video' ? t.poster : undefined}
-			/>{:else if t.type === 'hashtag'}<button
+			/>{:else if t.type === 'audio'}<AudioPlayer url={t.url} alt={t.alt} />{:else if t.type === 'hashtag'}<button
 				type="button"
 				class="hashtag"
 				onclick={(e) => {

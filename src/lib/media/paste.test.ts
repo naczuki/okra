@@ -15,6 +15,11 @@ describe('pastedMedia', () => {
 		const mp4 = file('a.mp4', 'video/mp4');
 		expect(pastedMedia(clip({ files: [png, mp4] }))).toEqual([png, mp4]);
 	});
+	it('音声も取り出す（MIME タイプが空でも拡張子で）', () => {
+		const mp3 = file('a.mp3', 'audio/mpeg');
+		const opus = file('voice.opus', '');
+		expect(pastedMedia(clip({ files: [mp3, opus] }))).toEqual([mp3, opus]);
+	});
 	it('画像・動画でないファイルは除く', () => {
 		const png = file('image.png', 'image/png');
 		expect(pastedMedia(clip({ files: [file('a.pdf', 'application/pdf'), png] }))).toEqual([png]);

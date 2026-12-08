@@ -35,7 +35,7 @@ export const composer = {
 	mentionSuggest: 'メンションの候補',
 
 	// ボタン列
-	attach: '画像・動画を添付',
+	attach: '画像・動画・音声を添付',
 	customEmoji: 'カスタム絵文字',
 	poll: '投票',
 	send: '投稿',
@@ -62,9 +62,18 @@ export const composer = {
 	pollTooFew: (min: number) => `選択肢を ${min} つ以上入れてください`,
 	pollTooMany: (max: number) => `選択肢は ${max} 個までです`,
 
-	// 添付した画像・動画
-	media: '添付した画像・動画',
+	// 添付した画像・動画・音声
+	media: '添付した画像・動画・音声',
 	mediaShrinking: '縮小中', // サムネイルに出る短い言葉
+	mediaConverting: 'mp3 に変換中', // 音声を mp3 に直しているとき
+	mediaConvertProgress: (percent: number) => `mp3 ${percent}%`,
+	// mp3 でない音声を添付する前の確認（どの端末でも再生でき、mp3 しか受け付けないアップロード先にも送れるように）
+	convertMp3Title: 'mp3 に変換してアップロードします',
+	convertMp3Message: (n: number) =>
+		`${n > 1 ? `${n}件の音声` : 'この音声'}は、どの端末でも再生できるように mp3 に変換してからアップロードします。音質はほんの少し下がります。`,
+	convertMp3Ok: '変換してアップロード',
+	mediaPlay: (name: string) => `${name} を試し聞き`, // 添付した音声のサムネイルを押すと鳴らす
+	mediaPause: (name: string) => `${name} の試し聞きを止める`,
 	mediaUploading: 'アップロード中',
 	mediaFailed: '失敗',
 	mediaShrinkProgress: (percent: number) => `縮小 ${percent}%`,
@@ -82,9 +91,11 @@ export const composer = {
 	altWriteTip: '説明を書く',
 	altTitleImage: '画像の説明',
 	altTitleVideo: '動画の説明',
+	altTitleAudio: '音声の説明',
 	altOf: (name: string) => `${name} の説明`,
 	altPlaceholderImage: '例：夕日で橙色に染まった川沿いの道',
 	altPlaceholderVideo: '例：川沿いを走る電車を橋の下から撮った動画',
+	altPlaceholderAudio: '例：朝の公園で録った鳥の声',
 	altHint: '目が見えにくい人の読み上げで使われます。',
 	altSave: '決定',
 
@@ -110,7 +121,7 @@ export const composer = {
 	arrangeMove: '並べ替え画面で移動',
 	arrangeRemoved: (name: string) => `${name} の配置を解除しました`,
 	// 添付の呼び方（ファイル名はアップロード先のハッシュなどで長いので、番号で呼ぶ）
-	mediaNumbered: (video: boolean, n: number) => (video ? `動画${n}` : `画像${n}`),
+	mediaNumbered: (kind: 'image' | 'video' | 'audio', n: number) => `${{ image: '画像', video: '動画', audio: '音声' }[kind]}${n}`,
 
 	// 送信の結果
 	toastPosted: '投稿しました',
@@ -118,7 +129,7 @@ export const composer = {
 	toastPostFailed: (error: string) => `投稿に失敗しました：${error}`,
 	toastPollFailed: (error: string) => `投票を作れませんでした：${error}`,
 	toastUploadFailed: (error: string) => `アップロードに失敗しました：${error}`,
-	toastNotMedia: (name: string) => `画像か動画を選択してください（${name}）`,
+	toastNotMedia: (name: string) => `画像・動画・音声を選択してください（${name}）`,
 	toastUploadPending: 'アップロードが終わっていないファイルがあります',
 
 	// 投稿を組み立てるときのエラー
