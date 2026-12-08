@@ -65,7 +65,7 @@ const hasTag = (event: Pick<NostrEvent, 'tags'>, name: string) => event.tags.som
 
 /**
  * プロフィールを見なくても決められる分：種類、proxy タグ、content-warning。
- * リポストは中の投稿の proxy・content-warning も見る
+ * リポストは中の投稿の proxy・content-warning も見る（中身の無いリポストと、元の投稿の作者は PeekTimeline で showInnerInPeek を使って見る）
  */
 export function acceptPeekEvent(event: NostrEvent): boolean {
 	if (!PEEK_KINDS.includes(event.kind)) return false;
@@ -147,6 +147,17 @@ export interface PeekProfile {
 export function showInPeek(event: NostrEvent, profile: PeekProfile | undefined, writers: Set<string>): boolean {
 	if (!profile || profile.bot) return false;
 	return hasKana(profile.about) || writers.has(event.pubkey);
+}
+
+/**
+ * リポストの元の投稿を出すか（外側のリポストと同じ条件。12-08 ユーザー指定）：proxy・content-warning・
+ * ハッシュタグの多さ、プロフィールがあり bot でない、日本語のユーザー。
+ * 日本語かは、元の投稿そのものにかながあるときも数える（TL にその人の投稿が流れていないことが多いので）。
+ * 通報の多さは呼ぶ側で見る
+ */
+export function showInnerInPeek(inner: NostrEvent, profile: PeekProfile | undefined, writers: Set<string>): boolean {
+	if (!acceptPeekInner(inner)) return false;
+	return showInPeek(inner, profile, writers.has(inner.pubkey) ? writers : kanaWriters([inner]));
 }
 
 /**
