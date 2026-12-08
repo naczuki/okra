@@ -1,6 +1,7 @@
 import { verifyEvent } from 'nostr-tools/pure';
 import { assertCanSign } from '../stores/readOnly';
-import { publish, relayHint, withClientTag } from './client';
+import { authorWriteRelays } from './cache.svelte';
+import { publish, relayHint, withClientTag, writeRelays } from './client';
 import { addMyRepost } from './reactions.svelte';
 import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
@@ -8,7 +9,7 @@ import type { NostrEvent } from './types';
 /** NIP-18：kind:1 は kind:6、それ以外は kind:16 でリポスト */
 export async function repost(target: NostrEvent): Promise<NostrEvent> {
 	assertCanSign('repost');
-	const hint = relayHint(target.id);
+	const hint = await repostRelayHint(target);
 	const tags: string[][] = [
 		['e', target.id, hint],
 		['p', target.pubkey]
@@ -21,6 +22,24 @@ export async function repost(target: NostrEvent): Promise<NostrEvent> {
 	const event = await publish({ kind, content: '', tags: withClientTag(tags) });
 	addMyRepost(event);
 	return event;
+}
+
+/**
+ * リポストの e タグ・a タグに入れるリレー（NIP-18 では e タグのリレー URL は必ず入れる）。
+ * 受け取ったリレーが分からないとき（リポストや引用の中身から開いたものなど）は、
+ * 元の投稿を書いた人の書き込みリレー（kind:10002）、それも分からなければ自分の書き込みリレーを入れる。
+ * 書いた人のリレーリストはふつう覚えてあるので、問い合わせが要るときも短く切る
+ */
+async function repostRelayHint(target: NostrEvent): Promise<string> {
+	const seen = relayHint(target.id);
+	if (seen) return seen;
+	try {
+		const author = (await authorWriteRelays([target.pubkey], 2000)).get(target.pubkey)?.[0];
+		if (author) return author;
+	} catch {
+		// 分からなければ自分の書き込みリレーへ
+	}
+	return writeRelays()[0] ?? '';
 }
 
 /** kind:6 / 16 の中身（content の JSON）を取り出す */
