@@ -67,6 +67,11 @@ export const composer = {
 	mediaShrinking: '縮小中', // サムネイルに出る短い言葉
 	mediaConverting: 'mp3 に変換中', // 音声を mp3 に直しているとき
 	mediaConvertProgress: (percent: number) => `mp3 ${percent}%`,
+	// mp3 でない音声を添付する前の確認（どの端末でも再生でき、mp3 しか受け付けないアップロード先にも送れるように）
+	convertMp3Title: 'mp3 に変換してアップロードします',
+	convertMp3Message: (n: number) =>
+		`${n > 1 ? `${n}件の音声` : 'この音声'}は、どの端末でも再生できるように mp3 に変換してからアップロードします。音質はほんの少し下がります。`,
+	convertMp3Ok: '変換してアップロード',
 	mediaPlay: (name: string) => `${name} を試し聞き`, // 添付した音声のサムネイルを押すと鳴らす
 	mediaPause: (name: string) => `${name} の試し聞きを止める`,
 	mediaUploading: 'アップロード中',

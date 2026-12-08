@@ -72,6 +72,7 @@
 	import Tweet from './Tweet.svelte';
 	import YouTube from './YouTube.svelte';
 	import Sheet from './Sheet.svelte';
+	import ConfirmDialog from './ConfirmDialog.svelte';
 	import { tokenize } from '../nostr/content';
 	import { tweetPost } from '../nostr/twitter';
 	import { youtubeVideo } from '../nostr/youtube';
@@ -194,6 +195,27 @@
 			arranged || list.length !== draft.media.length ? undefined : moveAttachment
 		);
 	}
+
+	// mp3 でない音声を添付する前の確認。常に手前の窓でも出るよう、アプリ全体の確認ではなくこの中に置く
+	const mp3Ask = $state({ open: false, title: '', message: '', okLabel: '', cancelLabel: '', danger: false });
+	let mp3Resolve: ((ok: boolean) => void) | undefined;
+	function askMp3(n: number): Promise<boolean> {
+		mp3Resolve?.(false);
+		Object.assign(mp3Ask, {
+			open: true,
+			title: t.composer.convertMp3Title,
+			message: t.composer.convertMp3Message(n),
+			okLabel: t.composer.convertMp3Ok
+		});
+		return new Promise((resolve) => (mp3Resolve = resolve));
+	}
+	function settleMp3(ok: boolean) {
+		mp3Ask.open = false;
+		const r = mp3Resolve;
+		mp3Resolve = undefined;
+		r?.(ok);
+	}
+	const attachFiles = (files: File[]) => void addFiles(files, askMp3);
 
 	// 添付した音声の試し聞き（サムネイルを押すと鳴らす・もう一度押すと止める）
 	let audioPreview = $state<HTMLAudioElement>();
@@ -571,8 +593,8 @@
 			e.preventDefault();
 			// ブラウザでコピーした GIF などは最初のコマだけの静止画になっているので、取れれば元の画像を添付する
 			const url = files.length === 1 && files[0].type === 'image/png' ? pastedImageUrl(e.clipboardData) : undefined;
-			if (url) void fetchAnimatedOriginal(url).then((original) => addFiles([original ?? files[0]]));
-			else addFiles(files);
+			if (url) void fetchAnimatedOriginal(url).then((original) => attachFiles([original ?? files[0]]));
+			else attachFiles(files);
 			return;
 		}
 		const pasted = e.clipboardData?.getData('text/plain') ?? '';
@@ -649,7 +671,7 @@
 
 	function onFiles(e: Event & { currentTarget: HTMLInputElement }) {
 		const files = e.currentTarget.files;
-		if (files) addFiles([...files]);
+		if (files) attachFiles([...files]);
 		e.currentTarget.value = '';
 	}
 
@@ -1228,6 +1250,8 @@
 {/snippet}
 
 <!-- わかる人用モード：送信するイベント（署名の前の中身） -->
+<ConfirmDialog state={mp3Ask} onsettle={settleMp3} />
+
 <Sheet bind:open={previewOpen} title={previewEvent ? t.composer.eventPreviewTitle(previewEvent.kind) : t.composer.eventPreview} wide>
 	{#if previewEvent}
 		<div class="preview-head">

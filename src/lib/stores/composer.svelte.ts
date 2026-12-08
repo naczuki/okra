@@ -30,6 +30,7 @@ import { mutedPubkeys } from '../nostr/mutes.svelte';
 import { compressImage, type ProcessedImage } from '../media/image';
 import { compressVideo } from '../media/video';
 import { convertToMp3 } from '../media/audio';
+import { confirmAction } from './confirm.svelte';
 import { isAudioFile, isMp3 } from '../media/audioCore';
 import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
@@ -175,11 +176,11 @@ export function openNewPost(channel?: ChannelInfo) {
 	apply(channel ? t.composer.headingChannel(channel.name) : '', { reply: null, quotes: [], channel: channel ?? null });
 }
 
-/** 共有で受け取った文を書きかけの後ろに足し、画像・動画を添付して、新規投稿を開く */
+/** 共有で受け取った文を書きかけの後ろに足し、画像・動画・音声を添付して、新規投稿を開く */
 export function openShared(text: string, files: File[] = []) {
 	if (blockIfReadOnly('post')) return;
 	if (text) draft.text = draft.text.trim() ? `${draft.text.trimEnd()}\n${text}` : text;
-	if (files.length > 0) addFiles(files);
+	if (files.length > 0) void addFiles(files);
 	openNewPost();
 }
 
@@ -387,9 +388,21 @@ async function processAttachment(id: number, file: File, signal: AbortSignal) {
 	}
 }
 
-/** 画像・動画・音声を添付する */
-export function addFiles(files: Iterable<File>) {
-	for (const file of files) {
+/** mp3 でない音声を添付する前に、mp3 に変換してよいか聞く（n はその音声の数）。投稿欄は自分の窓の中で聞くので差し替える */
+export type AskConvertMp3 = (n: number) => Promise<boolean>;
+
+const askConvertMp3: AskConvertMp3 = (n) =>
+	confirmAction({ title: t.composer.convertMp3Title, message: t.composer.convertMp3Message(n), okLabel: t.composer.convertMp3Ok });
+
+/**
+ * 画像・動画・音声を添付する。mp3 でない音声があれば、先に「mp3 に変換してアップロードします」と確かめ、
+ * キャンセルならその音声だけ添付しない（12-08 ユーザーの希望）
+ */
+export async function addFiles(files: Iterable<File>, ask: AskConvertMp3 = askConvertMp3) {
+	let list = [...files];
+	const needsMp3 = list.filter((f) => isAudioFile(f) && !isMp3(f.type));
+	if (needsMp3.length > 0 && !(await ask(needsMp3.length))) list = list.filter((f) => !needsMp3.includes(f));
+	for (const file of list) {
 		const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : isAudioFile(file) ? 'audio' : null;
 		if (!kind) {
 			toast(t.composer.toastNotMedia(file.name), true);
