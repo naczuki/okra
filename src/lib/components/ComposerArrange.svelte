@@ -198,6 +198,8 @@
 						<span class="thumb" aria-hidden="true">
 							{#if a.kind === 'video'}
 								<video src={a.preview} muted playsinline preload="metadata"></video>
+							{:else if a.kind === 'audio'}
+								<Icon name="music" size={20} />
 							{:else}
 								<img src={a.preview} alt="" draggable="false" />
 							{/if}
@@ -336,6 +338,9 @@
 		border-radius: 6px;
 		overflow: hidden;
 		border: 1px solid var(--border);
+		display: grid;
+		place-items: center;
+		background: var(--surface-2);
 	}
 	.thumb img,
 	.thumb video {

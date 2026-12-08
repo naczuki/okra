@@ -177,18 +177,42 @@
 		if (altOpen && !altTarget) altOpen = false;
 	});
 
-	/** 添付した画像・動画を大きく出す（添付したもの全部を前後に送れる） */
+	/** 添付した画像・動画を大きく出す（添付した画像・動画を前後に送れる）。音声はその場で試し聞きする */
 	function viewAttachment(id: number) {
-		const list = draft.media;
+		const target = draft.media.find((a) => a.id === id);
+		if (target?.kind === 'audio') {
+			toggleAudioPreview(target);
+			return;
+		}
+		const list = draft.media.filter((a) => a.kind !== 'audio');
 		openImageViewer(
 			list.map((a) => a.preview),
 			list.findIndex((a) => a.id === id),
 			list.map((a) => a.kind === 'video'),
 			list.map((a) => altOf(a) || undefined),
-			// 並べたあとは、並べ替えは並べる画面で
-			arranged ? undefined : moveAttachment
+			// 並べたあとは、並べ替えは並べる画面で。音声も添付しているときは、大きく出す画面の並び（画像・動画だけ）と添付の並びが合わないので、並べ替えは添付の一覧で
+			arranged || list.length !== draft.media.length ? undefined : moveAttachment
 		);
 	}
+
+	// 添付した音声の試し聞き（サムネイルを押すと鳴らす・もう一度押すと止める）
+	let audioPreview = $state<HTMLAudioElement>();
+	let playingId = $state<number | null>(null);
+	function toggleAudioPreview(a: Attachment) {
+		const el = audioPreview;
+		if (!el) return;
+		if (playingId === a.id) {
+			el.pause();
+			return;
+		}
+		el.src = a.preview;
+		playingId = a.id;
+		void el.play().catch(() => (playingId = null));
+	}
+	// 試し聞きしている音声を外したら止める
+	$effect(() => {
+		if (playingId !== null && !draft.media.some((a) => a.id === playingId)) audioPreview?.pause();
+	});
 
 	// ---- 添付の並べ替え（サムネイルをドラッグ。指は長押ししてから。フォーカスして Alt+←→ でも） ----
 
@@ -842,6 +866,8 @@
 								{#if first.type === 'media'}
 									{#if first.attachment.kind === 'video'}
 										<video src={first.attachment.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
+									{:else if first.attachment.kind === 'audio'}
+										<Icon name="music" size={14} />
 									{:else}
 										<img src={first.attachment.preview} alt="" draggable="false" />
 									{/if}
@@ -1081,7 +1107,8 @@
 		</span>
 	</div>
 
-	<input bind:this={fileInput} type="file" accept="image/*,video/*" multiple hidden onchange={onFiles} />
+	<input bind:this={fileInput} type="file" accept="image/*,video/*,audio/*" multiple hidden onchange={onFiles} />
+	<audio bind:this={audioPreview} hidden onpause={() => (playingId = null)} onended={() => (playingId = null)}></audio>
 </form>
 
 {#snippet arrangeButton()}
@@ -1136,15 +1163,22 @@
 		style:transform={mediaShift(i) ? `translateX(${mediaShift(i)}px)` : null}
 		title={(a.error ??
 			(a.status === 'processing'
-				? t.composer.mediaShrinking
+				? a.kind === 'audio'
+					? t.composer.mediaConverting
+					: t.composer.mediaShrinking
 				: t.composer.mediaTip(mediaName(a), size.long, a.status === 'uploading'))) +
 			(sortable && draft.media.length > 1 ? `\n${t.composer.mediaReorderTip}` : '')}
 	>
-		<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる） -->
+		<!-- 押すと大きく出す（添付したものを前後に送れる。動画はそこで再生できる）。音声はその場で試し聞き -->
 		<button
 			type="button"
 			class="open"
-			aria-label={t.composer.mediaOpen(mediaName(a))}
+			class:audio={a.kind === 'audio'}
+			aria-label={a.kind === 'audio'
+				? playingId === a.id
+					? t.composer.mediaPause(mediaName(a))
+					: t.composer.mediaPlay(mediaName(a))
+				: t.composer.mediaOpen(mediaName(a))}
 			aria-keyshortcuts={sortable && draft.media.length > 1 ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
 			onpointerdown={(e) => startMediaDrag(e, i)}
 			onkeydown={(e) => onThumbKey(e, i)}
@@ -1157,6 +1191,9 @@
 				<!-- 動画は最初のコマを出す（音は出さない） -->
 				<video src={a.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
 				<span class="kind" aria-hidden="true"><Icon name="video" size={12} /></span>
+			{:else if a.kind === 'audio'}
+				<!-- 音声は音符（試し聞き中は一時停止の印。形でも分かるように） -->
+				<Icon name={playingId === a.id ? 'pause' : 'music'} size={22} />
 			{:else}
 				<img src={a.preview} alt="" draggable="false" />
 			{/if}
@@ -1164,8 +1201,12 @@
 		{#if a.status !== 'done'}
 			<span class="status" role="status"
 				>{a.status === 'processing' && a.progress !== undefined
-					? t.composer.mediaShrinkProgress(Math.round(a.progress * 100))
-					: statusLabel[a.status]}</span
+					? a.kind === 'audio'
+						? t.composer.mediaConvertProgress(Math.round(a.progress * 100))
+						: t.composer.mediaShrinkProgress(Math.round(a.progress * 100))
+					: a.status === 'processing' && a.kind === 'audio'
+						? t.composer.mediaConverting
+						: statusLabel[a.status]}</span
 			>
 		{:else}
 			<!-- 元の大きさ → 縮めたあとの大きさ（縮めなかったときは元の大きさだけ） -->
@@ -1197,12 +1238,17 @@
 	{/if}
 </Sheet>
 
-<Sheet bind:open={altOpen} title={altTarget?.kind === 'video' ? t.composer.altTitleVideo : t.composer.altTitleImage}>
+<Sheet
+	bind:open={altOpen}
+	title={altTarget?.kind === 'video' ? t.composer.altTitleVideo : altTarget?.kind === 'audio' ? t.composer.altTitleAudio : t.composer.altTitleImage}
+>
 	{#if altTarget}
 		<div class="alt-edit">
 			<div class="alt-row">
 				{#if altTarget.kind === 'video'}
 					<video class="alt-preview" src={altTarget.preview} muted playsinline preload="metadata" aria-hidden="true"></video>
+				{:else if altTarget.kind === 'audio'}
+					<span class="alt-preview audio" aria-hidden="true"><Icon name="music" size={28} /></span>
 				{:else}
 					<img class="alt-preview" src={altTarget.preview} alt="" />
 				{/if}
@@ -1212,7 +1258,11 @@
 					aria-label={t.composer.altOf(mediaName(altTarget))}
 					aria-describedby="alt-hint"
 					maxlength={ALT_MAX}
-					placeholder={altTarget.kind === 'video' ? t.composer.altPlaceholderVideo : t.composer.altPlaceholderImage}
+					placeholder={altTarget.kind === 'video'
+						? t.composer.altPlaceholderVideo
+						: altTarget.kind === 'audio'
+							? t.composer.altPlaceholderAudio
+							: t.composer.altPlaceholderImage}
 					autofocus
 					bind:value={altText}
 					onkeydown={(e) => {
@@ -1590,6 +1640,14 @@
 		-webkit-touch-callout: none;
 		user-select: none;
 	}
+	/* 音声は画像の代わりに音符を真ん中に（押すと試し聞き） */
+	.media .open.audio {
+		display: grid;
+		place-items: center;
+		color: var(--text);
+		background: var(--surface-2);
+		cursor: pointer;
+	}
 	.media .open:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: -2px;
@@ -1650,6 +1708,11 @@
 		border-radius: 8px;
 		border: 1px solid var(--border);
 		flex: none;
+	}
+	.alt-preview.audio {
+		display: grid;
+		place-items: center;
+		background: var(--surface-2);
 	}
 	.alt-row textarea {
 		flex: 1;

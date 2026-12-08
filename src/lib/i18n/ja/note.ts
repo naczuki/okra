@@ -86,6 +86,9 @@ export const note = {
 	readLess: '閉じる', // 「続きを見る」で開いた本文を畳む
 	loadImage: '画像を読み込む',
 	loadVideo: '動画を読み込む',
+	// 音声（mp3・m4a など）の再生欄の読み上げ名。説明（imeta の alt）が無いときはこれ
+	mediaAudio: (host: string) => (host ? `音声（${host}）` : '音声'),
+	mediaAudioAlt: (alt: string) => `音声：${alt}`,
 	// 投稿の画像を読み込めなかった（止まったまま終わらなかった）とき。押すとその場で読み直す
 	imageFailed: '画像を読み込めませんでした',
 	imageRetryLabel: (host: string) => `画像を読み込めませんでした。押すと読み込み直します（${host}）`,

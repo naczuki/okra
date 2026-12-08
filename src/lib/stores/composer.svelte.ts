@@ -29,6 +29,8 @@ import {
 import { mutedPubkeys } from '../nostr/mutes.svelte';
 import { compressImage, type ProcessedImage } from '../media/image';
 import { compressVideo } from '../media/video';
+import { convertToMp3 } from '../media/audio';
+import { isAudioFile, isMp3 } from '../media/audioCore';
 import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
 import { errorText, toast } from './ui.svelte';
@@ -73,15 +75,15 @@ class ComposerTarget {
 
 export const target = new ComposerTarget();
 
-/** 添付した画像・動画。選んだらすぐ縮めてアップロードする */
+/** 添付した画像・動画・音声。選んだらすぐ縮めて（音声は mp3 に直して）アップロードする */
 export interface Attachment {
 	id: number;
 	name: string;
-	kind: 'image' | 'video';
+	kind: 'image' | 'video' | 'audio';
 	/** 選んだファイルの表示用（Object URL） */
 	preview: string;
 	status: 'processing' | 'uploading' | 'done' | 'error';
-	/** 縮めている途中の進み具合（0〜1。動画だけ） */
+	/** 縮めている途中の進み具合（0〜1。動画と、mp3 に直している音声だけ） */
 	progress?: number;
 	/** 選んだファイルの大きさ（バイト） */
 	originalSize: number;
@@ -347,15 +349,17 @@ async function processAttachment(id: number, file: File, signal: AbortSignal) {
 	try {
 		// ox は縮める前のファイルの SHA-256（NIP-94）
 		const ox = await sha256Hex(file).catch(() => undefined);
-		// 動画は大きさ（dim）を入れない（eHagaki も画像だけ入れていた）
-		const processed: ProcessedImage = file.type.startsWith('video/')
-			? {
-					file: await compressVideo(file, settings.videoQuality, {
-						signal,
-						onProgress: (progress) => updateAttachment(id, { progress })
-					})
-				}
-			: await compressImage(file, settings.imageQuality, signal);
+		const onProgress = (progress: number) => updateAttachment(id, { progress });
+		let processed: ProcessedImage;
+		if (isAudioFile(file)) {
+			// 音声は mp3 でなければ毎回 mp3 に直す（どの端末でも再生でき、share.yabu.me など mp3 しか受け付けない送り先にも送れる。12-08）
+			processed = { file: isMp3(file.type) ? file : await convertToMp3(file, { signal, onProgress }) };
+		} else if (file.type.startsWith('video/')) {
+			// 動画は大きさ（dim）を入れない（eHagaki も画像だけ入れていた）
+			processed = { file: await compressVideo(file, settings.videoQuality, { signal, onProgress }) };
+		} else {
+			processed = await compressImage(file, settings.imageQuality, signal);
+		}
 		if (signal.aborted) return;
 		updateAttachment(id, { status: 'uploading', processedSize: processed.file.size });
 		const result = await uploadFile(processed.file, settings.uploadServer, { signal });
@@ -383,10 +387,10 @@ async function processAttachment(id: number, file: File, signal: AbortSignal) {
 	}
 }
 
-/** 画像・動画を添付する */
+/** 画像・動画・音声を添付する */
 export function addFiles(files: Iterable<File>) {
 	for (const file of files) {
-		const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : null;
+		const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : isAudioFile(file) ? 'audio' : null;
 		if (!kind) {
 			toast(t.composer.toastNotMedia(file.name), true);
 			continue;
@@ -520,7 +524,7 @@ export function hasInlinePlacements(): boolean {
 
 /** 添付の呼び方（画像1・動画2。ファイル名はアップロード先のハッシュなどで長いので使わない） */
 export function mediaName(a: Attachment): string {
-	return t.composer.mediaNumbered(a.kind === 'video', draft.media.indexOf(a) + 1);
+	return t.composer.mediaNumbered(a.kind, draft.media.indexOf(a) + 1);
 }
 
 /** 送るときに本文の行のあいだに入れるもの（今ある添付・引用のうち、置いたものだけ） */

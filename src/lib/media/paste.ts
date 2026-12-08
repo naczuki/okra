@@ -1,7 +1,8 @@
 import { keepAsIsType } from './image';
+import { isAudioFile } from './audioCore';
 
 /**
- * 投稿の入力欄に貼り付けたもの（クリップボード）から、添付する画像・動画を取り出す。
+ * 投稿の入力欄に貼り付けたもの（クリップボード）から、添付する画像・動画・音声を取り出す。
  * 文字も入っているとき（表計算のセルや、文と画像をまとめてコピーしたときは、画像も一緒に入ることがある）は、
  * 文字として貼る（ふつうの貼り付けのまま）ので何も返さない
  */
@@ -22,7 +23,7 @@ export function pastedMedia(data: ClipboardLike | null | undefined): File[] {
 			.map((i) => i.getAsFile())
 			.filter((f): f is File => f !== null);
 	}
-	return files.filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
+	return files.filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/') || isAudioFile(f));
 }
 
 /**
