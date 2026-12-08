@@ -73,6 +73,7 @@
 	import YouTube from './YouTube.svelte';
 	import Sheet from './Sheet.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
+	import { AUDIO_ACCEPT } from '../media/audioCore';
 	import { tokenize } from '../nostr/content';
 	import { tweetPost } from '../nostr/twitter';
 	import { youtubeVideo } from '../nostr/youtube';
@@ -1129,7 +1130,7 @@
 		</span>
 	</div>
 
-	<input bind:this={fileInput} type="file" accept="image/*,video/*,audio/*" multiple hidden onchange={onFiles} />
+	<input bind:this={fileInput} type="file" accept="image/*,video/*,{AUDIO_ACCEPT}" multiple hidden onchange={onFiles} />
 	<audio bind:this={audioPreview} hidden onpause={() => (playingId = null)} onended={() => (playingId = null)}></audio>
 </form>
 
