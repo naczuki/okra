@@ -8,6 +8,7 @@
 	import { homeFeed, notificationFeed } from '../nostr/feeds.svelte';
 	import { classify, homeNotificationGroup } from '../nostr/notifications';
 	import { notificationInScope } from '../nostr/notificationScope.svelte';
+	import { markNotificationsSeen, watchingTab } from '../nostr/notifUnread.svelte';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { settings } from '../stores/settings.svelte';
@@ -64,6 +65,22 @@
 		if (extra.length === 0) return homeFeed.items;
 		return [...homeFeed.items, ...extra].sort((a, b) => b.created_at - a.created_at);
 	});
+
+	// 通知タブの新着の点：ホームを一番上で見ている間に届いた通知（ホームに出ているもの）は、見たことにする。
+	// 見始めた時刻より前の通知（アプリを閉じていた間などに来たもの）は、ホームに出ていても点を残す
+	let atTop = $state(true);
+	const watching = $derived(watchingTab('home') && atTop);
+	let watchingSince = Infinity;
+	$effect(() => {
+		watchingSince = watching ? Math.floor(Date.now() / 1000) : Infinity;
+	});
+	$effect(() => {
+		if (!watching) return;
+		const shown = new Set(items.map((e) => e.id));
+		markNotificationsSeen(
+			notificationFeed.items.filter((e) => e.created_at >= watchingSince && shown.has(e.id))
+		);
+	});
 </script>
 
 {#if peeking}
@@ -79,6 +96,7 @@
 	loading={homeFeed.loading}
 	exhausted={homeFeed.exhausted}
 	onmore={() => homeFeed.loadMore()}
+	bind:atTop
 >
 	{#snippet item(event: NostrEvent)}
 		{#if notifIds.has(event.id) && !homeIds.has(event.id)}
