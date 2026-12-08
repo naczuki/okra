@@ -1064,7 +1064,7 @@
 		{:else if pending}
 			<span class="hint">{t.composer.uploading}</span>
 		{/if}
-		<!-- わかる人用モード：送信するイベントの確認は添付の仲間ではないので、投稿ボタンの左に区切り線を挟んで置く。
+		<!-- わかる人用モード：送信するイベントの確認は添付の仲間ではないので、投稿ボタンの左に置く。
 		     文字を大きくして1行に入らないときは、この組ごと次の行の右に回す -->
 		<span class="tools-end">
 			{#if settings.expertMode}
@@ -1074,9 +1074,8 @@
 					aria-label={t.composer.eventPreview}
 					title={t.composer.eventPreview}
 					disabled={draft.sending}
-					onclick={openEventPreview}><Icon name="braces" size={20} /></button
+					onclick={openEventPreview}><Icon name="code" size={20} /></button
 				>
-				<span class="tools-sep" aria-hidden="true"></span>
 			{/if}
 			<button type="submit" class="send" disabled={!canSend}>{draft.sending ? t.common.sending : t.composer.send}</button>
 		</span>
@@ -1860,13 +1859,6 @@
 		align-items: center;
 		gap: 0.4rem;
 		margin-left: auto;
-	}
-	.tools-sep {
-		flex: none;
-		width: 1px;
-		align-self: stretch;
-		margin: 4px 0.1rem;
-		background: var(--border-strong);
 	}
 	.hint {
 		font-size: 0.8rem;
