@@ -148,16 +148,20 @@
 		return out;
 	});
 	let pinList = $state<HTMLElement>();
+	/** タグのボタンに指が触れた位置（離したときに動いていなければ押したことにする） */
+	let pinTouch: { x: number; y: number } | null = null;
 
 	/** タグのピンを付け外しする */
 	async function togglePin(tag: string, i: number) {
+		// キーボードで押したときだけ、押したあとのフォーカスを行の中で合わせ直す（指で押したときは入力欄のまま）
+		const fromKeyboard = !!pinList?.contains(textarea?.ownerDocument.activeElement ?? null);
 		const pinned = hashtagState.pinned.find((p) => p.toLowerCase() === tag.toLowerCase());
 		if (pinned) {
 			unpinHashtag(pinned);
 			toast(t.composer.toastUnpinned(pinned));
 			// 本文に無いタグは行から消えるので、次（無ければ前）のタグへ。行が無くなったら本文へ
 			await tick();
-			if (pinList?.contains(textarea?.ownerDocument.activeElement ?? null)) return;
+			if (!fromKeyboard || pinList?.contains(textarea?.ownerDocument.activeElement ?? null)) return;
 			const rest = pinList?.querySelectorAll<HTMLElement>('button') ?? [];
 			if (rest.length > 0) rest[Math.min(i, rest.length - 1)].focus();
 			else textarea?.focus({ preventScroll: true });
@@ -171,6 +175,7 @@
 			draft.text = removeHashtagText(draft.text, tag);
 			caret = { start: Math.min(caret.start, draft.text.length), end: Math.min(caret.end, draft.text.length) };
 			// 押したボタンは行の最後に移るので、そこにフォーカスを合わせ直す
+			if (!fromKeyboard) return;
 			await tick();
 			const moved = [...(pinList?.querySelectorAll<HTMLElement>('button') ?? [])].find(
 				(b) => b.textContent?.trim().toLowerCase() === `#${tag}`.toLowerCase()
@@ -1196,6 +1201,20 @@
 					class:on
 					aria-pressed={on}
 					title={on ? t.composer.unpinTip : t.composer.pinTip}
+					onmousedown={(e) => e.preventDefault()}
+					ontouchstart={(e) => (pinTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+					ontouchend={(e) => {
+						const start = pinTouch;
+						pinTouch = null;
+						const end = e.changedTouches[0];
+						// 指が動いた（スクロールした）ときは押したことにしない
+						if (!start || !end || Math.hypot(end.clientX - start.x, end.clientY - start.y) > 12) return;
+						// 指で押したとき：離したところで切り替え、そのあとの click は出さない。
+						// 切り替えでタグが本文から消えて行が動くと、click が下にあるボタンに当たってしまうため（2026-12-09）。
+						// 入力欄からフォーカスも外れないので、キーボードが閉じて画面がずれることもない
+						if (e.cancelable) e.preventDefault();
+						void togglePin(tag, i);
+					}}
 					onclick={() => togglePin(tag, i)}><Icon name="pin" size={14} /><span>#{tag}</span></button
 				>
 			{/each}
