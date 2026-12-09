@@ -50,5 +50,34 @@ export const embed = {
 	liveOpenNjump: 'njump で開く',
 	liveOpenLabel: (title: string, status: string) => `ライブ配信「${title}」${status ? `（${status}）` : ''}。njump で開く`,
 
+	// nokakoi の曲・効果音パック（kind:30078 の sfx-song／sfx-pack）
+	kindSfxSong: '曲',
+	kindSfxPack: '効果音パック',
+	/** わかる人用モードで種類の名前に添える補足 */
+	sfxExpert: (slug: string) => `（${slug}・kind:30078）`,
+	sfxSongMeta: (bpm: number, duration: string, tracks: number, loop: boolean) =>
+		`BPM ${bpm}・${duration}・${tracks}トラック${loop ? '・ループ' : ''}`,
+	sfxPackMeta: (n: number) => `${n}音`,
+	sfxPlay: '再生',
+	sfxStop: '停止',
+	sfxPlayLabel: (title: string) => `${title}を再生`,
+	sfxStopLabel: (title: string) => `${title}を停止`,
+	sfxAuditionGroup: (title: string) => `${title}の試聴`,
+	sfxAuditionLabel: (name: string) => `${name}を試聴`,
+	sfxUnplayableLabel: (title: string) => `${title}は再生できません`,
+	sfxWithdrawn: '取り下げられています',
+	sfxInvalid: '読み込めません',
+	/** パックの標準の音の名前（仕様の「標準の音名」）。これ以外の名前はそのまま出す */
+	sfxSoundNames: {
+		tab: 'タブ切替',
+		select: '選択',
+		press: '押す',
+		publish: '投稿',
+		react: 'リアクション',
+		zap: 'Zap',
+		notify: '通知',
+		error: 'エラー'
+	} as Record<string, string>,
+
 	profileOpenLabel: (name: string) => `${name} のプロフィールを開く`
 };

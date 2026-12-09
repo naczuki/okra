@@ -23,6 +23,8 @@
 	import { repostedEvent } from '../nostr/actions';
 	import { summarizeKind } from '../nostr/kindSummary';
 	import KindSummaryCard from './KindSummaryCard.svelte';
+	import SfxCard from './SfxCard.svelte';
+	import { sfxTypeOfEvent } from '../nostr/sfx';
 	import ProfileCard from './ProfileCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import QuoteActions from './QuoteActions.svelte';
@@ -179,6 +181,9 @@
 {:else if event?.kind === 0 && shown}
 	<!-- プロフィール（kind:0）の引用：JSON ではなく、アイコン・名前・自己紹介のカード -->
 	<ProfileCard {event} />
+{:else if shown && event && sfxTypeOfEvent(event)}
+	<!-- nokakoi の曲・効果音パック：JSON ではなく鳴らせるカード -->
+	<SfxCard {event} />
 {:else if shown && event && summary}
 	<!-- リスト・暗号化されたメッセージなど：中身の代わりに種類と件数 -->
 	<KindSummaryCard {event} {summary} />
