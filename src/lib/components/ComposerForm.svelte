@@ -151,7 +151,10 @@
 		else if (r === 'full') toast(t.composer.toastPinFull(PIN_MAX), true);
 		else {
 			toast(t.composer.toastPinned(hashtagState.pinned.at(-1) ?? ''));
-			closePinPanel();
+			// 続けて選べるように開いたまま（上限まで固定したら閉じて本文へ）
+			pinInput = '';
+			if (hashtagState.pinned.length >= PIN_MAX) closePinPanel();
+			else pinField?.focus();
 		}
 	}
 
