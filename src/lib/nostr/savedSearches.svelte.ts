@@ -22,6 +22,8 @@ interface Stored {
 	synced: SavedSearch[];
 	/** 写しの元のイベントの時刻（古いもので上書きしないため） */
 	syncedAt: number;
+	/** 写しの元のイベントの ID（同じ版をもう一度復号しないため。前の形式の保存には無い） */
+	syncedId?: string;
 	local: SavedSearch[];
 }
 
@@ -36,6 +38,7 @@ class SavedSearches {
 	}
 	#pubkey: string | null = null;
 	#syncedAt = 0;
+	#syncedId: string | undefined;
 	/** 同期の分を読めなかった（復号できなかった）。上書きして消さないよう、保存を止める */
 	#unreadable = false;
 
@@ -57,7 +60,12 @@ class SavedSearches {
 
 	#store() {
 		try {
-			const data: Stored = { synced: this.synced, syncedAt: this.#syncedAt, local: this.local };
+			const data: Stored = {
+				synced: this.synced,
+				syncedAt: this.#syncedAt,
+				syncedId: this.#syncedId,
+				local: this.local
+			};
 			localStorage.setItem(this.#key(this.#pubkey), JSON.stringify(data));
 		} catch {
 			// 保存できなくても動作は続ける
@@ -68,6 +76,7 @@ class SavedSearches {
 	use(pubkey: string | null) {
 		this.#pubkey = pubkey;
 		this.#syncedAt = 0;
+		this.#syncedId = undefined;
 		this.#unreadable = false;
 		let data: Partial<Stored> = {};
 		try {
@@ -79,17 +88,21 @@ class SavedSearches {
 		const parse = (list: unknown) => parseSavedSearches(JSON.stringify({ searches: list ?? [] }));
 		this.synced = pubkey ? parse(data.synced) : [];
 		this.#syncedAt = pubkey ? (data.syncedAt ?? 0) : 0;
+		this.#syncedId = pubkey && typeof data.syncedId === 'string' ? data.syncedId : undefined;
 		this.local = parse(data.local);
 	}
 
 	/** 取ってきた保存（kind:30078）を読む。復号は待たせない（呼ぶ側で待たない） */
 	async load(pubkey: string, event: NostrEvent | undefined) {
 		if (!event || event.created_at < this.#syncedAt) return;
+		// 同じ版はもう読んで端末に覚えてある。復号を頼まない（ログインのたびに署名アプリの確認が出ないように）
+		if (event.id === this.#syncedId && !this.#unreadable) return;
 		try {
 			const list = event.content ? parseSavedSearches(await decryptSelfText(event.content, pubkey)) : [];
 			if (this.#pubkey !== pubkey) return;
 			this.synced = list;
 			this.#syncedAt = event.created_at;
+			this.#syncedId = event.id;
 			this.#unreadable = false;
 			this.#store();
 		} catch {
@@ -139,6 +152,7 @@ class SavedSearches {
 		if (this.#pubkey !== pubkey) return;
 		this.synced = next;
 		this.#syncedAt = event.created_at;
+		this.#syncedId = event.id;
 		this.#unreadable = false;
 		this.#store();
 	}
