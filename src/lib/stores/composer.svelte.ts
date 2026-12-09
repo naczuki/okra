@@ -15,6 +15,7 @@ import { buildPost, channelRelaysOf, quoteUri, type ChannelPostRef, type Compose
 import { sha256Hex, uploadFile } from '../nostr/upload';
 import {
 	composeOutput,
+	withPinnedHashtags,
 	usableEmojis,
 	type ComposerEmoji,
 	type MentionCandidate,
@@ -33,6 +34,7 @@ import { convertToMp3 } from '../media/audio';
 import { confirmAction } from './confirm.svelte';
 import { isAudioFile, isMp3 } from '../media/audioCore';
 import { auth } from './auth.svelte';
+import { hashtagState, rememberHashtags } from './hashtags.svelte';
 import { settings } from './settings.svelte';
 import { errorText, toast } from './ui.svelte';
 import { confirmNsec } from './nsecGuard';
@@ -573,10 +575,15 @@ export function composerEmojis(): ComposerEmoji[] {
 	return usableEmojis(customEmojis());
 }
 
+/** 固定したハッシュタグのうち、いまの投稿に付けるもの（返信には付けない。引用・チャンネル・投票には付ける） */
+export function pinnedFor(): string[] {
+	return target.reply ? [] : hashtagState.pinned;
+}
+
 /** いまの入力から、送る中身（ComposerOutput）を組み立てる。アップロードが終わっていない添付は入れない */
 function draftOutput(): ComposerOutput {
 	return composeOutput({
-		text: draft.text,
+		text: withPinnedHashtags(draft.text, pinnedFor()),
 		media: draft.media.map((m) => attachmentMedia(m)).filter((m) => !!m),
 		contentWarning: { enabled: draft.contentWarning, reason: draft.contentWarningReason },
 		emojis: draft.emojis,
@@ -626,6 +633,7 @@ export async function submitDraft(): Promise<void> {
 		if (draft.poll) await submitPoll(output, draft.poll);
 		else await submitComposerPost(output, { signal: new AbortController().signal });
 		toast(draft.poll ? t.composer.toastPollCreated : t.composer.toastPosted);
+		rememberHashtags(withPinnedHashtags(draft.text, pinnedFor()));
 		resetDraft();
 		// eHagaki のときと同じく、返信先・引用は外す（チャンネルはそのまま）
 		target.reply = null;

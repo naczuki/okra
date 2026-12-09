@@ -23,8 +23,16 @@
 		searchEmojis,
 		searchMentions,
 		type ComposerEmoji,
-		type MentionCandidate
+		type MentionCandidate,
+		hashtagQueryAt,
+		hashtagsOf,
+		normalizeHashtag,
+		removeHashtagText,
+		insertHashtagText,
+		searchHashtags,
+		type HashtagCandidate
 	} from '../nostr/compose';
+	import { hashtagCandidates, hashtagState, pinHashtag, PIN_MAX, unpinHashtag } from '../stores/hashtags.svelte';
 	import { emojiTags } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { quoteLine, quotedChannelId } from '../nostr/quoteLine';
@@ -113,6 +121,63 @@
 	let audioInput = $state<HTMLInputElement>();
 	let moreButton = $state<HTMLElement>();
 	let moreOpen = $state(false);
+
+	// ---- ハッシュタグの固定（テレビ実況用、2026-12-09）----
+	// 本文の下に、本文のハッシュタグと固定中のタグを並べ、1つずつピンを付け外しする。
+	// 固定したタグは投稿のたびに本文の最後に付く（返信には付けないので、返信中は行ごと出さない）
+	const isPinned = (tag: string) => hashtagState.pinned.some((p) => p.toLowerCase() === tag.toLowerCase());
+	/** 並び：本文のタグ（出てきた順。いま打っている途中のものは除く）→ 本文に無い固定中のタグ */
+	const tagRow = $derived.by(() => {
+		if (target.reply) return [];
+		const out: string[] = [];
+		const seen = new Set<string>();
+		const typing = suggest?.kind === 'hashtag' ? suggest.query.toLowerCase() : null;
+		for (const raw of hashtagsOf(draft.text)) {
+			const tag = normalizeHashtag(raw);
+			if (!tag) continue;
+			const lower = tag.toLowerCase();
+			if (seen.has(lower) || (lower === typing && !isPinned(tag))) continue;
+			seen.add(lower);
+			out.push(tag);
+		}
+		for (const tag of hashtagState.pinned) {
+			if (seen.has(tag.toLowerCase())) continue;
+			seen.add(tag.toLowerCase());
+			out.push(tag);
+		}
+		return out;
+	});
+	let pinList = $state<HTMLElement>();
+
+	/** タグのピンを付け外しする */
+	async function togglePin(tag: string, i: number) {
+		const pinned = hashtagState.pinned.find((p) => p.toLowerCase() === tag.toLowerCase());
+		if (pinned) {
+			unpinHashtag(pinned);
+			toast(t.composer.toastUnpinned(pinned));
+			// 本文に無いタグは行から消えるので、次（無ければ前）のタグへ。行が無くなったら本文へ
+			await tick();
+			if (pinList?.contains(textarea?.ownerDocument.activeElement ?? null)) return;
+			const rest = pinList?.querySelectorAll<HTMLElement>('button') ?? [];
+			if (rest.length > 0) rest[Math.min(i, rest.length - 1)].focus();
+			else textarea?.focus({ preventScroll: true });
+			return;
+		}
+		const r = pinHashtag(tag);
+		if (r === 'full') toast(t.composer.toastPinFull(PIN_MAX), true);
+		else if (r === 'pinned') {
+			toast(t.composer.toastPinned(hashtagState.pinned.at(-1) ?? tag));
+			// 固定したタグは投稿のときに最後に付くので、本文からは消す（行の最後の固定中のタグとして残る）
+			draft.text = removeHashtagText(draft.text, tag);
+			caret = { start: Math.min(caret.start, draft.text.length), end: Math.min(caret.end, draft.text.length) };
+			// 押したボタンは行の最後に移るので、そこにフォーカスを合わせ直す
+			await tick();
+			const moved = [...(pinList?.querySelectorAll<HTMLElement>('button') ?? [])].find(
+				(b) => b.textContent?.trim().toLowerCase() === `#${tag}`.toLowerCase()
+			);
+			moved?.focus();
+		}
+	}
 	// iPhone・iPad の Safari は accept によらず「フォトライブラリ・撮影・ファイル」のメニューを必ず出すので、分けても選びやすくならない。
 	// Apple の端末だけは画像ボタンでも音声を選べるようにしておく（⋯ の「音声を添付」も残す。12-09 ユーザーの iPad で確認）
 	const appleTouch =
@@ -358,8 +423,8 @@
 
 	/** 最後のカーソルの位置（ピッカーで入れるときに使う。入力欄から離れても覚えておく） */
 	let caret = { start: 0, end: 0 };
-	/** 入力中の :xx（絵文字）か @xx（メンション）。候補を出している範囲 */
-	type Suggest = { kind: 'emoji' | 'mention'; start: number; end: number; query: string };
+	/** 入力中の :xx（絵文字）か @xx（メンション）か #xx（ハッシュタグ）。候補を出している範囲 */
+	type Suggest = { kind: 'emoji' | 'mention' | 'hashtag'; start: number; end: number; query: string };
 	let suggest = $state<Suggest | null>(null);
 	let active = $state(0);
 	const emojiCandidates = $derived(suggest?.kind === 'emoji' ? searchEmojis(catalog, suggest.query) : []);
@@ -368,7 +433,12 @@
 	 * 打ったときに作り、プロフィールが届いたら 0.3 秒ごとにまとめて作り直す（押している間は作り直さない）
 	 */
 	let mentionResults = $state<MentionCandidate[]>([]);
-	const candidateCount = $derived(suggest?.kind === 'mention' ? mentionResults.length : emojiCandidates.length);
+	/** ハッシュタグの候補（最近使ったもの → TL で直近に多いもの）。# を打ち始めたときに作る */
+	let hashtagPool = $state<HashtagCandidate[]>([]);
+	const hashtagResults = $derived(suggest?.kind === 'hashtag' ? searchHashtags(hashtagPool, suggest.query) : []);
+	const candidateCount = $derived(
+		suggest?.kind === 'mention' ? mentionResults.length : suggest?.kind === 'hashtag' ? hashtagResults.length : emojiCandidates.length
+	);
 
 	function refreshMentions() {
 		mentionResults = suggest?.kind === 'mention' ? searchMentions(mentionCandidates(), suggest.query) : [];
@@ -389,7 +459,9 @@
 		const e = emojiQueryAt(text, pos);
 		if (e) return { kind: 'emoji', ...e };
 		const m = mentionQueryAt(text, pos);
-		return m ? { kind: 'mention', ...m } : null;
+		if (m) return { kind: 'mention', ...m };
+		const h = hashtagQueryAt(text, pos);
+		return h ? { kind: 'hashtag', ...h } : null;
 	}
 
 	function readCaret() {
@@ -416,6 +488,8 @@
 		}
 		// メンションの候補を初めて出すとき、フォローしている人のプロフィールを取りに行く（名前で探せるように）
 		if (q.kind === 'mention') requestFollowProfiles();
+		// ハッシュタグの候補は # を打ち始めたときに作る（打っている間に並びが変わらないように）
+		if (q.kind === 'hashtag' && (suggest?.kind !== 'hashtag' || suggest.start !== q.start)) hashtagPool = hashtagCandidates();
 		const changed = !suggest || suggest.kind !== q.kind || suggest.start !== q.start || suggest.query !== q.query;
 		if (changed) active = 0;
 		suggest = { ...q, end: caret.start };
@@ -456,13 +530,28 @@
 		textarea?.setSelectionRange(r.caret, r.caret);
 	}
 
-	type Pick = { kind: 'emoji'; emoji: ComposerEmoji } | { kind: 'mention'; pubkey: string };
+	/** from〜to を #tag にする */
+	async function insertHashtag(tag: string, from: number, to: number) {
+		const r = insertHashtagText(draft.text, from, to, tag);
+		draft.text = r.text;
+		caret = { start: r.caret, end: r.caret };
+		suggest = null;
+		await tick();
+		if (textarea?.ownerDocument.activeElement !== textarea) textarea?.focus({ preventScroll: true });
+		textarea?.setSelectionRange(r.caret, r.caret);
+	}
+
+	type Pick = { kind: 'emoji'; emoji: ComposerEmoji } | { kind: 'mention'; pubkey: string } | { kind: 'hashtag'; tag: string };
 
 	/** i 番目の候補 */
 	function candidateAt(i: number): Pick | undefined {
 		if (suggest?.kind === 'emoji') {
 			const emoji = emojiCandidates[i];
 			return emoji ? { kind: 'emoji', emoji } : undefined;
+		}
+		if (suggest?.kind === 'hashtag') {
+			const h = hashtagResults[i];
+			return h ? { kind: 'hashtag', tag: h.tag } : undefined;
 		}
 		const person = mentionResults[i];
 		return person ? { kind: 'mention', pubkey: person.pubkey } : undefined;
@@ -487,6 +576,7 @@
 			draft.text = textarea.value;
 		}
 		if (pick.kind === 'emoji') void insertEmoji(pick.emoji, start, end, true);
+		else if (pick.kind === 'hashtag') void insertHashtag(pick.tag, start, end);
 		else void insertMention(pick.pubkey, start, end);
 	}
 
@@ -1061,6 +1151,21 @@
 				>
 			{/each}
 		</div>
+	{:else if suggest?.kind === 'hashtag' && hashtagResults.length > 0}
+		<!-- ハッシュタグの候補は縦の一覧（打つほど絞り込む。ユーザーの希望 2026-12-09） -->
+		<div class="suggest list" role="group" aria-label={t.composer.hashtagSuggest} bind:this={suggestList}>
+			{#each hashtagResults as h, i (h.tag)}
+				<button
+					type="button"
+					aria-current={i === active ? 'true' : undefined}
+					title={h.count ? t.composer.hashtagCountLong(h.count) : undefined}
+					onpointerdown={(ev) => onCandidateDown(ev, { kind: 'hashtag', tag: h.tag })}
+					onmousedown={(ev) => ev.preventDefault()}
+					onclick={() => onCandidateClick({ kind: 'hashtag', tag: h.tag })}
+					><span>#{h.tag}</span>{#if h.count}<small>{t.composer.hashtagCount(h.count)}</small>{/if}</button
+				>
+			{/each}
+		</div>
 	{:else if suggest?.kind === 'mention' && mentionResults.length > 0}
 		<div class="suggest" role="group" aria-label={t.composer.mentionSuggest} bind:this={suggestList}>
 			{#each mentionResults as c, i (c.pubkey)}
@@ -1075,6 +1180,23 @@
 					><Avatar pubkey={c.pubkey} size={24} /><span>{displayName(c.pubkey)}</span>{#if c.name && c.name !== c.displayName}<small
 							>@{c.name}</small
 						>{/if}</button
+				>
+			{/each}
+		</div>
+	{/if}
+
+	{#if tagRow.length > 0}
+		<!-- 本文のハッシュタグと固定中のタグ。押すとピンが付き（固定）、もう一度押すと外れる -->
+		<div class="pins" role="group" aria-label={t.composer.pinRow} bind:this={pinList}>
+			{#each tagRow as tag, i (tag.toLowerCase())}
+				{@const on = isPinned(tag)}
+				<button
+					type="button"
+					class="pin-chip"
+					class:on
+					aria-pressed={on}
+					title={on ? t.composer.unpinTip : t.composer.pinTip}
+					onclick={() => togglePin(tag, i)}><Icon name="pin" size={14} /><span>#{tag}</span></button
 				>
 			{/each}
 		</div>
@@ -1911,6 +2033,41 @@
 		height: 1.5em;
 		vertical-align: top;
 	}
+	.pins {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.3rem 0.75rem;
+		border-top: 1px solid var(--border);
+		flex: none;
+	}
+	.pin-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		max-width: 100%;
+		min-height: 32px;
+		padding: 0 0.6rem 0 0.45rem;
+		font: inherit;
+		font-size: 0.85rem;
+		border: 1px dashed var(--border-strong);
+		border-radius: 999px;
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
+	}
+	.pin-chip > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	/* 固定中：実線の枠・塗り・濃い文字（色だけに頼らず、枠の線の種類も変える） */
+	.pin-chip.on {
+		border: 1px solid var(--warn);
+		background: var(--warn-soft);
+		color: var(--warn-text);
+	}
 	.suggest {
 		display: flex;
 		gap: 0.3rem;
@@ -1935,6 +2092,26 @@
 		background: var(--surface);
 		color: var(--text);
 		cursor: pointer;
+	}
+	.suggest.list {
+		flex-direction: column;
+		gap: 0;
+		max-height: min(14rem, 30vh);
+		overflow-x: hidden;
+		overflow-y: auto;
+		padding: 0.2rem 0.5rem;
+	}
+	.suggest.list button {
+		justify-content: space-between;
+		max-width: none;
+		width: 100%;
+		border-color: transparent;
+		border-radius: 8px;
+		font-size: 0.9rem;
+		text-align: start;
+	}
+	.suggest.list small {
+		max-width: none;
 	}
 	.suggest button[aria-current='true'] {
 		border-color: var(--accent);

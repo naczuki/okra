@@ -37,6 +37,97 @@ export function hashtagTags(text: string): string[][] {
 	return out;
 }
 
+// ---- ハッシュタグの候補・固定（テレビ実況用、2026-12-09） ----
+
+/**
+ * カーソルの直前が #xx（入力中のハッシュタグ）なら、その位置（# の位置）と文字（# だけでもよい）。
+ * 本文のハッシュタグと同じく、行頭か空白のあとの # だけ。全角の「＃」・英数字も半角と同じに扱う
+ */
+export function hashtagQueryAt(text: string, caret: number): { start: number; query: string } | null {
+	const before = toHalfWidth(text.slice(0, caret));
+	const m = /(?:^|[\s\u3000])#([^\s\u3000#]{0,64})$/u.exec(before);
+	if (!m) return null;
+	return { start: before.length - m[1].length - 1, query: m[1] };
+}
+
+/** ハッシュタグの候補（最近使ったもの・TL で見かけたもの） */
+export interface HashtagCandidate {
+	tag: string;
+	/** TL で直近に見かけた投稿の数（最近使ったものだけのときは undefined） */
+	count?: number;
+}
+
+/** 候補を絞る（大文字小文字は区別しない。前方一致を先に。並びは渡した順） */
+export function searchHashtags(candidates: readonly HashtagCandidate[], query: string, limit = 20): HashtagCandidate[] {
+	const q = query.toLowerCase();
+	const prefix: HashtagCandidate[] = [];
+	const rest: HashtagCandidate[] = [];
+	for (const c of candidates) {
+		const s = c.tag.toLowerCase();
+		if (s === q) continue;
+		if (s.startsWith(q)) prefix.push(c);
+		else if (s.includes(q)) rest.push(c);
+	}
+	return [...prefix, ...rest].slice(0, limit);
+}
+
+/** 本文の from〜to を #tag にして空白を1つ空ける。カーソルは空白のあと */
+export function insertHashtagText(text: string, from: number, to: number, tag: string): { text: string; caret: number } {
+	const after = text.slice(to);
+	const inserted = `#${tag}` + (/^[\s\u3000]/.test(after) ? '' : ' ');
+	return { text: text.slice(0, from) + inserted + after, caret: from + inserted.length + (inserted.endsWith(' ') ? 0 : 1) };
+}
+
+/**
+ * 固定したハッシュタグを本文の最後に改行して付ける。本文にもうあるもの（大文字小文字は区別しない）は付けない。
+ * 本文が空なら、タグだけにする
+ */
+export function withPinnedHashtags(text: string, pinned: readonly string[]): string {
+	const have = new Set(hashtagsOf(text).map((t) => t.toLowerCase()));
+	const add: string[] = [];
+	for (const tag of pinned) {
+		const lower = tag.toLowerCase();
+		if (!tag || have.has(lower)) continue;
+		have.add(lower);
+		add.push(`#${tag}`);
+	}
+	if (add.length === 0) return text;
+	const body = text.replace(/[\s\u3000]+$/u, '');
+	return body ? `${body}\n${add.join(' ')}` : add.join(' ');
+}
+
+/**
+ * 本文から #tag を取り除く（大文字小文字は区別しない。全部の箇所）。前の空白ごと消し、行頭なら後ろの空白を消す。タグだけの行は行ごと消す。
+ * 固定した（ピンを付けた）タグは投稿のときに最後に付くので、本文からは外す（2026-12-09）
+ */
+export function removeHashtagText(text: string, tag: string): string {
+	const target = `#${tag}`.toLowerCase();
+	return text
+		.split('\n')
+		.map((line) => {
+			// 語と空白に分けて、#tag の語とその前（行頭なら後ろ）の空白を消す
+			const parts = line.split(/([ \t\u3000]+)/);
+			for (let i = 0; i < parts.length; i += 2) {
+				if (parts[i].toLowerCase() !== target) continue;
+				if (i > 0) parts.splice(i - 1, 2);
+				else parts.splice(0, 2);
+				i -= 2;
+			}
+			const out = parts.join('');
+			// タグだけの行だったら、行ごと消す
+			return out === '' && line !== '' ? null : out;
+		})
+		.filter((line) => line !== null)
+		.join('\n');
+}
+
+/** 固定・候補に使えるハッシュタグの名前にする（先頭の # と空白を取る。空白や # が中にあれば使えない） */
+export function normalizeHashtag(input: string): string | null {
+	const tag = toHalfWidth(input).trim().replace(/^#+/, '');
+	if (!tag || /[\s\u3000#]/u.test(tag) || tag.length > 64) return null;
+	return tag;
+}
+
 export interface ContentWarning {
 	enabled: boolean;
 	reason: string;

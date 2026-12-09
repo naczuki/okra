@@ -1,5 +1,6 @@
 import { untrack } from 'svelte';
 import { addEventSource } from './cache.svelte';
+import { noteHashtagsSeen } from './hashtagTrend';
 import {
 	fetchByRelay,
 	readRelays,
@@ -368,6 +369,8 @@ export class Feed {
 		const existing = this.#ids.get(key);
 		if (existing && existing.created_at >= event.created_at) return;
 		if (this.#opts.accept && !this.#opts.accept(event)) return;
+		// 投稿欄の # の候補（TL で直近によく見るハッシュタグ）に数える
+		noteHashtagsSeen(event);
 		// 新しい方を外している間は差し込まない（↑ で一番上に戻るときに読み直す）
 		if (this.trimmedNewer) return;
 		if (this.#holders.size > 0) {
@@ -405,6 +408,7 @@ export class Feed {
 		const shown: NostrEvent[] = [];
 		for (const e of events) {
 			if (this.#opts.accept && !this.#opts.accept(e)) continue;
+			noteHashtagsSeen(e);
 			const key = feedKey(e);
 			const existing = this.#ids.get(key);
 			if (existing && existing.created_at >= e.created_at) continue;
