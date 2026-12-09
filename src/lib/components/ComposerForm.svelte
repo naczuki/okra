@@ -111,6 +111,12 @@
 	let audioInput = $state<HTMLInputElement>();
 	let moreButton = $state<HTMLElement>();
 	let moreOpen = $state(false);
+	// iPhone・iPad の Safari は accept によらず「フォトライブラリ・撮影・ファイル」のメニューを必ず出すので、分けても選びやすくならない。
+	// Apple の端末だけは画像ボタンでも音声を選べるようにしておく（⋯ の「音声を添付」も残す。12-09 ユーザーの iPad で確認）
+	const appleTouch =
+		typeof navigator !== 'undefined' &&
+		(/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+	const mediaAccept = appleTouch ? `image/*,video/*,${AUDIO_ACCEPT}` : 'image/*,video/*';
 
 	// 開くたびに入力欄へ（開いた直後はまだ見えていないことがあるので、描き終わってから）
 	$effect(() => {
@@ -1149,7 +1155,7 @@
 		</span>
 	</div>
 
-	<input bind:this={fileInput} type="file" accept="image/*,video/*" multiple hidden onchange={onFiles} />
+	<input bind:this={fileInput} type="file" accept={mediaAccept} multiple hidden onchange={onFiles} />
 	<input bind:this={audioInput} type="file" accept={AUDIO_ACCEPT} multiple hidden onchange={onFiles} />
 	<audio bind:this={audioPreview} hidden onpause={() => (playingId = null)} onended={() => (playingId = null)}></audio>
 </form>
