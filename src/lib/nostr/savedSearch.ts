@@ -24,11 +24,11 @@ export interface SavedSearch {
 
 /** 保存した検索で、実際に何を探すか */
 export interface SearchPlan {
-	/** 検索リレーに送る言葉（空ならユーザーの投稿を読むだけ） */
+	/** 検索リレーに送る言葉（空ならユーザーの投稿か、種類だけで読む） */
 	keyword: string;
 	/** キーワードがあるときに絞るユーザー（検索欄の @ と from） */
 	authors: string[];
-	/** キーワード無しで、この人たちの投稿を読む */
+	/** キーワード無しで、この人たちの投稿を読む（キーワードもこれも空なら、範囲の中から種類だけで読む） */
 	users: string[];
 	/** npub・nprofile のリレーのヒント */
 	hints: string[];
@@ -36,7 +36,8 @@ export interface SearchPlan {
 
 /**
  * 検索欄・from から、探すものを決める（検索画面の run() と同じ決め方）。
- * ID（note・nevent・naddr など）だけの検索は開くだけなので、保存できない（undefined）
+ * ID（note・nevent・naddr など）だけの検索は開くだけなので、保存できない（undefined）。
+ * 検索欄が空なら、範囲の中から種類だけで読む（keyword も users も空）
  */
 export function planOf(s: Pick<SavedSearch, 'query' | 'mentions' | 'from'>): SearchPlan | undefined {
 	const quoted = quotedWord(s.query);
@@ -48,7 +49,7 @@ export function planOf(s: Pick<SavedSearch, 'query' | 'mentions' | 'from'>): Sea
 	if (target) return { keyword: '', authors: [], users: [target.pubkey], hints: target.relays };
 	if (keyword) return { keyword, authors: fromUsers, users: [], hints: [] };
 	if (fromUsers.length) return { keyword: '', authors: [], users: fromUsers, hints: [] };
-	return undefined;
+	return { keyword: '', authors: [], users: [], hints: [] };
 }
 
 /** 同じ条件か見分けるキー（名前は見ない。ユーザーを指定しているときは範囲を見ない） */

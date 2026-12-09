@@ -26,8 +26,8 @@ describe('planOf', () => {
 	it('"…" で囲んだ1語は文字として探す', () => {
 		expect(planOf(saved({ query: '"npub1xyz"' }))?.keyword).toBe('npub1xyz');
 	});
-	it('何も無ければ保存できない', () => {
-		expect(planOf(saved({ query: '  ' }))).toBeUndefined();
+	it('何も無ければ種類だけで読む', () => {
+		expect(planOf(saved({ query: '  ' }))).toEqual({ keyword: '', authors: [], users: [], hints: [] });
 	});
 });
 

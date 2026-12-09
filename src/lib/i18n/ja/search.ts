@@ -2,7 +2,7 @@
 export const search = {
 	title: '検索',
 	titleWithQuery: (query: string) => `検索：${query}`,
-	placeholder: 'キーワード・@ユーザー・npub など',
+	placeholder: '検索ワード・@ユーザー・npub など',
 	userSuggest: 'ユーザーの候補',
 	orHint: 'OR検索は大文字のOR', // 2026-12-04 ユーザー指定
 
@@ -25,7 +25,7 @@ export const search = {
 	remove: '外す',
 	fromPlaceholder: '名前・npub で探す',
 	fromLabel: 'from（名前・npub で探す）',
-	fromHint: '選ぶと、そのユーザーの投稿だけを探します（プロフィール画面の検索と同じ）。キーワードが無ければ、そのユーザーの投稿を新しい順に出します。',
+	fromHint: 'このユーザーの投稿から検索します。検索ワードが空白の場合は、そのユーザーの投稿を新着順に表示します。', // 2026-12-09 ユーザー指定
 	kinds: '種類（kind）',
 	kindNote: '投稿',
 	kindChannel: 'チャンネルの書き込み',
@@ -34,7 +34,7 @@ export const search = {
 	kindProfile: 'プロフィール',
 	otherKinds: 'ほかの kind',
 	otherKindsPlaceholder: '例：40 41',
-	otherKindsHint: '空白かカンマで区切って複数入力できます。',
+	otherKindsHint: '空白かカンマで区切って複数入力できます。検索ワードが空白の場合は選択したイベントを新着順に取得します。', // 2026-12-09 ユーザー指定
 	dates: '期間',
 	since: 'この日から',
 	until: 'この日まで',
@@ -46,8 +46,8 @@ export const search = {
 	datesHint: '端末の時刻です。時刻が空なら0:00〜23:59、時刻だけなら今日の日付になります。「から」か「まで」だけでもOKです。',
 	restarting: '前の検索を中止して、検索し直しています',
 	relays: (relays: string) => `検索リレー：${relays}`,
-	userRelays: 'キーワードが無いので、ユーザーのリレーから新しい順に読み込みます',
 	showingUserPosts: (names: string) => `${names} の投稿を表示しています`,
+	showingKinds: (kinds: string) => `${kinds} を新着順に表示しています`,
 
 	// 検索をタブとして保存（2026-12-04 文言はユーザー指定）
 	saveTab: 'タブとして保存',
@@ -68,7 +68,7 @@ export const search = {
 	/** 鉛筆：名前と条件を変える欄を開く（2026-12-04 ユーザーと決めた） */
 	tabEdit: '編集',
 	tabEditQuery: '検索ワード',
-	tabEditInvalid: '検索ワードか from を入れ、種類を1つ以上選んでください',
+	tabEditInvalid: '種類を1つ以上選んでください',
 	/** 編集の欄のボタン（文言はユーザー指定） */
 	overwriteSave: '上書き保存',
 	newSave: '新規保存',

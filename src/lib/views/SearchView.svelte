@@ -5,7 +5,7 @@
 	import ProfileResult from '../components/ProfileResult.svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import ProfileCard from '../components/ProfileCard.svelte';
-	import { dateToUnix, parseKinds, quotedWord, SEARCH_KINDS, searchNotes, todayInput, userPostFilters } from '../nostr/search';
+	import { dateToUnix, kindOnlyFilters, parseKinds, quotedWord, SEARCH_KINDS, searchNotes, todayInput, userPostFilters } from '../nostr/search';
 	import { Feed } from '../nostr/feed.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { ownDataRelays, session } from '../nostr/session.svelte';
@@ -326,7 +326,6 @@
 		// 検索欄全体を "…" で囲んだ1語は、ID として開かずに文字として探す（npub などを本文から探すとき）
 		const quoted = quotedWord(s.query);
 		const keyword = quoted ?? extractMentions(s.query, s.mentions).text;
-		if (!s.query.trim() && fromUsers.length === 0) return;
 		// ID（npub・nevent・note・naddr・16 進 64 桁、nostr: 付きや URL の中のものも）。
 		// npub・nprofile はユーザーだけを指定したのと同じく、その人の投稿を出す。ほかは検索せずにそれを開く
 		const target = fromUsers.length === 0 && quoted === undefined ? parseInput(s.query) : undefined;
@@ -344,7 +343,8 @@
 		/** キーワード無しで指定したユーザー（いれば、検索せずにその人たちの投稿を読む） */
 		const users = target ? [target.pubkey] : keyword ? [] : fromUsers;
 		const hints = target ? target.relays : [];
-		if (!keyword && users.length === 0) return;
+		// 検索ワードもユーザーも無ければ、範囲の中から選んだ種類を新しい順に読む（2026-12-09 にユーザーと決めた）
+		const kindOnly = !keyword && users.length === 0;
 		const since = dateToUnix(s.sinceDate, false, s.sinceTime, today);
 		const until = dateToUnix(s.untilDate, true, s.untilTime, today);
 		if (allKinds.length === 0) {
@@ -405,6 +405,10 @@
 					: s.scope === 'follows' && session.pubkey
 					? [...new Set([...session.follows, session.pubkey])]
 					: undefined;
+			if (kindOnly) {
+				await loadKindOnly(authors, since, until);
+				return;
+			}
 			const found = await searchNotes(keyword, authors, {
 				kinds: allKinds,
 				since,
@@ -444,6 +448,33 @@
 		await feed.start();
 	}
 
+	/**
+	 * 検索ワードもユーザーも無く、種類だけを選んだとき：検索リレーはキーワード無しを断るので、
+	 * ふだんの読み込みリレーから、範囲（フォロー内・リスト・全体）の中の選んだ種類を新しい順に読む。下まで見たら続きを読む
+	 */
+	async function loadKindOnly(authors: string[] | undefined, since?: number, until?: number) {
+		const kinds = allKinds;
+		const allowed = authors ? new Set(authors) : undefined;
+		const feed = new Feed(() => kindOnlyFilters(kinds, authors, since, until), {
+			accept: (e) => kinds.includes(e.kind) && (!allowed || allowed.has(e.pubkey)),
+			noLive: true
+		});
+		s.feed = feed;
+		s.searched = true;
+		await feed.start();
+	}
+
+	/** 種類だけで読んでいるときの、種類の名前（結果の上に出す） */
+	const feedKinds = $derived.by(() => {
+		const ran = s.ran;
+		if (!ran) return '';
+		const kinds = [...new Set([...ran.kinds, ...parseKinds(ran.otherKindsText)])];
+		return [
+			...SEARCH_KINDS.filter((k) => kinds.includes(k.kind)).map((k) => k.label),
+			...kinds.filter((k) => !SEARCH_KINDS.some((x) => x.kind === k)).map((k) => `kind:${k}`)
+		].join('・');
+	});
+
 	/** 結果の上にプロフィールを出しているユーザーの名前（読み上げで知らせる） */
 	const userNames = $derived(s.users.map((pk) => displayName(pk)).join('、'));
 
@@ -476,7 +507,11 @@
 		if (kinds.length === 0) return undefined;
 		const list = lists.find((l) => dTag(l) === ran.list) ?? lists.find((l) => dTag(l) === settings.selectedList) ?? lists[0];
 		const scope = ran.scope === 'list' && !list ? 'follows' : ran.scope;
-		const name = plan.keyword ? ran.query.trim() : plan.users.map((pk) => displayName(pk)).join('、');
+		const name = plan.keyword
+			? ran.query.trim()
+			: plan.users.length
+				? plan.users.map((pk) => displayName(pk)).join('、')
+				: feedKinds;
 		return {
 			name,
 			query: ran.query,
@@ -686,7 +721,8 @@
 		</form>
 		<!-- 検索リレーの行の右端に「タブとして保存」（2026-12-04 ユーザー指定の位置） -->
 		<div class="relays">
-			<p>{s.users.length ? t.search.userRelays : t.search.relays(settings.searchRelays.join('、'))}</p>
+			<!-- 検索ワードが無いとき（ユーザーの投稿・種類だけ）は検索リレーを使わないので、出さない（2026-12-09 ユーザー指定で説明も消した） -->
+			{#if !s.feed && !s.users.length}<p>{t.search.relays(settings.searchRelays.join('、'))}</p>{/if}
 			{#if toSave}
 				<button
 					type="button"
@@ -732,7 +768,7 @@
 
 		<!-- 読み上げ用：検索を始めた・前の検索を中止して検索し直した、を知らせる -->
 		<p class="visually-hidden" role="status">
-			{s.searching ? (s.restarted ? t.search.restarting : t.common.searching) : s.feed ? t.search.showingUserPosts(userNames) : ''}
+			{s.searching ? (s.restarted ? t.search.restarting : t.common.searching) : s.feed ? (s.users.length ? t.search.showingUserPosts(userNames) : t.search.showingKinds(feedKinds)) : ''}
 		</p>
 		{#if s.error}<p class="msg error">{s.error}</p>{/if}
 		{#if s.users.length}
@@ -759,6 +795,25 @@
 			{:else if s.searching}
 				<p class="msg">{t.common.loading}</p>
 			{/if}
+		{:else if s.feed}
+			<!-- 検索ワードもユーザーも無く、種類だけで読んでいるとき -->
+			{@const feed = s.feed}
+			<p class="kind-head">{t.search.showingKinds(feedKinds)}</p>
+			<FeedList
+				{feed}
+				items={feed.items}
+				loading={feed.loading || !feed.started}
+				exhausted={feed.exhausted}
+				onmore={() => feed.loadMore()}
+			>
+				{#snippet item(event: NostrEvent)}
+					{#if event.kind === 0}
+						<ProfileResult {event} />
+					{:else}
+						<Note {event} />
+					{/if}
+				{/snippet}
+			</FeedList>
 		{:else if s.searching && s.results.length === 0}
 			<p class="msg">{t.common.searching}</p>
 		{:else if s.searched && s.results.length === 0}
@@ -1022,6 +1077,20 @@
 		margin: 0;
 		font-size: 0.75rem;
 		color: var(--muted);
+		overflow-wrap: anywhere;
+	}
+	/* 説明の行を出さないときも、保存ボタンは右端に */
+	.relays .save-open {
+		margin-left: auto;
+	}
+	/* 種類だけで読んでいるときの見出し */
+	.kind-head {
+		margin: 0;
+		padding: 0.6rem 1rem;
+		font-weight: 700;
+		font-size: 0.9rem;
+		background: var(--surface-2);
+		border-bottom: 1px solid var(--border);
 		overflow-wrap: anywhere;
 	}
 	.msg {

@@ -33,7 +33,8 @@
 		searchFilters,
 		searchRelayRouter,
 		splitOr,
-		userPostFilters
+		userPostFilters,
+		kindOnlyFilters
 	} from '../nostr/search';
 	import { ownDataRelays, session } from '../nostr/session.svelte';
 	import { dTag } from '../nostr/tags';
@@ -47,14 +48,21 @@
 
 	const plan = $derived(planOf(saved));
 	const kinds = $derived(saved.kinds.length ? saved.kinds : [1]);
+	/** 範囲（フォロー内・リスト・全体）で絞る検索か（検索ワードだけ、または種類だけ。ユーザーを指定していない） */
+	const scoped = $derived(!!plan && plan.authors.length === 0 && plan.users.length === 0);
+	/** 検索ワードもユーザーも無く、種類だけで読む（検索リレーではなく、ふだんの読み込みリレーに聞く） */
+	const kindOnly = untrack(() => {
+		const p = planOf(saved);
+		return !!p && !p.keyword && p.users.length === 0;
+	});
 
 	// ---- 範囲が「リスト」のときのリスト ----
 	const listSet = $derived(
-		plan?.keyword && plan.authors.length === 0 && saved.scope === 'list'
+		scoped && saved.scope === 'list'
 			? session.followSets.find((e) => dTag(e) === saved.list)
 			: undefined
 	);
-	const usesList = $derived(!!plan?.keyword && plan.authors.length === 0 && saved.scope === 'list');
+	const usesList = $derived(scoped && saved.scope === 'list');
 	const listReady = $derived(!!listSet && (followSetDecrypted(listSet) || !!followSetError(listSet)));
 
 	/** キーワードで探すときの、絞るユーザー（undefined なら全体） */
@@ -80,6 +88,7 @@
 		const authors = searchAuthors();
 		if (authors && authors.length === 0) return null;
 		allowed = authors ? new Set(authors) : undefined;
+		if (kindOnly) return kindOnlyFilters(kinds, authors);
 		// OR でつないだ言葉は、言葉ごとに聞く（検索リレーは OR に対応していない）。件数は言葉の数で割る
 		return searchFilters(splitOr(plan.keyword) ?? [], kinds, { limit: PAGE_SIZE, authors });
 	}
@@ -87,15 +96,16 @@
 	// タグ（#…）を含む言葉は、ふつうの読み込みリレーにタグで聞いて手元で絞る（検索リレーはタグだけでは聞けない）
 	const terms = untrack(() => {
 		const p = planOf(saved);
-		return p && !p.users.length ? (splitOr(p.keyword) ?? []) : [];
+		return p && p.keyword && !p.users.length ? (splitOr(p.keyword) ?? []) : [];
 	});
 	const tagged = hasTagTerm(terms);
 	const acceptTerm = searchAcceptor(terms);
 
 	const feed = new Feed(makeFilters, {
 		// キーワードは検索リレー（NIP-50）に、ユーザーだけならその人たちのリレー＋ふだんの読み込みリレーに聞く
-		relays: () => (plan?.users.length ? userRelays : settings.searchRelays),
-		withDefault: untrack(() => !!planOf(saved)?.users.length) || tagged,
+		// 種類だけなら、ふだんの読み込みリレーだけに聞く
+		relays: () => (kindOnly ? [] : plan?.users.length ? userRelays : settings.searchRelays),
+		withDefault: untrack(() => !!planOf(saved)?.users.length) || tagged || kindOnly,
 		filterRelay: tagged ? (relay, f) => searchRelayRouter(settings.searchRelays)(relay, f) : undefined,
 		sparse: tagged,
 		accept: (e) => kinds.includes(e.kind) && (!allowed || allowed.has(e.pubkey)) && acceptTerm(e)
@@ -180,7 +190,7 @@
 	const draft = $derived.by((): Omit<SavedSearch, 'id'> => {
 		const scope = scopeInput === 'list' && !listInput ? 'follows' : scopeInput;
 		return {
-			name: nameInput.trim() || queryInput.trim(),
+			name: nameInput.trim() || queryInput.trim() || saved.name,
 			query: queryInput,
 			mentions: saved.mentions,
 			from: fromInput,
@@ -203,7 +213,7 @@
 	);
 	/** 条件（名前以外）を変えた */
 	const changed = $derived(conditionKey({ ...draft, id: '' }) !== conditionKey(saved));
-	/** 保存できる条件か（検索ワードか from があり、種類が1つ以上） */
+	/** 保存できる条件か（ID だけの検索でなく、種類が1つ以上） */
 	const valid = $derived(!!planOf(draft) && draft.kinds.length > 0);
 
 	/** 上書き保存：このタブを今の名前と条件にする */

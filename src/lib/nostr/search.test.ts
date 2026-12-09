@@ -32,7 +32,7 @@ vi.mock('../stores/settings.svelte', () => ({
 	settings: { searchRelays: ['wss://search.example'] }
 }));
 
-const { dateToUnix, parseKinds, quotedWord, refineResults, matchesTerm, parseTerm, searchAcceptor, searchFilters, searchNotes, searchRelayRouter, splitOr, todayInput, userPostFilters } = await import('./search');
+const { dateToUnix, parseKinds, quotedWord, refineResults, matchesTerm, parseTerm, searchAcceptor, searchFilters, searchNotes, searchRelayRouter, splitOr, todayInput, userPostFilters, kindOnlyFilters } = await import('./search');
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -57,6 +57,19 @@ describe('parseKinds', () => {
 	it('範囲外や数字でないものは捨てる', () => {
 		expect(parseKinds('65536 -1 abc 1.5 30023')).toEqual([30023]);
 		expect(parseKinds('')).toEqual([]);
+	});
+});
+
+describe('kindOnlyFilters', () => {
+	it('全体なら authors なしで kind ごと（kind:0 も読む）', () => {
+		expect(kindOnlyFilters([30078, 0, 30078], undefined, 100)).toEqual([
+			{ kinds: [30078], since: 100 },
+			{ kinds: [0], since: 100 }
+		]);
+	});
+	it('範囲のユーザーで絞る。範囲が空なら読まない', () => {
+		expect(kindOnlyFilters([1], [A], undefined, 200)).toEqual([{ kinds: [1], authors: [A], until: 200 }]);
+		expect(kindOnlyFilters([1], [])).toEqual([]);
 	});
 });
 

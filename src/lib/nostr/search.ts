@@ -64,6 +64,22 @@ export function userPostFilters(
 }
 
 /**
+ * 検索ワードもユーザーも無く、種類だけを選んだときに、その種類を新しい順に読むフィルタ（2026-12-09 にユーザーと決めた）。
+ * 検索リレーはキーワード無しを断る（search.nos.today は「search filter is required」）ので、ふつうの読み込みリレーに聞く。
+ * authors が undefined なら全体。kind ごとにフィルタを分ける（多い kind だけで上限に達しないように）
+ */
+export function kindOnlyFilters(kinds: number[], authors: string[] | undefined, since?: number, until?: number): LazyFilter[] {
+	if (authors && authors.length === 0) return [];
+	return [...new Set(kinds)].map((kind) => {
+		const f: LazyFilter = { kinds: [kind] };
+		if (authors) f.authors = [...authors];
+		if (since !== undefined) f.since = since;
+		if (until !== undefined) f.until = until;
+		return f;
+	});
+}
+
+/**
  * 検索欄全体が "…" で囲まれた1語なら、その中身（ID として開かずに文字として探すため）。
  * 「"npub1…"」のように npub などを本文から探したいとき用。全角の “…”・＂…＂ も同じ
  */
