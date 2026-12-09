@@ -45,6 +45,8 @@
 	import { isPinnedByMe, myPins, setPinned } from '../nostr/pins.svelte';
 	import BookmarkMenuItems from './BookmarkMenuItems.svelte';
 	import PollView from './PollView.svelte';
+	import SfxCard from './SfxCard.svelte';
+	import { sfxTypeOfEvent } from '../nostr/sfx';
 	import { t } from '../i18n';
 
 	let {
@@ -388,7 +390,12 @@
 				</button>
 			{/if}
 			<ReplyTo {event} />
-			<Collapsible {full}><NoteContent {event} /></Collapsible>
+			{#if sfxTypeOfEvent(event)}
+				<!-- nokakoi の曲・効果音パックを直接開いたとき：JSON ではなく鳴らせるカード -->
+				<SfxCard {event} />
+			{:else}
+				<Collapsible {full}><NoteContent {event} /></Collapsible>
+			{/if}
 			{#if event.kind === 1068}
 				<!-- 投票（NIP-88）：本文が質問、その下に選択肢と結果 -->
 				<PollView {event} />

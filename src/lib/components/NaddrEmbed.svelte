@@ -1,5 +1,5 @@
 <script lang="ts">
-	// naddr（アドレス指定のイベント）の引用。記事（kind:30023）とアプリのリリース（kind:30063）はカードにする。
+	// naddr（アドレス指定のイベント）の引用。記事（kind:30023）とアプリのリリース（kind:30063）・nokakoi の曲などはカードにする。
 	// プロフィール（kind:0）を d を空にした naddr で指したもの（NIP-19。lumilumi の引用など）は、nevent の引用と同じプロフィールのカード
 	import { addressCache, addressKey, missingAddresses, refreshAddress, requestAddress } from '../nostr/cache.svelte';
 	import { inThreadView } from '../stores/threadView';
@@ -12,6 +12,8 @@
 	import LiveCard from './LiveCard.svelte';
 	import EmojiSetCard from './EmojiSetCard.svelte';
 	import ProfileCard from './ProfileCard.svelte';
+	import SfxCard from './SfxCard.svelte';
+	import { sfxTypeOfEvent } from '../nostr/sfx';
 	import { summarizeKind } from '../nostr/kindSummary';
 	import { t } from '../i18n';
 
@@ -51,6 +53,9 @@
 {:else if event && event.kind === 30311}
 	<!-- ライブ配信（NIP-53）：題名・配信している人・状態。押すと njump -->
 	<LiveCard {event} relays={pointer.relays} />
+{:else if event && sfxTypeOfEvent(event)}
+	<!-- nokakoi の曲・効果音パック（kind:30078 の sfx-song／sfx-pack）：その場で鳴らせるカード -->
+	<SfxCard {event} />
 {:else if event && summary}
 	<!-- リストなど：種類と件数 -->
 	<KindSummaryCard {event} {summary} />
