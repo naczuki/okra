@@ -27,6 +27,7 @@
 		hashtagQueryAt,
 		hashtagsOf,
 		normalizeHashtag,
+		removeHashtagText,
 		insertHashtagText,
 		searchHashtags,
 		type HashtagCandidate
@@ -164,7 +165,18 @@
 		}
 		const r = pinHashtag(tag);
 		if (r === 'full') toast(t.composer.toastPinFull(PIN_MAX), true);
-		else if (r === 'pinned') toast(t.composer.toastPinned(hashtagState.pinned.at(-1) ?? tag));
+		else if (r === 'pinned') {
+			toast(t.composer.toastPinned(hashtagState.pinned.at(-1) ?? tag));
+			// 固定したタグは投稿のときに最後に付くので、本文からは消す（行の最後の固定中のタグとして残る）
+			draft.text = removeHashtagText(draft.text, tag);
+			caret = { start: Math.min(caret.start, draft.text.length), end: Math.min(caret.end, draft.text.length) };
+			// 押したボタンは行の最後に移るので、そこにフォーカスを合わせ直す
+			await tick();
+			const moved = [...(pinList?.querySelectorAll<HTMLElement>('button') ?? [])].find(
+				(b) => b.textContent?.trim().toLowerCase() === `#${tag}`.toLowerCase()
+			);
+			moved?.focus();
+		}
 	}
 	// iPhone・iPad の Safari は accept によらず「フォトライブラリ・撮影・ファイル」のメニューを必ず出すので、分けても選びやすくならない。
 	// Apple の端末だけは画像ボタンでも音声を選べるようにしておく（⋯ の「音声を添付」も残す。12-09 ユーザーの iPad で確認）

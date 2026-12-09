@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { hashtagQueryAt, insertHashtagText, normalizeHashtag, searchHashtags, withPinnedHashtags } from './compose';
+import { hashtagQueryAt, removeHashtagText, insertHashtagText, normalizeHashtag, searchHashtags, withPinnedHashtags } from './compose';
 import { clearHashtagsSeen, noteHashtagsSeen, trendingHashtags } from './hashtagTrend';
 import type { NostrEvent } from './types';
 
@@ -64,5 +64,15 @@ describe('trendingHashtags', () => {
 			{ tag: '紅白', count: 2 },
 			{ tag: 'nhk', count: 1 }
 		]);
+	});
+});
+
+describe('removeHashtagText', () => {
+	it('#tag と前の空白を消す。行頭なら後ろの空白、タグだけの行は行ごと', () => {
+		expect(removeHashtagText('はじまった #NHK です', 'nhk')).toBe('はじまった です');
+		expect(removeHashtagText('#大河 見てる', '大河')).toBe('見てる');
+		expect(removeHashtagText('見てる\n#大河', '大河')).toBe('見てる');
+		expect(removeHashtagText('#大河ドラマ #大河', '大河')).toBe('#大河ドラマ');
+		expect(removeHashtagText('a\n\nb', 'x')).toBe('a\n\nb');
 	});
 });

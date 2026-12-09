@@ -96,6 +96,31 @@ export function withPinnedHashtags(text: string, pinned: readonly string[]): str
 	return body ? `${body}\n${add.join(' ')}` : add.join(' ');
 }
 
+/**
+ * 本文から #tag を取り除く（大文字小文字は区別しない。全部の箇所）。前の空白ごと消し、行頭なら後ろの空白を消す。タグだけの行は行ごと消す。
+ * 固定した（ピンを付けた）タグは投稿のときに最後に付くので、本文からは外す（2026-12-09）
+ */
+export function removeHashtagText(text: string, tag: string): string {
+	const target = `#${tag}`.toLowerCase();
+	return text
+		.split('\n')
+		.map((line) => {
+			// 語と空白に分けて、#tag の語とその前（行頭なら後ろ）の空白を消す
+			const parts = line.split(/([ \t\u3000]+)/);
+			for (let i = 0; i < parts.length; i += 2) {
+				if (parts[i].toLowerCase() !== target) continue;
+				if (i > 0) parts.splice(i - 1, 2);
+				else parts.splice(0, 2);
+				i -= 2;
+			}
+			const out = parts.join('');
+			// タグだけの行だったら、行ごと消す
+			return out === '' && line !== '' ? null : out;
+		})
+		.filter((line) => line !== null)
+		.join('\n');
+}
+
 /** 固定・候補に使えるハッシュタグの名前にする（先頭の # と空白を取る。空白や # が中にあれば使えない） */
 export function normalizeHashtag(input: string): string | null {
 	const tag = toHalfWidth(input).trim().replace(/^#+/, '');
