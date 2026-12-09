@@ -28,6 +28,7 @@
 		hashtagsOf,
 		normalizeHashtag,
 		removeHashtagText,
+		restoreHashtagText,
 		insertHashtagText,
 		searchHashtags,
 		type HashtagCandidate
@@ -159,7 +160,9 @@
 		if (pinned) {
 			unpinHashtag(pinned);
 			toast(t.composer.toastUnpinned(pinned));
-			// 本文に無いタグは行から消えるので、次（無ければ前）のタグへ。行が無くなったら本文へ
+			// ピンを付けたときに本文から消したので、外したら本文の最後に戻す（消えてしまわないように）
+			draft.text = restoreHashtagText(draft.text, pinned);
+			// 押したボタンが並び替わって見失ったときは、同じ位置のタグへ。行が無くなったら本文へ
 			await tick();
 			if (!fromKeyboard || pinList?.contains(textarea?.ownerDocument.activeElement ?? null)) return;
 			const rest = pinList?.querySelectorAll<HTMLElement>('button') ?? [];
