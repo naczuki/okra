@@ -69,6 +69,7 @@
 	import EmojiText from './EmojiText.svelte';
 	import Icon from './Icon.svelte';
 	import LinkPreview from './LinkPreview.svelte';
+	import MusicCard from './MusicCard.svelte';
 	import Tweet from './Tweet.svelte';
 	import YouTube from './YouTube.svelte';
 	import Sheet from './Sheet.svelte';
@@ -77,6 +78,7 @@
 	import { tokenize } from '../nostr/content';
 	import { tweetPost } from '../nostr/twitter';
 	import { youtubeVideo } from '../nostr/youtube';
+	import { musicEmbed } from '../nostr/music';
 	import { t } from '../i18n';
 
 	let {
@@ -103,7 +105,7 @@
 					.filter((t) => t.type === 'link')
 					.map((t) => t.url)
 			)
-		].map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url) }))
+		].map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url), music: musicEmbed(url) }))
 	);
 	let fileInput = $state<HTMLInputElement>();
 
@@ -998,8 +1000,8 @@
 
 			{#if links.length > 0}
 				<div class="links" aria-label={t.composer.linkPreviews}>
-					{#each links as { url, video, tweet } (url)}
-						{#if video}<YouTube {video} />{:else if tweet}<Tweet post={tweet} />{:else}<LinkPreview {url} />{/if}
+					{#each links as { url, video, tweet, music } (url)}
+						{#if video}<YouTube {video} />{:else if tweet}<Tweet post={tweet} />{:else if music}<MusicCard {url} {music} />{:else}<LinkPreview {url} />{/if}
 					{/each}
 				</div>
 			{/if}
