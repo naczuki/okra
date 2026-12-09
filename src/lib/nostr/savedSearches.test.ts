@@ -94,6 +94,31 @@ describe('保存（NIP-44 に対応しているとき）', () => {
 		expect(savedSearches.items).toEqual([]);
 	});
 
+	it('同じ版は開き直しても復号を頼まない（新しい版なら頼む）', async () => {
+		await savedSearches.add(ramen, RELAYS);
+		store.clear();
+		savedSearches.use(ME);
+		const decrypt = vi.spyOn(nip44, 'decrypt');
+		await savedSearches.load(ME, state.latest);
+		expect(decrypt).toHaveBeenCalledTimes(1);
+		// 開き直す（端末に覚えた分から出す）
+		savedSearches.use(ME);
+		expect(savedSearches.items.map((s) => s.name)).toEqual(['ラーメン']);
+		await savedSearches.load(ME, state.latest);
+		expect(decrypt).toHaveBeenCalledTimes(1);
+		// 別の端末で書き換えた新しい版
+		state.latest = {
+			...state.latest!,
+			id: '2'.repeat(64),
+			created_at: state.latest!.created_at + 1,
+			content: fakeNip44Encrypt(JSON.stringify({ searches: [{ ...ramen, id: 'x', query: 'うどん', name: 'うどん' }] }))
+		};
+		await savedSearches.load(ME, state.latest);
+		expect(decrypt).toHaveBeenCalledTimes(2);
+		expect(savedSearches.items.map((s) => s.name)).toEqual(['うどん']);
+		decrypt.mockRestore();
+	});
+
 	it('最新版が取れない（前に保存したものがある）ときは上書きしない', async () => {
 		await savedSearches.add(ramen, RELAYS);
 		state.latest = undefined;
