@@ -1122,23 +1122,6 @@
 		{/if}
 	</div>
 
-	{#if tagRow.length > 0}
-		<!-- 本文のハッシュタグと固定中のタグ。押すとピンが付き（固定）、もう一度押すと外れる -->
-		<div class="pins" role="group" aria-label={t.composer.pinRow} bind:this={pinList}>
-			{#each tagRow as tag, i (tag.toLowerCase())}
-				{@const on = isPinned(tag)}
-				<button
-					type="button"
-					class="pin-chip"
-					class:on
-					aria-pressed={on}
-					title={on ? t.composer.unpinTip : t.composer.pinTip}
-					onclick={() => togglePin(tag, i)}><Icon name="pin" size={14} /><span>#{tag}</span></button
-				>
-			{/each}
-		</div>
-	{/if}
-
 	{#if suggest?.kind === 'emoji' && emojiCandidates.length > 0}
 		<div class="suggest" role="group" aria-label={t.composer.emojiSuggest} bind:this={suggestList}>
 			{#each emojiCandidates as e, i (`${e.shortcode}|${e.url}`)}
@@ -1157,7 +1140,8 @@
 			{/each}
 		</div>
 	{:else if suggest?.kind === 'hashtag' && hashtagResults.length > 0}
-		<div class="suggest" role="group" aria-label={t.composer.hashtagSuggest} bind:this={suggestList}>
+		<!-- ハッシュタグの候補は縦の一覧（打つほど絞り込む。ユーザーの希望 2026-12-09） -->
+		<div class="suggest list" role="group" aria-label={t.composer.hashtagSuggest} bind:this={suggestList}>
 			{#each hashtagResults as h, i (h.tag)}
 				<button
 					type="button"
@@ -1184,6 +1168,23 @@
 					><Avatar pubkey={c.pubkey} size={24} /><span>{displayName(c.pubkey)}</span>{#if c.name && c.name !== c.displayName}<small
 							>@{c.name}</small
 						>{/if}</button
+				>
+			{/each}
+		</div>
+	{/if}
+
+	{#if tagRow.length > 0}
+		<!-- 本文のハッシュタグと固定中のタグ。押すとピンが付き（固定）、もう一度押すと外れる -->
+		<div class="pins" role="group" aria-label={t.composer.pinRow} bind:this={pinList}>
+			{#each tagRow as tag, i (tag.toLowerCase())}
+				{@const on = isPinned(tag)}
+				<button
+					type="button"
+					class="pin-chip"
+					class:on
+					aria-pressed={on}
+					title={on ? t.composer.unpinTip : t.composer.pinTip}
+					onclick={() => togglePin(tag, i)}><Icon name="pin" size={14} /><span>#{tag}</span></button
 				>
 			{/each}
 		</div>
@@ -2079,6 +2080,26 @@
 		background: var(--surface);
 		color: var(--text);
 		cursor: pointer;
+	}
+	.suggest.list {
+		flex-direction: column;
+		gap: 0;
+		max-height: min(14rem, 30vh);
+		overflow-x: hidden;
+		overflow-y: auto;
+		padding: 0.2rem 0.5rem;
+	}
+	.suggest.list button {
+		justify-content: space-between;
+		max-width: none;
+		width: 100%;
+		border-color: transparent;
+		border-radius: 8px;
+		font-size: 0.9rem;
+		text-align: start;
+	}
+	.suggest.list small {
+		max-width: none;
 	}
 	.suggest button[aria-current='true'] {
 		border-color: var(--accent);
