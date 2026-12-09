@@ -1,5 +1,5 @@
 // 投稿欄のハッシュタグの固定と「最近使ったハッシュタグ」（2026-12-09、テレビ実況用）。端末ごと（localStorage）に覚える。
-// 固定したタグは外すまで、投稿するたびに本文の最後へ付く（返信・引用・チャンネルへの投稿にも付く）
+// 固定したタグは外すまで、投稿するたびに本文の最後へ付く（返信には付けない。引用・チャンネルへの投稿には付く）
 import { hashtagsOf, normalizeHashtag, type HashtagCandidate } from '../nostr/compose';
 import { trendingHashtags } from '../nostr/hashtagTrend';
 import { loadJson, saveJson } from './storage';

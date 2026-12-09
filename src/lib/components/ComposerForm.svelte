@@ -1122,8 +1122,8 @@
 		{/if}
 	</div>
 
-	{#if hashtagState.pinned.length > 0}
-		<!-- 固定したハッシュタグ。ピンのアイコンだけ出す（読み上げは「固定中のハッシュタグ」） -->
+	{#if hashtagState.pinned.length > 0 && !target.reply}
+		<!-- 固定したハッシュタグ。ピンのアイコンだけ出す（読み上げは「固定中のハッシュタグ」）。返信には付けないので出さない -->
 		<div class="pins" role="group" aria-label={t.composer.pinnedHashtags} bind:this={pinList}>
 			<Icon name="pin" size={16} />
 			{#each hashtagState.pinned as tag, i (tag)}

@@ -43,7 +43,7 @@ export const composer = {
 	pinInput: '固定するハッシュタグ',
 	pinAdd: '固定',
 	pinCandidates: '候補',
-	pinNote: (max: number) => `${max}個まで。外すまで、この端末で続きます`,
+	pinNote: (max: number) => `${max}個まで`,
 	unpinHashtag: (tag: string) => `#${tag} の固定を外す`,
 	unpinTip: '固定を外す',
 	toastPinned: (tag: string) => `#${tag} を固定しました`,
