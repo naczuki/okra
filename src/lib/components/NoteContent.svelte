@@ -6,12 +6,14 @@
 	import EmbeddedNote from './EmbeddedNote.svelte';
 	import NaddrEmbed from './NaddrEmbed.svelte';
 	import LinkPreview from './LinkPreview.svelte';
+	import MusicCard from './MusicCard.svelte';
 	import Media from './Media.svelte';
 	import AudioPlayer from './AudioPlayer.svelte';
 	import YouTube from './YouTube.svelte';
 	import Tweet from './Tweet.svelte';
 	import { tweetPost } from '../nostr/twitter';
 	import { youtubeVideo } from '../nostr/youtube';
+	import { musicEmbed } from '../nostr/music';
 	import UserName from './UserName.svelte';
 	import EmojiImage from './EmojiImage.svelte';
 	import HiddenText from './HiddenText.svelte';
@@ -39,9 +41,9 @@
 	/** 画像の大きさ（imeta の dim）。読み込む前から枠を取るのに使う */
 	const dims = $derived(Object.fromEntries(tokens.flatMap((t) => (t.type === 'image' && t.dim ? [[t.url, t.dim]] : []))));
 	const emojiImages = $derived(showCustomEmoji());
-	// 本文の後ろに出すカード（リンク全部。同じ URL は1つ）。YouTube の動画はプレーヤー、X のポストは埋め込み、ほかはリンクプレビュー
+	// 本文の後ろに出すカード（リンク全部。同じ URL は1つ）。YouTube の動画はプレーヤー、X のポストは埋め込み、Spotify などの音楽は ▶ つきのカード、ほかはリンクプレビュー
 	const links = $derived(
-		[...new Set(tokens.filter((t) => t.type === 'link').map((t) => t.url))].map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url) }))
+		[...new Set(tokens.filter((t) => t.type === 'link').map((t) => t.url))].map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url), music: musicEmbed(url) }))
 	);
 
 	function shortUrl(url: string) {
@@ -133,8 +135,8 @@
 					rel="noopener noreferrer">{t.raw.slice(0, 24)}…</a
 				>{/if}{/if}{/each}
 </div>
-{#each links as { url, video, tweet } (url)}
-	{#if video}<YouTube {video} />{:else if tweet}<Tweet post={tweet} />{:else}<LinkPreview {url} />{/if}
+{#each links as { url, video, tweet, music } (url)}
+	{#if video}<YouTube {video} />{:else if tweet}<Tweet post={tweet} />{:else if music}<MusicCard {url} {music} />{:else}<LinkPreview {url} />{/if}
 {/each}
 {/if}
 

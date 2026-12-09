@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	interface Ogp {
+	export interface Ogp {
 		title?: string;
 		description?: string;
 		image?: string;
@@ -10,7 +10,7 @@
 	const cache = new Map<string, { p: Promise<Ogp | null>; at: number }>();
 
 	/** fresh: 覚えている結果を使わず取り直す（スレッド画面。開き直したりリロードしたりすれば最新になる） */
-	function loadOgp(url: string, fresh = false): Promise<Ogp | null> {
+	export function loadOgp(url: string, fresh = false): Promise<Ogp | null> {
 		const hit = cache.get(url);
 		if (!fresh && hit && Date.now() - hit.at < KEEP_MS) return hit.p;
 		// /api/ogp（src/routes/api/ogp/+server.ts）。ブラウザのキャッシュはそちらの cache-control に従う

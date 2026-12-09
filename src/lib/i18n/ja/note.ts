@@ -106,6 +106,11 @@ export const note = {
 	youtubePlay: 'YouTube の動画を再生',
 	youtubePlayTitled: (title: string) => `YouTube の動画を再生：${title}`,
 	youtubeSite: 'YouTube', // カード下の帯の「YouTube · チャンネル名」
+	// Spotify・SoundCloud・Apple Music のリンク。ジャケットの ▶ を押すと公式プレーヤーに切り替わる
+	musicService: { spotify: 'Spotify', soundcloud: 'SoundCloud', apple: 'Apple Music' },
+	musicPlay: (service: string, title?: string) => (title ? `${service} で再生：${title}` : `${service} で再生`),
+	musicPlayerTip: (service: string) => `${service} のプレーヤー`, // iframe の title
+	loadPlayer: 'プレーヤーを読み込む', // 通信量を抑えるモード
 	hiddenShow: 'セクシー餃子の中身を表示',
 	hiddenClose: 'セクシー餃子を閉じる',
 	naddrFallback: (kind: number) => `kind:${kind} のイベント`,
