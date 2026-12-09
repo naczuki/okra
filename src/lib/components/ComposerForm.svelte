@@ -106,6 +106,11 @@
 		].map((url) => ({ url, video: youtubeVideo(url), tweet: tweetPost(url) }))
 	);
 	let fileInput = $state<HTMLInputElement>();
+	// 音声だけを選ぶ入口。画像と同じ入口にすると Android が「写真と動画」の選び方を出すので分ける（12-09）。
+	// 音声はたまにしか付けないので、ボタン列の ⋯ の中に置く
+	let audioInput = $state<HTMLInputElement>();
+	let moreButton = $state<HTMLElement>();
+	let moreOpen = $state(false);
 
 	// 開くたびに入力欄へ（開いた直後はまだ見えていないことがあるので、描き終わってから）
 	$effect(() => {
@@ -1107,6 +1112,20 @@
 				onclick={togglePoll}><Icon name="poll" size={20} /></button
 			>
 		{/if}
+		{#if !draft.poll}
+			<button
+				type="button"
+				class="tool"
+				aria-label={t.composer.more}
+				title={t.composer.more}
+				disabled={draft.sending}
+				popovertarget="{uid}-tools-more"
+				bind:this={moreButton}><Icon name="more" size={20} /></button
+			>
+			<PopupMenu id="{uid}-tools-more" anchor={moreButton} bind:open={moreOpen} label={t.composer.more}>
+				<MenuItem icon="music" onclick={() => audioInput?.click()}>{t.composer.attachAudio}</MenuItem>
+			</PopupMenu>
+		{/if}
 		<span class="spacer"></span>
 		{#if failed}
 			<span class="hint error">{t.composer.removeFailed}</span>
@@ -1130,7 +1149,8 @@
 		</span>
 	</div>
 
-	<input bind:this={fileInput} type="file" accept="image/*,video/*,{AUDIO_ACCEPT}" multiple hidden onchange={onFiles} />
+	<input bind:this={fileInput} type="file" accept="image/*,video/*" multiple hidden onchange={onFiles} />
+	<input bind:this={audioInput} type="file" accept={AUDIO_ACCEPT} multiple hidden onchange={onFiles} />
 	<audio bind:this={audioPreview} hidden onpause={() => (playingId = null)} onended={() => (playingId = null)}></audio>
 </form>
 

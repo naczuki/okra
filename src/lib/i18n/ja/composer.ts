@@ -35,7 +35,10 @@ export const composer = {
 	mentionSuggest: 'メンションの候補',
 
 	// ボタン列
-	attach: '画像・動画・音声を添付',
+	attach: '画像・動画を添付',
+	// 音声はたまにしか付けないので、ボタン列の ⋯（その他）の中から
+	more: 'その他',
+	attachAudio: '音声を添付',
 	customEmoji: 'カスタム絵文字',
 	poll: '投票',
 	send: '投稿',
