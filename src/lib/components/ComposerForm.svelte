@@ -123,16 +123,22 @@
 	let pinOpen = $state(false);
 	let pinInput = $state('');
 	let pinField = $state<HTMLInputElement>();
-	/** 開いたときの候補（最近使ったもの → TL で直近に多いもの） */
+	/**
+	 * 欄の候補（開いたときに固定していたもの → 最近使ったもの → TL で直近に多いもの）。
+	 * 押すと固定・外すが切り替わる。押した場所がずれないよう、開いている間は並びを変えない（打って固定したものは最後に足す）
+	 */
 	let pinPool = $state<HashtagCandidate[]>([]);
 	const pinChoices = $derived(
-		(pinInput.trim() ? searchHashtags(pinPool, pinInput.trim().replace(/^[#＃]+/, '')) : pinPool)
-			.filter((c) => !hashtagState.pinned.some((p) => p.toLowerCase() === c.tag.toLowerCase()))
-			.slice(0, 12)
+		(pinInput.trim() ? searchHashtags(pinPool, pinInput.trim().replace(/^[#＃]+/, '')) : pinPool).slice(0, 24)
 	);
+	const isPinned = (tag: string) => hashtagState.pinned.some((p) => p.toLowerCase() === tag.toLowerCase());
 
 	async function openPinPanel() {
-		pinPool = hashtagCandidates();
+		const pool = hashtagCandidates();
+		pinPool = [
+			...hashtagState.pinned.map((tag) => pool.find((c) => c.tag.toLowerCase() === tag.toLowerCase()) ?? { tag }),
+			...pool.filter((c) => !isPinned(c.tag))
+		];
 		pinInput = '';
 		pinOpen = true;
 		await tick();
@@ -150,12 +156,21 @@
 		else if (r === 'already') toast(t.composer.toastPinAlready);
 		else if (r === 'full') toast(t.composer.toastPinFull(PIN_MAX), true);
 		else {
-			toast(t.composer.toastPinned(hashtagState.pinned.at(-1) ?? ''));
-			// 続けて選べるように開いたまま（上限まで固定したら閉じて本文へ）
+			const tag = hashtagState.pinned.at(-1) ?? '';
+			toast(t.composer.toastPinned(tag));
+			// 入れ替えもできるよう、閉じるのは「閉じる」を押したときだけ
+			if (!pinPool.some((c) => c.tag.toLowerCase() === tag.toLowerCase())) pinPool.push({ tag });
 			pinInput = '';
-			if (hashtagState.pinned.length >= PIN_MAX) closePinPanel();
-			else pinField?.focus();
 		}
+	}
+
+	/** 欄の候補を押したとき：固定していれば外し、していなければ固定する */
+	function togglePin(tag: string) {
+		const pinned = hashtagState.pinned.find((p) => p.toLowerCase() === tag.toLowerCase());
+		if (pinned) {
+			unpinHashtag(pinned);
+			toast(t.composer.toastUnpinned(pinned));
+		} else addPin(tag);
 	}
 
 	async function removePin(tag: string, i: number) {
@@ -1125,7 +1140,7 @@
 		{/if}
 	</div>
 
-	{#if hashtagState.pinned.length > 0 && !target.reply}
+	{#if hashtagState.pinned.length > 0 && !target.reply && !pinOpen}
 		<!-- 固定したハッシュタグ。ピンのアイコンだけ出す（読み上げは「固定中のハッシュタグ」）。返信には付けないので出さない -->
 		<div class="pins" role="group" aria-label={t.composer.pinnedHashtags} bind:this={pinList}>
 			<Icon name="pin" size={16} />
@@ -1175,8 +1190,14 @@
 			{#if pinChoices.length > 0}
 				<div class="pin-cands" role="group" aria-label={t.composer.pinCandidates}>
 					{#each pinChoices as c (c.tag)}
-						<button type="button" title={c.count ? t.composer.hashtagCountLong(c.count) : undefined} onclick={() => addPin(c.tag)}
-							>#{c.tag}{#if c.count}<small>{t.composer.hashtagCount(c.count)}</small>{/if}</button
+						{@const on = isPinned(c.tag)}
+						<button
+							type="button"
+							class:on
+							aria-pressed={on}
+							title={c.count ? t.composer.hashtagCountLong(c.count) : undefined}
+							onclick={() => togglePin(c.tag)}
+							><!-- 押しても幅が変わらないよう、ピンの場所はいつも取っておく --><span class="pin-mark" class:shown={on}><Icon name="pin" size={14} /></span>#{c.tag}{#if c.count}<small>{t.composer.hashtagCount(c.count)}</small>{/if}</button
 						>
 					{/each}
 				</div>
@@ -2197,6 +2218,18 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.pin-mark {
+		display: inline-flex;
+		visibility: hidden;
+	}
+	.pin-mark.shown {
+		visibility: visible;
+	}
+	.pin-cands button.on {
+		border-color: var(--warn);
+		background: var(--warn-soft);
+		color: var(--warn-text);
 	}
 	.pin-cands small {
 		color: var(--muted);
