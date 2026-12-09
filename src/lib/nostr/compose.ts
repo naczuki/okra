@@ -121,6 +121,19 @@ export function removeHashtagText(text: string, tag: string): string {
 		.join('\n');
 }
 
+/**
+ * ピンを外したタグを本文に戻す（最後に付ける）。本文にもうあれば何もしない。
+ * 最後の行がハッシュタグだけなら同じ行に空白で続け、そうでなければ改行して付ける（2026-12-09）
+ */
+export function restoreHashtagText(text: string, tag: string): string {
+	if (hashtagsOf(text).some((t) => t.toLowerCase() === tag.toLowerCase())) return text;
+	const body = text.replace(/[\s\u3000]+$/u, '');
+	if (!body) return `#${tag} `;
+	const last = body.slice(body.lastIndexOf('\n') + 1);
+	const tagsOnly = last.split(/[ \t\u3000]+/).every((w) => /^#[^\s\u3000#]+$/u.test(w));
+	return `${body}${tagsOnly ? ' ' : '\n'}#${tag} `;
+}
+
 /** 固定・候補に使えるハッシュタグの名前にする（先頭の # と空白を取る。空白や # が中にあれば使えない） */
 export function normalizeHashtag(input: string): string | null {
 	const tag = toHalfWidth(input).trim().replace(/^#+/, '');

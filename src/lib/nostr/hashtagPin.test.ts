@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { hashtagQueryAt, removeHashtagText, insertHashtagText, normalizeHashtag, searchHashtags, withPinnedHashtags } from './compose';
+import { hashtagQueryAt, removeHashtagText, restoreHashtagText, insertHashtagText, normalizeHashtag, searchHashtags, withPinnedHashtags } from './compose';
 import { clearHashtagsSeen, noteHashtagsSeen, trendingHashtags } from './hashtagTrend';
 import type { NostrEvent } from './types';
 
@@ -74,5 +74,14 @@ describe('removeHashtagText', () => {
 		expect(removeHashtagText('見てる\n#大河', '大河')).toBe('見てる');
 		expect(removeHashtagText('#大河ドラマ #大河', '大河')).toBe('#大河ドラマ');
 		expect(removeHashtagText('a\n\nb', 'x')).toBe('a\n\nb');
+	});
+});
+
+describe('restoreHashtagText', () => {
+	it('本文の最後に戻す。最後の行がタグだけなら同じ行に', () => {
+		expect(restoreHashtagText('はじまった', '大河')).toBe('はじまった\n#大河 ');
+		expect(restoreHashtagText('はじまった\n#NHK ', '大河')).toBe('はじまった\n#NHK #大河 ');
+		expect(restoreHashtagText('', '大河')).toBe('#大河 ');
+		expect(restoreHashtagText('見てる #大河', '大河')).toBe('見てる #大河');
 	});
 });
