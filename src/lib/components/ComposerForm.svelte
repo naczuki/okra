@@ -25,6 +25,8 @@
 		type ComposerEmoji,
 		type MentionCandidate,
 		hashtagQueryAt,
+		hashtagsOf,
+		normalizeHashtag,
 		insertHashtagText,
 		searchHashtags,
 		type HashtagCandidate
@@ -119,71 +121,51 @@
 	let moreButton = $state<HTMLElement>();
 	let moreOpen = $state(false);
 
-	// ---- ハッシュタグの固定（テレビ実況用、2026-12-09）。⋯ の「ハッシュタグを固定」で開く ----
-	let pinOpen = $state(false);
-	let pinInput = $state('');
-	let pinField = $state<HTMLInputElement>();
-	/**
-	 * 欄の候補（開いたときに固定していたもの → 最近使ったもの → TL で直近に多いもの）。
-	 * 押すと固定・外すが切り替わる。押した場所がずれないよう、開いている間は並びを変えない（打って固定したものは最後に足す）
-	 */
-	let pinPool = $state<HashtagCandidate[]>([]);
-	const pinChoices = $derived(
-		(pinInput.trim() ? searchHashtags(pinPool, pinInput.trim().replace(/^[#＃]+/, '')) : pinPool).slice(0, 24)
-	);
+	// ---- ハッシュタグの固定（テレビ実況用、2026-12-09）----
+	// 本文の下に、本文のハッシュタグと固定中のタグを並べ、1つずつピンを付け外しする。
+	// 固定したタグは投稿のたびに本文の最後に付く（返信には付けないので、返信中は行ごと出さない）
 	const isPinned = (tag: string) => hashtagState.pinned.some((p) => p.toLowerCase() === tag.toLowerCase());
-
-	async function openPinPanel() {
-		const pool = hashtagCandidates();
-		pinPool = [
-			...hashtagState.pinned.map((tag) => pool.find((c) => c.tag.toLowerCase() === tag.toLowerCase()) ?? { tag }),
-			...pool.filter((c) => !isPinned(c.tag))
-		];
-		pinInput = '';
-		pinOpen = true;
-		await tick();
-		pinField?.focus();
-	}
-
-	function closePinPanel() {
-		pinOpen = false;
-		textarea?.focus({ preventScroll: true });
-	}
-
-	function addPin(input: string) {
-		const r = pinHashtag(input);
-		if (r === 'invalid') toast(t.composer.toastPinInvalid, true);
-		else if (r === 'already') toast(t.composer.toastPinAlready);
-		else if (r === 'full') toast(t.composer.toastPinFull(PIN_MAX), true);
-		else {
-			const tag = hashtagState.pinned.at(-1) ?? '';
-			toast(t.composer.toastPinned(tag));
-			// 入れ替えもできるよう、閉じるのは「閉じる」を押したときだけ
-			if (!pinPool.some((c) => c.tag.toLowerCase() === tag.toLowerCase())) pinPool.push({ tag });
-			pinInput = '';
+	/** 並び：本文のタグ（出てきた順。いま打っている途中のものは除く）→ 本文に無い固定中のタグ */
+	const tagRow = $derived.by(() => {
+		if (target.reply) return [];
+		const out: string[] = [];
+		const seen = new Set<string>();
+		const typing = suggest?.kind === 'hashtag' ? suggest.query.toLowerCase() : null;
+		for (const raw of hashtagsOf(draft.text)) {
+			const tag = normalizeHashtag(raw);
+			if (!tag) continue;
+			const lower = tag.toLowerCase();
+			if (seen.has(lower) || (lower === typing && !isPinned(tag))) continue;
+			seen.add(lower);
+			out.push(tag);
 		}
-	}
+		for (const tag of hashtagState.pinned) {
+			if (seen.has(tag.toLowerCase())) continue;
+			seen.add(tag.toLowerCase());
+			out.push(tag);
+		}
+		return out;
+	});
+	let pinList = $state<HTMLElement>();
 
-	/** 欄の候補を押したとき：固定していれば外し、していなければ固定する */
-	function togglePin(tag: string) {
+	/** タグのピンを付け外しする */
+	async function togglePin(tag: string, i: number) {
 		const pinned = hashtagState.pinned.find((p) => p.toLowerCase() === tag.toLowerCase());
 		if (pinned) {
 			unpinHashtag(pinned);
 			toast(t.composer.toastUnpinned(pinned));
-		} else addPin(tag);
+			// 本文に無いタグは行から消えるので、次（無ければ前）のタグへ。行が無くなったら本文へ
+			await tick();
+			if (pinList?.contains(textarea?.ownerDocument.activeElement ?? null)) return;
+			const rest = pinList?.querySelectorAll<HTMLElement>('button') ?? [];
+			if (rest.length > 0) rest[Math.min(i, rest.length - 1)].focus();
+			else textarea?.focus({ preventScroll: true });
+			return;
+		}
+		const r = pinHashtag(tag);
+		if (r === 'full') toast(t.composer.toastPinFull(PIN_MAX), true);
+		else if (r === 'pinned') toast(t.composer.toastPinned(hashtagState.pinned.at(-1) ?? tag));
 	}
-
-	async function removePin(tag: string, i: number) {
-		unpinHashtag(tag);
-		toast(t.composer.toastUnpinned(tag));
-		// 外したボタンの次（無ければ前）の × にフォーカスを移す。全部外したら本文へ
-		await tick();
-		const rest = pinList?.querySelectorAll<HTMLElement>('button');
-		const next = rest?.[Math.min(i, (rest?.length ?? 1) - 1)];
-		if (next) next.focus();
-		else textarea?.focus({ preventScroll: true });
-	}
-	let pinList = $state<HTMLElement>();
 	// iPhone・iPad の Safari は accept によらず「フォトライブラリ・撮影・ファイル」のメニューを必ず出すので、分けても選びやすくならない。
 	// Apple の端末だけは画像ボタンでも音声を選べるようにしておく（⋯ の「音声を添付」も残す。12-09 ユーザーの iPad で確認）
 	const appleTouch =
@@ -1140,71 +1122,21 @@
 		{/if}
 	</div>
 
-	{#if hashtagState.pinned.length > 0 && !target.reply && !pinOpen}
-		<!-- 固定したハッシュタグ。ピンのアイコンだけ出す（読み上げは「固定中のハッシュタグ」）。返信には付けないので出さない -->
-		<div class="pins" role="group" aria-label={t.composer.pinnedHashtags} bind:this={pinList}>
-			<Icon name="pin" size={16} />
-			{#each hashtagState.pinned as tag, i (tag)}
-				<span class="pin-chip"
-					><span>#{tag}</span><button
-						type="button"
-						aria-label={t.composer.unpinHashtag(tag)}
-						title={t.composer.unpinTip}
-						onclick={() => removePin(tag, i)}><Icon name="close" size={14} /></button
-					></span
+	{#if tagRow.length > 0}
+		<!-- 本文のハッシュタグと固定中のタグ。押すとピンが付き（固定）、もう一度押すと外れる -->
+		<div class="pins" role="group" aria-label={t.composer.pinRow} bind:this={pinList}>
+			{#each tagRow as tag, i (tag.toLowerCase())}
+				{@const on = isPinned(tag)}
+				<button
+					type="button"
+					class="pin-chip"
+					class:on
+					aria-pressed={on}
+					title={on ? t.composer.unpinTip : t.composer.pinTip}
+					onclick={() => togglePin(tag, i)}><Icon name="pin" size={14} /><span>#{tag}</span></button
 				>
 			{/each}
 		</div>
-	{/if}
-
-	{#if pinOpen}
-		<!-- Esc で閉じて本文に戻る（中の欄・ボタンのどこにいても） -->
-		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-		<section
-			class="pin-panel"
-			aria-labelledby="{uid}-pin-title"
-			onkeydown={(e) => {
-				if (e.key === 'Escape') {
-					e.preventDefault();
-					e.stopPropagation();
-					closePinPanel();
-				}
-			}}
-		>
-			<h3 id="{uid}-pin-title">{t.composer.pinHashtag}</h3>
-			<div class="pin-row">
-				<span class="pin-input"
-					><span aria-hidden="true">#</span><input
-						type="text"
-						id="{uid}-pin-input"
-						aria-label={t.composer.pinInput}
-						autocomplete="off"
-						enterkeyhint="done"
-						bind:this={pinField}
-						bind:value={pinInput}
-						onkeydown={(e) => noImplicitSubmit(e, () => addPin(pinInput))}
-					/></span
-				>
-				<button type="button" class="pin-add" onclick={() => addPin(pinInput)}>{t.composer.pinAdd}</button>
-			</div>
-			{#if pinChoices.length > 0}
-				<div class="pin-cands" role="group" aria-label={t.composer.pinCandidates}>
-					{#each pinChoices as c (c.tag)}
-						{@const on = isPinned(c.tag)}
-						<button
-							type="button"
-							class:on
-							aria-pressed={on}
-							title={c.count ? t.composer.hashtagCountLong(c.count) : undefined}
-							onclick={() => togglePin(c.tag)}
-							><!-- 押しても幅が変わらないよう、ピンの場所はいつも取っておく --><span class="pin-mark" class:shown={on}><Icon name="pin" size={14} /></span>#{c.tag}{#if c.count}<small>{t.composer.hashtagCount(c.count)}</small>{/if}</button
-						>
-					{/each}
-				</div>
-			{/if}
-			<p class="pin-note">{t.composer.pinNote(PIN_MAX)}</p>
-			<div class="pin-foot"><button type="button" class="pin-close" onclick={closePinPanel}>{t.common.close}</button></div>
-		</section>
 	{/if}
 
 	{#if suggest?.kind === 'emoji' && emojiCandidates.length > 0}
@@ -1309,7 +1241,6 @@
 			>
 			<PopupMenu id="{uid}-tools-more" anchor={moreButton} bind:open={moreOpen} label={t.composer.more}>
 				<MenuItem icon="music" onclick={() => audioInput?.click()}>{t.composer.attachAudio}</MenuItem>
-				<MenuItem icon="hash" onclick={openPinPanel}>{t.composer.pinHashtag}</MenuItem>
 			</PopupMenu>
 		{/if}
 		<span class="spacer"></span>
@@ -2096,158 +2027,33 @@
 		gap: 0.35rem;
 		padding: 0.3rem 0.75rem;
 		border-top: 1px solid var(--border);
-		color: var(--warn-text);
 		flex: none;
 	}
 	.pin-chip {
 		display: inline-flex;
 		align-items: center;
+		gap: 0.25rem;
 		max-width: 100%;
 		min-height: 32px;
-		padding-left: 0.6rem;
+		padding: 0 0.6rem 0 0.45rem;
+		font: inherit;
 		font-size: 0.85rem;
-		font-weight: 600;
-		border: 1px solid var(--warn);
+		border: 1px dashed var(--border-strong);
 		border-radius: 999px;
-		background: var(--warn-soft);
-		color: var(--warn-text);
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
 	}
 	.pin-chip > span {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.pin-chip button {
-		display: inline-grid;
-		place-items: center;
-		flex: none;
-		width: 30px;
-		height: 30px;
-		border: 0;
-		border-radius: 50%;
-		background: none;
-		color: inherit;
-		cursor: pointer;
-	}
-	.pin-panel {
-		margin: 0.3rem 0.5rem 0.5rem;
-		padding: 0.6rem 0.75rem;
-		border: 1px solid var(--border-strong);
-		border-radius: 12px;
-		background: var(--surface-2);
-		/* 画面の高さが足りないとき（iPad の横向きなど）は、本文の欄より先にこちらを縮めて中をスクロールする。
-		   前は縮まず、本文の欄が消えるほど押しつぶされた（2026-12-09） */
-		flex: 0 100 auto;
-		min-height: 6.5rem;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-	}
-	.pin-panel h3 {
-		margin: 0 0 0.4rem;
-		font-size: 0.95rem;
-	}
-	.pin-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem;
-		align-items: center;
-	}
-	.pin-input {
-		display: flex;
-		flex: 1 1 10rem;
-		align-items: center;
-		padding-left: 0.5rem;
-		border: 1px solid var(--border-strong);
-		border-radius: 8px;
-		background: var(--surface);
-		color: var(--muted);
-		font-weight: 700;
-	}
-	.pin-input:focus-within {
-		outline: 2px solid var(--accent);
-		outline-offset: 1px;
-	}
-	.pin-input input {
-		flex: 1;
-		width: 100%;
-		min-height: 40px;
-		padding: 0 0.4rem;
-		border: 0;
-		background: none;
-		color: var(--text);
-		font: inherit;
-		font-weight: normal;
-		font-size: max(16px, 1em);
-		outline: none;
-	}
-	.pin-add,
-	.pin-close {
-		min-height: 40px;
-		padding: 0 0.9rem;
-		font: inherit;
-		font-weight: 600;
-		border-radius: 999px;
-		cursor: pointer;
-		white-space: nowrap;
-	}
-	.pin-add {
-		border: 1px solid var(--accent);
-		background: var(--accent);
-		color: var(--on-accent);
-	}
-	.pin-close {
-		border: 1px solid var(--border-strong);
-		background: none;
-		color: var(--text);
-	}
-	.pin-cands {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.3rem;
-		margin-top: 0.5rem;
-	}
-	.pin-cands button {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		max-width: 14rem;
-		min-height: 36px;
-		padding: 0 0.6rem;
-		font: inherit;
-		font-size: 0.85rem;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		background: var(--surface);
-		color: var(--text);
-		cursor: pointer;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.pin-mark {
-		display: inline-flex;
-		visibility: hidden;
-	}
-	.pin-mark.shown {
-		visibility: visible;
-	}
-	.pin-cands button.on {
-		border-color: var(--warn);
+	/* 固定中：実線の枠・塗り・濃い文字（色だけに頼らず、枠の線の種類も変える） */
+	.pin-chip.on {
+		border: 1px solid var(--warn);
 		background: var(--warn-soft);
 		color: var(--warn-text);
-	}
-	.pin-cands small {
-		color: var(--muted);
-	}
-	.pin-note {
-		margin: 0.4rem 0 0;
-		font-size: 0.8rem;
-		color: var(--muted);
-	}
-	.pin-foot {
-		display: flex;
-		justify-content: flex-end;
-		margin-top: 0.4rem;
 	}
 	.suggest {
 		display: flex;
