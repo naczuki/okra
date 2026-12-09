@@ -23,8 +23,13 @@
 		searchEmojis,
 		searchMentions,
 		type ComposerEmoji,
-		type MentionCandidate
+		type MentionCandidate,
+		hashtagQueryAt,
+		insertHashtagText,
+		searchHashtags,
+		type HashtagCandidate
 	} from '../nostr/compose';
+	import { hashtagCandidates, hashtagState, pinHashtag, PIN_MAX, unpinHashtag } from '../stores/hashtags.svelte';
 	import { emojiTags } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { quoteLine, quotedChannelId } from '../nostr/quoteLine';
@@ -113,6 +118,54 @@
 	let audioInput = $state<HTMLInputElement>();
 	let moreButton = $state<HTMLElement>();
 	let moreOpen = $state(false);
+
+	// ---- ハッシュタグの固定（テレビ実況用、2026-12-09）。⋯ の「ハッシュタグを固定」で開く ----
+	let pinOpen = $state(false);
+	let pinInput = $state('');
+	let pinField = $state<HTMLInputElement>();
+	/** 開いたときの候補（最近使ったもの → TL で直近に多いもの） */
+	let pinPool = $state<HashtagCandidate[]>([]);
+	const pinChoices = $derived(
+		(pinInput.trim() ? searchHashtags(pinPool, pinInput.trim().replace(/^[#＃]+/, '')) : pinPool)
+			.filter((c) => !hashtagState.pinned.some((p) => p.toLowerCase() === c.tag.toLowerCase()))
+			.slice(0, 12)
+	);
+
+	async function openPinPanel() {
+		pinPool = hashtagCandidates();
+		pinInput = '';
+		pinOpen = true;
+		await tick();
+		pinField?.focus();
+	}
+
+	function closePinPanel() {
+		pinOpen = false;
+		textarea?.focus({ preventScroll: true });
+	}
+
+	function addPin(input: string) {
+		const r = pinHashtag(input);
+		if (r === 'invalid') toast(t.composer.toastPinInvalid, true);
+		else if (r === 'already') toast(t.composer.toastPinAlready);
+		else if (r === 'full') toast(t.composer.toastPinFull(PIN_MAX), true);
+		else {
+			toast(t.composer.toastPinned(hashtagState.pinned.at(-1) ?? ''));
+			closePinPanel();
+		}
+	}
+
+	async function removePin(tag: string, i: number) {
+		unpinHashtag(tag);
+		toast(t.composer.toastUnpinned(tag));
+		// 外したボタンの次（無ければ前）の × にフォーカスを移す。全部外したら本文へ
+		await tick();
+		const rest = pinList?.querySelectorAll<HTMLElement>('button');
+		const next = rest?.[Math.min(i, (rest?.length ?? 1) - 1)];
+		if (next) next.focus();
+		else textarea?.focus({ preventScroll: true });
+	}
+	let pinList = $state<HTMLElement>();
 	// iPhone・iPad の Safari は accept によらず「フォトライブラリ・撮影・ファイル」のメニューを必ず出すので、分けても選びやすくならない。
 	// Apple の端末だけは画像ボタンでも音声を選べるようにしておく（⋯ の「音声を添付」も残す。12-09 ユーザーの iPad で確認）
 	const appleTouch =
@@ -358,8 +411,8 @@
 
 	/** 最後のカーソルの位置（ピッカーで入れるときに使う。入力欄から離れても覚えておく） */
 	let caret = { start: 0, end: 0 };
-	/** 入力中の :xx（絵文字）か @xx（メンション）。候補を出している範囲 */
-	type Suggest = { kind: 'emoji' | 'mention'; start: number; end: number; query: string };
+	/** 入力中の :xx（絵文字）か @xx（メンション）か #xx（ハッシュタグ）。候補を出している範囲 */
+	type Suggest = { kind: 'emoji' | 'mention' | 'hashtag'; start: number; end: number; query: string };
 	let suggest = $state<Suggest | null>(null);
 	let active = $state(0);
 	const emojiCandidates = $derived(suggest?.kind === 'emoji' ? searchEmojis(catalog, suggest.query) : []);
@@ -368,7 +421,12 @@
 	 * 打ったときに作り、プロフィールが届いたら 0.3 秒ごとにまとめて作り直す（押している間は作り直さない）
 	 */
 	let mentionResults = $state<MentionCandidate[]>([]);
-	const candidateCount = $derived(suggest?.kind === 'mention' ? mentionResults.length : emojiCandidates.length);
+	/** ハッシュタグの候補（最近使ったもの → TL で直近に多いもの）。# を打ち始めたときに作る */
+	let hashtagPool = $state<HashtagCandidate[]>([]);
+	const hashtagResults = $derived(suggest?.kind === 'hashtag' ? searchHashtags(hashtagPool, suggest.query) : []);
+	const candidateCount = $derived(
+		suggest?.kind === 'mention' ? mentionResults.length : suggest?.kind === 'hashtag' ? hashtagResults.length : emojiCandidates.length
+	);
 
 	function refreshMentions() {
 		mentionResults = suggest?.kind === 'mention' ? searchMentions(mentionCandidates(), suggest.query) : [];
@@ -389,7 +447,9 @@
 		const e = emojiQueryAt(text, pos);
 		if (e) return { kind: 'emoji', ...e };
 		const m = mentionQueryAt(text, pos);
-		return m ? { kind: 'mention', ...m } : null;
+		if (m) return { kind: 'mention', ...m };
+		const h = hashtagQueryAt(text, pos);
+		return h ? { kind: 'hashtag', ...h } : null;
 	}
 
 	function readCaret() {
@@ -416,6 +476,8 @@
 		}
 		// メンションの候補を初めて出すとき、フォローしている人のプロフィールを取りに行く（名前で探せるように）
 		if (q.kind === 'mention') requestFollowProfiles();
+		// ハッシュタグの候補は # を打ち始めたときに作る（打っている間に並びが変わらないように）
+		if (q.kind === 'hashtag' && (suggest?.kind !== 'hashtag' || suggest.start !== q.start)) hashtagPool = hashtagCandidates();
 		const changed = !suggest || suggest.kind !== q.kind || suggest.start !== q.start || suggest.query !== q.query;
 		if (changed) active = 0;
 		suggest = { ...q, end: caret.start };
@@ -456,13 +518,28 @@
 		textarea?.setSelectionRange(r.caret, r.caret);
 	}
 
-	type Pick = { kind: 'emoji'; emoji: ComposerEmoji } | { kind: 'mention'; pubkey: string };
+	/** from〜to を #tag にする */
+	async function insertHashtag(tag: string, from: number, to: number) {
+		const r = insertHashtagText(draft.text, from, to, tag);
+		draft.text = r.text;
+		caret = { start: r.caret, end: r.caret };
+		suggest = null;
+		await tick();
+		if (textarea?.ownerDocument.activeElement !== textarea) textarea?.focus({ preventScroll: true });
+		textarea?.setSelectionRange(r.caret, r.caret);
+	}
+
+	type Pick = { kind: 'emoji'; emoji: ComposerEmoji } | { kind: 'mention'; pubkey: string } | { kind: 'hashtag'; tag: string };
 
 	/** i 番目の候補 */
 	function candidateAt(i: number): Pick | undefined {
 		if (suggest?.kind === 'emoji') {
 			const emoji = emojiCandidates[i];
 			return emoji ? { kind: 'emoji', emoji } : undefined;
+		}
+		if (suggest?.kind === 'hashtag') {
+			const h = hashtagResults[i];
+			return h ? { kind: 'hashtag', tag: h.tag } : undefined;
 		}
 		const person = mentionResults[i];
 		return person ? { kind: 'mention', pubkey: person.pubkey } : undefined;
@@ -487,6 +564,7 @@
 			draft.text = textarea.value;
 		}
 		if (pick.kind === 'emoji') void insertEmoji(pick.emoji, start, end, true);
+		else if (pick.kind === 'hashtag') void insertHashtag(pick.tag, start, end);
 		else void insertMention(pick.pubkey, start, end);
 	}
 
@@ -1044,6 +1122,67 @@
 		{/if}
 	</div>
 
+	{#if hashtagState.pinned.length > 0}
+		<!-- 固定したハッシュタグ。ピンのアイコンだけ出す（読み上げは「固定中のハッシュタグ」） -->
+		<div class="pins" role="group" aria-label={t.composer.pinnedHashtags} bind:this={pinList}>
+			<Icon name="pin" size={16} />
+			{#each hashtagState.pinned as tag, i (tag)}
+				<span class="pin-chip"
+					><span>#{tag}</span><button
+						type="button"
+						aria-label={t.composer.unpinHashtag(tag)}
+						title={t.composer.unpinTip}
+						onclick={() => removePin(tag, i)}><Icon name="close" size={14} /></button
+					></span
+				>
+			{/each}
+		</div>
+	{/if}
+
+	{#if pinOpen}
+		<!-- Esc で閉じて本文に戻る（中の欄・ボタンのどこにいても） -->
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+		<section
+			class="pin-panel"
+			aria-labelledby="{uid}-pin-title"
+			onkeydown={(e) => {
+				if (e.key === 'Escape') {
+					e.preventDefault();
+					e.stopPropagation();
+					closePinPanel();
+				}
+			}}
+		>
+			<h3 id="{uid}-pin-title">{t.composer.pinHashtag}</h3>
+			<div class="pin-row">
+				<span class="pin-input"
+					><span aria-hidden="true">#</span><input
+						type="text"
+						id="{uid}-pin-input"
+						aria-label={t.composer.pinInput}
+						autocomplete="off"
+						enterkeyhint="done"
+						bind:this={pinField}
+						bind:value={pinInput}
+						onkeydown={(e) => noImplicitSubmit(e, () => addPin(pinInput))}
+					/></span
+				>
+				<button type="button" class="pin-add" onclick={() => addPin(pinInput)}>{t.composer.pinAdd}</button>
+			</div>
+			{#if pinChoices.length > 0}
+				<div class="pin-cands" role="group" aria-label={t.composer.pinCandidates}>
+					{#each pinChoices as c (c.tag)}
+						<button type="button" title={c.count ? t.composer.hashtagCountLong(c.count) : undefined} onclick={() => addPin(c.tag)}
+							>#{c.tag}{#if c.count}<small>{t.composer.hashtagCount(c.count)}</small>{/if}</button
+						>
+					{/each}
+				</div>
+			{/if}
+			<p class="pin-note">{t.composer.pinNote(PIN_MAX)}</p>
+			<div class="pin-foot"><button type="button" class="pin-close" onclick={closePinPanel}>{t.common.close}</button></div>
+		</section>
+	{/if}
+
 	{#if suggest?.kind === 'emoji' && emojiCandidates.length > 0}
 		<div class="suggest" role="group" aria-label={t.composer.emojiSuggest} bind:this={suggestList}>
 			{#each emojiCandidates as e, i (`${e.shortcode}|${e.url}`)}
@@ -1058,6 +1197,20 @@
 					>{#if emojiImages}<img src={e.url} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}<span
 						>:{e.shortcode}:</span
 					></button
+				>
+			{/each}
+		</div>
+	{:else if suggest?.kind === 'hashtag' && hashtagResults.length > 0}
+		<div class="suggest" role="group" aria-label={t.composer.hashtagSuggest} bind:this={suggestList}>
+			{#each hashtagResults as h, i (h.tag)}
+				<button
+					type="button"
+					aria-current={i === active ? 'true' : undefined}
+					title={h.count ? t.composer.hashtagCountLong(h.count) : undefined}
+					onpointerdown={(ev) => onCandidateDown(ev, { kind: 'hashtag', tag: h.tag })}
+					onmousedown={(ev) => ev.preventDefault()}
+					onclick={() => onCandidateClick({ kind: 'hashtag', tag: h.tag })}
+					><span>#{h.tag}</span>{#if h.count}<small>{t.composer.hashtagCount(h.count)}</small>{/if}</button
 				>
 			{/each}
 		</div>
@@ -1132,6 +1285,7 @@
 			>
 			<PopupMenu id="{uid}-tools-more" anchor={moreButton} bind:open={moreOpen} label={t.composer.more}>
 				<MenuItem icon="music" onclick={() => audioInput?.click()}>{t.composer.attachAudio}</MenuItem>
+				<MenuItem icon="hash" onclick={openPinPanel}>{t.composer.pinHashtag}</MenuItem>
 			</PopupMenu>
 		{/if}
 		<span class="spacer"></span>
@@ -1910,6 +2064,149 @@
 	.preview :global(.custom-emoji) {
 		height: 1.5em;
 		vertical-align: top;
+	}
+	.pins {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.3rem 0.75rem;
+		border-top: 1px solid var(--border);
+		color: var(--warn-text);
+		flex: none;
+	}
+	.pin-chip {
+		display: inline-flex;
+		align-items: center;
+		max-width: 100%;
+		min-height: 32px;
+		padding-left: 0.6rem;
+		font-size: 0.85rem;
+		font-weight: 600;
+		border: 1px solid var(--warn);
+		border-radius: 999px;
+		background: var(--warn-soft);
+		color: var(--warn-text);
+	}
+	.pin-chip > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.pin-chip button {
+		display: inline-grid;
+		place-items: center;
+		flex: none;
+		width: 30px;
+		height: 30px;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		color: inherit;
+		cursor: pointer;
+	}
+	.pin-panel {
+		margin: 0.3rem 0.5rem 0.5rem;
+		padding: 0.6rem 0.75rem;
+		border: 1px solid var(--border-strong);
+		border-radius: 12px;
+		background: var(--surface-2);
+		flex: none;
+	}
+	.pin-panel h3 {
+		margin: 0 0 0.4rem;
+		font-size: 0.95rem;
+	}
+	.pin-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		align-items: center;
+	}
+	.pin-input {
+		display: flex;
+		flex: 1 1 10rem;
+		align-items: center;
+		padding-left: 0.5rem;
+		border: 1px solid var(--border-strong);
+		border-radius: 8px;
+		background: var(--surface);
+		color: var(--muted);
+		font-weight: 700;
+	}
+	.pin-input:focus-within {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
+	.pin-input input {
+		flex: 1;
+		width: 100%;
+		min-height: 40px;
+		padding: 0 0.4rem;
+		border: 0;
+		background: none;
+		color: var(--text);
+		font: inherit;
+		font-weight: normal;
+		font-size: max(16px, 1em);
+		outline: none;
+	}
+	.pin-add,
+	.pin-close {
+		min-height: 40px;
+		padding: 0 0.9rem;
+		font: inherit;
+		font-weight: 600;
+		border-radius: 999px;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.pin-add {
+		border: 1px solid var(--accent);
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+	.pin-close {
+		border: 1px solid var(--border-strong);
+		background: none;
+		color: var(--text);
+	}
+	.pin-cands {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+		margin-top: 0.5rem;
+	}
+	.pin-cands button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		max-width: 14rem;
+		min-height: 36px;
+		padding: 0 0.6rem;
+		font: inherit;
+		font-size: 0.85rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.pin-cands small {
+		color: var(--muted);
+	}
+	.pin-note {
+		margin: 0.4rem 0 0;
+		font-size: 0.8rem;
+		color: var(--muted);
+	}
+	.pin-foot {
+		display: flex;
+		justify-content: flex-end;
+		margin-top: 0.4rem;
 	}
 	.suggest {
 		display: flex;

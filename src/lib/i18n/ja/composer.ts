@@ -33,6 +33,24 @@ export const composer = {
 	linkPreviews: 'URL のプレビュー',
 	emojiSuggest: '絵文字の候補',
 	mentionSuggest: 'メンションの候補',
+	hashtagSuggest: 'ハッシュタグの候補',
+	hashtagCount: (n: number) => `${n}件`, // 候補の横：TL で直近1時間に見かけた投稿の数
+	hashtagCountLong: (n: number) => `直近1時間に TL で${n}件`, // 候補のツールチップ
+
+	// ハッシュタグの固定（テレビ実況用）。⋯（その他）の中から。固定したタグは投稿のたびに本文の最後に付く
+	pinHashtag: 'ハッシュタグを固定',
+	pinnedHashtags: '固定中のハッシュタグ', // 本文の下の札の並び（ピンのアイコンだけ出す）の読み上げ名
+	pinInput: '固定するハッシュタグ',
+	pinAdd: '固定',
+	pinCandidates: '候補',
+	pinNote: (max: number) => `${max}個まで。外すまで、この端末で続きます`,
+	unpinHashtag: (tag: string) => `#${tag} の固定を外す`,
+	unpinTip: '固定を外す',
+	toastPinned: (tag: string) => `#${tag} を固定しました`,
+	toastUnpinned: (tag: string) => `#${tag} の固定を外しました`,
+	toastPinAlready: 'もう固定しています',
+	toastPinFull: (max: number) => `固定は${max}個までです`,
+	toastPinInvalid: 'スペースや # を含まないタグを入れてください',
 
 	// ボタン列
 	attach: '画像・動画を添付',
