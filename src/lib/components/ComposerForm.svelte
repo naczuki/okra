@@ -2135,7 +2135,12 @@
 		border: 1px solid var(--border-strong);
 		border-radius: 12px;
 		background: var(--surface-2);
-		flex: none;
+		/* 画面の高さが足りないとき（iPad の横向きなど）は、本文の欄より先にこちらを縮めて中をスクロールする。
+		   前は縮まず、本文の欄が消えるほど押しつぶされた（2026-12-09） */
+		flex: 0 100 auto;
+		min-height: 6.5rem;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 	.pin-panel h3 {
 		margin: 0 0 0.4rem;
