@@ -6,6 +6,7 @@
 	import { Feed } from '../nostr/feed.svelte';
 	import { globalFilters } from '../nostr/feeds.svelte';
 	import { relayInfoDetail, relayInfoUrl } from '../nostr/relayInfo';
+	import { canConnectRelay } from '../nostr/client';
 	import { markOf } from '../nostr/relayStatus.svelte';
 	import { displayName, requestProfile } from '../nostr/cache.svelte';
 	import { openView } from '../stores/nav.svelte';
@@ -21,7 +22,9 @@
 
 	const short = $derived(url.replace(/^wss:\/\//, '').replace(/\/+$/, ''));
 
-	// 既定の読み込みリレーは使わず、このリレーだけに問い合わせる
+	// 既定の読み込みリレーは使わず、このリレーだけに問い合わせる。
+	// ほかの人が書いた ws:// や手元・内部のアドレスのリレーにはつながない（client.ts の canConnectRelay。タイムラインは空になる）
+	const blocked = $derived(!canConnectRelay(url));
 	const feed = new Feed(globalFilters, { relays: () => [url] });
 	// 「前後のタイムライン」も、このリレーだけで出す
 	provideTimelineSource(() => ({ type: 'global', relays: [url] }));
@@ -37,7 +40,7 @@
 	let infoFailed = $state(false);
 	const detail = $derived(rawInfo ? relayInfoDetail(rawInfo) : undefined);
 	$effect(() => {
-		const target = relayInfoUrl(url);
+		const target = blocked ? undefined : relayInfoUrl(url);
 		if (!target) {
 			infoFailed = true;
 			return;
@@ -85,7 +88,7 @@
 			<p class="url">{url}</p>
 			{#if info?.name && info.name !== short}<p class="name">{info.name}</p>{/if}
 			{#if info?.description}<p class="desc">{info.description}</p>{/if}
-			<p class="note">{t.views.relayOnly}</p>
+			<p class="note">{blocked ? t.views.relayBlocked : t.views.relayOnly}</p>
 		</div>
 		{#if settings.expertMode}
 			<details class="info">

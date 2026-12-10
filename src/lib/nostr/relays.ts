@@ -1,5 +1,6 @@
 // リレーリスト（NIP-65 kind:10002）の読み書きに使う小さな関数
 import type { NostrEvent, RelayConfig } from './types';
+import { isPrivateHost } from '../net/privateHost';
 
 /**
  * 入力されたリレーの URL を整える。ws:// か wss:// 以外は undefined。
@@ -18,6 +19,22 @@ export function normalizeRelayUrl(input: string): string | undefined {
 	if (!u.hostname || u.username || u.password) return undefined;
 	const href = u.href;
 	return u.pathname === '/' && !u.search && !u.hash ? href.replace(/\/$/, '') : href;
+}
+
+/**
+ * ほかの人が書いたリレーの URL（リレーヒント・ほかの人のリレーリストなど）に、見ている人の端末からつないでよいか。
+ * wss:// の公開ホストだけ。ws:// と、localhost・プライベート IP・内部向けの名前（.local など）にはつながない
+ * （ほかの人の投稿を見ただけで、手元のネットワークの機器や開いているポートを探られないように）。
+ * 自分で設定したリレーはこれに関係なく使う（client.ts の canConnectRelay）
+ */
+export function isPublicRelayUrl(url: string): boolean {
+	let u: URL;
+	try {
+		u = new URL(url.trim());
+	} catch {
+		return false;
+	}
+	return u.protocol === 'wss:' && !!u.hostname && !u.username && !u.password && !isPrivateHost(u.hostname);
 }
 
 /** 同じリレーかどうかを比べるためのキー */

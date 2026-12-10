@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeRelayUrl, parseLegacyRelays, parseRelayList, relayListTags } from './relays';
+import { isPublicRelayUrl, normalizeRelayUrl, parseLegacyRelays, parseRelayList, relayListTags } from './relays';
 import { channelRef } from './tags';
 import type { NostrEvent } from './types';
 
@@ -127,5 +127,32 @@ describe('parseLegacyRelays', () => {
 		expect(parseLegacyRelays(contacts(''))).toEqual([]);
 		expect(parseLegacyRelays(contacts('hello'))).toEqual([]);
 		expect(parseLegacyRelays(contacts('[]'))).toEqual([]);
+	});
+});
+
+describe('isPublicRelayUrl（ほかの人が書いたリレーにつないでよいか）', () => {
+	it('wss:// の公開ホストはつなぐ（ポートやパスがあってもよい）', () => {
+		for (const url of ['wss://yabu.me', 'wss://relay.example.com/sub', 'wss://relay.example.com:4443', ' wss://nos.lol/ ']) {
+			expect(isPublicRelayUrl(url)).toBe(true);
+		}
+	});
+	it('ws://、localhost・プライベート IP・内部向けの名前、認証情報つき、読めないものはつながない', () => {
+		for (const url of [
+			'ws://relay.example.com',
+			'wss://localhost:7777',
+			'wss://127.0.0.1',
+			'wss://192.168.1.10',
+			'wss://10.0.0.5:8080',
+			'wss://[::1]',
+			'wss://[fd00::1]',
+			'wss://printer.local',
+			'wss://intranet',
+			'wss://user:pass@relay.example.com',
+			'https://relay.example.com',
+			'relay.example.com',
+			''
+		]) {
+			expect(isPublicRelayUrl(url), url).toBe(false);
+		}
 	});
 });

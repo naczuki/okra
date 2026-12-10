@@ -19,6 +19,8 @@ npm run build    # build/ に静的出力
 npm run preview  # ビルド結果の確認
 ```
 
+Claude Code の設定（`.claude/settings.json`）で、`npx … @latest` のようにバージョンを固定しない npm パッケージを確認なしで実行させる許可は入れない。配布元が乗っ取られると、確認なしで悪いコードがこのリポジトリに push できるセッションで動くため。2026-12-10 の脆弱性診断から、それまであった `npx -y modern-web-guidance@latest *` の許可を外した（このスキルは使うたびに確認を通る）
+
 ### Cloudflare Workers に置く
 
 まとめたーと同じく Cloudflare Workers ＋ Static Assets（`@sveltejs/adapter-cloudflare`）。設定は `wrangler.jsonc`。
@@ -63,7 +65,8 @@ Workers Builds（Git 連携）の設定（**Settings** > **Build**）。設定�
 | PWA | `static/manifest.webmanifest` と `src/service-worker/`（アプリ本体だけキャッシュ） |
 | ホスティング | Cloudflare Workers ＋ Static Assets（`@sveltejs/adapter-cloudflare`、`wrangler.jsonc`） |
 | セキュリティのヘッダー | 画面の CSP は SvelteKit の `csp`（`csp.vite.ts`。スクリプトは okra のファイルと `app.html` に書いたものだけ・`eval` は不可。画像・リレー・埋め込みなどは https 全体を許す）。書き出した画面（`/`・`/nozoku`）では `<meta>`、Worker が描く画面（`/npub1…` など）ではヘッダーで付く。`<meta>` では効かない `frame-ancestors`（ほかのサイトの iframe に入れさせない）と `nosniff` は、静的ファイルにはプロジェクト直下の `_headers`、Worker の応答（`/api/*` など）には `src/hooks.server.ts` で付ける（Cloudflare は `_headers` を Worker の応答には使わないため）。2026-12-10 の脆弱性診断から |
-| `/api/*` の回数制限 | Cloudflare Workers の Rate Limiting（`wrangler.jsonc` の `ratelimits`、`src/routes/api/rateLimit.ts`）。IP ごとに `/api/ogp` は 60秒で120回、`/api/fonts` は 60秒で10回。超えたら 429（リンクプレビューが出ないだけ）。他人に取得の踏み台として使われないため。数は Cloudflare の拠点ごとのおおよその数。断るためにも Worker は動くので、無料プランの1日のリクエスト数の上限は守れない。バインディングが無い所（テスト）では数えない。ブランチのプレビューには上の設定が引き継がれないので、`previews` の中にも書く（番号は本番と分ける。wrangler の設定の説明より）。型は `src/cloudflare-workers.d.ts`。2026-12-10 の脆弱性診断から |
+| `/api/*` の回数制限 | Cloudflare Workers の Rate Limiting（`wrangler.jsonc` の `ratelimits`、`src/routes/api/rateLimit.ts`）。IP ごとに `/api/ogp` は 60秒で120回、`/api/fonts` は 60秒で10回。超えたら 429（リンクプレビューが出ないだけ）。他人に取得の踏み台として使われないため。数は Cloudflare の拠点ごとのおおよその数。断るためにも Worker は動くので、無料プランの1日のリクエスト数の上限は守れない。バインディングが無い所（テスト）では数えない。ブランチのプレビューには上の設定が引き継がれないので、`previews` の中にも書く（番号は本番と分ける。wrangler の設定の説明より）。型は `src/cloudflare-workers.d.ts`。本番では効くことを確かめた（2026-12-10。ユーザーのブラウザから `/api/fonts` を続けて呼んで、12回目から 429。数え方がおおよそなので、ちょうど11回目とは限らない）。本番のデプロイのログに `env.OGP_LIMITER (120 requests/60s) Rate Limit` などと出る（`wrangler preview` のログには出ない）。この作業環境（Claude Code のクラウドの環境）からは確かめられない：外向きの通信が1回ごとにちがう IP から出るので、IP ごとの数が散らばる（`/cdn-cgi/trace` で見ると、40回で17個以上）。2026-12-10 の脆弱性診断から |
+| ほかの人が書いたリレーの URL | リレーヒント・ほかの人のリレーリスト（返信先の受信リレーなど）・プロフィールのリレー一覧から開くリレーのタイムラインでは、`wss://` の公開ホストにだけつなぐ。`ws://` と、localhost・プライベート IP・内部向けの名前（`.local` など）にはつながない（投稿を見ただけで、見ている人の端末から手元のネットワークの機器や開いているポートに接続しにいかないように）。自分で設定したリレー（自分のリレーリスト・設定の検索／インデックス／予備／グローバルのリレー）は今までどおり。問い合わせ・購読・送信の入り口でまとめて絞る（`client.ts` の `canConnectRelay`、`relays.ts` の `isPublicRelayUrl`、判定は `src/lib/net/privateHost.ts`）。つながないリレーのタイムラインには理由を出す。2026-12-10 の脆弱性診断から |
 
 ```
 src/
@@ -276,7 +279,7 @@ src/
 
 ### まだ確認できていないこと・未対応
 
-- `/api/*` の回数制限は、Cloudflare に置いたものではまだ効くのを見ていない。この作業環境の `wrangler dev` では、`/api/fonts` が11回目から 429 になり、`/api/ogp` は別に数えることを確かめた。ブランチのプレビューでは、`previews` に書いたあとも `/api/fonts` を1分に30回呼んで 429 にならなかった（2026-12-10）。理由は分かっていない（プレビュー（試験提供中）が回数制限に対応していない・プランで使えない・プレビューに設定が反映されていない、のどれか）。数えられないときは通すので、画面は壊れない。本番に出したら、ダッシュボードの Worker のバインディングに Rate Limit が2つあるか、`/api/fonts` が11回目から 429 になるかを確かめる。`wrangler deploy --dry-run` では2つとも読まれている
+- ブランチのプレビューで `/api/*` の回数制限が効くかは未確認（`wrangler.jsonc` の `previews` にも書いてある）。この作業環境からは IP が毎回変わるので確かめられず、`wrangler preview` のログにはバインディングの一覧が出ない。確かめるときは、プレビューを開いたブラウザのコンソールで `/api/fonts` を続けて呼ぶ（本番は 2026-12-10 にこのやり方で確かめた）
 - CSP（`csp.vite.ts`）は、実機（Android の Chrome・iPad の Safari・Windows の Chrome）と Cloudflare に置いたものでは未確認。この作業環境の `wrangler dev` と Chromium で、最初の画面・`/nozoku`・`/npub1…` の画面（実際のリレーからの読み込みと画像）・ログイン画面・使い捨ての鍵での nsec ログイン・署名・NIP-44 の暗号化と復号で、CSP に止められるものが無いこと、ほかのサイトの iframe に入れると読み込まれないことまで確かめた（2026-12-10）。動画・画像の圧縮、ザップ、書体の見本、YouTube などの埋め込み、NIP-46 の実際の接続（nsec.app はこの作業環境からつながらなかった）は未確認
 - チャンネルの編集（kind:41）は、実際の署名・リレーでは未確認。開発環境の Chromium（幅 400px）で、使い捨ての鍵で作った kind:40・41・42 を返す偽のリレーと偽の署名、`debug:dryrun` で、作成者にだけ「その他」に出ること、名前を空にすると保存できず赤字＋⚠ で知らせること、送る kind:41 の中身（relays と t タグが残る）、保存後にチャンネルの画面の名前・説明が変わることまでを確かめた。NIP-46（Amber など）は sign_event:41 の許可を足したので、前からログインしているユーザーは初回の保存で許可を聞かれることがある
 - ほかの人のカスタム絵文字の追加（1つだけ・セットごと）は、実際の署名では未確認。開発環境の Chromium で、使い捨ての公開鍵でログインしたことにし、署名を偽物にして `debug:dryrun` で、送る kind:10030 の中身と追加後のボタンの表示までを確かめた
