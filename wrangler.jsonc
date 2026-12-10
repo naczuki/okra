@@ -10,6 +10,14 @@
 	"observability": {
 		"enabled": true
 	},
+	// /api/* の回数制限（src/routes/api/rateLimit.ts）。IP ごとに数える。period は 10 か 60（秒）だけ。
+	// 数は Cloudflare の拠点ごとの、おおよその数。namespace_id はアカウントの中でほかの Worker と重ならない番号にする
+	"ratelimits": [
+		// リンクプレビュー（/api/ogp）。起動直後に数十件まとめて届くことがあるので多めに
+		{ "name": "OGP_LIMITER", "namespace_id": "6501", "simple": { "limit": 120, "period": 60 } },
+		// 書体の一覧（/api/fonts）。ブラウザが1日覚えるので、ふつうは1日1回ほど
+		{ "name": "FONTS_LIMITER", "namespace_id": "6502", "simple": { "limit": 10, "period": 60 } }
+	],
 	// ブランチごとのプレビュー（npx wrangler preview）に必須。今は本番と同じ設定でよいので空。
 	"previews": {}
 }

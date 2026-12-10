@@ -3,6 +3,7 @@
 import type { RequestHandler } from './$types';
 import { isAllowedTarget } from './safeUrl';
 import { isSameOrigin } from '../sameOrigin';
+import { limiterOf, overLimit, tooManyRequests } from '../rateLimit';
 
 // ルートの +layout.ts で prerender=true にしているので、ここだけ実行時に動かす
 export const prerender = false;
@@ -18,10 +19,15 @@ interface Ogp {
 	siteName?: string;
 }
 
+/** 数値の文字参照の文字。Unicode の範囲外（&#99999999; など）は捨てる（そのままだと例外で 500 になる） */
+function codePoint(n: number): string {
+	return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
+}
+
 function decodeEntities(s: string): string {
 	return s
-		.replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-		.replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+		.replace(/&#(\d+);/g, (_, n: string) => codePoint(Number(n)))
+		.replace(/&#x([0-9a-f]+);/gi, (_, n: string) => codePoint(parseInt(n, 16)))
 		.replace(/&quot;/g, '"')
 		.replace(/&#39;|&apos;/g, "'")
 		.replace(/&lt;/g, '<')
@@ -82,6 +88,8 @@ export const GET: RequestHandler = async ({ request, url }) => {
 	// 他のサイトや、ブラウザ以外から踏み台として使われないよう、同じオリジンからの呼び出しだけ受ける
 	// （ヘッダーは偽装できるので認証ではない。回数制限は Cloudflare 側の設定で行う）
 	if (!isSameOrigin(request, url.origin)) return json({ error: 'forbidden' }, 403, 0);
+	// IP ごとに 60秒で120回まで（wrangler.jsonc）。超えたらプレビューが出ないだけ
+	if (await overLimit(limiterOf('OGP_LIMITER'), request)) return tooManyRequests();
 
 	let target: URL;
 	try {
