@@ -29,7 +29,7 @@ Workers Builds（Git 連携）の設定（**Settings** > **Build**）。設定�
 | 項目 | プロダクション | プレビューのベース |
 | --- | --- | --- |
 | Build command | `npm run build` | `npm run build` |
-| Deploy / Preview command | `npx wrangler deploy`（既定のまま） | `npx wrangler preview`（既定のまま。`wrangler.jsonc` の `previews` が必須なので空で入れてある） |
+| Deploy / Preview command | `npx wrangler deploy`（既定のまま） | `npx wrangler preview`（既定のまま。`wrangler.jsonc` の `previews` が必須。バインディング（`ratelimits` など）は上から引き継がれないので、`previews` の中にも書いてある） |
 
 - 「プレビューのベース」は、これから作られるブランチのプレビューのひな形。**変えても、もうプレビューがあるブランチには効かない**（そのブランチの設定は作ったときのまま残る）。ベースを直したら、PR を出しているブランチの設定も開いて Build command を確かめる。
 - ビルドしないで wrangler を動かすと、`wrangler.jsonc` に assets の置き場所が無いので `The assets property … is missing the required directory property` などで失敗する（置き場所はビルド時に adapter が書き出す）。ビルドのログに `Executing user build command: npm run build` が出ているか確かめる。出ていなければ、そのビルドで使われた設定（ビルドの画面の「ビルドの設定」）とブランチの設定を見る。
@@ -63,7 +63,7 @@ Workers Builds（Git 連携）の設定（**Settings** > **Build**）。設定�
 | PWA | `static/manifest.webmanifest` と `src/service-worker/`（アプリ本体だけキャッシュ） |
 | ホスティング | Cloudflare Workers ＋ Static Assets（`@sveltejs/adapter-cloudflare`、`wrangler.jsonc`） |
 | セキュリティのヘッダー | 画面の CSP は SvelteKit の `csp`（`csp.vite.ts`。スクリプトは okra のファイルと `app.html` に書いたものだけ・`eval` は不可。画像・リレー・埋め込みなどは https 全体を許す）。書き出した画面（`/`・`/nozoku`）では `<meta>`、Worker が描く画面（`/npub1…` など）ではヘッダーで付く。`<meta>` では効かない `frame-ancestors`（ほかのサイトの iframe に入れさせない）と `nosniff` は、静的ファイルにはプロジェクト直下の `_headers`、Worker の応答（`/api/*` など）には `src/hooks.server.ts` で付ける（Cloudflare は `_headers` を Worker の応答には使わないため）。2026-12-10 の脆弱性診断から |
-| `/api/*` の回数制限 | Cloudflare Workers の Rate Limiting（`wrangler.jsonc` の `ratelimits`、`src/routes/api/rateLimit.ts`）。IP ごとに `/api/ogp` は 60秒で120回、`/api/fonts` は 60秒で10回。超えたら 429（リンクプレビューが出ないだけ）。他人に取得の踏み台として使われないため。数は Cloudflare の拠点ごとのおおよその数。断るためにも Worker は動くので、無料プランの1日のリクエスト数の上限は守れない。バインディングが無い所（テスト）では数えない。型は `src/cloudflare-workers.d.ts`。2026-12-10 の脆弱性診断から |
+| `/api/*` の回数制限 | Cloudflare Workers の Rate Limiting（`wrangler.jsonc` の `ratelimits`、`src/routes/api/rateLimit.ts`）。IP ごとに `/api/ogp` は 60秒で120回、`/api/fonts` は 60秒で10回。超えたら 429（リンクプレビューが出ないだけ）。他人に取得の踏み台として使われないため。数は Cloudflare の拠点ごとのおおよその数。断るためにも Worker は動くので、無料プランの1日のリクエスト数の上限は守れない。バインディングが無い所（テスト）では数えない。ブランチのプレビューには上の設定が引き継がれないので、`previews` の中にも書く（番号は本番と分ける。書かずにいたらプレビューでは数えていなかった）。型は `src/cloudflare-workers.d.ts`。2026-12-10 の脆弱性診断から |
 
 ```
 src/

@@ -18,6 +18,12 @@
 		// 書体の一覧（/api/fonts）。ブラウザが1日覚えるので、ふつうは1日1回ほど
 		{ "name": "FONTS_LIMITER", "namespace_id": "6502", "simple": { "limit": 10, "period": 60 } }
 	],
-	// ブランチごとのプレビュー（npx wrangler preview）に必須。今は本番と同じ設定でよいので空。
-	"previews": {}
+	// ブランチごとのプレビュー（npx wrangler preview）に必須。
+	// ratelimits などのバインディングは上から引き継がれないので、ここにも書く（数え方は本番と同じ。番号は本番と分ける）
+	"previews": {
+		"ratelimits": [
+			{ "name": "OGP_LIMITER", "namespace_id": "6511", "simple": { "limit": 120, "period": 60 } },
+			{ "name": "FONTS_LIMITER", "namespace_id": "6512", "simple": { "limit": 10, "period": 60 } }
+		]
+	}
 }
