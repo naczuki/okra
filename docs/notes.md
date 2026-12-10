@@ -62,6 +62,7 @@ Workers Builds（Git 連携）の設定（**Settings** > **Build**）。設定�
 | アイコンの無い人の絵 | [DiceBear](https://www.dicebear.com/) の [Gaze](https://www.dicebear.com/styles/gaze/)（`@dicebear/core` は MIT、Gaze の絵は CC0 1.0）。公開鍵を種にして手元で SVG を作る（通信しない） |
 | PWA | `static/manifest.webmanifest` と `src/service-worker/`（アプリ本体だけキャッシュ） |
 | ホスティング | Cloudflare Workers ＋ Static Assets（`@sveltejs/adapter-cloudflare`、`wrangler.jsonc`） |
+| セキュリティのヘッダー | 画面の CSP は SvelteKit の `csp`（`csp.vite.ts`。スクリプトは okra のファイルと `app.html` に書いたものだけ・`eval` は不可。画像・リレー・埋め込みなどは https 全体を許す）。書き出した画面（`/`・`/nozoku`）では `<meta>`、Worker が描く画面（`/npub1…` など）ではヘッダーで付く。`<meta>` では効かない `frame-ancestors`（ほかのサイトの iframe に入れさせない）と `nosniff` は、静的ファイルにはプロジェクト直下の `_headers`、Worker の応答（`/api/*` など）には `src/hooks.server.ts` で付ける（Cloudflare は `_headers` を Worker の応答には使わないため）。2026-12-10 の脆弱性診断から |
 
 ```
 src/
@@ -72,6 +73,7 @@ src/
   lib/tabs/         ホーム／通知／ピン留めチャンネル／チャンネル一覧／グローバル／リスト／保存した検索
   lib/views/        プロフィール／スレッド／検索／設定／チャンネル（タブの上に重ねて開く）
   routes/api/ogp/   リンクプレビュー用の OGP 取得（Worker 上で動くサーバールート）
+  hooks.server.ts   Worker の応答にセキュリティのヘッダーを付ける
   service-worker/   Service Worker
 ```
 
@@ -259,7 +261,7 @@ src/
 
 ### まとめたーから取り入れたこと
 
-- `patches/`：nostr-login のパッチ（QR 接続を取り消したあとに Amber などのボタンから接続できなくなる問題の修正）。`npm install` のときに patch-package が当てる
+- `patches/`：nostr-login のパッチ（QR 接続を取り消したあとに Amber などのボタンから接続できなくなる問題の修正）。`npm install` のときに patch-package が当てる。2026-12-10 に、脆弱性診断の結果から2つ足した：署名アプリ・署名サービスから届いた URL（NIP-46 の `auth_url`、nostr.json の `iframe_url`）を開く前・iframe に入れる前にスキームを確かめる（`javascript:` などを開かない。開くのは https・http・nostrconnect・nostrsigner、iframe は https だけ。確かめずに開くと、悪意のある署名サービスにつないだとき okra のページでスクリプトが動き、この端末に保存した秘密鍵を読まれる）。中に入っている tseep（イベントの受け渡し）が `eval` で関数を作らないようにする（CSP で eval を許さないため）。どちらも `src/lib/stores/nostrLoginPatch.test.ts` で確かめている
 - nostr-login の画面の日本語化と見た目合わせ（`src/lib/stores/nostrLoginUi.ts`）。秘密鍵（nsec）のボタンは目立たない色にし、入力欄はブラウザのパスワード保存の対象外にする
 - 検索リレーで見つけた投稿は、リレーヒントに検索リレーを使わない（ID 指定の取得に応じないことがあるため）
 - 置き換え可能イベント（kind:30078・10030・30030）は、取得した最新版より新しい created_at で保存し、自分の書き込みリレーからも最新版を探す
@@ -272,6 +274,7 @@ src/
 
 ### まだ確認できていないこと・未対応
 
+- CSP（`csp.vite.ts`）は、実機（Android の Chrome・iPad の Safari・Windows の Chrome）と Cloudflare に置いたものでは未確認。この作業環境の `wrangler dev` と Chromium で、最初の画面・`/nozoku`・`/npub1…` の画面（実際のリレーからの読み込みと画像）・ログイン画面・使い捨ての鍵での nsec ログイン・署名・NIP-44 の暗号化と復号で、CSP に止められるものが無いこと、ほかのサイトの iframe に入れると読み込まれないことまで確かめた（2026-12-10）。動画・画像の圧縮、ザップ、書体の見本、YouTube などの埋め込み、NIP-46 の実際の接続（nsec.app はこの作業環境からつながらなかった）は未確認
 - チャンネルの編集（kind:41）は、実際の署名・リレーでは未確認。開発環境の Chromium（幅 400px）で、使い捨ての鍵で作った kind:40・41・42 を返す偽のリレーと偽の署名、`debug:dryrun` で、作成者にだけ「その他」に出ること、名前を空にすると保存できず赤字＋⚠ で知らせること、送る kind:41 の中身（relays と t タグが残る）、保存後にチャンネルの画面の名前・説明が変わることまでを確かめた。NIP-46（Amber など）は sign_event:41 の許可を足したので、前からログインしているユーザーは初回の保存で許可を聞かれることがある
 - ほかの人のカスタム絵文字の追加（1つだけ・セットごと）は、実際の署名では未確認。開発環境の Chromium で、使い捨ての公開鍵でログインしたことにし、署名を偽物にして `debug:dryrun` で、送る kind:10030 の中身と追加後のボタンの表示までを確かめた
 - `/npub1…` などの URL は、Cloudflare に置いたものでは未確認（この作業環境の `wrangler dev` では、`/` と `/npub1…` が 200、`/foo` が 404）。URL で開く・戻る・再読み込み、JSON とリレーの画面、絵文字の画面は、実機（Android の Chrome・iPad の Safari）では未確認（開発環境の Chromium で、ログインしない状態で確かめた）
