@@ -1,11 +1,13 @@
 // 自分のフォローセット（NIP-51 kind:30000）の非公開の項目。content の暗号文を復号して、公開の人と合わせて使う。
-// 復号した中身はメモリの中だけに持つ（端末に覚えるのは暗号文のままのイベント）。同じ版の復号は1回だけ依頼する
+// 復号した中身は版ごとに端末にも覚え、同じ版なら起動のたびに復号を依頼しない（privateCache.ts。ログアウトで消す）。
+// 同じ版の復号は1回だけ依頼する
 import { SvelteMap } from 'svelte/reactivity';
 import { fetchLatest, publish, replaceableCreatedAt, writeRelays } from './client';
 import { deleteEvents } from './deletions.svelte';
 import { applyFollowSetChange, modeOf, type FollowSetChange, type FollowSetMode } from './followSetEdit';
 import { isNip04Ciphertext, isNip44Payload } from './mutelist';
-import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
+import { encryptPrivateTags } from './privateItems';
+import { cachedPrivateTags, decryptPrivateTagsCached, rememberPrivateTags } from './privateCache';
 import { settings } from '../stores/settings.svelte';
 import { dTag, eventTitle, tagValues } from './tags';
 import type { NostrEvent } from './types';
@@ -100,7 +102,12 @@ export function decryptFollowSets(pubkey: string, sets: NostrEvent[]) {
 	for (const set of sets) {
 		if (set.pubkey !== pubkey || !hasPrivateItems(set) || requested.has(set.id)) continue;
 		requested.add(set.id);
-		decryptPrivateTags(set.content, pubkey).then(
+		const known = cachedPrivateTags(set, pubkey);
+		if (known) {
+			privateMembers.set(set.id, privatePubkeys(known));
+			continue;
+		}
+		decryptPrivateTagsCached(set, pubkey).then(
 			(tags) => {
 				if (owner === pubkey) privateMembers.set(set.id, privatePubkeys(tags));
 			},
@@ -164,7 +171,7 @@ export function editFollowSet(set: NostrEvent, change: FollowSetChange): Promise
 		const base = latest.created_at >= set.created_at ? latest : set;
 		const container = hasPrivateItems(base);
 		// 非公開の項目が読めないまま書き換えると、そこにいるユーザーが分からないので必ず復号する
-		const priv = container ? await decryptPrivateTags(base.content, me) : [];
+		const priv = container ? await decryptPrivateTagsCached(base, me) : [];
 		const next = applyFollowSetChange(base.tags, priv, change, container);
 		const containerChanged = next.privateContainer !== container;
 		if (!next.publicChanged && !next.privateChanged && !containerChanged) return base;
@@ -172,12 +179,14 @@ export function editFollowSet(set: NostrEvent, change: FollowSetChange): Promise
 			next.privateChanged || containerChanged
 				? await encryptPrivateTags(next.privateTags, me, t.errors.whatSaveList, next.privateContainer)
 				: base.content;
-		return await publish({
+		const event = await publish({
 			kind: 30000,
 			content,
 			tags: next.publicTags,
 			created_at: replaceableCreatedAt(base)
 		});
+		if (next.privateContainer) rememberPrivateTags(event, me, next.privateTags);
+		return event;
 	});
 }
 
@@ -197,7 +206,9 @@ export function createFollowSet(
 		const d = crypto.randomUUID();
 		const next = applyFollowSetChange([['d', d]], [], { title, add: members, mode }, false);
 		const content = await encryptPrivateTags(next.privateTags, me, t.errors.whatCreateList, next.privateContainer);
-		return await publish({ kind: 30000, content, tags: next.publicTags });
+		const event = await publish({ kind: 30000, content, tags: next.publicTags });
+		if (next.privateContainer) rememberPrivateTags(event, me, next.privateTags);
+		return event;
 	});
 }
 
