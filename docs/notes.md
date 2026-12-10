@@ -19,6 +19,8 @@ npm run build    # build/ に静的出力
 npm run preview  # ビルド結果の確認
 ```
 
+Claude Code の設定（`.claude/settings.json`）で、`npx … @latest` のようにバージョンを固定しない npm パッケージを確認なしで実行させる許可は入れない。配布元が乗っ取られると、確認なしで悪いコードがこのリポジトリに push できるセッションで動くため。2026-12-10 の脆弱性診断から、それまであった `npx -y modern-web-guidance@latest *` の許可を外した（このスキルは使うたびに確認を通る）
+
 ### Cloudflare Workers に置く
 
 まとめたーと同じく Cloudflare Workers ＋ Static Assets（`@sveltejs/adapter-cloudflare`）。設定は `wrangler.jsonc`。
