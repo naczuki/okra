@@ -92,6 +92,31 @@ class SavedSearches {
 		this.local = parse(data.local);
 	}
 
+	/**
+	 * ログアウトしたとき：同期の分の写し（復号した平文）を端末から消す。
+	 * この端末だけの分は端末にしか無い（消すと無くなる）ので残す。次にログインしたときに一度だけ復号を依頼する
+	 */
+	forgetSynced() {
+		const pubkey = this.#pubkey;
+		if (!pubkey) return;
+		const key = this.#key(pubkey);
+		try {
+			const raw = localStorage.getItem(key);
+			if (!raw) return;
+			let local: unknown[] = [];
+			try {
+				const data = JSON.parse(raw) as Partial<Stored>;
+				if (Array.isArray(data.local)) local = data.local;
+			} catch {
+				// 読めない保存は消す
+			}
+			if (local.length === 0) localStorage.removeItem(key);
+			else localStorage.setItem(key, JSON.stringify({ synced: [], syncedAt: 0, local }));
+		} catch {
+			// localStorage が使えない環境では何もしない
+		}
+	}
+
 	/** 取ってきた保存（kind:30078）を読む。復号は待たせない（呼ぶ側で待たない） */
 	async load(pubkey: string, event: NostrEvent | undefined) {
 		if (!event || event.created_at < this.#syncedAt) return;

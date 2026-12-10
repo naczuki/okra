@@ -51,27 +51,72 @@ let privateOf: string | undefined;
 /** 復号中の版。同じ版を続けて読み込んだとき、署名アプリに二度依頼しないようにする */
 let decrypting: { id: string; promise: Promise<string[][]> } | undefined;
 
-// 端末に残すのはミュートリストのイベント（非公開の項目は暗号文のまま）だけ。復号した中身はメモリ上にしか置かない。
-// v1 は復号した非公開の項目を平文で保存していたので、見つけたら消す（2026-11-21）
-const cacheKey = (pubkey: string) => `okra.mutes.v2:${pubkey}`;
+// 端末に残すのは、ミュートリストのイベントと、その版を復号した非公開の項目（2026-12-10 から）。
+// 同じ版なら、起動のたびに署名アプリへ復号を依頼しない（NIP-07 の拡張機能は復号のたびに確認を出すため。
+// 保存した検索と同じ扱い。savedSearches.svelte.ts）。ほかの端末で変えて版が変われば復号し直す。
+// 平文の非公開の項目は、ログアウトしたら消す（forgetPrivateMutes。session.svelte.ts の endSession）。
+// 2026-11-21〜12-09 は復号した中身をメモリ上にしか置かなかった（v2。イベントだけ）。v2 は読んで v3 に移す。
+// v1（それより前の、平文の非公開の項目の保存）は、見つけたら消す
+const cacheKey = (pubkey: string) => `okra.mutes.v3:${pubkey}`;
+const eventOnlyCacheKey = (pubkey: string) => `okra.mutes.v2:${pubkey}`;
 const PLAINTEXT_CACHE_PREFIX = 'okra.mutes.v1:';
+
+interface MuteCache {
+	event: NostrEvent;
+	/** event を復号した非公開の項目。復号できていなければ無い */
+	privateTags?: string[][];
+}
+
+function isTagList(v: unknown): v is string[][] {
+	return Array.isArray(v) && v.every((t) => Array.isArray(t) && t.every((x) => typeof x === 'string'));
+}
 
 function saveCache() {
 	const pubkey = muteState.pubkey;
-	if (!pubkey || !muteState.event) return;
+	const event = muteState.event;
+	if (!pubkey || !event) return;
+	const data: MuteCache = { event: $state.snapshot(event) };
+	if (privateOf === event.id) data.privateTags = privateTags;
 	try {
-		localStorage.setItem(cacheKey(pubkey), JSON.stringify($state.snapshot(muteState.event)));
+		localStorage.setItem(cacheKey(pubkey), JSON.stringify(data));
+		localStorage.removeItem(eventOnlyCacheKey(pubkey));
 	} catch {
 		// 保存できなくても動作は続ける
 	}
 }
 
-function loadCache(pubkey: string): NostrEvent | undefined {
+function loadCache(pubkey: string): MuteCache | undefined {
 	try {
 		const raw = localStorage.getItem(cacheKey(pubkey));
-		return raw ? (JSON.parse(raw) as NostrEvent) : undefined;
+		if (raw) {
+			const data = JSON.parse(raw) as Partial<MuteCache>;
+			if (!data.event) return undefined;
+			return { event: data.event, privateTags: isTagList(data.privateTags) ? data.privateTags : undefined };
+		}
+		// 前の形式（v2。イベントだけ）。非公開の項目は復号し直す
+		const old = localStorage.getItem(eventOnlyCacheKey(pubkey));
+		return old ? { event: JSON.parse(old) as NostrEvent } : undefined;
 	} catch {
 		return undefined;
+	}
+}
+
+/** ログアウトしたとき：端末に覚えた、復号した非公開の項目を消す（イベントは暗号文のままなので残す） */
+export function forgetPrivateMutes() {
+	const pubkey = muteState.pubkey;
+	if (!pubkey) return;
+	try {
+		const raw = localStorage.getItem(cacheKey(pubkey));
+		if (!raw) return;
+		const data = JSON.parse(raw) as Partial<MuteCache>;
+		if (data.event) localStorage.setItem(cacheKey(pubkey), JSON.stringify({ event: data.event }));
+		else localStorage.removeItem(cacheKey(pubkey));
+	} catch {
+		try {
+			localStorage.removeItem(cacheKey(pubkey));
+		} catch {
+			// localStorage が使えない環境では何もしない
+		}
 	}
 }
 
@@ -173,7 +218,8 @@ function encryptPrivate(tags: string[][], me: string): Promise<string> {
 let live: Subscription | undefined;
 
 /**
- * ログインした直後：前回のミュートリストで、公開の項目はすぐに隠し、非公開の項目は復号でき次第隠す。
+ * ログインした直後：前回のミュートリストで、公開の項目はすぐに隠す。非公開の項目は、前に復号した版ならすぐに、
+ * そうでなければ復号でき次第隠す。
  * ほかの端末での変更も購読して反映する
  */
 export function restoreMutes(pubkey: string) {
@@ -181,8 +227,11 @@ export function restoreMutes(pubkey: string) {
 	removePlaintextCaches();
 	muteState.pubkey = pubkey;
 	const cached = loadCache(pubkey);
-	if (cached?.kind === MUTE_LIST_KIND && cached.pubkey === pubkey && Array.isArray(cached.tags)) {
-		void loadMuteList(pubkey, cached);
+	const ev = cached?.event;
+	if (ev?.kind === MUTE_LIST_KIND && ev.pubkey === pubkey && Array.isArray(ev.tags)) {
+		// 前に復号した版なら、復号を依頼せずにそのまま使う
+		if (cached?.privateTags) apply(ev, cached.privateTags);
+		else void loadMuteList(pubkey, ev);
 	}
 	live = subscribe(
 		{ kinds: [MUTE_LIST_KIND], authors: [pubkey], since: Math.floor(Date.now() / 1000) },

@@ -127,6 +127,46 @@ describe('保存（NIP-44 に対応しているとき）', () => {
 	});
 });
 
+describe('ログアウト', () => {
+	const KEY = `okra.savedSearches.v1:${ME}`;
+
+	it('同期の分の写し（復号した平文）は端末から消し、次にログインしたら復号し直す', async () => {
+		await savedSearches.add(ramen, RELAYS);
+		expect(store.get(KEY)).toContain('ラーメン');
+		savedSearches.forgetSynced();
+		savedSearches.use(null);
+		expect(store.has(KEY)).toBe(false);
+		// 次にログインしたとき：写しが無いので、取ってきた版を復号する
+		savedSearches.use(ME);
+		expect(savedSearches.items).toEqual([]);
+		const decrypt = vi.spyOn(nip44, 'decrypt');
+		await savedSearches.load(ME, state.latest);
+		expect(decrypt).toHaveBeenCalledTimes(1);
+		expect(savedSearches.items.map((s) => s.name)).toEqual(['ラーメン']);
+		decrypt.mockRestore();
+	});
+
+	it('この端末だけの分は端末にしか無いので残す', async () => {
+		await savedSearches.add(ramen, RELAYS);
+		signer.nip44 = undefined;
+		await savedSearches.add({ ...ramen, name: 'うどん', query: 'うどん' }, RELAYS);
+		savedSearches.forgetSynced();
+		const stored = JSON.parse(store.get(KEY)!);
+		expect(stored.synced).toEqual([]);
+		expect(stored.syncedId).toBeUndefined();
+		expect(JSON.stringify(stored)).not.toContain('ラーメン');
+		savedSearches.use(ME);
+		expect(savedSearches.items.map((s) => s.name)).toEqual(['うどん']);
+	});
+
+	it('ログインしていないときは何もしない', () => {
+		store.set('okra.savedSearches.v1:', '{"local":[]}');
+		savedSearches.use(null);
+		savedSearches.forgetSynced();
+		expect(store.get('okra.savedSearches.v1:')).toBe('{"local":[]}');
+	});
+});
+
 describe('NIP-44 に対応していないとき', () => {
 	it('この端末だけに保存し、リレーには送らない', async () => {
 		signer.nip44 = undefined;
