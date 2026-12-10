@@ -11,7 +11,8 @@ import {
 	type BookmarkItem,
 	type BookmarkType
 } from './bookmarklist';
-import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
+import { encryptPrivateTags } from './privateItems';
+import { decryptPrivateTagsCached, rememberPrivateTags } from './privateCache';
 import { addressOf, isAddressable } from './tags';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
@@ -72,7 +73,8 @@ export async function setMyBookmarkList(pubkey: string, event: NostrEvent | unde
 	apply(event, undefined);
 	if (!event.content.trim()) return;
 	try {
-		const priv = await decryptPrivateTags(event.content, pubkey);
+		// 前に復号した版なら、署名アプリに依頼せずに端末に覚えた中身を使う（privateCache.ts）
+		const priv = await decryptPrivateTagsCached(event, pubkey);
 		if (bookmarks.pubkey !== pubkey || bookmarks.event?.id !== event.id) return;
 		bookmarks.privateError = '';
 		apply(event, priv);
@@ -137,13 +139,14 @@ async function save(
 				tags: next.publicTags,
 				created_at: replaceableCreatedAt(base)
 			});
+			if (inState) rememberPrivateTags(event, me, privateTags);
 			if (bookmarks.pubkey !== me) return;
 			apply(event, inState ? privateTags : undefined);
 			if (!inState) void setMyBookmarkListAgain(me, event);
 			return;
 		}
 		// 非公開の項目が読めないまま保存すると消えてしまうので、必ず復号してから変える
-		const basePriv = base ? await decryptPrivateTags(base.content, me) : [];
+		const basePriv = base ? await decryptPrivateTagsCached(base, me) : [];
 		const next = add
 			? addBookmark(basePub, basePriv, item, priv)
 			: removeBookmark(basePub, basePriv, item.type, item.value);
@@ -159,6 +162,7 @@ async function save(
 			tags: next.publicTags,
 			created_at: replaceableCreatedAt(base)
 		});
+		rememberPrivateTags(event, me, next.privateTags);
 		if (bookmarks.pubkey !== me) return;
 		bookmarks.privateError = '';
 		apply(event, next.privateTags);
@@ -170,7 +174,7 @@ async function save(
 /** 保存した版の非公開の項目を、あとから復号して反映する（公開で足したときに復号しなかった分） */
 async function setMyBookmarkListAgain(me: string, event: NostrEvent) {
 	try {
-		const priv = await decryptPrivateTags(event.content, me);
+		const priv = await decryptPrivateTagsCached(event, me);
 		if (bookmarks.pubkey !== me || bookmarks.event?.id !== event.id) return;
 		bookmarks.privateError = '';
 		apply(event, priv);

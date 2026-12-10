@@ -5,7 +5,8 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { fetchEvents, publish, replaceableCreatedAt, writeRelays } from './client';
 import { addMuteItem, muteItemsOf, removeMuteItem } from './mutelist';
-import { decryptPrivateTags, encryptPrivateTags } from './privateItems';
+import { encryptPrivateTags } from './privateItems';
+import { cachedPrivateTags, decryptPrivateTagsCached, rememberPrivateTags } from './privateCache';
 import { dTag } from './tags';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
@@ -66,10 +67,17 @@ export async function loadKindMutes(pubkey: string, events: NostrEvent[]) {
 		if (ev.kind !== KIND_MUTE_SET_KIND || ev.pubkey !== pubkey || !ALL_DS.includes(d)) continue;
 		const cur = entries.get(d);
 		if (cur && cur.event.created_at >= ev.created_at) continue;
+		// 前に復号した版なら、署名アプリに依頼せずに端末に覚えた中身を使う（privateCache.ts）
+		const known = cachedPrivateTags(ev, pubkey);
+		if (known) {
+			entries.set(d, { event: ev, priv: known });
+			rebuild(d);
+			continue;
+		}
 		// 公開の項目はすぐ反映し、非公開の項目は復号できたら反映する
 		entries.set(d, { event: ev });
 		rebuild(d);
-		decryptPrivateTags(ev.content, pubkey).then(
+		decryptPrivateTagsCached(ev, pubkey).then(
 			(priv) => {
 				if (kindMuteState.pubkey !== pubkey || entries.get(d)?.event.id !== ev.id) return;
 				entries.set(d, { event: ev, priv });
@@ -121,7 +129,7 @@ export async function setGroupMuted(pubkey: string, group: KindMuteGroup, mute: 
 			const base = local && fetched && local.event.created_at > fetched.created_at ? local.event : fetched;
 			// 非公開の項目が読めないまま保存すると消えてしまうので、必ず復号してから変える
 			let priv: string[][] = [];
-			if (base) priv = local?.event.id === base.id && local.priv ? local.priv : await decryptPrivateTags(base.content, me);
+			if (base) priv = local?.event.id === base.id && local.priv ? local.priv : await decryptPrivateTagsCached(base, me);
 			const pub = base ? base.tags.map((t) => [...t]) : [['d', d]];
 			const next = mute ? addMuteItem(pub, priv, 'p', pubkey) : removeMuteItem(pub, priv, 'p', pubkey);
 			if (!next.changed) {
@@ -138,6 +146,7 @@ export async function setGroupMuted(pubkey: string, group: KindMuteGroup, mute: 
 				tags: next.publicTags,
 				created_at: replaceableCreatedAt(base)
 			});
+			rememberPrivateTags(event, me, next.privateTags);
 			if (kindMuteState.pubkey !== me) return;
 			entries.set(d, { event, priv: next.privateTags });
 			rebuild(d);
