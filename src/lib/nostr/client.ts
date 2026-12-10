@@ -8,7 +8,7 @@ import {
 } from 'rx-nostr';
 import { verifier } from '@rx-nostr/crypto';
 import type { EventParams, NostrEvent, RelayConfig } from './types';
-import { relayKey } from './relays';
+import { isPublicRelayUrl, relayKey } from './relays';
 import { trimOldest } from './bounded';
 import { cachedVerifier } from './verifyCache';
 import { firstThenNewer, type EarlyLatest } from './latest';
@@ -111,6 +111,45 @@ export function writeRelays(): string[] {
 		.map((r) => r.url);
 }
 
+/** 自分で設定したリレー（既定のリレー〈自分のリレーリスト。ログインしていなければ予備のリレー〉と、設定の検索・インデックス・予備・グローバルのリレー） */
+function isOwnRelay(url: string): boolean {
+	const key = relayKey(url);
+	const own = [
+		...Object.values(rxNostr.getDefaultRelays()).map((r) => r.url),
+		...settings.searchRelays,
+		...settings.indexRelays,
+		...settings.fallbackRelays,
+		...settings.globalRelays,
+		...settings.globalExtraRelays
+	];
+	return own.some((r) => relayKey(r) === key);
+}
+
+/**
+ * このリレーにつないでよいか。自分で設定したリレーはそのまま。ほかの人が書いたもの（リレーヒント・ほかの人の
+ * リレーリストなど）は wss:// の公開ホストだけ（ws:// や localhost・内部のアドレスにはつながない。relays.ts の isPublicRelayUrl）
+ */
+export function canConnectRelay(url: string): boolean {
+	return isPublicRelayUrl(url) || isOwnRelay(url);
+}
+
+/** つないでよいリレーだけ残す（canConnectRelay） */
+export function usableRelays(urls: readonly string[]): string[] {
+	return urls.filter(canConnectRelay);
+}
+
+/**
+ * 問い合わせの relays を、つないでよいものだけにする。
+ * 全部外れて既定のリレーも使わないなら null（問い合わせる先が無い。既定のリレーに聞きに行かない）
+ */
+function safeQuery<T extends QueryOptions>(opts: T): T | null {
+	if (!opts.relays || opts.relays.length === 0) return opts;
+	const relays = usableRelays(opts.relays);
+	if (relays.length === opts.relays.length) return opts;
+	if (relays.length === 0 && !opts.withDefault) return null;
+	return { ...opts, relays };
+}
+
 interface QueryOptions {
 	/** 指定するとそのリレーだけに問い合わせる */
 	relays?: string[];
@@ -210,8 +249,10 @@ function askedRelays(opts: QueryOptions): string[] {
 /** fetchEvents と同じ。加えてリレーごとの件数・最古時刻を返す（ページングの判断用） */
 export function fetchEventsWithStats(
 	filters: LazyFilter | LazyFilter[],
-	opts: FetchOptions & { onEvent?: (event: NostrEvent) => void } = {}
+	options: FetchOptions & { onEvent?: (event: NostrEvent) => void } = {}
 ): Promise<FetchResult> {
+	const opts = safeQuery(options);
+	if (!opts) return Promise.resolve({ events: [], stats: new Map(), timedOut: false, unanswered: [] });
 	return new Promise((resolve) => {
 		const id = `okra-fetch-${++fetchSeq}`;
 		const req = createRxBackwardReq(id);
@@ -319,6 +360,8 @@ export function fetchByRelay(
 	} = {}
 ): Promise<Map<string, RelayReply>> {
 	const replies = new Map<string, RelayReply>();
+	// ほかの人が書いた、つながないリレーには問い合わせない（canConnectRelay）
+	queries = queries.filter((q) => canConnectRelay(q.relay));
 	if (queries.length === 0) return Promise.resolve(replies);
 	return new Promise((resolve) => {
 		const id = `okra-page-${++relayQuerySeq}`;
@@ -593,8 +636,11 @@ export class ResumePoint {
 export function subscribe(
 	filters: LazyFilter | LazyFilter[] | null,
 	onEvent: (event: NostrEvent) => void,
-	opts: QueryOptions = {}
+	options: QueryOptions = {}
 ): Subscription {
+	const opts = safeQuery(options);
+	// 問い合わせる先が無い（ほかの人が書いた、つながないリレーだけだった）
+	if (!opts) return { update() {}, close() {} };
 	const seen = new Set<string>();
 	/** この購読で受け取ったいちばん新しい created_at と、切れたリレーの分（つなぎ直すときの since に使う） */
 	const resume = new ResumePoint();
@@ -725,8 +771,10 @@ export async function signEvent(params: EventParams): Promise<NostrEvent> {
  */
 export async function publish(
 	params: EventParams,
-	opts: { relays?: string[]; only?: boolean } = {}
+	options: { relays?: string[]; only?: boolean } = {}
 ): Promise<NostrEvent> {
+	// 送り先にほかの人のリレー（返信先の人の受信リレーなど）があれば、つないでよいものだけにする
+	const opts = options.relays ? { ...options, relays: usableRelays(options.relays) } : options;
 	if (opts.only && !opts.relays?.length) throw new Error(t.errors.noRelaysToSend);
 	const event = await signEvent(params);
 
@@ -782,6 +830,7 @@ export function resendEvent(
 	onOk: (packet: { from: string; ok: boolean; notice?: string }) => void,
 	timeout = 20_000
 ): Promise<void> {
+	relays = usableRelays(relays);
 	if (relays.length === 0) return Promise.reject(new Error(t.errors.noRelaysToSend));
 	if (isDryRun()) {
 		console.warn('[resend] dry-run：送信しませんでした', event);
