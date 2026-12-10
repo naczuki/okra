@@ -6,6 +6,7 @@
 import type { RequestHandler } from './$types';
 import { japaneseFonts, parseMetadata, type WebFont } from '../../../lib/fonts/webFonts';
 import { isSameOrigin } from '../sameOrigin';
+import { limiterOf, overLimit, tooManyRequests } from '../rateLimit';
 
 export const prerender = false;
 
@@ -27,6 +28,8 @@ function json(body: unknown, status = 200, maxAge = DAY): Response {
 
 export const GET: RequestHandler = async ({ request, url }) => {
 	if (!isSameOrigin(request, url.origin)) return json({ error: 'forbidden' }, 403, 0);
+	// IP ごとに 60秒で10回まで（wrangler.jsonc）。一覧はブラウザが1日覚えるので、ふつうは1日1回ほど
+	if (await overLimit(limiterOf('FONTS_LIMITER'), request)) return tooManyRequests();
 	if (memo && Date.now() - memo.at < DAY * 1000) return json({ fonts: memo.fonts });
 	try {
 		const res = await fetch(METADATA_URL, {

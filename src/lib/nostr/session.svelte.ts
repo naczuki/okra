@@ -14,7 +14,7 @@ import { addressOf, dTag, emojiTags, isSafeUrl, SHORTCODE_RE, tagValues } from '
 import type { CustomEmoji, NostrEvent, ReactionChoice, RelayConfig } from './types';
 import { settings } from '../stores/settings.svelte';
 import { clearDeletions, isDeleted, registerDeletion, watchOwnDeletions } from './deletions.svelte';
-import { clearMutes, loadMuteList, restoreMutes } from './mutes.svelte';
+import { clearMutes, forgetPrivateMutes, loadMuteList, restoreMutes } from './mutes.svelte';
 import { clearKindMutes, KIND_MUTE_GROUPS, KIND_MUTE_SET_KIND, kindMuteState, loadKindMutes } from './kindMutes.svelte';
 import { clearMyPins, setMyPinList } from './pins.svelte';
 import { clearMyPolls, loadMyPolls } from './polls.svelte';
@@ -463,6 +463,10 @@ export async function loadReferencedEmojiSets() {
 }
 
 export function endSession() {
+	// 復号した平文（保存した検索・非公開のミュート）は、起動のたびに復号を依頼しないよう端末に覚えているので、
+	// ログアウト（アカウントの切り替えも）したら消す。次にそのアカウントでログインしたときに一度だけ復号を依頼する
+	savedSearches.forgetSynced();
+	forgetPrivateMutes();
 	savedSearches.use(null);
 	clearDeletions();
 	clearMutes();

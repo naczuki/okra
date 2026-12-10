@@ -1,0 +1,10 @@
+# 静的ファイル（書き出した画面の / や /nozoku、/compose.html、JS・画像など）に付けるヘッダー。
+# ビルドのときに @sveltejs/adapter-cloudflare が、キャッシュのルールを足して出力先に書き出す。
+# Cloudflare は _headers を Worker が返す応答（/api/*、/npub1… などの画面）には使わないので、
+# そちらには src/hooks.server.ts で同じものを付ける。
+# 画面の CSP の本体（script-src など）は SvelteKit が <meta> で入れる（csp.vite.ts）。
+# <meta> では効かない frame-ancestors（ほかのサイトの iframe に入れさせない）はここで付ける。
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'none'

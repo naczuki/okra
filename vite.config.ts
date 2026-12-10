@@ -3,6 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 import { execSync } from 'node:child_process';
 import { licenses } from './licenses.vite';
+import { cspDirectives } from './csp.vite';
 
 // 設定画面に出すバージョン（ビルドした日付〈日本時間〉＋コミットの頭7文字）。
 // Workers Builds では WORKERS_CI_COMMIT_SHA にコミットが入る。無ければ git から取る
@@ -35,7 +36,9 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			// Cloudflare Workers ＋ Static Assets（設定は wrangler.jsonc）
-			adapter: adapter()
+			adapter: adapter(),
+			// スクリプトは okra のものだけ動かす（csp.vite.ts）。起動用のスクリプトのハッシュは SvelteKit が足す
+			csp: { mode: 'hash', directives: cspDirectives() }
 		}),
 		lic.plugin
 	],

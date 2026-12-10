@@ -51,7 +51,7 @@ const store = new Map<string, string>();
 	}
 };
 
-const { setMuted, restoreMutes, loadMuteList, mutedPubkeys, isPrivateMute, muteState } = await import(
+const { setMuted, restoreMutes, loadMuteList, mutedPubkeys, isPrivateMute, muteState, forgetPrivateMutes } = await import(
 	'./mutes.svelte'
 );
 
@@ -182,24 +182,78 @@ describe('loadMuteList', () => {
 });
 
 describe('端末への保存', () => {
-	it('保存するのはイベント（暗号文のまま）だけで、復号した非公開の項目は保存しない', async () => {
+	const V3 = `okra.mutes.v3:${ME}`;
+	const V2 = `okra.mutes.v2:${ME}`;
+
+	it('イベントと、その版を復号した非公開の項目を保存する', async () => {
 		const ev = list([['p', A]], enc44([['p', B]]));
 		await loadMuteList(ME, ev);
-		expect([...store.keys()]).toEqual([`okra.mutes.v2:${ME}`]);
-		expect(JSON.parse(store.get(`okra.mutes.v2:${ME}`)!)).toEqual(ev);
+		expect([...store.keys()]).toEqual([V3]);
+		expect(JSON.parse(store.get(V3)!)).toEqual({ event: ev, privateTags: [['p', B]] });
 	});
 
-	it('前回のイベントから、公開の項目はすぐに、非公開の項目は復号してから隠す', async () => {
-		store.set(`okra.mutes.v2:${ME}`, JSON.stringify(list([['p', A]], enc44([['p', B]]))));
+	it('復号できなかったときは保存しない（次に開いたときにもう一度復号する）', async () => {
+		signer.nip44.decrypt.mockRejectedValueOnce(new Error('denied'));
+		await loadMuteList(ME, list([['p', A]], enc44([['p', B]])));
+		expect(muteState.privateError).not.toBe('');
+		expect(store.has(V3)).toBe(false);
+	});
+
+	it('前に復号した版なら、開き直しても復号を依頼せずに非公開の項目まで隠す', async () => {
+		await loadMuteList(ME, list([['p', A]], enc44([['p', B]])));
+		expect(signer.nip44.decrypt).toHaveBeenCalledTimes(1);
+		restoreMutes(ME);
+		expect([...mutedPubkeys].sort()).toEqual([A, B]);
+		expect(isPrivateMute('p', B)).toBe(true);
+		// 同じ版が届いても復号しない
+		await loadMuteList(ME, list([['p', A]], enc44([['p', B]])));
+		expect(signer.nip44.decrypt).toHaveBeenCalledTimes(1);
+	});
+
+	it('ほかの端末で変えた新しい版が届いたら、復号し直す', async () => {
+		await loadMuteList(ME, list([['p', A]], enc44([['p', B]])));
+		restoreMutes(ME);
+		await loadMuteList(ME, list([['p', A]], enc44([['p', B], ['p', C]]), 200));
+		expect(signer.nip44.decrypt).toHaveBeenCalledTimes(2);
+		expect([...mutedPubkeys].sort()).toEqual([A, B, C]);
+		expect(JSON.parse(store.get(V3)!).privateTags).toEqual([['p', B], ['p', C]]);
+	});
+
+	it('前に復号した版のまま、復号せずにミュートを足せる（非公開の項目を消さない）', async () => {
+		const ev = list([['p', A]], enc44([['p', B]]));
+		await loadMuteList(ME, ev);
+		restoreMutes(ME);
+		client.latest = ev;
+		await setMuted('p', C, true);
+		expect(signer.nip44.decrypt).toHaveBeenCalledTimes(1);
+		expect(privateOf(client.published[0].content)).toEqual([['p', B], ['p', C]]);
+	});
+
+	it('ログアウトしたら、復号した非公開の項目を端末から消す（イベントは暗号文のまま残す）', async () => {
+		const ev = list([['p', A]], enc44([['p', B]]));
+		await loadMuteList(ME, ev);
+		forgetPrivateMutes();
+		expect(JSON.parse(store.get(V3)!)).toEqual({ event: ev });
+		// 次にログインしたときは、公開の項目はすぐに、非公開の項目は復号し直してから隠す
+		restoreMutes(ME);
+		expect([...mutedPubkeys]).toEqual([A]);
+		await vi.waitFor(() => expect([...mutedPubkeys].sort()).toEqual([A, B]));
+		expect(signer.nip44.decrypt).toHaveBeenCalledTimes(2);
+	});
+
+	it('前の形式（v2。イベントだけ）の保存も読み、復号してから v3 で保存し直す', async () => {
+		store.set(V2, JSON.stringify(list([['p', A]], enc44([['p', B]]))));
 		restoreMutes(ME);
 		expect([...mutedPubkeys]).toEqual([A]);
 		await vi.waitFor(() => expect([...mutedPubkeys].sort()).toEqual([A, B]));
 		expect(isPrivateMute('p', B)).toBe(true);
+		expect([...store.keys()]).toEqual([V3]);
+		expect(JSON.parse(store.get(V3)!).privateTags).toEqual([['p', B]]);
 	});
 
 	it('復号が済む前にミュートしても、非公開の項目を消さない', async () => {
 		const ev = list([['p', A]], enc44([['p', B]]));
-		store.set(`okra.mutes.v2:${ME}`, JSON.stringify(ev));
+		store.set(V2, JSON.stringify(ev));
 		client.latest = ev;
 		// 復号に時間がかかる署名方法（リモート署名など）のつもり
 		signer.nip44.decrypt.mockImplementationOnce(

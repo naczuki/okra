@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './+server';
+import type { RateLimiter } from '../rateLimit';
+
+// 回数制限（wrangler.jsonc の ratelimits）は、テストでは差し替える。ふだんは無し（数えない）
+const limits = vi.hoisted(() => ({ current: undefined as RateLimiter | undefined }));
+vi.mock('../rateLimit', async (importOriginal) => ({
+	...(await importOriginal<typeof import('../rateLimit')>()),
+	limiterOf: () => limits.current
+}));
 
 const ORIGIN = 'https://okra.example';
 
@@ -14,7 +22,10 @@ const html = (title: string) =>
 	});
 const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	limits.current = undefined;
+});
 
 describe('/api/ogp', () => {
 	it('公開ページの OGP を返す', async () => {
@@ -62,5 +73,31 @@ describe('/api/ogp', () => {
 		expect((await call('https://example.com/', {})).status).toBe(403);
 		expect((await call('https://example.com/', { referer: 'https://evil.example/' })).status).toBe(403);
 		expect((await call('https://example.com/', { referer: `${ORIGIN}/timeline` })).status).toBe(200);
+	});
+
+	it('IP ごとの回数を超えたら、取りに行かずに 429', async () => {
+		const fetchMock = vi.fn(async () => html('hello'));
+		vi.stubGlobal('fetch', fetchMock);
+		const limit = vi.fn(async () => ({ success: false }));
+		limits.current = { limit };
+		const res = await call('https://example.com/', { 'sec-fetch-site': 'same-origin', 'cf-connecting-ip': '203.0.113.5' });
+		expect(res.status).toBe(429);
+		expect(res.headers.get('cache-control')).toBe('no-store');
+		expect(limit).toHaveBeenCalledWith({ key: '203.0.113.5' });
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('回数の内なら取りに行く', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => html('hello')));
+		limits.current = { limit: async () => ({ success: true }) };
+		const res = await call('https://example.com/', { 'sec-fetch-site': 'same-origin', 'cf-connecting-ip': '203.0.113.5' });
+		expect((await res.json()).title).toBe('hello');
+	});
+
+	it('範囲外の文字参照があっても 500 にしない', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => html('a&#99999999;b&#x110000;c&#x1F600;')));
+		const res = await call('https://example.com/');
+		expect(res.status).toBe(200);
+		expect((await res.json()).title).toBe('abc😀');
 	});
 });
