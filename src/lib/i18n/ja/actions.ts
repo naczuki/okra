@@ -9,6 +9,10 @@ export const actions = {
 	},
 	confirmUnfollowOk: 'フォロー解除する',
 	toastUnfollowed: (name: string) => `${name} のフォローを解除しました`,
+	/** 保存したあと、ほかの端末での新しい変更が遅れて届き、それも入れて保存し直したとき */
+	followMerged: '他の端末での変更を取り込みました',
+	/** 上の保存し直しができなかったとき */
+	followMergeFailed: 'ほかの端末でのフォローの変更を入れられなかったかもしれません。フォロー一覧を確かめてください',
 
 	// ミュート
 	get muteNote() {
