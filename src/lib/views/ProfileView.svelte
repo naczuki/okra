@@ -26,6 +26,8 @@
 	import BookmarkList from '../components/BookmarkList.svelte';
 	import { fetchLatest, fetchLatestEarly, readRelays, seenRelays } from '../nostr/client';
 	import { Feed } from '../nostr/feed.svelte';
+	import { cachedRelayList, rememberRelayList } from '../nostr/relayListCache';
+	import { releaseBackground } from '../stores/background.svelte';
 	import {
 		profilePostFilters,
 		profileMediaFilters,
@@ -212,7 +214,15 @@
 
 	/** 画面を閉じた（閉じたあとに読み込みを始めない） */
 	let closed = false;
-	onDestroy(() => (closed = true));
+	onDestroy(() => {
+		closed = true;
+		releaseBackground();
+	});
+	// リロードでこの画面を開いたときは、後ろのタブ（ホームなど）を「投稿」が出るまで待たせている（Main.svelte）。
+	// 1件出たか、読み終えた（何も無かった）ら、後ろも読み始める
+	$effect(() => {
+		if (feed.items.length > 0 || (feed.started && !feed.loading)) releaseBackground();
+	});
 
 	/** 同じリレーの集まりか（並び順は見ない） */
 	function sameSet(a: readonly string[], b: readonly string[]): boolean {
@@ -239,6 +249,10 @@
 	 */
 	async function loadWriteRelays() {
 		extraRelays = fallbackRelays();
+		// 端末に覚えている版があれば、それで先に投稿を読み始める（届くのを待つと、リロードのたびに1往復遅れるため。
+		// 2026-12-11）。取りに行くのは毎回で、もっと新しい版が届いたら差し替えて読み直す
+		const cached = cachedRelayList(pubkey);
+		if (cached) applyRelayList(cached, false);
 		const { first } = fetchLatestEarly(
 			{ kinds: [10002], authors: [pubkey] },
 			{
@@ -250,6 +264,13 @@
 				}
 			}
 		);
+		if (cached) {
+			relayListChecked = true;
+			void first.then((ev) => {
+				if (ev && !closed) applyRelayList(ev, true);
+			});
+			return;
+		}
 		let ev = await first;
 		if (closed) return;
 		// インデックスリレー・読み込みリレーに無ければ、広く探すリレーでも探す（kind:10002 をそこに置いていない人もいる）
@@ -275,6 +296,7 @@
 	function applyRelayList(ev: NostrEvent, later: boolean) {
 		if (relayListEvent && relayListEvent.created_at > ev.created_at) return;
 		relayListEvent = ev;
+		rememberRelayList(ev);
 		const beforePost = postRelays() ?? [];
 		const beforeWrite = writeRelays;
 		const beforeRead = theirReadRelays;
