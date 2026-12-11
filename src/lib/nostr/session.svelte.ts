@@ -9,6 +9,7 @@ import {
 	writeRelays
 } from './client';
 import { parseRelayList, relayListTags } from './relays';
+import { rememberRelayList } from './relayListCache';
 import { putProfileEvent, requestProfile } from './cache.svelte';
 import { addressOf, dTag, emojiTags, isSafeUrl, SHORTCODE_RE, tagValues } from './tags';
 import type { CustomEmoji, NostrEvent, ReactionChoice, RelayConfig } from './types';
@@ -385,6 +386,8 @@ export async function startSession(pubkey: string) {
 
 /** 自分のリレーリスト（kind:10002）。手元より新しいときだけ反映する */
 function applyRelayListEvent(relayList: NostrEvent): boolean {
+	// 自分のプロフィールを開いたときにも、届くのを待たずに使えるように（前回と同じ版でも覚える）
+	rememberRelayList(relayList);
 	if (relayList.created_at <= relayListAt) return false;
 	relayListAt = relayList.created_at;
 	const relays = parseRelayList(relayList);

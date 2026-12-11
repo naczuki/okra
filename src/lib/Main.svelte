@@ -24,6 +24,7 @@
 	import { SHARE_LOST, sharedText, takeSharedFiles } from '#lib/stores/share.js';
 	import { toast } from '#lib/stores/ui.svelte.js';
 	import { viewStack } from '#lib/stores/nav.svelte.js';
+	import { background, holdBackground } from '#lib/stores/background.svelte.js';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -127,6 +128,9 @@
 
 	// 上に画面を重ねて開いている間は、下のタイムラインと投稿ボタンを読み上げ・Tab の対象から外す
 	const covered = $derived(viewStack().length > 0);
+	// /npub1… などでプロフィールを直接開いた（リロードした）ときは、プロフィールの投稿が出るまで後ろのタブを作らない
+	// （ProfileView が解く）。起動したときだけ。あとから開いたプロフィールでは、すでに読んでいるタブを止めない
+	if (untrack(() => viewStack()[0]?.type === 'profile')) holdBackground();
 
 	let swipe = $state<SwipeTabs>();
 	/** ヘッダーのアプリ名：ホームのタブ（隠していれば先頭のタブ）へ */
@@ -226,7 +230,7 @@
 				{/if}
 			{/snippet}
 			{#snippet panel(tab: TabDef, visited: boolean, shown: boolean)}
-				{#if visited}
+				{#if visited && !background.held}
 					{#if tab.key === 'home'}
 						<HomeTab active={visited} />
 					{:else if tab.key === 'notifications'}
