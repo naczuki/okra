@@ -1,6 +1,6 @@
 // フォロー・フォロー解除（NIP-02 kind:3）。リレーと署名を差し替えて、
 // 最新版のタグと content を残して p タグだけ変えるか、フォローが消えそうなときに保存しないか、を見る
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editFollowList, followsOf, isFollowing, petnameOf, removeFollows } from './followlist';
 import type { NostrEvent } from './types';
 
@@ -11,6 +11,10 @@ const C = '3'.repeat(64);
 
 const state = vi.hoisted(() => ({
 	latest: undefined as NostrEvent | undefined,
+	/** 設定すると latest の代わりに使う。at ミリ秒後にそのリレーから届く */
+	replies: undefined as { event: NostrEvent; at: number }[] | undefined,
+	/** 全部のリレーの返事がそろう時刻（ミリ秒） */
+	allAt: 0,
 	published: [] as { params: { kind: number; content: string; tags: string[][]; created_at?: number }; relays?: string[] }[],
 	session: { pubkey: '' as string | null, follows: [] as string[] },
 	own: { event: undefined as NostrEvent | undefined, at: 0 },
@@ -18,7 +22,19 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('./client', () => ({
-	fetchLatest: vi.fn(async () => state.latest),
+	fetchLatestEarly: vi.fn(),
+	fetchEventsWithStats: vi.fn(
+		(_f: unknown, opts: { onEvent?: (e: NostrEvent) => void }) =>
+			new Promise((resolve) => {
+				const replies = state.replies ?? (state.latest ? [{ event: state.latest, at: 0 }] : []);
+				for (const r of replies) setTimeout(() => opts.onEvent?.(r.event), r.at);
+				const end = Math.max(state.allAt, ...replies.map((r) => r.at));
+				setTimeout(
+					() => resolve({ events: replies.map((r) => r.event), stats: new Map(), timedOut: false, unanswered: [] }),
+					end
+				);
+			})
+	),
 	publish: vi.fn(
 		async (
 			params: { kind: number; content: string; tags: string[][]; created_at?: number },
@@ -42,7 +58,7 @@ vi.mock('../stores/settings.svelte', () => ({
 	settings: { indexRelays: ['wss://index.example'], searchRelays: [] }
 }));
 
-const { removeFollowing, setFollowing, followState } = await import('./follows.svelte');
+const { removeFollowing, setFollowing, followState, FOLLOW_FETCH_GRACE_MS } = await import('./follows.svelte');
 
 function contacts(tags: string[][], content = '', created_at = 100, pubkey = ME): NostrEvent {
 	return { id: `${created_at}`.padStart(64, '0'), pubkey, created_at, kind: 3, tags, content, sig: '' };
@@ -50,6 +66,8 @@ function contacts(tags: string[][], content = '', created_at = 100, pubkey = ME)
 
 beforeEach(() => {
 	state.latest = undefined;
+	state.replies = undefined;
+	state.allAt = 0;
 	state.published = [];
 	state.session.pubkey = ME;
 	state.session.follows = [];
@@ -174,6 +192,105 @@ describe('setFollowing', () => {
 		await expect(setFollowing(ME, true)).rejects.toThrow();
 		state.session.pubkey = null;
 		await expect(setFollowing(A, true)).rejects.toThrow('ログイン');
+	});
+});
+
+describe('setFollowing の待ち方', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('手元で知っている版が届いたら、遅いリレーを待たずに少しだけ待って保存する', async () => {
+		vi.useFakeTimers();
+		const known = contacts([['p', A]], '', 500);
+		state.own = { event: known, at: 500 };
+		state.session.follows = [A];
+		state.replies = [{ event: known, at: 100 }];
+		state.allAt = 6000;
+		const done = setFollowing(B, true);
+		await vi.advanceTimersByTimeAsync(100 + FOLLOW_FETCH_GRACE_MS);
+		await expect(done).resolves.toBe(true);
+		expect(state.published).toHaveLength(1);
+	});
+
+	it('少し待つ間に届いた、もっと新しい版を元にする', async () => {
+		vi.useFakeTimers();
+		state.own = { event: contacts([['p', A]], '', 500), at: 500 };
+		state.session.follows = [A];
+		state.replies = [
+			{ event: contacts([['p', A]], '', 500), at: 100 },
+			{ event: contacts([['p', A], ['p', C]], '', 600), at: 300 }
+		];
+		state.allAt = 6000;
+		const done = setFollowing(B, true);
+		await vi.advanceTimersByTimeAsync(100 + FOLLOW_FETCH_GRACE_MS);
+		await done;
+		expect(state.published[0].params.tags).toEqual([['p', A], ['p', C], ['p', B]]);
+	});
+
+	it('手元の版より古い版だけなら、少し待つのを始めない', async () => {
+		vi.useFakeTimers();
+		state.own = { event: undefined, at: 500 };
+		state.session.follows = [A];
+		state.replies = [
+			{ event: contacts([['p', A]], '', 400), at: 100 },
+			{ event: contacts([['p', A]], '', 500), at: 3000 }
+		];
+		state.allAt = 6000;
+		let settled = false;
+		const done = setFollowing(B, true).finally(() => (settled = true));
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(settled).toBe(false);
+		await vi.advanceTimersByTimeAsync(1000 + FOLLOW_FETCH_GRACE_MS);
+		await expect(done).resolves.toBe(true);
+	});
+
+	it('手元で何も知らないときは、全部のリレーの返事を待つ', async () => {
+		vi.useFakeTimers();
+		state.replies = [{ event: contacts([['p', A]], '', 500), at: 100 }];
+		state.allAt = 3000;
+		let settled = false;
+		const done = setFollowing(B, true).finally(() => (settled = true));
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(settled).toBe(false);
+		await vi.advanceTimersByTimeAsync(1000);
+		await done;
+		expect(state.published).toHaveLength(1);
+	});
+
+	it('保存したあと、元にした版より新しい一覧が遅れて届いたら知らせる', async () => {
+		vi.useFakeTimers();
+		const known = contacts([['p', A]], '', 500);
+		state.own = { event: known, at: 500 };
+		state.session.follows = [A];
+		state.replies = [
+			{ event: known, at: 100 },
+			{ event: contacts([['p', A], ['p', C]], '', 700), at: 4000 }
+		];
+		const onNewer = vi.fn();
+		const done = setFollowing(B, true, onNewer);
+		await vi.advanceTimersByTimeAsync(100 + FOLLOW_FETCH_GRACE_MS);
+		await done;
+		expect(onNewer).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(4000);
+		expect(onNewer).toHaveBeenCalledTimes(1);
+	});
+
+	it('遅れて届いたのが同じ版・古い版なら知らせない', async () => {
+		vi.useFakeTimers();
+		const known = contacts([['p', A]], '', 500);
+		state.own = { event: known, at: 500 };
+		state.session.follows = [A];
+		state.replies = [
+			{ event: known, at: 100 },
+			{ event: known, at: 3000 },
+			{ event: contacts([], '', 300), at: 4000 }
+		];
+		const onNewer = vi.fn();
+		const done = setFollowing(B, true, onNewer);
+		await vi.advanceTimersByTimeAsync(5000);
+		await done;
+		expect(onNewer).not.toHaveBeenCalled();
 	});
 });
 

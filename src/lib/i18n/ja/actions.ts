@@ -9,6 +9,8 @@ export const actions = {
 	},
 	confirmUnfollowOk: 'フォロー解除する',
 	toastUnfollowed: (name: string) => `${name} のフォローを解除しました`,
+	/** 保存したあと、元にした一覧より新しい一覧がほかのリレーにあったと分かったとき */
+	followNewerFound: 'ほかの端末で変えたフォローを、いまの保存で上書きしたかもしれません。フォロー一覧を確かめてください',
 
 	// ミュート
 	get muteNote() {

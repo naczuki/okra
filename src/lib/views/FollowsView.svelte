@@ -108,7 +108,7 @@
 		saving = true;
 		const n = removed.length;
 		try {
-			await removeFollowing($state.snapshot(removed));
+			await removeFollowing($state.snapshot(removed), () => toast(t.actions.followNewerFound, true));
 			toast(t.profile.toastFollowsRemoved(n));
 			cancel();
 		} catch (err) {

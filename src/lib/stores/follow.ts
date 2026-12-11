@@ -5,9 +5,14 @@ import { confirmAction } from './confirm.svelte';
 import { errorText, toast } from './ui.svelte';
 import { t } from '../i18n';
 
+/** 保存したあと、ほかの端末で変えた新しい一覧があったと分かったとき */
+export function warnNewerFound() {
+	toast(t.actions.followNewerFound, true);
+}
+
 async function save(pubkey: string, follow: boolean, done: string) {
 	try {
-		await setFollowing(pubkey, follow);
+		await setFollowing(pubkey, follow, warnNewerFound);
 		toast(done);
 	} catch (e) {
 		toast(errorText(e), true);
