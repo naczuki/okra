@@ -81,3 +81,43 @@ export function removeFollows(tags: string[][], pubkeys: string[]): { tags: stri
 	}
 	return { tags: cur, changed };
 }
+
+/**
+ * ほかの端末での変更を、今の一覧に入れ直す（保存したあとに、元にした版より新しい一覧が遅れて届いたとき）。
+ * base（元にした版）と newer（遅れて届いた版）の差、つまりほかの端末で足した・外したユーザーを tags に当てる。
+ * こちらで変えたユーザー（mine）はこちらを優先し、保存した版（saved）と同じにする
+ * （時計が進んだ端末の版がこちらの保存より新しく残ったときも、こちらの操作が消えないように）。
+ * count は、ほかの端末の変更から入れ直したユーザーの数
+ */
+export function mergeFollowChanges(
+	tags: string[][],
+	base: string[][],
+	newer: string[][],
+	saved: string[][],
+	mine: Iterable<string>
+): { tags: string[][]; changed: boolean; count: number } {
+	const own = new Set([...mine].map((p) => p.toLowerCase()));
+	const before = new Set(followsOf({ tags: base } as NostrEvent));
+	const after = new Set(followsOf({ tags: newer } as NostrEvent));
+	const kept = new Set(followsOf({ tags: saved } as NostrEvent));
+	let cur = tags.map((t) => [...t]);
+	let count = 0;
+	let changed = false;
+	const apply = (pk: string, follow: boolean, theirs: boolean) => {
+		const next = editFollowList(cur, pk, follow);
+		cur = next.tags;
+		changed ||= next.changed;
+		if (next.changed && theirs) count++;
+	};
+	for (const pk of after) if (!before.has(pk) && !own.has(pk)) apply(pk, true, true);
+	for (const pk of before) if (!after.has(pk) && !own.has(pk)) apply(pk, false, true);
+	for (const pk of own) apply(pk, kept.has(pk), false);
+	return { tags: cur, changed, count };
+}
+
+/** 2つの一覧で、フォローしているかどうかが違うユーザー */
+export function changedFollows(a: string[][], b: string[][]): string[] {
+	const x = new Set(followsOf({ tags: a } as NostrEvent));
+	const y = new Set(followsOf({ tags: b } as NostrEvent));
+	return [...[...x].filter((p) => !y.has(p)), ...[...y].filter((p) => !x.has(p))];
+}

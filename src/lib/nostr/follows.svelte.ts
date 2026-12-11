@@ -4,7 +4,7 @@
 // （content とほかのタグはそのまま残す）。最新版が取れないのに手元にはフォローがあるとき、
 // 取れた版が手元で知っているものより古いときは、フォローが消えてしまわないよう保存しない。
 import { fetchEventsWithStats, fetchLatestEarly, publish, replaceableCreatedAt } from './client';
-import { editFollowList, FOLLOW_LIST_KIND, removeFollows } from './followlist';
+import { changedFollows, editFollowList, FOLLOW_LIST_KIND, mergeFollowChanges, removeFollows } from './followlist';
 import { applyOwnContacts, ownContactsInfo, ownDataRelays, session } from './session.svelte';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
@@ -13,10 +13,11 @@ import { t } from '../i18n';
 export const followState = $state({ busy: false });
 
 /**
- * 保存したあとに、元にした版より新しい一覧がほかのリレーから届いたときに呼ぶ
- * （ほかの端末でついさっき変えた分を、上書きしたかもしれない）
+ * 保存したあとに、元にした版より新しい一覧（ほかの端末でついさっき変えた分）がほかのリレーから遅れて届き、
+ * それを入れて自動で保存し直したときに呼ぶ。merged は入れ直したユーザーの数。
+ * 保存し直せなかったときは error（フォロー一覧を確かめてもらう）
  */
-export type OnNewerFound = () => void;
+export type OnNewerFound = (result: { merged: number } | { error: unknown }) => void;
 
 /** pubkey をフォローする（follow が true）・フォローを外す。変えなくてよかったときは false を返す */
 export async function setFollowing(
@@ -80,7 +81,8 @@ export function fetchOwnFollowList(
 /** 最新のフォロー一覧のタグを edit で変えて保存する。変えなくてよかったときは false を返す */
 async function saveFollowList(
 	edit: (tags: string[][]) => { tags: string[][]; changed: boolean },
-	onNewerFound?: OnNewerFound
+	onNewerFound?: OnNewerFound,
+	mergeLate = true
 ): Promise<boolean> {
 	const me = session.pubkey;
 	if (!me) throw new Error(t.errors.notLoggedIn);
@@ -117,17 +119,62 @@ async function saveFollowList(
 			{ relays: settings.indexRelays }
 		);
 		applyOwnContacts(event);
-		// 待たずに進んだリレーの返事も見て、元にした版より新しい一覧があったら知らせる（待たない）
-		void fetch.all.then((events) => {
-			const from = base?.created_at ?? 0;
-			if (session.pubkey !== me) return;
-			if (events.some((e) => e.id !== event.id && e.id !== base?.id && e.created_at > from)) onNewerFound?.();
-		});
+		// 待たずに進んだリレーの返事も見て、元にした版より新しい一覧があったら、その変更を入れて保存し直す（待たない）
+		if (mergeLate) {
+			void fetch.all.then((events) =>
+				mergeLateList(me, base, event, events, changedFollows(base?.tags ?? [], next.tags), onNewerFound)
+			);
+		}
 		return true;
 	} finally {
 		followState.busy = false;
 	}
 }
+
+/** 保存し直すとき、ほかの保存が終わるのを待つ最長の時間 */
+const MERGE_WAIT_MS = 15_000;
+
+/**
+ * 保存したあとに遅れて届いた一覧のうち、元にした版（base）より新しいものがあれば、
+ * ほかの端末で足した・外したユーザーを今の一覧に入れて保存し直す（2026-12-11 ユーザー「勝手に処理してくれないの」）。
+ * こちらで変えたユーザー（mine）はこちらを優先する
+ */
+async function mergeLateList(
+	me: string,
+	base: NostrEvent | undefined,
+	saved: NostrEvent,
+	events: NostrEvent[],
+	mine: string[],
+	onNewerFound?: OnNewerFound
+) {
+	const from = base?.created_at ?? 0;
+	const newer = events
+		.filter((e) => e.pubkey === me && e.id !== saved.id && e.id !== base?.id && e.created_at > from)
+		.sort((a, b) => b.created_at - a.created_at)[0];
+	if (!newer || session.pubkey !== me) return;
+	const baseTags = base?.tags ?? [];
+	// p タグが同じなら、入れ直すものは無い
+	if (changedFollows(baseTags, newer.tags).length === 0 && newer.created_at < saved.created_at) return;
+	let merged = 0;
+	try {
+		for (let waited = 0; followState.busy && waited < MERGE_WAIT_MS; waited += 250) await sleep(250);
+		if (session.pubkey !== me) return;
+		await saveFollowList(
+			(tags) => {
+				const r = mergeFollowChanges(tags, baseTags, newer.tags, saved.tags, mine);
+				merged = r.count;
+				return r;
+			},
+			undefined,
+			false
+		);
+		if (merged > 0) onNewerFound?.({ merged });
+	} catch (error) {
+		onNewerFound?.({ error });
+	}
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // ---- ほかの人のフォロー一覧（プロフィール画面の「フォローされています」と「TL」タブ） ----
 

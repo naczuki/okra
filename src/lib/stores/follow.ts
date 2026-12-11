@@ -1,14 +1,15 @@
 // フォロー・フォロー解除のボタンから呼ぶ（解除だけ確認してから保存し、結果をトーストで出す）
 import { displayName } from '../nostr/cache.svelte';
-import { setFollowing } from '../nostr/follows.svelte';
+import { setFollowing, type OnNewerFound } from '../nostr/follows.svelte';
 import { confirmAction } from './confirm.svelte';
 import { errorText, toast } from './ui.svelte';
 import { t } from '../i18n';
 
-/** 保存したあと、ほかの端末で変えた新しい一覧があったと分かったとき */
-export function warnNewerFound() {
-	toast(t.actions.followNewerFound, true);
-}
+/** 保存したあと、ほかの端末での変更が遅れて届き、それを入れて保存し直したとき（できなかったとき） */
+export const warnNewerFound: OnNewerFound = (result) => {
+	if ('merged' in result) toast(t.actions.followMerged);
+	else toast(`${t.actions.followMergeFailed}（${errorText(result.error)}）`, true);
+};
 
 async function save(pubkey: string, follow: boolean, done: string) {
 	try {

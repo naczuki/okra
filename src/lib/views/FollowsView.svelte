@@ -15,7 +15,7 @@
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
-	import { followUser, unfollowUser } from '../stores/follow';
+	import { followUser, unfollowUser, warnNewerFound } from '../stores/follow';
 	import { closeView, openView } from '../stores/nav.svelte';
 	import { errorText, toast } from '../stores/ui.svelte';
 	import { t } from '../i18n';
@@ -108,7 +108,7 @@
 		saving = true;
 		const n = removed.length;
 		try {
-			await removeFollowing($state.snapshot(removed), () => toast(t.actions.followNewerFound, true));
+			await removeFollowing($state.snapshot(removed), warnNewerFound);
 			toast(t.profile.toastFollowsRemoved(n));
 			cancel();
 		} catch (err) {
