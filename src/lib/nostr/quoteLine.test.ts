@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { quoteParts } from './quoteLine';
+import { quoteLine, quoteParts } from './quoteLine';
 import type { NostrEvent } from './types';
 
 const ev = (kind: number, content: string, tags: string[][] = []): NostrEvent => ({
@@ -16,7 +16,8 @@ describe('quoteParts（投稿欄の引用の1行：種類の札と説明）', ()
 	it('チャンネルは JSON でなく名前と説明', () => {
 		expect(quoteParts(ev(40, JSON.stringify({ name: 'テスト', about: '説明\nです', picture: 'https://x/y.png' })))).toEqual({
 			kind: 'チャンネル',
-			text: 'テスト 説明 です'
+			text: 'テスト',
+			detail: '説明 です'
 		});
 	});
 	it('チャンネル情報の更新', () => {
@@ -39,5 +40,10 @@ describe('quoteParts（投稿欄の引用の1行：種類の札と説明）', ()
 		expect(quoteParts(ev(30030, '', [['d', 'やさい']]))).toEqual({ kind: '絵文字セット', text: 'やさい' });
 		expect(quoteParts(ev(30000, '', [['d', 'x'], ['title', '日本語'], ['p', 'c'.repeat(64)]])).kind).toBe('リスト');
 		expect(quoteParts(ev(30999, '{"a":1}', [['d', 'z'], ['title', 'なにか']]))).toEqual({ kind: 'kind:30999', text: 'なにか' });
+	});
+	it('quoteLine は1行の文字（種類「題名」 補足）', () => {
+		expect(quoteLine(ev(40, JSON.stringify({ name: 'テスト', about: '説明' })))).toBe('チャンネル「テスト」 説明');
+		expect(quoteLine(ev(0, '{}'))).toBe('プロフィール');
+		expect(quoteLine(ev(1, 'こんにちは'))).toBe('こんにちは');
 	});
 });

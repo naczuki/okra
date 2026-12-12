@@ -36,7 +36,7 @@
 	import { hashtagCandidates, hashtagState, pinHashtag, PIN_MAX, unpinHashtag } from '../stores/hashtags.svelte';
 	import { emojiTags } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
-	import { quoteParts, quotedChannelId } from '../nostr/quoteLine';
+	import { quoteParts, quotePartsText, quotedChannelId } from '../nostr/quoteLine';
 	import QuoteKind from './QuoteKind.svelte';
 	import { loadChannels } from '../nostr/channels.svelte';
 	import {
@@ -963,7 +963,7 @@
 				<Avatar pubkey={target.reply.pubkey} size={18} />
 				<span class="who">{displayName(target.reply.pubkey)}</span>
 				{#if parts.kind}<QuoteKind label={parts.kind} />{/if}
-				<span class="text"><EmojiText text={parts.text} emojis={emojiMap(target.reply)} /></span>
+				<span class="text"><EmojiText text={quotePartsText(parts)} emojis={emojiMap(target.reply)} /></span>
 			</div>
 		{/if}
 		{#if draft.contentWarning}
@@ -1347,7 +1347,7 @@
 			<span class="who">{displayName(event.pubkey)}</span>
 			{@const parts = quoteParts(event)}
 			{#if parts.kind}<QuoteKind label={parts.kind} />{/if}
-			<span class="text"><EmojiText text={parts.text} emojis={emojiMap(event)} /></span>
+			<span class="text"><EmojiText text={quotePartsText(parts)} emojis={emojiMap(event)} /></span>
 		{:else if missing}
 			<span class="text">{t.note.notFound}</span>
 		{:else}

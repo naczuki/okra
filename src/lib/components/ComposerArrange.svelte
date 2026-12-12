@@ -23,7 +23,7 @@
 	import Icon from './Icon.svelte';
 	import { emojiTags } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
-	import { quoteParts } from '../nostr/quoteLine';
+	import { quoteParts, quotePartsText } from '../nostr/quoteLine';
 	import QuoteKind from './QuoteKind.svelte';
 	import { t } from '../i18n';
 
@@ -225,7 +225,7 @@
 									>{/if}{#if kind}<QuoteKind label={kind} />{/if}</span
 							>
 							{#if parts}<span class="text"
-									><EmojiText text={parts.text} emojis={Object.fromEntries(emojiTags(event!).map((e) => [e.shortcode, e.url]))} /></span
+									><EmojiText text={quotePartsText(parts)} emojis={Object.fromEntries(emojiTags(event!).map((e) => [e.shortcode, e.url]))} /></span
 								>{:else if !profile}<span class="text">{quoteMissing(item.quote) ? t.note.notFound : t.common.loading}</span>{/if}
 						</span>
 					{/if}

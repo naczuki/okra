@@ -30,7 +30,21 @@ export function quotedChannelId(e: NostrEvent): string | undefined {
 /** 引用の行の中身：種類の札（ふつうの投稿などは無し）と、そのあとの説明 */
 export interface QuoteParts {
 	kind?: string;
+	/** 説明（題名・名前・本文） */
 	text: string;
+	/** 題名のあとに続ける補足（チャンネルの説明・リストの件数）。行には text のあとに空白を挟んで出す */
+	detail?: string;
+}
+
+/** 行に出す説明（題名と補足） */
+export const quotePartsText = (p: QuoteParts) => [p.text, p.detail].filter(Boolean).join(' ');
+
+/** 1行の文字だけで言うとき（ブロードキャストのシートの行など）：種類「題名」 補足 */
+export function quoteLine(e: NostrEvent): string {
+	const p = quoteParts(e);
+	if (!p.kind) return p.text;
+	const head = p.text ? t.note.quotedNamed(p.kind, p.text) : p.kind;
+	return p.detail ? `${head} ${p.detail}` : head;
 }
 
 /**
@@ -38,9 +52,11 @@ export interface QuoteParts {
  * 札は記事・絵文字セット・プロフィール・チャンネル・リストなど、本文がそのまま読めない種類だけ（2026-12-12 札の形にユーザーと決定）
  */
 export function quoteParts(e: NostrEvent): QuoteParts {
-	const tidy = (kind: string | undefined, text: string): QuoteParts => ({
+	const clean = (x: string) => x.replace(/\s+/g, ' ').trim();
+	const tidy = (kind: string | undefined, text: string, detail?: string): QuoteParts => ({
 		...(kind ? { kind } : {}),
-		text: text.replace(/\s+/g, ' ').trim()
+		text: clean(text),
+		...(detail && clean(detail) ? { detail: clean(detail) } : {})
 	});
 	const sfx = sfxTypeOfEvent(e);
 	if (e.kind === 30023) return tidy(t.note.article, eventTitle(e));
@@ -54,13 +70,13 @@ export function quoteParts(e: NostrEvent): QuoteParts {
 		const info = id ? channels.get(id) : undefined;
 		const name = info?.name || jsonField(e.content, 'name') || t.common.unnamedChannel;
 		const about = info ? info.about : jsonField(e.content, 'about');
-		return tidy(e.kind === 41 ? t.channel.embedKindUpdate : t.channel.embedKind, `${name}${about ? ` ${about}` : ''}`);
+		return tidy(e.kind === 41 ? t.channel.embedKindUpdate : t.channel.embedKind, name, about);
 	}
 	if (e.kind === 0) return tidy(t.embed.kindProfile, jsonField(e.content, 'display_name', 'name'));
 	if (e.kind === 30000 || e.kind === 30003) {
 		const s = summarizeKind(e);
 		const kind = e.kind === 30000 ? t.embed.kindFollowSet : t.embed.kindBookmarkSet;
-		return tidy(kind, [eventTitle(e), ...(s?.lines ?? []), s?.locked].filter(Boolean).join(' '));
+		return tidy(kind, eventTitle(e), [...(s?.lines ?? []), s?.locked].filter(Boolean).join(' '));
 	}
 	const s = summarizeKind(e);
 	if (s) return tidy(s.label, [...s.lines, s.locked].filter(Boolean).join(' '));
