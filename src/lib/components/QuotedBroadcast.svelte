@@ -129,7 +129,8 @@
 								type="button"
 								class="bc"
 								aria-label={t.note.quotedBroadcastLabel(name)}
-								onclick={() => send(e)}><Icon name="broadcast" size="1em" />{t.note.broadcast}</button
+								title={t.note.broadcast}
+								onclick={() => send(e)}><Icon name="broadcast" size="1.2em" /></button
 							>
 						{/if}
 					{:else}
@@ -201,15 +202,14 @@
 		font-size: 0.75rem;
 		overflow-wrap: anywhere;
 	}
+	/* 上の「ブロードキャスト」と同じ字が並ばないよう、アイコンだけの丸いボタン（読み上げ名・ツールチップは付ける） */
 	.bc {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		font: inherit;
-		font-size: 0.82rem;
-		font-weight: 600;
-		min-height: 36px;
-		padding: 0.2rem 0.8rem;
+		display: inline-grid;
+		place-items: center;
+		flex: none;
+		width: 44px;
+		height: 44px;
+		padding: 0;
 		border-radius: 999px;
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
