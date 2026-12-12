@@ -23,7 +23,8 @@
 	import Icon from './Icon.svelte';
 	import { emojiTags } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
-	import { quoteLine } from '../nostr/quoteLine';
+	import { quoteParts } from '../nostr/quoteLine';
+	import QuoteKind from './QuoteKind.svelte';
 	import { t } from '../i18n';
 
 	let {
@@ -152,9 +153,6 @@
 		message = t.composer.arrangeResetDone;
 	}
 
-	/** 返信先・引用元の一行の説明（チャンネル・プロフィールなどは JSON でなく名前） */
-	const summary = quoteLine;
-
 	const altOf = (a: (typeof draft.media)[number]) => (a.alt !== undefined ? a.alt : (a.media?.alt ?? ''));
 
 	$effect(() => {
@@ -219,15 +217,16 @@
 						{@const event = quoteEvent(item.quote)}
 						{@const profile = quoteProfile(item.quote)}
 						{@const who = profile ?? event?.pubkey}
+						{@const parts = !profile && event ? quoteParts(event) : undefined}
+						{@const kind = profile ? t.embed.kindProfile : parts?.kind}
 						<span class="quote">
 							<span class="qhead"
 								><Icon name="quote" size={14} />{#if who}<Avatar pubkey={who} size={16} /><span class="who">{displayName(who)}</span
-									>{/if}</span
+									>{/if}{#if kind}<QuoteKind label={kind} />{/if}</span
 							>
-							{#if profile}<span class="text">{t.embed.kindProfile}</span
-								>{:else if event}<span class="text"
-									><EmojiText text={summary(event)} emojis={Object.fromEntries(emojiTags(event).map((e) => [e.shortcode, e.url]))} /></span
-								>{:else}<span class="text">{quoteMissing(item.quote) ? t.note.notFound : t.common.loading}</span>{/if}
+							{#if parts}<span class="text"
+									><EmojiText text={parts.text} emojis={Object.fromEntries(emojiTags(event!).map((e) => [e.shortcode, e.url]))} /></span
+								>{:else if !profile}<span class="text">{quoteMissing(item.quote) ? t.note.notFound : t.common.loading}</span>{/if}
 						</span>
 					{/if}
 					{#if item.key in draft.placements}

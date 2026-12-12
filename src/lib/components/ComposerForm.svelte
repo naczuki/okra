@@ -36,7 +36,8 @@
 	import { hashtagCandidates, hashtagState, pinHashtag, PIN_MAX, unpinHashtag } from '../stores/hashtags.svelte';
 	import { emojiTags } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
-	import { quoteLine, quotedChannelId } from '../nostr/quoteLine';
+	import { quoteParts, quotedChannelId } from '../nostr/quoteLine';
+	import QuoteKind from './QuoteKind.svelte';
 	import { loadChannels } from '../nostr/channels.svelte';
 	import {
 		addFiles,
@@ -213,9 +214,6 @@
 	const failed = $derived(draft.media.some((m) => m.status === 'error'));
 	const empty = $derived(!draft.text.trim() && draft.media.length === 0 && target.quotes.length === 0);
 	const canSend = $derived(!draft.sending && !pending && !failed && !empty);
-
-	/** 返信先・引用元の一行の説明（チャンネル・プロフィールなどは JSON でなく名前） */
-	const summary = quoteLine;
 
 	// 引用したチャンネルは、最新の名前・説明（作成者の kind:41）を読み込んでおく
 	$effect(() => {
@@ -959,11 +957,13 @@
 >
 	<div class="body">
 		{#if target.reply}
+			{@const parts = quoteParts(target.reply)}
 			<div class="context">
 				<Icon name="reply-to" size={16} />
 				<Avatar pubkey={target.reply.pubkey} size={18} />
 				<span class="who">{displayName(target.reply.pubkey)}</span>
-				<span class="text"><EmojiText text={summary(target.reply)} emojis={emojiMap(target.reply)} /></span>
+				{#if parts.kind}<QuoteKind label={parts.kind} />{/if}
+				<span class="text"><EmojiText text={parts.text} emojis={emojiMap(target.reply)} /></span>
 			</div>
 		{/if}
 		{#if draft.contentWarning}
@@ -1340,11 +1340,14 @@
 			<!-- プロフィールを指す naddr（d が空）：その人の今のプロフィール -->
 			<Avatar pubkey={profile} size={18} />
 			<span class="who">{displayName(profile)}</span>
-			<span class="text">{t.embed.kindProfile}</span>
+			<QuoteKind label={t.embed.kindProfile} />
+			<span class="text"></span>
 		{:else if event}
 			<Avatar pubkey={event.pubkey} size={18} />
 			<span class="who">{displayName(event.pubkey)}</span>
-			<span class="text"><EmojiText text={summary(event)} emojis={emojiMap(event)} /></span>
+			{@const parts = quoteParts(event)}
+			{#if parts.kind}<QuoteKind label={parts.kind} />{/if}
+			<span class="text"><EmojiText text={parts.text} emojis={emojiMap(event)} /></span>
 		{:else if missing}
 			<span class="text">{t.note.notFound}</span>
 		{:else}
