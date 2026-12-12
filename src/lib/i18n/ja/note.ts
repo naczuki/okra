@@ -185,5 +185,13 @@ export const note = {
 	broadcastSummary: (total: number, ok: number) => `${total}個のうち${ok}個のリレーで成功しました`,
 	broadcastResultsLabel: 'ブロードキャストの結果',
 	broadcastJustSent: 'いま送った',
+	// JSON のシートの下：このイベントが引用しているもの（q タグ・本文の nostr:）を1つずつブロードキャストする
+	quotedEventsHead: (n: number) => `引用しているイベント（${n}）`,
+	quotedOpenJson: 'この引用先の JSON を開く',
+	quotedBroadcastLabel: (label: string) => `「${label}」をブロードキャスト`,
+	quotedBroadcastDone: (total: number, ok: number) => `${total}個のうち${ok}個で成功`,
+	quotedEventUnknown: 'イベント', // まだ読み込めていない nevent・note の引用先（種類が分からない）
+	quotedArticle: '記事',
+	quotedNamed: (kind: string, title: string) => `${kind}「${title}」`,
 	toastJsonCopied: 'JSON をコピーしました'
 };
