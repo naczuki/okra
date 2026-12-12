@@ -66,6 +66,7 @@
 	import ProfileAbout from '../components/ProfileAbout.svelte';
 	import UserEventsSheet from '../components/UserEventsSheet.svelte';
 	import { showEventInfo } from '../stores/eventInfo.svelte';
+	import { blockedByProtection } from '../nostr/broadcast';
 	import { copyHexId, copyId, copyIdLabel } from '../stores/copyId';
 	import { openView } from '../stores/nav.svelte';
 	import type { RelayConfig } from '../nostr/types';
@@ -93,6 +94,8 @@
 
 	$effect(() => requestProfile(pubkey));
 	const profile = $derived(profiles.get(pubkey));
+	/** プロフィールの元のイベント（kind:0）。⋯ の「ブロードキャスト」で送る（profiles が変わったら読み直す） */
+	const kind0Event = $derived(profile ? profileEvent(pubkey) : undefined);
 	const npub = $derived(npubOf(pubkey));
 	// プロフィールでは name があればいつも @name を出す（display_name と同じでも・display_name が空でも）。
 	// TL などは UserName.svelte で、違うときだけ出す（2026-12-04 にユーザーと決めた）
@@ -699,6 +702,13 @@
 				<MenuItem icon="relay" onclick={() => (relaysOpen = true)}>{t.profile.relays}</MenuItem>
 				{#if settings.expertMode}
 					<MenuItem icon="code" onclick={() => (eventsOpen = true)}>{t.profile.profileJson}</MenuItem>
+					<!-- 投稿の ⋯ と同じ「ブロードキャスト」：この人のプロフィール（kind:0）を送り直す。JSON のシートが開いてすぐ送る -->
+					<MenuItem
+						icon="broadcast"
+						disabled={!kind0Event || blockedByProtection(kind0Event, session.pubkey)}
+						onclick={() => kind0Event && showEventInfo(kind0Event, t.profile.profileJsonTitle, true)}
+						>{t.common.broadcast}</MenuItem
+					>
 				{/if}
 				<MenuItem icon="copy" onclick={copyNpub}>{copyIdLabel(npub)}</MenuItem>
 				{#if settings.expertMode}
