@@ -1,6 +1,7 @@
 <script lang="ts">
 	// イベントの JSON と、受け取ったリレー（どのリレーから届いたか）。リレーを押すとそのリレーのタイムラインを開く。
-	// 「ブロードキャスト」で、署名はそのままで自分の書き込みリレーへ送り直せる（broadcast.ts）
+	// 「ブロードキャスト」で、署名はそのままで自分の書き込みリレーへ送り直せる（broadcast.ts）。
+	// 引用しているイベントも、下の一覧から1つずつ送れる（QuotedBroadcast.svelte）
 	import {
 		applyOk,
 		blockedByProtection,
@@ -18,6 +19,7 @@
 	import { openView } from '../stores/nav.svelte';
 	import { toast } from '../stores/ui.svelte';
 	import Icon from './Icon.svelte';
+	import QuotedBroadcast from './QuotedBroadcast.svelte';
 	import Sheet from './Sheet.svelte';
 	import { t } from '../i18n';
 
@@ -153,6 +155,8 @@
 				{/if}
 			</div>
 		</section>
+		<!-- 引用しているイベント（記事・プロフィールなど）も1つずつ送れる -->
+		{#key event.id}<QuotedBroadcast {event} />{/key}
 		<section>
 			<div class="json-head">
 				<h3>JSON</h3>
