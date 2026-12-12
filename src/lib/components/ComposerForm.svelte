@@ -7,7 +7,7 @@
 	 * 組み立て・署名・送信は submitComposerPost（eHagaki を使っていたころからのもの）
 	 */
 	import { tick, untrack } from 'svelte';
-	import { displayName, missingEvents, profiles } from '../nostr/cache.svelte';
+	import { displayName, profiles } from '../nostr/cache.svelte';
 	import {
 		emojiAlias,
 		emojiQueryAt,
@@ -50,6 +50,8 @@
 		setAttachmentAlt,
 		moveQuote,
 		quoteEvent,
+		quoteMissing,
+		quoteProfile,
 		removeQuote,
 		submitDraft,
 		target,
@@ -1314,7 +1316,8 @@
 
 {#snippet quoteRow(q: QuoteItem, i: number, sortable: boolean)}
 	{@const event = quoteEvent(q)}
-	{@const missing = !event && missingEvents.has(q.id)}
+	{@const profile = quoteProfile(q)}
+	{@const missing = !profile && quoteMissing(q)}
 	<div
 		class="context"
 		class:missing
@@ -1333,7 +1336,12 @@
 			>
 		{/if}
 		<Icon name="quote" size={16} />
-		{#if event}
+		{#if profile}
+			<!-- プロフィールを指す naddr（d が空）：その人の今のプロフィール -->
+			<Avatar pubkey={profile} size={18} />
+			<span class="who">{displayName(profile)}</span>
+			<span class="text">{t.embed.kindProfile}</span>
+		{:else if event}
 			<Avatar pubkey={event.pubkey} size={18} />
 			<span class="who">{displayName(event.pubkey)}</span>
 			<span class="text"><EmojiText text={summary(event)} emojis={emojiMap(event)} /></span>

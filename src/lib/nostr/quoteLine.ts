@@ -4,6 +4,8 @@ import { t } from '../i18n';
 import { channelUpdateTarget } from './channelEdit';
 import { channels } from './channels.svelte';
 import { summarizeKind } from './kindSummary';
+import { RELEASE_KIND } from './release';
+import { sfxTypeOfEvent } from './sfx';
 import { eventTitle } from './tags';
 import type { NostrEvent } from './types';
 
@@ -27,7 +29,13 @@ export function quotedChannelId(e: NostrEvent): string | undefined {
 
 export function quoteLine(e: NostrEvent): string {
 	let text: string;
-	if (e.kind === 30023) text = eventTitle(e);
+	const named = (label: string) => `${label}「${eventTitle(e)}」`;
+	const sfx = sfxTypeOfEvent(e);
+	if (e.kind === 30023) text = named(t.note.article);
+	else if (e.kind === 30030) text = named(t.embed.kindEmojiSet);
+	else if (e.kind === 30311) text = named(t.embed.kindLive);
+	else if (e.kind === RELEASE_KIND) text = named(t.note.release);
+	else if (sfx) text = named(sfx === 'song' ? t.embed.kindSfxSong : t.embed.kindSfxPack);
 	else if (e.kind === 40 || e.kind === 41) {
 		// 読み込めていれば最新の名前（作成者の kind:41 を反映したもの）、まだなら貼ったイベントの中身から
 		const id = quotedChannelId(e);
@@ -41,7 +49,10 @@ export function quoteLine(e: NostrEvent): string {
 		text = name ? `${t.embed.kindProfile}「${name}」` : t.embed.kindProfile;
 	} else {
 		const s = summarizeKind(e);
-		text = s ? [s.label, ...s.lines, s.locked].filter(Boolean).join(' ') : e.content;
+		if (s) text = [s.label, ...s.lines, s.locked].filter(Boolean).join(' ');
+		// 知らない種類のアドレス指定のもの（naddr を貼ったときなど）は、中身が読める文とは限らないので種類と題名
+		else if (e.kind >= 30000 && e.kind < 40000) text = named(t.embed.kindOther(e.kind));
+		else text = e.content;
 	}
 	return text.replace(/\s+/g, ' ').trim();
 }

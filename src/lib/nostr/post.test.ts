@@ -193,6 +193,22 @@ describe('buildPost', () => {
 		]);
 	});
 
+	it('naddr の引用は q タグにアドレス（kind:公開鍵:d）を書き、作者は付けない。本文に無ければ末尾に nostr:naddr… を足す', () => {
+		const address = { kind: 30023, pubkey: A, identifier: 'okra' };
+		const p = buildPost(out('これ読んで', { quotes: [{ eventId: '', relayHints: ['wss://r.test'], address }] }));
+		const uri = `nostr:${nip19.naddrEncode({ ...address, relays: ['wss://r.test'] })}`;
+		expect(p.content).toBe(`これ読んで\n${uri}`);
+		expect(p.tags).toEqual([['q', `30023:${A}:okra`, 'wss://r.test']]);
+	});
+
+	it('本文中の naddr も q タグにする。引用欄と同じものは足さない・重ねない', () => {
+		const address = { kind: 30030, pubkey: B, identifier: 'veg' };
+		const uri = `nostr:${nip19.naddrEncode({ ...address, relays: ['wss://r.test'] })}`;
+		const p = buildPost(out(`前 ${uri} 後`, { quotes: [{ eventId: '', relayHints: [], address }] }));
+		expect(p.content).toBe(`前 ${uri} 後`);
+		expect(p.tags).toEqual([['q', `30030:${B}:veg`, '']]);
+	});
+
 	it('引用だけで本文が無くても、nevent を足したので送れる', () => {
 		const p = buildPost(out('', { quotes: [{ eventId: ID1, relayHints: [] }] }));
 		expect(p.content.startsWith('nostr:nevent1')).toBe(true);

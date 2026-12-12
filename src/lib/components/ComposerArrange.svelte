@@ -5,12 +5,14 @@
 	 * つまみをつまんで動かす（指でもすぐ動く。長押しは要らない）、↑↓ のボタン、つまみにフォーカスして Alt+↑↓
 	 */
 	import { tick } from 'svelte';
-	import { displayName, missingEvents } from '../nostr/cache.svelte';
+	import { displayName } from '../nostr/cache.svelte';
 	import {
 		arrangeItems,
 		draft,
 		placementsOf,
 		quoteEvent,
+		quoteMissing,
+		quoteProfile,
 		mediaName,
 		unplace,
 		setPlacements,
@@ -215,15 +217,17 @@
 						>
 					{:else}
 						{@const event = quoteEvent(item.quote)}
+						{@const profile = quoteProfile(item.quote)}
+						{@const who = profile ?? event?.pubkey}
 						<span class="quote">
 							<span class="qhead"
-								><Icon name="quote" size={14} />{#if event}<Avatar pubkey={event.pubkey} size={16} /><span class="who"
-										>{displayName(event.pubkey)}</span
+								><Icon name="quote" size={14} />{#if who}<Avatar pubkey={who} size={16} /><span class="who">{displayName(who)}</span
 									>{/if}</span
 							>
-							{#if event}<span class="text"
+							{#if profile}<span class="text">{t.embed.kindProfile}</span
+								>{:else if event}<span class="text"
 									><EmojiText text={summary(event)} emojis={Object.fromEntries(emojiTags(event).map((e) => [e.shortcode, e.url]))} /></span
-								>{:else}<span class="text">{missingEvents.has(item.quote.id) ? t.note.notFound : t.common.loading}</span>{/if}
+								>{:else}<span class="text">{quoteMissing(item.quote) ? t.note.notFound : t.common.loading}</span>{/if}
 						</span>
 					{/if}
 					{#if item.key in draft.placements}

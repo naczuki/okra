@@ -12,7 +12,19 @@ export interface PostRef {
 	readonly eventId: string;
 	readonly relayHints: readonly string[];
 	readonly authorPubkey?: string;
+	/** アドレス指定のイベント（記事・絵文字セットなど）を naddr で引用するとき。あれば eventId は使わない */
+	readonly address?: Address;
 }
+
+/** アドレス指定のイベントの場所（kind:公開鍵:d） */
+export interface Address {
+	readonly kind: number;
+	readonly pubkey: string;
+	readonly identifier: string;
+}
+
+/** q タグ・a タグに書く形（kind:公開鍵:d） */
+export const addressString = (a: Address) => `${a.kind}:${a.pubkey}:${a.identifier}`;
 
 export interface ChannelPostRef {
 	readonly eventId: string;
@@ -40,9 +52,12 @@ export class PostBuildError extends Error {
 /** 参照を表すタグ（ここで決める）。投稿の材料のタグにあっても使わない */
 const STRUCTURAL = new Set(['e', 'p', 'q', 'a', 'k', 'E', 'P', 'A', 'K', 'I', 'i', 'client']);
 const HEX64 = /^[0-9a-f]{64}$/;
-const INLINE_REF = /nostr:(nevent1[a-z0-9]+|note1[a-z0-9]+)/gi;
+const INLINE_REF = /nostr:(nevent1[a-z0-9]+|note1[a-z0-9]+|naddr1[a-z0-9]+)/gi;
 
-/** 本文中の nostr:nevent1… / nostr:note1… を引用（q タグ）にする */
+/**
+ * 本文中の nostr:nevent1… / nostr:note1… / nostr:naddr1… を引用（q タグ）にする。
+ * naddr の id は kind:公開鍵:d（NIP-18 の q タグはアドレスも書ける。作者は「ふつうのイベントなら」なので付けない）
+ */
 function inlineQuotes(content: string): { id: string; relay: string; author?: string }[] {
 	const out: { id: string; relay: string; author?: string }[] = [];
 	for (const m of content.matchAll(INLINE_REF)) {
@@ -51,6 +66,8 @@ function inlineQuotes(content: string): { id: string; relay: string; author?: st
 			if (decoded.type === 'note') out.push({ id: decoded.data, relay: '' });
 			else if (decoded.type === 'nevent') {
 				out.push({ id: decoded.data.id, relay: decoded.data.relays?.[0] ?? '', author: decoded.data.author });
+			} else if (decoded.type === 'naddr') {
+				out.push({ id: addressString(decoded.data), relay: decoded.data.relays?.[0] ?? '' });
 			}
 		} catch {
 			continue;
@@ -77,12 +94,21 @@ function inlineMentions(content: string): string[] {
 }
 
 export function quoteUri(q: PostRef): string {
+	if (q.address) {
+		return `nostr:${nip19.naddrEncode({
+			...q.address,
+			relays: q.relayHints.length > 0 ? q.relayHints.slice(0, 3) : undefined
+		})}`;
+	}
 	return `nostr:${nip19.neventEncode({
 		id: q.eventId,
 		relays: q.relayHints.length > 0 ? q.relayHints.slice(0, 3) : undefined,
 		author: q.authorPubkey || undefined
 	})}`;
 }
+
+/** 引用の q タグに書く値（イベント ID か、アドレス kind:公開鍵:d） */
+const quoteId = (q: PostRef) => (q.address ? addressString(q.address) : q.eventId);
 
 /** NIP-10：返信先のスレッドの最初の投稿（返信先そのものが最初なら undefined） */
 function threadRoot(target: NostrEvent): { id: string; relay: string; pubkey?: string } | undefined {
@@ -130,7 +156,7 @@ function commentReplyTags(target: NostrEvent, hint: string): string[][] | undefi
  *   リアクション（kind:7）・コメント（kind:1111）への返信は NIP-22 の kind:1111。それ以外の kind には返信しない
  * - 返信の p タグは返信先の作者だけ（eHagaki の「リプライ通知」の既定＝返信先だけに通知）
  * - 引用は q タグ。引用元の作者の p タグは付けない（eHagaki の「引用通知」の既定＝オフ）。本文に無い引用は末尾に nostr:nevent… を足す
- * - 本文中の nostr:nevent… / nostr:note… も q タグにする
+ * - 本文中の nostr:nevent… / nostr:note… / nostr:naddr… も q タグにする（naddr はアドレス kind:公開鍵:d）
  * - 本文中の nostr:npub… / nostr:nprofile…（メンション）は p タグにする
  * client タグはここでは付けない（設定を見て呼ぶ側が足す）
  */
@@ -140,7 +166,7 @@ export function buildPost(output: ComposerOutput, opts: { replyTarget?: NostrEve
 	// 本文に無い引用は、末尾に nostr:nevent… を足す
 	let content = output.content;
 	const inContent = new Set(inlineQuotes(content).map((q) => q.id));
-	const missing = quotes.filter((q) => !inContent.has(q.eventId)).map(quoteUri);
+	const missing = quotes.filter((q) => !inContent.has(quoteId(q))).map(quoteUri);
 	if (missing.length > 0) content = `${content.trimEnd()}\n${missing.join('\n')}`.trim();
 	if (!content.trim()) throw new PostBuildError(t.composer.errorEmpty);
 
@@ -202,7 +228,7 @@ export function buildPost(output: ComposerOutput, opts: { replyTarget?: NostrEve
 			addP(author);
 		}
 	}
-	for (const q of quotes) addQ(q.eventId, q.relayHints[0] || '', q.authorPubkey);
+	for (const q of quotes) addQ(quoteId(q), q.relayHints[0] || '', q.address ? undefined : q.authorPubkey);
 	for (const q of inlineQuotes(content)) addQ(q.id, q.relay, q.author);
 	// 本文のメンション（nostr:npub… / nostr:nprofile…）の人に p タグ（NIP-27 の例のとおり。通知が届く）
 	for (const pk of inlineMentions(content)) addP(pk);

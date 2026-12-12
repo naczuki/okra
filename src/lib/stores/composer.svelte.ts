@@ -7,11 +7,31 @@ import { blockIfReadOnly } from './readOnly';
 import type { NostrEvent } from '../nostr/types';
 import { customEmojis, session } from '../nostr/session.svelte';
 import type { ChannelInfo } from '../nostr/channels.svelte';
-import { displayName, eventCache, inboxRelays, profiles, putEvent, requestEvent, requestProfile } from '../nostr/cache.svelte';
+import {
+	addressCache,
+	displayName,
+	eventCache,
+	inboxRelays,
+	missingAddresses,
+	missingEvents,
+	profiles,
+	putEvent,
+	requestAddress,
+	requestEvent,
+	requestProfile
+} from '../nostr/cache.svelte';
 import { fetchEvents, publish, relayHint, withClientTag, writeRelays } from '../nostr/client';
 import { pollTags, POLL_KIND } from '../nostr/poll';
 import { addMyPoll } from '../nostr/polls.svelte';
-import { buildPost, channelRelaysOf, quoteUri, type ChannelPostRef, type ComposerOutput, type PostRef } from '../nostr/post';
+import {
+	buildPost,
+	channelRelaysOf,
+	quoteUri,
+	type Address,
+	type ChannelPostRef,
+	type ComposerOutput,
+	type PostRef
+} from '../nostr/post';
 import { sha256Hex, uploadFile } from '../nostr/upload';
 import {
 	composeOutput,
@@ -48,18 +68,34 @@ export const composer = $state({
 
 /**
  * 引用欄の1件。投稿の「引用」から入れたものは event を持つ。
- * 本文に貼った nevent / note から入れたものは、ID・リレーヒント・作者だけで、中身は eventCache に届くのを待つ
+ * 本文に貼った nevent / note から入れたものは、ID・リレーヒント・作者だけで、中身は eventCache に届くのを待つ。
+ * 貼った naddr（記事・絵文字セットなど）から入れたものは address を持ち、id はアドレス（kind:公開鍵:d）。中身は addressCache に届くのを待つ
  */
 export interface QuoteItem {
 	readonly id: string;
 	readonly relays: readonly string[];
 	readonly author?: string;
 	readonly event?: NostrEvent;
+	readonly address?: Address;
 }
 
 /** 引用欄の投稿（手元に無ければ undefined。取りに行っている途中か、見つからなかった） */
 export function quoteEvent(q: QuoteItem): NostrEvent | undefined {
-	return q.event ?? eventCache.get(q.id);
+	if (q.event) return q.event;
+	return q.address ? addressCache.get(q.id) : eventCache.get(q.id);
+}
+
+/**
+ * プロフィール（kind:0）を指す naddr の引用なら、その人の公開鍵（lumilumi の引用など。d が空）。
+ * 中身はイベントでなく、その人の今のプロフィールで見せる（TL の引用カードと同じ）
+ */
+export function quoteProfile(q: QuoteItem): string | undefined {
+	return q.address?.kind === 0 ? q.address.pubkey : undefined;
+}
+
+/** 引用欄の投稿が見つからなかった（リレーに無い） */
+export function quoteMissing(q: QuoteItem): boolean {
+	return !quoteEvent(q) && (q.address ? missingAddresses.has(q.id) : missingEvents.has(q.id));
 }
 
 /** 今の文脈（返信先・引用元・チャンネル）。投稿画面が表示と投稿の組み立てに使う */
@@ -224,8 +260,11 @@ export function addQuoteRefs(refs: readonly QuoteRef[]) {
 	const next = [...target.quotes];
 	for (const ref of refs) {
 		if (next.some((q) => q.id === ref.id)) continue;
-		next.push({ id: ref.id, relays: ref.relays, author: ref.author });
-		requestEvent(ref.id, [...ref.relays], ref.author);
+		next.push({ id: ref.id, relays: ref.relays, author: ref.author, ...(ref.address ? { address: ref.address } : {}) });
+		const a = ref.address;
+		// プロフィールの naddr は、その人の今のプロフィールで見せる（イベントは取りに行かない）
+		if (a && a.kind !== 0) requestAddress(a.kind, a.pubkey, a.identifier, [...ref.relays]);
+		else if (!a) requestEvent(ref.id, [...ref.relays], ref.author);
 		if (ref.author) requestProfile(ref.author);
 	}
 	target.quotes = next;
@@ -324,6 +363,12 @@ function postRefOf(event: NostrEvent): PostRef {
 
 /** 引用欄の1件の参照。中身が手元に無ければ（取りに行っている途中・見つからない）、貼った ID のリレーヒント・作者で */
 function quoteRefOf(q: QuoteItem): PostRef {
+	// 貼った naddr は naddr のまま引用する（記事などは書き直すと ID が変わるので、ID でなく場所で指す）
+	if (q.address) {
+		const known = quoteEvent(q);
+		const hint = q.relays.length === 0 && known ? relayHint(known.id) : undefined;
+		return { eventId: '', relayHints: hint ? [hint] : q.relays.slice(0, 3), address: q.address };
+	}
 	const event = quoteEvent(q);
 	if (event) {
 		const ref = postRefOf(event);
