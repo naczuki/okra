@@ -344,6 +344,21 @@ describe('extractQuoteRefs（貼り付けた投稿の ID を引用欄へ）', ()
 		// \ のついていない英字のすぐあとは、今までどおり単語の途中として扱う
 		expect(extractQuoteRefs(`abcnostr:${nevent}`).refs).toEqual([]);
 	});
+
+	it('naddr も取り出す（id はアドレス kind:公開鍵:d、作者は公開鍵）', () => {
+		const naddr = nip19.naddrEncode({ kind: 30023, pubkey: A, identifier: 'okra', relays: ['wss://r.example'] });
+		expect(extractQuoteRefs(`読んで\nnostr:${naddr}`)).toEqual({
+			text: '読んで',
+			refs: [
+				{
+					id: `30023:${A}:okra`,
+					relays: ['wss://r.example'],
+					author: A,
+					address: { kind: 30023, pubkey: A, identifier: 'okra' }
+				}
+			]
+		});
+	});
 });
 
 describe('extractMentions（検索欄の @ユーザー）', () => {

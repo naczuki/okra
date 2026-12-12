@@ -7,7 +7,7 @@
 	 * 組み立て・署名・送信は submitComposerPost（eHagaki を使っていたころからのもの）
 	 */
 	import { tick, untrack } from 'svelte';
-	import { displayName, missingEvents, profiles } from '../nostr/cache.svelte';
+	import { displayName, profiles } from '../nostr/cache.svelte';
 	import {
 		emojiAlias,
 		emojiQueryAt,
@@ -36,7 +36,8 @@
 	import { hashtagCandidates, hashtagState, pinHashtag, PIN_MAX, unpinHashtag } from '../stores/hashtags.svelte';
 	import { emojiTags } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
-	import { quoteLine, quotedChannelId } from '../nostr/quoteLine';
+	import { quoteParts, quotePartsText, quotedChannelId } from '../nostr/quoteLine';
+	import QuoteKind from './QuoteKind.svelte';
 	import { loadChannels } from '../nostr/channels.svelte';
 	import {
 		addFiles,
@@ -50,6 +51,8 @@
 		setAttachmentAlt,
 		moveQuote,
 		quoteEvent,
+		quoteMissing,
+		quoteProfile,
 		removeQuote,
 		submitDraft,
 		target,
@@ -211,9 +214,6 @@
 	const failed = $derived(draft.media.some((m) => m.status === 'error'));
 	const empty = $derived(!draft.text.trim() && draft.media.length === 0 && target.quotes.length === 0);
 	const canSend = $derived(!draft.sending && !pending && !failed && !empty);
-
-	/** 返信先・引用元の一行の説明（チャンネル・プロフィールなどは JSON でなく名前） */
-	const summary = quoteLine;
 
 	// 引用したチャンネルは、最新の名前・説明（作成者の kind:41）を読み込んでおく
 	$effect(() => {
@@ -957,11 +957,13 @@
 >
 	<div class="body">
 		{#if target.reply}
+			{@const parts = quoteParts(target.reply)}
 			<div class="context">
 				<Icon name="reply-to" size={16} />
 				<Avatar pubkey={target.reply.pubkey} size={18} />
 				<span class="who">{displayName(target.reply.pubkey)}</span>
-				<span class="text"><EmojiText text={summary(target.reply)} emojis={emojiMap(target.reply)} /></span>
+				{#if parts.kind}<QuoteKind label={parts.kind} />{/if}
+				<span class="text"><EmojiText text={quotePartsText(parts)} emojis={emojiMap(target.reply)} /></span>
 			</div>
 		{/if}
 		{#if draft.contentWarning}
@@ -1314,7 +1316,8 @@
 
 {#snippet quoteRow(q: QuoteItem, i: number, sortable: boolean)}
 	{@const event = quoteEvent(q)}
-	{@const missing = !event && missingEvents.has(q.id)}
+	{@const profile = quoteProfile(q)}
+	{@const missing = !profile && quoteMissing(q)}
 	<div
 		class="context"
 		class:missing
@@ -1333,10 +1336,18 @@
 			>
 		{/if}
 		<Icon name="quote" size={16} />
-		{#if event}
+		{#if profile}
+			<!-- プロフィールを指す naddr（d が空）：その人の今のプロフィール -->
+			<Avatar pubkey={profile} size={18} />
+			<span class="who">{displayName(profile)}</span>
+			<QuoteKind label={t.embed.kindProfile} />
+			<span class="text"></span>
+		{:else if event}
 			<Avatar pubkey={event.pubkey} size={18} />
 			<span class="who">{displayName(event.pubkey)}</span>
-			<span class="text"><EmojiText text={summary(event)} emojis={emojiMap(event)} /></span>
+			{@const parts = quoteParts(event)}
+			{#if parts.kind}<QuoteKind label={parts.kind} />{/if}
+			<span class="text"><EmojiText text={quotePartsText(parts)} emojis={emojiMap(event)} /></span>
 		{:else if missing}
 			<span class="text">{t.note.notFound}</span>
 		{:else}

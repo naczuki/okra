@@ -620,17 +620,20 @@ export function composeOutput(input: ComposeInput): ComposerOutput {
 
 /** 引用欄に入れる投稿の参照（貼り付けた nevent / note から） */
 export interface QuoteRef {
+	/** イベント ID。naddr ならアドレス（kind:公開鍵:d） */
 	id: string;
 	relays: string[];
 	author?: string;
+	/** naddr（記事・絵文字セットなど、アドレス指定のイベント）から入れたとき */
+	address?: { kind: number; pubkey: string; identifier: string };
 }
 
 /**
- * 投稿の ID（nostr:nevent1… / nostr:note1…。nostr: なしも）。
+ * 投稿の ID（nostr:nevent1… / nostr:note1… / nostr:naddr1…。nostr: なしも）。
  * URL の一部（https://njump.me/nevent1… など）や単語の途中は除く。
  * JSON からコピーした本文では改行が \n の2文字になっているので、そのすぐあとの ID は拾う（\nnostr:nevent1…）
  */
-const PASTED_REF = /(?<![/:.]|(?<!\\)\w)(?:nostr:)?((?:nevent1|note1)[a-z0-9]+)/gi;
+const PASTED_REF = /(?<![/:.]|(?<!\\)\w)(?:nostr:)?((?:nevent1|note1|naddr1)[a-z0-9]+)/gi;
 
 /**
  * 貼り付けた文から投稿の ID を取り出す。取り出した ID は文から消し、残りの文と、ID（出てきた順・同じものは1つ）を返す。
@@ -648,6 +651,14 @@ export function extractQuoteRefs(pasted: string): { text: string; refs: QuoteRef
 					id: decoded.data.id,
 					relays: (decoded.data.relays ?? []).filter((r) => r.startsWith('wss://')),
 					...(decoded.data.author ? { author: decoded.data.author } : {})
+				};
+			} else if (decoded.type === 'naddr') {
+				const { kind, pubkey, identifier } = decoded.data;
+				ref = {
+					id: `${kind}:${pubkey}:${identifier}`,
+					relays: (decoded.data.relays ?? []).filter((r) => r.startsWith('wss://')),
+					author: pubkey,
+					address: { kind, pubkey, identifier }
 				};
 			} else return all;
 		} catch {
