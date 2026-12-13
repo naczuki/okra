@@ -609,11 +609,33 @@
 			removeEventListener('pointercancel', cancel, true);
 			if (ev.type !== 'pointerup' || Math.hypot(ev.clientX - p.x, ev.clientY - p.y) > 12) return;
 			pickedAt = performance.now();
+			swallowNextClick(ev.view ?? window);
 			pickSuggestion(p.pick);
 		};
 		const cancel = up;
 		addEventListener('pointerup', up, true);
 		addEventListener('pointercancel', cancel, true);
+	}
+
+	/**
+	 * 候補を選ぶと候補の一覧が消えて、その下のピンの行が上にずれてくる。そのまま指を離したあとの click が、
+	 * 同じ場所に来たピンのボタンに当たって固定までされてしまうので（2026-12-13）、選んだ直後の click は捨てる。
+	 * 次に押し始めたとき・少し経ったときは捨てるのをやめる
+	 */
+	function swallowNextClick(win: Window) {
+		const swallow = (e: Event) => {
+			done();
+			e.preventDefault();
+			e.stopPropagation();
+		};
+		const done = () => {
+			clearTimeout(timer);
+			win.removeEventListener('click', swallow, true);
+			win.removeEventListener('pointerdown', done, true);
+		};
+		const timer = setTimeout(done, 800);
+		win.addEventListener('click', swallow, true);
+		win.addEventListener('pointerdown', done, true);
 	}
 
 	function onCandidateClick(pick: Pick) {
