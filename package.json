@@ -10,7 +10,7 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"prebuild": "node scripts/update-nips.mjs",
+		"prebuild": "node scripts/update-nips.mjs && node scripts/update-kinds.mjs",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",

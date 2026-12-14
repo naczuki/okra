@@ -130,7 +130,10 @@ export const note = {
 	/** nips の本体にまだ無い番号（提案中など）。行き先は PR の一覧 */
 	specNipDraft: (nip: string) => `NIP-${nip} の提案（PR）を GitHub で探す`,
 	specKind: (nip: string, kind: number) => `kind:${kind} の NIP-${nip} を GitHub で開く`,
-	specKindTable: (kind: number) => `kind:${kind}、NIP の kind の表を GitHub で開く`,
+	/** NIP の無い kind。name は kind の一覧の名前（英語のまま） */
+	specKindList: (kind: number, name: string) => `kind:${kind}（${name}）を kind の一覧で開く`,
+	/** NIP にも kind の一覧にも無い kind。行き先は一覧の先頭 */
+	specKindUnlisted: (kind: number) => `kind:${kind}、一覧に無い番号。kind の一覧を開く`,
 	emojiOpen: (name: string) => `${name} を見る`, // カスタム絵文字の読み上げ名
 
 	// ブリッジ（ほかの SNS から届いた投稿）
