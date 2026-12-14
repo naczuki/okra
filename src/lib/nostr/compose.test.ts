@@ -10,6 +10,7 @@ import {
 	emojiQueryAt,
 	emojiTags,
 	extractQuoteRefs,
+	takeTypedQuoteRefs,
 	hashtagsOf,
 	hashtagTags,
 	imetaTag,
@@ -358,6 +359,30 @@ describe('extractQuoteRefs（貼り付けた投稿の ID を引用欄へ）', ()
 				}
 			]
 		});
+	});
+});
+
+describe('takeTypedQuoteRefs（本文に打った投稿の ID を引用欄へ）', () => {
+	const naddr = nip19.naddrEncode({ kind: 30023, pubkey: A, identifier: 'okra' });
+	const nevent = nip19.neventEncode({ id: ID1 });
+
+	it('ID だけの行は行ごと消し、カーソルもずらす', () => {
+		const text = `読んで\nnostr:${naddr}\nおわり`;
+		const r = takeTypedQuoteRefs(text, text.length);
+		expect(r.text).toBe('読んで\nおわり');
+		expect(r.caret).toBe('読んで\nおわり'.length);
+		expect(r.refs.map((x) => x.id)).toEqual([`30023:${A}:okra`]);
+	});
+
+	it('行の終わりの ID は前の空白も消す。文の途中の ID はあとの空白だけ', () => {
+		expect(takeTypedQuoteRefs(`見て nostr:${nevent}`, 0).text).toBe('見て');
+		expect(takeTypedQuoteRefs(`前 nostr:${nevent} 後`, 0).text).toBe('前 後');
+	});
+
+	it('nostr: が無いもの・打ちかけ・URL の中はそのまま', () => {
+		for (const text of [naddr, 'nostr:naddr1qqqq', `https://njump.me/nostr:${naddr}`]) {
+			expect(takeTypedQuoteRefs(text, 0)).toEqual({ text, caret: 0, refs: [] });
+		}
 	});
 });
 

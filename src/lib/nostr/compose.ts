@@ -635,35 +635,45 @@ export interface QuoteRef {
  */
 const PASTED_REF = /(?<![/:.]|(?<!\\)\w)(?:nostr:)?((?:nevent1|note1|naddr1)[a-z0-9]+)/gi;
 
+/** 本文に打った投稿の ID。nostr: が付いたものだけ（本文に ID をそのまま書きたいときもあるので）。URL の一部は除く */
+const TYPED_REF = /(?<![/\w])nostr:((?:nevent1|note1|naddr1)[a-z0-9]+)/gi;
+
 /**
  * 貼り付けた文から投稿の ID を取り出す。取り出した ID は文から消し、残りの文と、ID（出てきた順・同じものは1つ）を返す。
  * ID が無いときは refs が空で text はそのまま
  */
+/** 投稿の ID（nevent1… / note1… / naddr1…）を引用欄に入れる形に。読めなければ undefined */
+function quoteRefOf(bech: string): QuoteRef | undefined {
+	try {
+		const decoded = nip19.decode(bech.toLowerCase());
+		if (decoded.type === 'note') return { id: decoded.data, relays: [] };
+		if (decoded.type === 'nevent') {
+			return {
+				id: decoded.data.id,
+				relays: (decoded.data.relays ?? []).filter((r) => r.startsWith('wss://')),
+				...(decoded.data.author ? { author: decoded.data.author } : {})
+			};
+		}
+		if (decoded.type === 'naddr') {
+			const { kind, pubkey, identifier } = decoded.data;
+			return {
+				id: `${kind}:${pubkey}:${identifier}`,
+				relays: (decoded.data.relays ?? []).filter((r) => r.startsWith('wss://')),
+				author: pubkey,
+				address: { kind, pubkey, identifier }
+			};
+		}
+	} catch {
+		// 打ちかけ・壊れた ID
+	}
+	return undefined;
+}
+
 export function extractQuoteRefs(pasted: string): { text: string; refs: QuoteRef[] } {
 	const refs: QuoteRef[] = [];
 	const text = pasted.replace(PASTED_REF, (all, bech: string) => {
-		let ref: QuoteRef;
-		try {
-			const decoded = nip19.decode(bech.toLowerCase());
-			if (decoded.type === 'note') ref = { id: decoded.data, relays: [] };
-			else if (decoded.type === 'nevent') {
-				ref = {
-					id: decoded.data.id,
-					relays: (decoded.data.relays ?? []).filter((r) => r.startsWith('wss://')),
-					...(decoded.data.author ? { author: decoded.data.author } : {})
-				};
-			} else if (decoded.type === 'naddr') {
-				const { kind, pubkey, identifier } = decoded.data;
-				ref = {
-					id: `${kind}:${pubkey}:${identifier}`,
-					relays: (decoded.data.relays ?? []).filter((r) => r.startsWith('wss://')),
-					author: pubkey,
-					address: { kind, pubkey, identifier }
-				};
-			} else return all;
-		} catch {
-			return all;
-		}
+		const ref = quoteRefOf(bech);
+		if (!ref) return all;
 		if (!refs.some((r) => r.id === ref.id)) refs.push(ref);
 		return '';
 	});
@@ -674,4 +684,41 @@ export function extractQuoteRefs(pasted: string): { text: string; refs: QuoteRef
 		.replace(/\n{3,}/g, '\n\n')
 		.trim();
 	return { text: tidy, refs };
+}
+
+/**
+ * 本文に打った（貼り付け以外で入った）nostr:nevent1… / nostr:note1… / nostr:naddr1… を取り出す（2026-12-14）。
+ * スマホで ID を貼ってから前に nostr: と打ったときなど。打ちかけの ID は読めないのでそのまま。
+ * 貼り付けと違って文全体は詰めず、ID とそのあとの空白だけを消す。ID だけの行は行ごと消す。カーソルの位置もずらす
+ */
+export function takeTypedQuoteRefs(text: string, caret: number): { text: string; caret: number; refs: QuoteRef[] } {
+	const refs: QuoteRef[] = [];
+	const cuts: [number, number][] = [];
+	for (const m of text.matchAll(TYPED_REF)) {
+		const ref = quoteRefOf(m[1]);
+		if (!ref) continue;
+		if (!refs.some((r) => r.id === ref.id)) refs.push(ref);
+		let start = m.index;
+		let end = start + m[0].length;
+		while (end < text.length && /[ \t　]/.test(text[end])) end++;
+		const lineStart = start === 0 || text[start - 1] === '\n';
+		if (lineStart && text[end] === '\n') end++;
+		else if (end === text.length || text[end] === '\n') {
+			// 行の終わりにある ID：前の空白も消す
+			while (start > 0 && /[ \t　]/.test(text[start - 1])) start--;
+		}
+		cuts.push([start, end]);
+	}
+	if (refs.length === 0) return { text, caret, refs };
+	let out = '';
+	let last = 0;
+	let next = caret;
+	for (const [start, end] of cuts) {
+		out += text.slice(last, start);
+		last = end;
+		if (caret >= end) next -= end - start;
+		else if (caret > start) next -= caret - start;
+	}
+	out += text.slice(last);
+	return { text: out, caret: Math.max(0, Math.min(next, out.length)), refs };
 }
