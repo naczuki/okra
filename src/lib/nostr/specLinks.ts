@@ -4,6 +4,7 @@
 // ここでは ` ` で囲んだコードと :shortcode: の中を外す。
 import { nipOfKind } from './kindNips';
 import mergedNips from './mergedNips.json';
+import registryKinds from './registryKinds.json';
 import { t } from '../i18n';
 
 export interface SpecLink {
@@ -15,7 +16,13 @@ export interface SpecLink {
 }
 
 const NIPS_BASE = 'https://github.com/nostr-protocol/nips/blob/master/';
-export const KIND_TABLE_URL = 'https://github.com/nostr-protocol/nips#event-kinds';
+// kind の一覧（nostr-protocol/registry-of-kinds の schema.yaml から作られた GitHub Pages のページ）。
+// 2026-12-13 に nips の README から kind の表が消え、こちらを見るようにと書かれた。
+// 末尾に #kind-N を付けるとその kind の説明が開く。一覧に無い番号を付けても何も起きないので、そのときは先頭を開く（2026-12-14 B案）
+export const KIND_LIST_URL = 'https://nostr-protocol.github.io/registry-of-kinds/';
+
+// 一覧にある kind の番号と名前。ビルドのたびに schema.yaml から作り直す（scripts/update-kinds.mjs、prebuild）。取れなかったときは前回のまま
+const REGISTRY_KINDS: Record<string, string> = registryKinds;
 
 // nips の本体（master）にある NIP の番号。ビルドのたびに README の一覧から作り直す（scripts/update-nips.mjs、prebuild）。
 // ここに無い番号（提案中のドラフトなど。例 NIP-5D）は本体のページが 404 になるので、タイトルにその番号を含む PR の一覧につなぐ。
@@ -47,7 +54,15 @@ function linkOf(text: string, nipPrefix: string | undefined, nipId: string | und
 	const nip = nipOfKind(kind);
 	return nip
 		? { text, url: `${NIPS_BASE}${nip}.md`, label: t.note.specKind(nip, kind) }
-		: { text, url: KIND_TABLE_URL, label: t.note.specKindTable(kind) };
+		: kindListLink(text, kind);
+}
+
+/** NIP の無い kind：一覧にあればその kind の説明、無ければ一覧の先頭 */
+function kindListLink(text: string, kind: number): SpecLink {
+	const name = REGISTRY_KINDS[String(kind)];
+	return name !== undefined
+		? { text, url: `${KIND_LIST_URL}#kind-${kind}`, label: t.note.specKindList(kind, name) }
+		: { text, url: KIND_LIST_URL, label: t.note.specKindUnlisted(kind) };
 }
 
 /** 正規表現の一致から SpecLink を作る（グループの並びは SPEC と同じ） */

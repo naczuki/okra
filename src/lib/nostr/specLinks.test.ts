@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KIND_TABLE_URL, specAriaLabel, splitSpecs, type SpecLink } from './specLinks';
+import { KIND_LIST_URL, specAriaLabel, splitSpecs, type SpecLink } from './specLinks';
 import { nipOfKind } from './kindNips';
 import { tokenize } from './content';
 import { markdownToBlocks } from './markdown';
@@ -70,9 +70,16 @@ describe('splitSpecs：kind', () => {
 		expect(urlOf(src)).toEqual([`${NIPS}${nip}.md`]);
 	});
 
-	it('表に無い kind は README の kind の表へ', () => {
-		expect(urlOf('kind:99999')).toEqual([KIND_TABLE_URL]);
-		expect(urlOf('kind:30')).toEqual([KIND_TABLE_URL]); // NKBIP だけの kind
+	it('NIP の無い kind は kind の一覧のその kind へ', () => {
+		expect(urlOf('kind:30')).toEqual([`${KIND_LIST_URL}#kind-30`]); // NKBIP だけの kind
+		expect(urlOf('kind:30031')).toEqual([`${KIND_LIST_URL}#kind-30031`]);
+		expect(links('kind:30031')[0].label).toBe('kind:30031（Sticker pack）を kind の一覧で開く');
+	});
+
+	it('一覧にも無い kind は kind の一覧の先頭へ', () => {
+		expect(urlOf('kind:99999')).toEqual([KIND_LIST_URL]);
+		expect(urlOf('kind:9389')).toEqual([KIND_LIST_URL]);
+		expect(links('kind:9389')[0].label).toBe('kind:9389、一覧に無い番号。kind の一覧を開く');
 	});
 
 	it.each(['kinds:[1]', 'mykind:1', 'kind:1a', 'kind:123456', 'kind of'])('%s はリンクにしない', (src) => {
@@ -117,6 +124,8 @@ describe('nipOfKind', () => {
 		expect(nipOfKind(10992)).toBe('CD');
 		expect(nipOfKind(30008)).toBe('58');
 		expect(nipOfKind(10000)).toBe('51');
+		expect(nipOfKind(30063)).toBe('82'); // NIP-51 と NIP-82 の両方。51 ではない方
+		expect(nipOfKind(30029)).toBe('51');
 	});
 });
 
