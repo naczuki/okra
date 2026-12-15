@@ -12,6 +12,7 @@
 		emojiAlias,
 		emojiQueryAt,
 		extractQuoteRefs,
+		takeTypedQuoteRefs,
 		hasMentions,
 		insertEmojiText,
 		insertMentionText,
@@ -745,6 +746,32 @@
 			updateSuggest();
 		});
 	}
+
+	// 本文に打って入った投稿の ID（スマホで ID を貼ってから前に nostr: と打ったときなど）も、手を止めて少ししたら
+	// 貼り付けと同じく引用欄へ移す（2026-12-14 ユーザーと決定）。日本語の変換中は待つ
+	$effect(() => {
+		const text = draft.text;
+		if (draft.poll || !/nostr:(?:nevent1|note1|naddr1)/i.test(text)) return;
+		const timer = setTimeout(function take() {
+			if (draft.text !== text || draft.poll) return;
+			if (composing) {
+				timer2 = setTimeout(take, 800);
+				return;
+			}
+			const focused = !!textarea && document.activeElement === textarea;
+			const caret = textarea?.selectionStart ?? text.length;
+			const r = takeTypedQuoteRefs(text, caret);
+			if (r.refs.length === 0) return;
+			draft.text = r.text;
+			addQuoteRefs(r.refs);
+			if (focused) void tick().then(() => textarea?.setSelectionRange(r.caret, r.caret));
+		}, 800);
+		let timer2: ReturnType<typeof setTimeout> | undefined;
+		return () => {
+			clearTimeout(timer);
+			clearTimeout(timer2);
+		};
+	});
 
 	// ---- 引用の並べ替え（つまみをドラッグ。つまみにフォーカスして ↑↓ でも） ----
 
