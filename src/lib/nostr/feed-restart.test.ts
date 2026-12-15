@@ -81,3 +81,32 @@ describe('Feed.restartAtTop', () => {
 		expect(feed.started).toBe(false);
 	});
 });
+
+describe('一番上を見ていない間の新着', () => {
+	it('表示の上限までは取っておき、戻ったら入れる', async () => {
+		const feed = new Feed(() => [{ kinds: [1] }], { maxItems: 5 });
+		await feed.start();
+		const holder = {};
+		feed.hold(holder, true);
+		for (let t = 101; t <= 105; t++) feed.add(note(t));
+		expect(feed.items.map((e) => e.created_at)).toEqual([100]);
+		feed.hold(holder, false);
+		await settle();
+		expect(state.asked).toBe(1);
+		expect(feed.items.map((e) => e.created_at)).toEqual([105, 104, 103, 102, 101]);
+	});
+
+	it('上限を超えたら捨てて、戻ったときに読み直す', async () => {
+		const feed = new Feed(() => [{ kinds: [1] }], { maxItems: 5 });
+		await feed.start();
+		const holder = {};
+		feed.hold(holder, true);
+		for (let t = 101; t <= 120; t++) feed.add(note(t));
+		expect(feed.items.map((e) => e.created_at)).toEqual([100]);
+		state.events = [note(120), note(119)];
+		feed.hold(holder, false);
+		await settle();
+		expect(state.asked).toBe(2);
+		expect(feed.items.map((e) => e.created_at)).toEqual([120, 119]);
+	});
+});
