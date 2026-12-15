@@ -374,9 +374,18 @@ export class Feed {
 		// 新しい方を外している間は差し込まない（↑ で一番上に戻るときに読み直す）
 		if (this.trimmedNewer) return;
 		if (this.#holders.size > 0) {
+			// 一番上に戻ったら読み直すことが決まっていれば、取っておかない（読み直しで取り直す）
+			if (this.#restartPending) return;
 			// 一番上を見ていない間は取っておく（同じものは新しい版だけ）
 			const waiting = this.#waiting.get(key);
 			if (!waiting || waiting.created_at < event.created_at) this.#waiting.set(key, event);
+			// 取っておく数にも上限を付ける。実況中に下を読んだまま何時間も置くと、上限なしでは溜まり続けて
+			// メモリを使い、戻ったときに全部を1件ずつ差し込んで固まる（2026-12-15）。
+			// 上限を超えたら捨てて、一番上に戻ったときに読み直す（表示の上限を超えた分は、どのみち出せない）
+			if (this.#waiting.size > this.#max) {
+				this.#waiting.clear();
+				this.#restartPending = true;
+			}
 			return;
 		}
 		// 床より古いもの（つなぎ直したときに送り直されたものなど）は、遡ったときに読む

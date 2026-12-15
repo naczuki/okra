@@ -41,6 +41,8 @@
 	const shownItems = $derived(items.filter((e) => e.created_at <= cutoff && !isMuted(e, muteExcept)));
 
 	let top = $state<HTMLElement>();
+	/** 一番上を見ていない（下を読んでいる）。リアクティブにはしない（見るのは裏に回ったときだけ） */
+	let holding = false;
 
 	// ↑（一番上に戻る）を置く所（タブ・重ねた画面）に、このタイムラインを知らせる
 	const host = getTopHost();
@@ -57,7 +59,7 @@
 		if (!marker) return;
 		const scroller = host?.scroller() ?? null;
 		const holder = {};
-		let holding = false;
+		holding = false;
 		const update = () => {
 			const rect = marker.getBoundingClientRect();
 			// 隠れているタブ（display: none）はそのまま（表示したときのスクロールで決め直す）
@@ -88,6 +90,25 @@
 	const PAGE = 60;
 	let shown = $state(PAGE);
 	const visible = $derived(shownItems.slice(0, shown));
+
+	/**
+	 * 裏に回ったタブ（display: none）で一番上を見ていたものは、上から HIDDEN_KEEP 件だけ画面に残す。
+	 * 開いたタブは見えていなくても画面ごと残るので、読み込んだぶん（最大200件の画像・埋め込みなど）を
+	 * 持ち続けて、長く開いているうちにブラウザが重くなっていた（2026-12-15 2A案）。
+	 * データ（items）はそのまま持っているので、戻って下へ読むと続きはすぐ出る。
+	 * 下を読んでいたタブは、戻ったときに同じ位置を出せるように今のまま残す
+	 */
+	const HIDDEN_KEEP = 20;
+	$effect(() => {
+		const marker = top;
+		if (!marker || typeof ResizeObserver === 'undefined') return;
+		const ro = new ResizeObserver((entries) => {
+			const hidden = entries.some((e) => e.contentRect.width === 0);
+			if (hidden && !holding && shown > HIDDEN_KEEP) shown = HIDDEN_KEEP;
+		});
+		ro.observe(marker);
+		return () => ro.disconnect();
+	});
 
 	/**
 	 * 読み込みが終わって古い方へ進めたら、下端がまだ見えているかを見直す（見えていれば続けて読む）。

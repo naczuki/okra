@@ -25,6 +25,23 @@
 		tapped = true;
 	}
 
+	/**
+	 * 埋め込みは中で X のページを丸ごと動かしていて重い（1件で数十MB）。投稿がタイムラインに残っている間
+	 * （最大200件・裏のタブも）ずっと置いておくと、長く開いているうちにブラウザが重くなるので、
+	 * 画面から2画面ぶんほど離れたら外して、同じ高さの枠だけ残す。近づいたらまた読み込む（2026-12-15 1A案）。
+	 * 隠れているタブ（display: none）の中では見えていない扱いになるので、それも外れる
+	 */
+	let box = $state<HTMLElement>();
+	let near = $state(true);
+	$effect(() => {
+		if (!loaded || !box || typeof IntersectionObserver === 'undefined') return;
+		const io = new IntersectionObserver((entries) => (near = entries.some((e) => e.isIntersecting)), {
+			rootMargin: '200% 0px'
+		});
+		io.observe(box);
+		return () => io.disconnect();
+	});
+
 	// 埋め込み側からの高さ通知（twttr.private.resize）を受けて iframe の高さを合わせる。
 	// 送り元オリジンと embedId が自分のものと一致したときだけ反映する
 	$effect(() => {
@@ -44,15 +61,17 @@
 </script>
 
 {#if loaded}
-	<iframe
-		class="tweet"
-		style:height={`${height}px`}
-		src={src}
-		title={t.note.tweetTip}
-		loading="lazy"
-		sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-		referrerpolicy="strict-origin-when-cross-origin"
-	></iframe>
+	<div class="tweet" style:height={`${height}px`} bind:this={box}>
+		{#if near}
+			<iframe
+				src={src}
+				title={t.note.tweetTip}
+				loading="lazy"
+				sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+				referrerpolicy="strict-origin-when-cross-origin"
+			></iframe>
+		{/if}
+	</div>
 {:else}
 	<button class="placeholder" type="button" onclick={load}>
 		<Icon name="link" size="1.15em" />{t.note.loadPost}<small>
@@ -70,6 +89,13 @@
 		border: 1px solid var(--border);
 		border-radius: 10px;
 		background: var(--surface);
+		overflow: hidden;
+	}
+	.tweet iframe {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border: 0;
 	}
 	.placeholder {
 		display: flex;
