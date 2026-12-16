@@ -41,7 +41,7 @@
 		label: string;
 		/**
 		 * メニューの中の項目から開く、重ねて出すメニュー（「ミュート ›」など）。
-		 * 項目の左に、元のメニューに少し重ねて出す（入らなければ、さらに重ねて画面の中に収める）。上端は項目にそろえる
+		 * 項目の右（入らなければ左）に、元のメニューに少し重ねて出す（どちらにも入らなければ、さらに重ねて画面の中に収める）。上端は項目にそろえる
 		 */
 		side?: boolean;
 		children: Snippet;
@@ -56,7 +56,9 @@
 	const GAP = 4;
 	const MARGIN = 8;
 	/** side のとき、元のメニューに重ねる幅 */
-	const SIDE_OVERLAP = 56;
+	const SIDE_OVERLAP = 24;
+	/** side を右に出すとき、ここまでなら重ねて右に収める */
+	const SIDE_OVERLAP_MAX = 96;
 
 	/** ボタンが画面の外に出たら閉じる。アンカー配置に対応していなければ、ここで位置も決める */
 	function place() {
@@ -80,7 +82,13 @@
 		if (side) {
 			const w = menu.offsetWidth;
 			const h = menu.offsetHeight;
-			const left = Math.min(Math.max(MARGIN, r.left - w + SIDE_OVERLAP), vw - w - MARGIN);
+			// 右に入れば右（元のメニューに少し重ねる）、入らなければ左（スマホなど）。左にも入らなければ、さらに重ねて画面の中に収める
+			// （右は、重なりを SIDE_OVERLAP_MAX まで増やせば入るときも右）
+			const right = Math.min(r.right - SIDE_OVERLAP, vw - w - MARGIN);
+			const left =
+				right >= r.right - SIDE_OVERLAP_MAX
+					? right
+					: Math.min(Math.max(MARGIN, r.left - w + SIDE_OVERLAP), vw - w - MARGIN);
 			const top = Math.min(Math.max(MARGIN, r.top), vh - h - MARGIN);
 			menu.style.left = `${Math.max(MARGIN, left)}px`;
 			menu.style.top = `${Math.max(MARGIN, top)}px`;
