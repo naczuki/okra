@@ -56,5 +56,9 @@ export const common = {
 	muteUser: 'ユーザーをミュート',
 	unmuteUser: 'ユーザーのミュートを解除',
 	muteThread: 'スレッドをミュート',
-	unmuteThread: 'スレッドのミュートを解除'
+	unmuteThread: 'スレッドのミュートを解除',
+	/** 投稿の「⋯」のミュートの区画。タグが4個以上ならまとめて1項目にして、押すと一覧 */
+	muteHashtag: (tag: string) => `#${tag} をミュート`,
+	muteHashtagPick: 'ハッシュタグをミュート…',
+	muteHashtagPickTitle: 'ミュートするハッシュタグ'
 };

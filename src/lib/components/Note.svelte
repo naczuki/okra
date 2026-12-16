@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { guest } from '../stores/guest.svelte';
 	import { repost, repostedEvent } from '../nostr/actions';
 	import { undoRepost } from '../stores/reactionRepost';
@@ -29,9 +30,9 @@
 	import ReplyTo from './ReplyTo.svelte';
 	import { deleteEvents, isDeleted } from '../nostr/deletions.svelte';
 	import { confirmAction } from '../stores/confirm.svelte';
-	import { mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
-	import { threadRootOf } from '../nostr/mutelist';
-	import { muteThread, muteUser, unmuteThread, unmuteUser } from '../stores/mute';
+	import { mutedHashtags, mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
+	import { normalizeMuteValue, threadRootOf } from '../nostr/mutelist';
+	import { confirmMuteHashtag, muteThread, muteUser, unmuteThread, unmuteUser } from '../stores/mute';
 	import { reactionEmoji as reactionEmojiOf } from '../nostr/tags';
 	import ReactionContent from './ReactionContent.svelte';
 	import ReactionTarget from './ReactionTarget.svelte';
@@ -148,6 +149,33 @@
 	function toggleThreadMute() {
 		moreOpen = false;
 		void (threadMuted ? unmuteThread(threadRoot) : muteThread(threadRoot));
+	}
+
+	// ハッシュタグのミュート（投稿の t タグ。設定のミュートと同じく小文字にそろえる）。
+	// 3個までは1つずつ、4個以上は「ハッシュタグをミュート…」にまとめ、押すとメニューの中を一覧に切り替える
+	const muteTags = $derived([
+		...new Set(
+			event.tags
+				.filter((x) => x[0] === 't' && typeof x[1] === 'string')
+				.map((x) => normalizeMuteValue('t', x[1]))
+				.filter((x) => x !== '' && !mutedHashtags.has(x))
+		)
+	]);
+	let tagPick = $state(false);
+	$effect(() => {
+		if (!moreOpen) tagPick = false;
+	});
+
+	/** 「ハッシュタグをミュート…」：メニューの中をタグの一覧だけにして、先頭の項目にフォーカスを移す（押したボタンが消えるため） */
+	async function openTagPick() {
+		tagPick = true;
+		await tick();
+		document.getElementById(`${uid}-more`)?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+	}
+
+	function muteTag(tag: string) {
+		moreOpen = false;
+		void confirmMuteHashtag(tag);
 	}
 
 	const reactionEmoji = $derived(event.kind === 7 ? reactionEmojiOf(event) : undefined);
@@ -435,34 +463,54 @@
 						popovertarget="{uid}-more"><Icon name="more" /></button
 					>
 					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
-						<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
-						<IdMenuItems {event} id={neventOf(event)} />
-						{#if event.kind === 1}
-							<!-- ブックマーク（NIP-51 kind:10003 の e タグは kind:1 の投稿） -->
-							<BookmarkMenuItems {event} />
-						{/if}
-						{#if canPin}
-							<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
-								>{pinned ? t.note.unpin : t.note.pin}</MenuItem
-							>
-						{/if}
-						{#if !mine || canMuteThread}
-							<MenuSection title={t.common.muteSection}>
-								{#if !mine}
-									<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}
-										>{userMuted ? t.common.unmuteUser : t.common.muteUser}</MenuItem
+						{#if tagPick}
+							<!-- 「ハッシュタグをミュート…」を押したあとは、メニューの中をタグの一覧だけにする -->
+							<MenuSection title={t.common.muteHashtagPickTitle}>
+								{#each muteTags as tag (tag)}
+									<MenuItem icon="hash-mute" disabled={muteState.busy} onclick={() => muteTag(tag)}
+										>{t.common.muteHashtag(tag)}</MenuItem
 									>
-								{/if}
-								{#if canMuteThread}
-									<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleThreadMute}
-										>{threadMuted ? t.common.unmuteThread : t.common.muteThread}</MenuItem
-									>
-								{/if}
+								{/each}
 							</MenuSection>
-						{/if}
-						{#if mine}
-							<!-- 削除は線で区切って一番下に（よく使う項目から離す） -->
-							<MenuSection><MenuItem icon="trash" danger onclick={remove}>{t.note.delete}</MenuItem></MenuSection>
+						{:else}
+							<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
+							<IdMenuItems {event} id={neventOf(event)} />
+							{#if event.kind === 1}
+								<!-- ブックマーク（NIP-51 kind:10003 の e タグは kind:1 の投稿） -->
+								<BookmarkMenuItems {event} />
+							{/if}
+							{#if canPin}
+								<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
+									>{pinned ? t.note.unpin : t.note.pin}</MenuItem
+								>
+							{/if}
+							{#if !mine || canMuteThread || muteTags.length}
+								<MenuSection title={t.common.muteSection}>
+									{#if !mine}
+										<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}
+											>{userMuted ? t.common.unmuteUser : t.common.muteUser}</MenuItem
+										>
+									{/if}
+									{#if canMuteThread}
+										<MenuItem icon="mute" disabled={muteState.busy} onclick={toggleThreadMute}
+											>{threadMuted ? t.common.unmuteThread : t.common.muteThread}</MenuItem
+										>
+									{/if}
+									{#if muteTags.length > 3}
+										<MenuItem icon="hash-mute" keepOpen onclick={openTagPick}>{t.common.muteHashtagPick}</MenuItem>
+									{:else}
+										{#each muteTags as tag (tag)}
+											<MenuItem icon="hash-mute" disabled={muteState.busy} onclick={() => muteTag(tag)}
+												>{t.common.muteHashtag(tag)}</MenuItem
+											>
+										{/each}
+									{/if}
+								</MenuSection>
+							{/if}
+							{#if mine}
+								<!-- 削除は線で区切って一番下に（よく使う項目から離す） -->
+								<MenuSection><MenuItem icon="trash" danger onclick={remove}>{t.note.delete}</MenuItem></MenuSection>
+							{/if}
 						{/if}
 					</PopupMenu>
 				</footer>

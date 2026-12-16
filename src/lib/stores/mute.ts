@@ -52,6 +52,16 @@ export async function unmuteWord(word: string) {
 	await save('word', word, false, t.actions.toastWordUnmuted(word));
 }
 
+/** 投稿の「⋯」から。確認してから足す */
+export async function confirmMuteHashtag(tag: string) {
+	const ok = await confirmAction({
+		title: t.actions.confirmMuteHashtagTitle(tag),
+		message: t.actions.confirmMuteHashtagMessage(NOTE),
+		okLabel: t.actions.confirmMuteOk
+	});
+	if (ok) await save('t', tag, true, t.actions.toastTagMuted(tag));
+}
+
 /** 設定画面から足す。保存できたら true（入力欄を空にするため） */
 export async function muteHashtag(tag: string): Promise<boolean> {
 	return saveOk('t', tag, t.actions.toastTagMuted(tag));

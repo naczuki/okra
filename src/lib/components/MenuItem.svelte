@@ -9,6 +9,7 @@
 		icon,
 		danger = false,
 		disabled = false,
+		keepOpen = false,
 		onclick,
 		href,
 		children
@@ -17,6 +18,8 @@
 		/** 削除など（赤い文字） */
 		danger?: boolean;
 		disabled?: boolean;
+		/** 押してもメニューを閉じない（メニューの中身を切り替える項目） */
+		keepOpen?: boolean;
 		onclick?: () => void;
 		/** 新しいタブで開くリンク（onclick の代わり） */
 		href?: string;
@@ -38,7 +41,7 @@
 		class:danger
 		{disabled}
 		onclick={() => {
-			close();
+			if (!keepOpen) close();
 			onclick?.();
 		}}
 	>

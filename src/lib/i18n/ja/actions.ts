@@ -22,6 +22,8 @@ export const actions = {
 	confirmMuteUserMessage: (note: string) => `このアカウントの投稿・リポスト・リアクション・通知を表示しなくなります。${note}`,
 	confirmMuteThreadTitle: 'このスレッドをミュートしますか？',
 	confirmMuteThreadMessage: (note: string) => `このスレッドの投稿・リプライと、そこへのリアクションなどの通知を表示しなくなります。${note}`,
+	confirmMuteHashtagTitle: (tag: string) => `#${tag} をミュートしますか？`,
+	confirmMuteHashtagMessage: (note: string) => `このハッシュタグが付いた投稿と、そこへのリアクションなどの通知を表示しなくなります。${note}`,
 	confirmMuteOk: 'ミュートする',
 	toastUserMuted: (name: string) => `${name} をミュートしました`,
 	toastUserUnmuted: (name: string) => `${name} のミュートを解除しました`,

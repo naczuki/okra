@@ -293,7 +293,8 @@
 	const MUTED = {
 		'user-mute': 'user',
 		'repost-mute': 'repost',
-		'okra-mute': 'okra'
+		'okra-mute': 'okra',
+		'hash-mute': 'hash'
 	} satisfies Record<string, keyof typeof ICONS>;
 	const MUTED_SLASH = 'M3 3l18 18';
 	/** 元の線を消す幅（斜め線のまわり） */
