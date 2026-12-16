@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { tick } from 'svelte';
 	import { guest } from '../stores/guest.svelte';
 	import { repost, repostedEvent } from '../nostr/actions';
 	import { undoRepost } from '../stores/reactionRepost';
@@ -161,17 +160,9 @@
 				.filter((x) => x !== '' && !mutedHashtags.has(x))
 		)
 	]);
-	let tagPick = $state(false);
-	$effect(() => {
-		if (!moreOpen) tagPick = false;
-	});
-
-	/** 「ハッシュタグをミュート…」：メニューの中をタグの一覧だけにして、先頭の項目にフォーカスを移す（押したボタンが消えるため） */
-	async function openTagPick() {
-		tagPick = true;
-		await tick();
-		document.getElementById(`${uid}-more`)?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
-	}
+	// ミュートの項目は「⋯」の中で1つ（「ミュート ›」）にまとめ、押すと横に重ねてミュートのメニューを出す（2026-12-17 ユーザー指定。メニューが長くなったため）
+	let muteOpen = $state(false);
+	let muteButton = $state<HTMLElement>();
 
 	function muteTag(tag: string) {
 		moreOpen = false;
@@ -463,29 +454,27 @@
 						popovertarget="{uid}-more"><Icon name="more" /></button
 					>
 					<PopupMenu id="{uid}-more" anchor={moreButton} bind:open={moreOpen} label={t.common.more}>
-						{#if tagPick}
-							<!-- 「ハッシュタグをミュート…」を押したあとは、メニューの中をタグの一覧だけにする -->
-							<MenuSection title={t.common.muteHashtagPickTitle}>
-								{#each muteTags as tag (tag)}
-									<MenuItem icon="hash-mute" disabled={muteState.busy} onclick={() => muteTag(tag)}
-										>{t.common.muteHashtag(tag)}</MenuItem
-									>
-								{/each}
-							</MenuSection>
-						{:else}
-							<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
-							<IdMenuItems {event} id={neventOf(event)} />
-							{#if event.kind === 1}
-								<!-- ブックマーク（NIP-51 kind:10003 の e タグは kind:1 の投稿） -->
-								<BookmarkMenuItems {event} />
-							{/if}
-							{#if canPin}
-								<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
-									>{pinned ? t.note.unpin : t.note.pin}</MenuItem
+						<MenuItem icon="around" onclick={openAround}>{t.note.around}</MenuItem>
+						<IdMenuItems {event} id={neventOf(event)} />
+						{#if event.kind === 1}
+							<!-- ブックマーク（NIP-51 kind:10003 の e タグは kind:1 の投稿） -->
+							<BookmarkMenuItems {event} />
+						{/if}
+						{#if canPin}
+							<MenuItem icon="pin" disabled={myPins.busy} onclick={togglePin}
+								>{pinned ? t.note.unpin : t.note.pin}</MenuItem
+							>
+						{/if}
+						{#if !mine || canMuteThread || muteTags.length}
+							<MenuSection>
+								<MenuItem
+									icon="mute"
+									chevron
+									bind:el={muteButton}
+									popovertarget="{uid}-mute"
+									expanded={muteOpen}>{t.common.muteSection}</MenuItem
 								>
-							{/if}
-							{#if !mine || canMuteThread || muteTags.length}
-								<MenuSection title={t.common.muteSection}>
+								<PopupMenu id="{uid}-mute" anchor={muteButton} bind:open={muteOpen} label={t.common.muteSection} side>
 									{#if !mine}
 										<MenuItem icon="user-mute" disabled={muteState.busy} onclick={toggleUserMute}
 											>{userMuted ? t.common.unmuteUser : t.common.muteUser}</MenuItem
@@ -496,21 +485,17 @@
 											>{threadMuted ? t.common.unmuteThread : t.common.muteThread}</MenuItem
 										>
 									{/if}
-									{#if muteTags.length > 3}
-										<MenuItem icon="hash-mute" keepOpen onclick={openTagPick}>{t.common.muteHashtagPick}</MenuItem>
-									{:else}
-										{#each muteTags as tag (tag)}
-											<MenuItem icon="hash-mute" disabled={muteState.busy} onclick={() => muteTag(tag)}
-												>{t.common.muteHashtag(tag)}</MenuItem
-											>
-										{/each}
-									{/if}
-								</MenuSection>
-							{/if}
-							{#if mine}
-								<!-- 削除は線で区切って一番下に（よく使う項目から離す） -->
-								<MenuSection><MenuItem icon="trash" danger onclick={remove}>{t.note.delete}</MenuItem></MenuSection>
-							{/if}
+									{#each muteTags as tag (tag)}
+										<MenuItem icon="hash-mute" disabled={muteState.busy} onclick={() => muteTag(tag)}
+											>{t.common.muteHashtag(tag)}</MenuItem
+										>
+									{/each}
+								</PopupMenu>
+							</MenuSection>
+						{/if}
+						{#if mine}
+							<!-- 削除は線で区切って一番下に（よく使う項目から離す） -->
+							<MenuSection><MenuItem icon="trash" danger onclick={remove}>{t.note.delete}</MenuItem></MenuSection>
 						{/if}
 					</PopupMenu>
 				</footer>

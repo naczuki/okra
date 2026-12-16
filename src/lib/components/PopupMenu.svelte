@@ -29,6 +29,7 @@
 		anchor,
 		open = $bindable(false),
 		label,
+		side = false,
 		children
 	}: {
 		id: string;
@@ -38,6 +39,11 @@
 		open?: boolean;
 		/** メニューの名前（読み上げ用） */
 		label: string;
+		/**
+		 * メニューの中の項目から開く、重ねて出すメニュー（「ミュート ›」など）。
+		 * 項目の右（入らなければ左）に、元のメニューに少し重ねて出す（どちらにも入らなければ、さらに重ねて画面の中に収める）。上端は項目にそろえる
+		 */
+		side?: boolean;
 		children: Snippet;
 	} = $props();
 
@@ -49,6 +55,10 @@
 
 	const GAP = 4;
 	const MARGIN = 8;
+	/** side のとき、元のメニューに重ねる幅 */
+	const SIDE_OVERLAP = 24;
+	/** side を右に出すとき、ここまでなら重ねて右に収める */
+	const SIDE_OVERLAP_MAX = 96;
 
 	/** ボタンが画面の外に出たら閉じる。アンカー配置に対応していなければ、ここで位置も決める */
 	function place() {
@@ -69,6 +79,22 @@
 		const full = menu.scrollHeight + (menu.offsetHeight - menu.clientHeight);
 		const fits = full <= below || full <= above;
 		menu.style.maxHeight = fits ? '' : `${Math.max(below, above)}px`;
+		if (side) {
+			const w = menu.offsetWidth;
+			const h = menu.offsetHeight;
+			// 右に入れば右（元のメニューに少し重ねる）、入らなければ左（スマホなど）。左にも入らなければ、さらに重ねて画面の中に収める
+			// （右は、重なりを SIDE_OVERLAP_MAX まで増やせば入るときも右）
+			const right = Math.min(r.right - SIDE_OVERLAP, vw - w - MARGIN);
+			const left =
+				right >= r.right - SIDE_OVERLAP_MAX
+					? right
+					: Math.min(Math.max(MARGIN, r.left - w + SIDE_OVERLAP), vw - w - MARGIN);
+			const top = Math.min(Math.max(MARGIN, r.top), vh - h - MARGIN);
+			menu.style.left = `${Math.max(MARGIN, left)}px`;
+			menu.style.top = `${Math.max(MARGIN, top)}px`;
+			placed = true;
+			return;
+		}
 		if (anchorPositioning) return;
 		const w = menu.offsetWidth;
 		const h = menu.offsetHeight;
@@ -134,6 +160,9 @@
 		const onpointerdown = (e: PointerEvent) => {
 			const t = e.target as Node | null;
 			if (!t || el?.contains(t) || anchor?.contains(t)) return;
+			// 重ねて出したメニュー（side）の中を押したときは、外ではない
+			const at = t instanceof Element ? t : t.parentElement;
+			if (at?.closest('.popup')) return;
 			swallowNextClick();
 		};
 		document.addEventListener('pointerdown', onpointerdown, { capture: true });
@@ -165,6 +194,7 @@
 	{id}
 	popover="auto"
 	class="popup"
+	class:side
 	class:placed
 	role="group"
 	aria-label={label}
@@ -204,7 +234,7 @@
 				flip-block flip-inline;
 		}
 	}
-	/* 対応していないブラウザ：既定の位置（画面の真ん中）をやめ、開いたときに place() で left・top を決める */
+	/* 対応していないブラウザと、重ねて出すメニュー（side）：既定の位置（画面の真ん中）をやめ、開いたときに place() で left・top を決める */
 	@supports not (position-area: block-end) {
 		.popup {
 			position: fixed;
@@ -215,5 +245,15 @@
 		.popup.placed {
 			visibility: visible;
 		}
+	}
+	.popup.side {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		position-area: none;
+		visibility: hidden;
+	}
+	.popup.side.placed {
+		visibility: visible;
 	}
 </style>
