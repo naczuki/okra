@@ -296,6 +296,10 @@ export async function setMuted(type: MuteType, value: string, mute: boolean): Pr
 	if (!me) throw new Error(t.errors.notLoggedIn);
 	if (muteState.busy) throw new Error(t.errors.busy);
 	muteState.busy = true;
+	// 画面にはすぐ反映する（最新版の取り直し・暗号化・送信を待つと、拡張機能の確認なども挟んで数秒かかるため）。
+	// 保存できなければ、元のリストから作り直して戻す
+	preview(type, value, mute);
+	let saved = false;
 	try {
 		const latest = await fetchLatest(
 			{ kinds: [MUTE_LIST_KIND], authors: [me] },
@@ -317,6 +321,7 @@ export async function setMuted(type: MuteType, value: string, mute: boolean): Pr
 			muteState.privateError = '';
 			apply(base, priv);
 			saveCache();
+			saved = true;
 			return;
 		}
 		// 非公開の項目は NIP-44 で暗号化し直す（NIP-04 だったものも NIP-44 になる。無くなったら content は空）
@@ -327,11 +332,21 @@ export async function setMuted(type: MuteType, value: string, mute: boolean): Pr
 			tags: next.publicTags,
 			created_at: replaceableCreatedAt(base)
 		});
+		saved = true;
 		if (muteState.pubkey !== me) return;
 		muteState.privateError = '';
 		apply(event, next.privateTags);
 		saveCache();
 	} finally {
 		muteState.busy = false;
+		if (!saved && muteState.pubkey === me) rebuild();
 	}
+}
+
+/** 保存の前に、表示に使う一覧だけ先に変える（setMuted） */
+function preview(type: MuteType, value: string, mute: boolean) {
+	const set = { p: mutedPubkeys, e: mutedThreads, t: mutedHashtags, word: mutedWords }[type];
+	const v = normalizeMuteValue(type, value);
+	if (mute) set.add(v);
+	else set.delete(v);
 }

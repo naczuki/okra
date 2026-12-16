@@ -1,11 +1,12 @@
 <script lang="ts">
 	// 「その他」（⋯）の ID・JSON の項目のまとまり：ID をコピー・okra のリンクをコピー。
 	// わかる人用モード（設定 › 表示）のときは「ID（nevent）をコピー」のように形まで書き、
-	// 16進数の ID のコピー・JSON（受け取ったリレー）・ブロードキャストも出す
+	// JSON（受け取ったリレー）・ブロードキャストも出す。
+	// 16進数の ID のコピーは 2026-12-16 にユーザーの指示で外した（メニューが長くなったため。ID は JSON のシートで見られる）
 	import { blockedByProtection } from '../nostr/broadcast';
 	import { session } from '../nostr/session.svelte';
 	import type { NostrEvent } from '../nostr/types';
-	import { copyHexId, copyId, copyIdLabel } from '../stores/copyId';
+	import { copyId, copyIdLabel } from '../stores/copyId';
 	import { showEventInfo } from '../stores/eventInfo.svelte';
 	import { copyOkraLink } from '../stores/okraLink';
 	import { settings } from '../stores/settings.svelte';
@@ -29,9 +30,6 @@
 </script>
 
 <MenuItem icon="copy" onclick={() => copyId(id, `nostr:${id}`)}>{copyIdLabel(id)}</MenuItem>
-{#if settings.expertMode}
-	<MenuItem icon="copy" onclick={() => copyHexId(event.id)}>{t.common.copyHexId}</MenuItem>
-{/if}
 {#if okraLink}
 	<MenuItem icon="link" onclick={() => copyOkraLink(id)}>{t.common.copyOkraLink}</MenuItem>
 {/if}
