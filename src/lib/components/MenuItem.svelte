@@ -10,6 +10,10 @@
 		danger = false,
 		disabled = false,
 		keepOpen = false,
+		chevron = false,
+		popovertarget,
+		expanded,
+		el = $bindable(),
 		onclick,
 		href,
 		children
@@ -20,6 +24,13 @@
 		disabled?: boolean;
 		/** 押してもメニューを閉じない（メニューの中身を切り替える項目） */
 		keepOpen?: boolean;
+		/** 右端に「›」（押すとメニューの中が切り替わる項目） */
+		chevron?: boolean;
+		/** 押すと開く、重ねて出すメニュー（PopupMenu の side）の id */
+		popovertarget?: string;
+		/** 重ねて出すメニューが開いているか（読み上げ用） */
+		expanded?: boolean;
+		el?: HTMLElement;
 		onclick?: () => void;
 		/** 新しいタブで開くリンク（onclick の代わり） */
 		href?: string;
@@ -36,17 +47,21 @@
 	</a>
 {:else}
 	<button
+		bind:this={el}
 		type="button"
 		class="item"
 		class:danger
 		{disabled}
+		{popovertarget}
+		aria-expanded={expanded}
 		onclick={() => {
-			if (!keepOpen) close();
+			if (!keepOpen && !popovertarget) close();
 			onclick?.();
 		}}
 	>
 		<Icon name={icon} size={20} />
 		<span class="label">{@render children()}</span>
+		{#if chevron}<span class="chevron"><Icon name="chevron-right" size={16} /></span>{/if}
 	</button>
 {/if}
 
@@ -81,6 +96,11 @@
 	.item.danger {
 		color: var(--danger);
 		font-weight: 700;
+	}
+	.chevron {
+		display: flex;
+		margin-left: auto;
+		color: var(--muted);
 	}
 	.label {
 		min-width: 0;
