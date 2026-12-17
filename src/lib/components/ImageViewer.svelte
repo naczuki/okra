@@ -6,6 +6,7 @@
 	import { imageViewer } from '../stores/imageViewer.svelte';
 	import { mediaName } from '../nostr/content';
 	import { t } from '../i18n';
+	import { imageSrc } from './brokenImages.svelte';
 
 	let dialog = $state<HTMLDialogElement>();
 	const count = $derived(imageViewer.urls.length);
@@ -112,7 +113,8 @@
 					<!-- svelte-ignore a11y_media_has_caption -->
 					<video src={url} controls autoplay playsinline aria-label={name}></video>
 				{:else}
-					<img src={url} alt={name} decoding="async" referrerpolicy="no-referrer" />
+					<!-- 直接では読み込めなかった画像は、TL と同じく中継（/api/image）を通す -->
+					<img src={imageSrc(url)} alt={name} decoding="async" referrerpolicy="no-referrer" />
 				{/if}
 			{/key}
 		</div>

@@ -9,7 +9,7 @@ export interface RateLimiter {
 	limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-export type LimiterName = 'OGP_LIMITER' | 'FONTS_LIMITER';
+export type LimiterName = 'OGP_LIMITER' | 'FONTS_LIMITER' | 'IMAGE_LIMITER';
 
 /** wrangler.jsonc の ratelimits で作った回数制限。無ければ undefined */
 export function limiterOf(name: LimiterName): RateLimiter | undefined {

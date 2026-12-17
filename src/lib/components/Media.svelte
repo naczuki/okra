@@ -4,7 +4,7 @@
 	import { openImageViewer } from '../stores/imageViewer.svelte';
 	import { mediaName } from '../nostr/content';
 	import { t } from '../i18n';
-	import { imageSrc, isBroken, markBroken, unmarkBroken, watchStall } from './brokenImages.svelte';
+	import { imageFailed, imageSrc, isBroken, unmarkBroken, watchStall } from './brokenImages.svelte';
 	import { inThreadView } from '../stores/threadView';
 	import { untrack } from 'svelte';
 	import AnimatedImage from './AnimatedImage.svelte';
@@ -188,7 +188,7 @@
 					referrerpolicy="no-referrer"
 					class={dim ? 'sized' : ''}
 					style={dim ? `--w:${dim[0]};--h:${dim[1]}` : undefined}
-					onerror={() => markBroken(url)}
+					onerror={(e) => imageFailed(url, (e.currentTarget as HTMLImageElement).src)}
 					{@attach watchStall(url)}
 					{playing}
 					bind:still

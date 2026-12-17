@@ -7,7 +7,7 @@
 	import { isImageDataUrl } from '../nostr/tags';
 	import { openView } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
-	import { imageSrc, isBroken, markBroken, watchStall } from './brokenImages.svelte';
+	import { imageFailed, imageSrc, isBroken, watchStall } from './brokenImages.svelte';
 	import Icon from './Icon.svelte';
 	import { t } from '../i18n';
 
@@ -67,7 +67,7 @@
 				loading="lazy"
 				decoding="async"
 				referrerpolicy="no-referrer"
-				onerror={() => markBroken(picture)}
+				onerror={(e) => imageFailed(picture, (e.currentTarget as HTMLImageElement).src)}
 				{@attach !isImageDataUrl(picture) ? watchStall(picture) : undefined}
 			/>
 		{:else}

@@ -310,3 +310,43 @@ describe('止まった画像の読み直しは、目印を付けた別の URL �
 		expect(mod.withRetryParam('data:image/png;base64,AAAA', 1)).toBe('data:image/png;base64,AAAA');
 	});
 });
+
+describe('直接読み込めなかった画像は中継（/api/image）を通す', () => {
+	const proxied = (url: string) => `/api/image?url=${encodeURIComponent(url)}`;
+
+	it('1回目の error では代わりの絵にせず、中継の URL で読み直す', () => {
+		mod.imageFailed(A);
+		expect(mod.isBroken(A)).toBe(false);
+		expect(mod.imageSrc(A)).toBe(proxied(A));
+	});
+
+	it('中継でも読み込めなければ、代わりの絵にして読み直しを待つ（読み直しも中継で）', async () => {
+		mod.imageFailed(A);
+		mod.imageFailed(A);
+		expect(mod.isBroken(A)).toBe(true);
+		net.ok.add(proxied(A));
+		await vi.advanceTimersByTimeAsync(mod.RETRY_DELAYS[0]);
+		expect(net.loads).toContain(proxied(A));
+		expect(mod.isBroken(A)).toBe(false);
+	});
+
+	it('同じ画像を並べた所が一斉に error になっても、直接の読み込みの error では代わりの絵にしない', () => {
+		mod.imageFailed(A, A);
+		mod.imageFailed(A, A);
+		expect(mod.isBroken(A)).toBe(false);
+		mod.imageFailed(A, `https://okra.example${proxied(A)}`);
+		expect(mod.isBroken(A)).toBe(true);
+	});
+
+	it('data: の画像は中継しない', () => {
+		const d = 'data:image/png;base64,AAAA';
+		mod.imageFailed(d);
+		expect(mod.isBroken(d)).toBe(true);
+		expect(mod.imageSrc(d)).toBe(d);
+	});
+
+	it('止まった画像（stalled）は中継せず、いつもの読み直しに進む', () => {
+		mod.markBroken(A, true);
+		expect(mod.imageSrc(A)).toBe(`${A}?okra-retry=1`);
+	});
+});

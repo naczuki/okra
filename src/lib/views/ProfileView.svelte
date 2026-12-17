@@ -3,6 +3,7 @@
 	import { viewImageLink } from '../stores/imageViewer.svelte';
 	import { isSafeUrl } from '../nostr/tags';
 	import AnimatedImage from '../components/AnimatedImage.svelte';
+	import { imageFailed, imageSrc, isBroken } from '../components/brokenImages.svelte';
 	import Avatar from '../components/Avatar.svelte';
 	import EmojiText from '../components/EmojiText.svelte';
 	import FeedList from '../components/FeedList.svelte';
@@ -601,7 +602,8 @@
 		{/if}
 	{/snippet}
 	<div>
-		{#if profile?.banner && !settings.dataSaver}
+		<!-- 直接では読み込めなかったバナーは中継（/api/image）を通す。それでも読み込めなければ出さない -->
+		{#if profile?.banner && !settings.dataSaver && !isBroken(profile.banner)}
 			<!-- アイコン・バナーも投稿の画像と同じく、押すと大きく出し、長押しでブラウザのメニュー（2026-12-07 にユーザーと決めた） -->
 			{#if isSafeUrl(profile.banner)}
 				{@const banner = profile.banner}
@@ -612,10 +614,24 @@
 					rel="noopener noreferrer"
 					aria-label={t.profile.viewBanner}
 					onclick={(e) => viewImageLink(e, banner)}
-					><AnimatedImage class="banner" src={profile.banner} alt="" referrerpolicy="no-referrer" cover /></a
+					><AnimatedImage
+						class="banner"
+						src={imageSrc(profile.banner)}
+						alt=""
+						referrerpolicy="no-referrer"
+						cover
+						onerror={(e) => profile?.banner && imageFailed(profile.banner, (e.currentTarget as HTMLImageElement).src)}
+					/></a
 				>
 			{:else}
-				<AnimatedImage class="banner" src={profile.banner} alt="" referrerpolicy="no-referrer" cover />
+				<AnimatedImage
+						class="banner"
+						src={imageSrc(profile.banner)}
+						alt=""
+						referrerpolicy="no-referrer"
+						cover
+						onerror={(e) => profile?.banner && imageFailed(profile.banner, (e.currentTarget as HTMLImageElement).src)}
+					/>
 			{/if}
 		{/if}
 		<!-- 名前の段：アイコン・名前・@name・nip05・「フォローされています」 -->

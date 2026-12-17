@@ -34,6 +34,12 @@ const retries = new Map<string, Retry>();
  * なので止まったものは、読み直すときに URL の後ろに目印（?okra-retry=回数）を付けて、別の読み込みにする
  */
 const stalls = new SvelteMap<string, number>();
+/**
+ * 直接では読み込めなかった（img の error）ので、okra のサーバー（/api/image）を通して読み込む画像の URL。
+ * 直接開けば出るのに、よそのページの img としては断られる画像がある（cdn.midjourney.com のアイコン。2026-12-17）。
+ * 中継でも読み込めなければ、そこで markBroken の読み直しに進む。アプリを開いている間だけ覚える
+ */
+const proxied = new SvelteSet<string>();
 let listening = false;
 
 /** この画像を今は出さないか（読み込めなくて、読み直しを待っている） */
@@ -62,7 +68,18 @@ export function withRetryParam(url: string, n: number): string {
  */
 export function imageSrc(url: string): string {
 	const n = stalls.get(url);
-	return n ? withRetryParam(url, n) : url;
+	const src = n ? withRetryParam(url, n) : url;
+	return proxied.has(url) ? proxyUrl(src) : src;
+}
+
+/** 中継（/api/image）を通す URL */
+export function proxyUrl(url: string): string {
+	return `/api/image?url=${encodeURIComponent(url)}`;
+}
+
+/** 中継を試せる URL か（http(s) の画像だけ。data: などはそもそも通信しない） */
+function proxiable(url: string): boolean {
+	return /^https?:\/\//i.test(url);
 }
 
 function bumpStall(url: string) {
@@ -73,10 +90,36 @@ function bumpStall(url: string) {
 }
 
 /**
+ * img の error で呼ぶ（failedSrc は error になった img の src）。直接では読み込めなかったものは、まず中継（/api/image）を通して読み込んでみる
+ * （src が変わって、使っている所がその場で読み直す）。中継でも読み込めなければ markBroken
+ */
+export function imageFailed(url: string, failedSrc?: string): void {
+	if (proxiable(url)) {
+		if (!proxied.has(url)) {
+			proxied.add(url);
+			trimOldest(proxied, BROKEN_MAX);
+			return;
+		}
+		// 同じ画像を並べている所は一斉に error になる。中継に切り替える前の（直接の）読み込みの error は数えない
+		if (failedSrc && !isProxySrc(failedSrc)) return;
+	}
+	markBroken(url);
+}
+
+function isProxySrc(src: string): boolean {
+	try {
+		return new URL(src, 'http://x').pathname === '/api/image';
+	} catch {
+		return false;
+	}
+}
+
+/**
  * 画像を読み込めなかった（img の error）・読み込み中のまま止まった（stalled）。しばらく出さずに、間をおいて読み直す
  */
 export function markBroken(url: string, stalled = false): void {
 	if (broken.has(url)) return;
+
 	if (stalled) bumpStall(url);
 	listen();
 	broken.add(url);

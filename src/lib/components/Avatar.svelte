@@ -7,7 +7,7 @@
 	import { seenRelays } from '../nostr/client';
 	import { settings } from '../stores/settings.svelte';
 	import { gazeAvatar } from './gazeAvatar.svelte';
-	import { imageSrc, isBroken, markBroken, unmarkBroken, watchStall } from './brokenImages.svelte';
+	import { imageFailed, imageSrc, isBroken, unmarkBroken, watchStall } from './brokenImages.svelte';
 	import { clock } from '../stores/ui.svelte';
 	import { isBirthdayOn } from '../nostr/profileExtras';
 	import Icon from './Icon.svelte';
@@ -114,8 +114,8 @@
 			referrerpolicy="no-referrer"
 			style="width:{size}px;height:{size}px"
 			cover
-			onerror={() => {
-				if (picture) markBroken(picture);
+			onerror={(e) => {
+				if (picture) imageFailed(picture, (e.currentTarget as HTMLImageElement).src);
 			}}
 			{@attach picture && !isImageDataUrl(picture) ? watchStall(picture) : undefined}
 		/>

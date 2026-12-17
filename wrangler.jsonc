@@ -16,14 +16,17 @@
 		// リンクプレビュー（/api/ogp）。起動直後に数十件まとめて届くことがあるので多めに
 		{ "name": "OGP_LIMITER", "namespace_id": "6501", "simple": { "limit": 120, "period": 60 } },
 		// 書体の一覧（/api/fonts）。ブラウザが1日覚えるので、ふつうは1日1回ほど
-		{ "name": "FONTS_LIMITER", "namespace_id": "6502", "simple": { "limit": 10, "period": 60 } }
+		{ "name": "FONTS_LIMITER", "namespace_id": "6502", "simple": { "limit": 10, "period": 60 } },
+		// 画像の中継（/api/image）。直接読み込めなかった画像だけが来る
+		{ "name": "IMAGE_LIMITER", "namespace_id": "6503", "simple": { "limit": 120, "period": 60 } }
 	],
 	// ブランチごとのプレビュー（npx wrangler preview）に必須。
 	// ratelimits などのバインディングは上から引き継がれないので、ここにも書く（数え方は本番と同じ。番号は本番と分ける）
 	"previews": {
 		"ratelimits": [
 			{ "name": "OGP_LIMITER", "namespace_id": "6511", "simple": { "limit": 120, "period": 60 } },
-			{ "name": "FONTS_LIMITER", "namespace_id": "6512", "simple": { "limit": 10, "period": 60 } }
+			{ "name": "FONTS_LIMITER", "namespace_id": "6512", "simple": { "limit": 10, "period": 60 } },
+			{ "name": "IMAGE_LIMITER", "namespace_id": "6513", "simple": { "limit": 120, "period": 60 } }
 		]
 	}
 }
