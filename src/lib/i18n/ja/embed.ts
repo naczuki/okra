@@ -66,6 +66,20 @@ export const embed = {
 	sfxAuditionLabel: (name: string) => `${name}を試聴`,
 	sfxUnplayableLabel: (title: string) => `${title}は再生できません`,
 	sfxWithdrawn: '取り下げられています',
+	// フォーク（JP-04：ほかの人の曲にトラックを重ねた曲）
+	sfxForkMeta: '・フォーク',
+	/** 原曲の行：「〈原曲を作った人〉『原曲の題』から」（12-18 ユーザー決定） */
+	sfxForkFrom: (title: string) => `『${title}』から`,
+	sfxForkLoadingLabel: (title: string) => `${title}は原曲を読み込み中`,
+	sfxForkBroken: '原曲を読み込めないため、追加トラックだけを鳴らしています',
+	sfxForkBrokenSilent: '原曲を読み込めないため、再生できません',
+	sfxRangeLegend: '鳴らす範囲',
+	sfxRangeAll: '全部',
+	sfxRangeRoot: '原曲',
+	sfxRangeAdded: '追加トラック',
+	// 歌詞（JP-08）
+	sfxLyricsMeta: '・歌詞つき',
+	sfxLyricsBy: '歌詞',
 	sfxInvalid: '読み込めません',
 	/** パックの標準の音の名前（仕様の「標準の音名」）。これ以外の名前はそのまま出す */
 	sfxSoundNames: {
