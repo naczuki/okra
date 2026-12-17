@@ -17,11 +17,11 @@ const MAX_REDIRECTS = 5;
 /** 中継してよい画像の種類。SVG はこのオリジンで開かれると中のスクリプトが動くので中継しない */
 const IMAGE_TYPE = /^image\/(png|jpe?g|gif|webp|avif|apng|bmp|x-icon|vnd\.microsoft\.icon)\b/i;
 
-function fail(status: number, maxAge = 0): Response {
-	return new Response(null, {
-		status,
-		headers: { 'cache-control': maxAge ? `public, max-age=${maxAge}` : 'no-store' }
-	});
+function fail(status: number, maxAge = 0, upstream?: string): Response {
+	const headers = new Headers({ 'cache-control': maxAge ? `public, max-age=${maxAge}` : 'no-store' });
+	// 取りに行った先の答え（状態と種類）。中継できなかったわけを開発者ツールで見られるように
+	if (upstream) headers.set('x-okra-upstream', upstream);
+	return new Response(null, { status, headers });
 }
 
 /** 上限を超えたら途中で打ち切る（content-length の無い応答用） */
@@ -84,7 +84,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 	const length = Number(res.headers.get('content-length') ?? NaN);
 	if (!res.ok || !res.body || !IMAGE_TYPE.test(type) || length > _MAX_BYTES) {
 		await res.body?.cancel().catch(() => {});
-		return fail(502, 600);
+		return fail(502, 600, `${res.status} ${type.slice(0, 60)}`);
 	}
 
 	const headers = new Headers({
