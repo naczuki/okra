@@ -217,35 +217,37 @@
 				<Avatar pubkey={event.pubkey} seenIn={event.id} size={18} link />
 				<UserName pubkey={event.pubkey} seenIn={event.id} />
 			</span>
-			{#if chain}
-				<!-- 原曲：「〈原曲を作った人〉『原曲の題』から」 -->
-				<span class="by origin">
-					<Icon name="layers" size="1.1em" />
-					<Avatar pubkey={chain[0].event.pubkey} seenIn={chain[0].event.id} size={18} link />
-					<UserName pubkey={chain[0].event.pubkey} seenIn={chain[0].event.id} />
-					<span class="from">{t.embed.sfxForkFrom(chain[0].song.title)}</span>
-				</span>
-			{/if}
-			{#if playable?.lyricsBy && playable.lyricsBy !== event.pubkey}
-				<span class="by">
-					{t.embed.sfxLyricsBy}
-					<Avatar pubkey={playable.lyricsBy} size={18} link />
-					<UserName pubkey={playable.lyricsBy} />
-				</span>
-			{/if}
 		</span>
 	</div>
+	{#if chain}
+		<!-- 原曲：「〈原曲を作った人〉『原曲の題』から」 -->
+		<span class="by origin">
+			<Icon name="layers" size="1.1em" />
+			<Avatar pubkey={chain[0].event.pubkey} seenIn={chain[0].event.id} size={18} link />
+			<UserName pubkey={chain[0].event.pubkey} seenIn={chain[0].event.id} />
+			<span class="from">{t.embed.sfxForkFrom(chain[0].song.title)}</span>
+		</span>
+	{/if}
+	{#if playable?.lyricsBy && playable.lyricsBy !== event.pubkey}
+		<span class="by">
+			{t.embed.sfxLyricsBy}
+			<Avatar pubkey={playable.lyricsBy} size={18} link />
+			<UserName pubkey={playable.lyricsBy} />
+		</span>
+	{/if}
 	{#if forkBroken && song?.ok}
 		<p class="warn"><Icon name="info" size="1.1em" /><span>{playable ? t.embed.sfxForkBroken : t.embed.sfxForkBrokenSilent}</span></p>
 	{/if}
 	{#if ranges.length > 0}
 		<fieldset class="ranges">
 			<legend>{t.embed.sfxRangeLegend}</legend>
-			{#each ranges as [value, label, enabled] (value)}
-				<label class:disabled={!enabled}>
-					<input type="radio" name="sfx-range-{event.id}" {value} bind:group={range} disabled={!enabled} />{label}
-				</label>
-			{/each}
+			<span class="seg">
+				{#each ranges as [value, label, enabled] (value)}
+					<label class:disabled={!enabled}>
+						<input type="radio" name="sfx-range-{event.id}" {value} bind:group={range} disabled={!enabled} />{label}
+					</label>
+				{/each}
+			</span>
 		</fieldset>
 	{/if}
 	{#if playing && playable?.lyrics}
@@ -351,9 +353,17 @@
 		color: var(--muted);
 		font-size: 0.85em;
 	}
-	/* 原曲の行は名前を省略せず、題が長ければ次の行へ */
-	.origin {
-		flex-wrap: wrap;
+	/* 原曲・歌詞の行はカードの幅いっぱい。名前を省略せず、題が長ければ次の行へ */
+	.embed > .by {
+		margin-top: 0.35rem;
+		line-height: 1.5;
+	}
+	/* 名前のあとに題を続けて流し込む（長ければその場で折り返す） */
+	.embed > .origin {
+		display: block;
+	}
+	.origin > :global(*) {
+		vertical-align: middle;
 	}
 	.from {
 		overflow-wrap: anywhere;
@@ -368,51 +378,65 @@
 		background: var(--surface);
 		font-size: 0.85em;
 	}
+	/* 鳴らす範囲：つながった細いバー。選んだものは塗り＋太字（色だけにしない） */
 	.ranges {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.35rem;
-		margin: 0.45rem 0 0;
+		gap: 0.2rem 0.45rem;
+		margin: 0.4rem 0 0;
 		padding: 0;
 		border: 0;
-		font-size: 0.85em;
+		font-size: 0.82em;
 	}
 	.ranges legend {
 		float: left;
-		margin-right: 0.2rem;
 		padding: 0;
 		color: var(--muted);
 	}
-	.ranges label {
+	.seg {
 		display: inline-flex;
-		align-items: center;
-		gap: 0.3em;
-		min-height: 36px;
-		padding: 0 0.75em;
 		border: 1px solid var(--border-strong);
 		border-radius: 999px;
+		overflow: hidden;
+	}
+	.seg label {
+		display: inline-flex;
+		align-items: center;
+		min-height: 28px;
+		padding: 0 0.8em;
 		background: var(--surface);
+		position: relative;
 		cursor: pointer;
+		white-space: nowrap;
 	}
-	.ranges input {
+	.seg label + label {
+		border-left: 1px solid var(--border-strong);
+	}
+	/* 丸は見せず、ラベル全体を押せるようにする（キーボード・読み上げはふつうのラジオボタンのまま） */
+	.seg input {
+		position: absolute;
+		opacity: 0;
+		width: 1px;
+		height: 1px;
 		margin: 0;
-		accent-color: var(--accent);
 	}
-	/* 選んだものは枠の色・背景・太字（色だけにしない。丸の印もある） */
-	.ranges label:has(:checked) {
-		border-color: var(--accent);
-		background: var(--accent-soft);
+	.seg label:has(:checked) {
+		background: var(--accent);
+		color: var(--surface);
 		font-weight: 700;
 	}
-	.ranges label:has(:focus-visible) {
+	.seg label:has(:focus-visible) {
 		outline: 2px solid var(--accent);
-		outline-offset: 2px;
+		outline-offset: -4px;
 	}
-	/* 選べないもの（歌詞だけのフォークの「追加トラック」など）は点線の枠と薄い字 */
-	.ranges label.disabled {
-		border-style: dashed;
+	.seg label:has(:checked:focus-visible) {
+		outline-color: var(--surface);
+	}
+	/* 選べないもの（歌詞だけのフォークの「追加トラック」など）は打ち消し線と薄い字 */
+	.seg label.disabled {
 		color: var(--muted);
+		text-decoration: line-through;
 		cursor: not-allowed;
 	}
 	.lyric {
