@@ -51,7 +51,9 @@ function scheduleTone(
 	const gain = c.createGain();
 	osc.type = wave;
 	osc.frequency.setValueAtTime(freq, when);
-	gain.gain.setValueAtTime(volume, when);
+	// 始めは 2 ms（短い音はその 1/4）で立ち上げ、終わりまで直線で 0 に（JP-03「再生」）
+	gain.gain.setValueAtTime(0, when);
+	gain.gain.linearRampToValueAtTime(volume, when + Math.min(0.002, duration / 4));
 	gain.gain.linearRampToValueAtTime(0.0001, when + duration);
 	osc.connect(gain);
 	gain.connect(out);
@@ -132,21 +134,31 @@ function begin(onStop: () => void) {
 	};
 }
 
+/** 鳴らしている曲の、トラックごとの出す・出さないを切り替える（フォークの「全部・原曲・追加トラック」） */
+export type SongControl = { setMask: (mask: boolean[]) => void };
+
 /**
  * 曲を鳴らす。loop の曲は止めるまで繰り返す。
- * onTick には再生位置（秒、ループ中は1周の中の位置）を渡す。止まったら onStop
+ * onTick には再生位置（秒、ループ中は1周の中の位置）を渡す。止まったら onStop。
+ * mask で false のトラックは鳴らさない（長さ・ループは変わらない。途中で切り替えても位置はそのまま）
  */
-export function playSong(song: SfxSong, onTick: (seconds: number) => void, onStop: () => void) {
+export function playSong(song: SfxSong, onTick: (seconds: number) => void, onStop: () => void, mask?: boolean[]): SongControl {
 	const { c, out, nodes, playing, setTimer } = begin(onStop);
 	const spb = 60 / song.bpm;
-	const notes: { wave: SfxSong['tracks'][number]['wave']; freq: number; volume: number; start: number; duration: number }[] = [];
-	for (const track of song.tracks) {
+	const trackOuts = song.tracks.map((_, i) => {
+		const g = c.createGain();
+		g.gain.value = mask?.[i] === false ? 0 : 1;
+		g.connect(out);
+		return g;
+	});
+	const notes: { out: GainNode; wave: SfxSong['tracks'][number]['wave']; freq: number; volume: number; start: number; duration: number }[] = [];
+	song.tracks.forEach((track, i) => {
 		let beat = 0;
 		for (const [freq, len] of track.steps) {
-			if (freq > 0) notes.push({ wave: track.wave, freq, volume: track.volume, start: beat * spb, duration: len * spb });
+			if (freq > 0) notes.push({ out: trackOuts[i], wave: track.wave, freq, volume: track.volume, start: beat * spb, duration: len * spb });
 			beat += len;
 		}
-	}
+	});
 	notes.sort((a, b) => a.start - b.start);
 	const total = song.seconds;
 	let cycle = c.currentTime + 0.05;
@@ -168,8 +180,8 @@ export function playSong(song: SfxSong, onTick: (seconds: number) => void, onSto
 			const at = Math.max(when, c.currentTime + 0.01);
 			const remaining = n.duration - (at - when);
 			if (remaining <= 0) continue;
-			if (n.wave === 'noise') scheduleNoise(c, out, n.volume, at, remaining, nodes);
-			else scheduleTone(c, out, n.wave, n.freq, n.volume, at, remaining, nodes);
+			if (n.wave === 'noise') scheduleNoise(c, n.out, n.volume, at, remaining, nodes);
+			else scheduleTone(c, n.out, n.wave, n.freq, n.volume, at, remaining, nodes);
 		}
 		const pos = c.currentTime - cycle;
 		if (!song.loop && pos >= total + 0.05) {
@@ -180,6 +192,11 @@ export function playSong(song: SfxSong, onTick: (seconds: number) => void, onSto
 	};
 	setTimer(setInterval(tick, TICK_MS));
 	tick();
+	return {
+		setMask(next) {
+			trackOuts.forEach((g, i) => g.gain.setTargetAtTime(next[i] === false ? 0 : 1, c.currentTime, 0.01));
+		}
+	};
 }
 
 /** パックの音を1つ鳴らす。鳴り終わったら onStop */
