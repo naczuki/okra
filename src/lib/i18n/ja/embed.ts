@@ -56,7 +56,7 @@ export const embed = {
 	/** わかる人用モードで種類の名前に添える補足 */
 	sfxExpert: (slug: string) => `（${slug}・kind:30078）`,
 	sfxSongMeta: (bpm: number, duration: string, tracks: number, loop: boolean) =>
-		`BPM ${bpm}・${duration}・${tracks}トラック${loop ? '・ループ' : ''}`,
+		`BPM ${bpm} · ${duration} · ${tracks}トラック${loop ? ' · ループ' : ''}`,
 	sfxPackMeta: (n: number) => `${n}音`,
 	sfxPlay: '再生',
 	sfxStop: '停止',
@@ -67,7 +67,7 @@ export const embed = {
 	sfxUnplayableLabel: (title: string) => `${title}は再生できません`,
 	sfxWithdrawn: '取り下げられています',
 	// フォーク（JP-04：ほかの人の曲にトラックを重ねた曲）
-	sfxForkMeta: '・フォーク',
+	sfxForkMeta: ' · フォーク',
 	/** 原曲の行：「〈原曲を作った人〉『原曲の題』から」（12-18 ユーザー決定） */
 	sfxForkFrom: (title: string) => `『${title}』から`,
 	sfxForkLoadingLabel: (title: string) => `${title}は原曲を読み込み中`,
@@ -78,7 +78,7 @@ export const embed = {
 	sfxRangeRoot: '原曲',
 	sfxRangeAdded: '追加トラック',
 	// 歌詞（JP-08）
-	sfxLyricsMeta: '・歌詞つき',
+	sfxLyricsMeta: ' · 歌詞つき',
 	sfxLyricsBy: '歌詞',
 	sfxInvalid: '読み込めません',
 	/** パックの標準の音の名前（仕様の「標準の音名」）。これ以外の名前はそのまま出す */

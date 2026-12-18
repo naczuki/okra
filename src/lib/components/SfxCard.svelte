@@ -189,36 +189,38 @@
 			{/if}
 		{/if}
 		<span class="main">
-			<span class="kind"><Icon name="music" size="1.1em" /> {kindLabel}</span>
+			<span class="kind"
+				><Icon name="music" size="1.1em" /> {kindLabel}{#if isFork}{t.embed.sfxForkMeta}{/if}{#if playable?.lyrics}{t.embed.sfxLyricsMeta}{/if}</span
+			>
 			<span class="title">{title}</span>
-			<span class="meta">
-				{#if !parsed?.ok}
-					{parsed?.reason === 'withdrawn' ? t.embed.sfxWithdrawn : t.embed.sfxInvalid}
-				{:else if song?.ok}
-					{#if forkPending}
-						{t.common.loading}
-					{:else if playable}
-						{t.embed.sfxSongMeta(
-							Math.round(playable.bpm),
-							playing
-								? `${formatSfxDuration(position)} / ${formatSfxDuration(playable.seconds)}`
-								: formatSfxDuration(playable.seconds),
-							playable.tracks.length,
-							playable.loop
-						)}{isFork ? t.embed.sfxForkMeta : ''}{playable.lyrics ? t.embed.sfxLyricsMeta : ''}
-					{:else}
-						{t.embed.sfxInvalid}
-					{/if}
-				{:else if pack?.ok}
-					{t.embed.sfxPackMeta(pack.value.sounds.length)}
-				{/if}
-			</span>
 			<span class="by">
 				<Avatar pubkey={event.pubkey} seenIn={event.id} size={18} link />
 				<UserName pubkey={event.pubkey} seenIn={event.id} />
 			</span>
 		</span>
 	</div>
+	<p class="meta">
+		{#if !parsed?.ok}
+			{parsed?.reason === 'withdrawn' ? t.embed.sfxWithdrawn : t.embed.sfxInvalid}
+		{:else if song?.ok}
+			{#if forkPending}
+				{t.common.loading}
+			{:else if playable}
+				{t.embed.sfxSongMeta(
+					Math.round(playable.bpm),
+					playing
+						? `${formatSfxDuration(position)} / ${formatSfxDuration(playable.seconds)}`
+						: formatSfxDuration(playable.seconds),
+					playable.tracks.length,
+					playable.loop
+				)}
+			{:else}
+				{t.embed.sfxInvalid}
+			{/if}
+		{:else if pack?.ok}
+			{t.embed.sfxPackMeta(pack.value.sounds.length)}
+		{/if}
+	</p>
 	{#if chain}
 		<!-- 原曲：「〈原曲を作った人〉『原曲の題』から」 -->
 		<span class="by origin">
@@ -340,7 +342,10 @@
 	.off .title {
 		color: var(--muted);
 	}
+	/* BPM などはカードの幅いっぱいの行に（▶ の横の細い列に詰めない） */
 	.meta {
+		margin: 0.35rem 0 0;
+		line-height: 1.5;
 		color: var(--muted);
 		font-size: 0.85em;
 		font-variant-numeric: tabular-nums;
@@ -355,8 +360,8 @@
 	}
 	/* 原曲・歌詞の行はカードの幅いっぱい。名前を省略せず、題が長ければ次の行へ */
 	.embed > .by {
-		margin-top: 0.35rem;
-		line-height: 1.5;
+		margin-top: 0.2rem;
+		line-height: 1.6;
 	}
 	/* 名前のあとに題を続けて流し込む（長ければその場で折り返す） */
 	.embed > .origin {
@@ -365,7 +370,10 @@
 	.origin > :global(*) {
 		vertical-align: middle;
 	}
+	/* 題はまとまりで次の行へ送る（題の途中で切れないように）。1行に収まらない長い題だけ中で折り返す */
 	.from {
+		display: inline-block;
+		max-width: 100%;
 		overflow-wrap: anywhere;
 	}
 	.warn {
