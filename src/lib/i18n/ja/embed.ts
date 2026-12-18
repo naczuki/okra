@@ -74,7 +74,7 @@ export const embed = {
 	sfxForkBroken: '原曲を読み込めないため、追加トラックだけを鳴らしています',
 	sfxForkBrokenSilent: '原曲を読み込めないため、再生できません',
 	sfxRangeLegend: '鳴らす範囲',
-	sfxRangeAll: '全部',
+	sfxRangeAll: 'セッション',
 	sfxRangeRoot: '原曲',
 	sfxRangeAdded: '追加トラック',
 	// 歌詞（JP-08）
