@@ -586,6 +586,20 @@
 	.group-head :global(.reaction-text) {
 		max-width: 6em;
 	}
+	/* 長いリアクションを押して広げたら、絵文字の列を行いっぱいに使い、付けた人はその下（右の列）に回る */
+	.group-head:has(:global(.reaction-text.open)) {
+		grid-column: 1 / -1;
+		/* 数は最後の絵文字のすぐ後ろに続ける */
+		display: block;
+		white-space: normal;
+	}
+	.group-head :global(.reaction-text.open) {
+		display: inline;
+		margin-right: 0.3rem;
+	}
+	.group:has(:global(.reaction-text.open)) ul {
+		grid-column: 2;
+	}
 	.group-head :global(.custom-emoji) {
 		height: 1.4em;
 	}
