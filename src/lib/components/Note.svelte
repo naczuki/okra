@@ -568,6 +568,14 @@
 		/* 絵文字とアイコンがくっつかないように、少しあける */
 		margin-right: 0.2rem;
 	}
+	/* 長いリアクションを押して広げたら、絵文字が1行ぶん使い、名前・時刻はその下に回る */
+	.repost-head:has(:global(.reaction-text.open)) {
+		flex-wrap: wrap;
+	}
+	.reaction-mark:has(:global(.reaction-text.open)) {
+		flex-basis: 100%;
+		max-width: 100%;
+	}
 	.reaction-mark :global(.custom-emoji) {
 		height: 1.3rem;
 		max-width: 100%;
