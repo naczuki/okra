@@ -221,15 +221,6 @@
 			{t.embed.sfxPackMeta(pack.value.sounds.length)}
 		{/if}
 	</p>
-	{#if chain}
-		<!-- 原曲：「〈原曲を作った人〉『原曲の題』から」 -->
-		<span class="by origin">
-			<Icon name="layers" size="1.1em" />
-			<Avatar pubkey={chain[0].event.pubkey} seenIn={chain[0].event.id} size={18} link />
-			<UserName pubkey={chain[0].event.pubkey} seenIn={chain[0].event.id} />
-			<span class="from">{t.embed.sfxForkFrom(chain[0].song.title)}</span>
-		</span>
-	{/if}
 	{#if playable?.lyricsBy && playable.lyricsBy !== event.pubkey}
 		<span class="by">
 			{t.embed.sfxLyricsBy}
@@ -240,21 +231,32 @@
 	{#if forkBroken && song?.ok}
 		<p class="warn"><Icon name="info" size="1.1em" /><span>{playable ? t.embed.sfxForkBroken : t.embed.sfxForkBrokenSilent}</span></p>
 	{/if}
-	{#if ranges.length > 0}
-		<fieldset class="ranges">
-			<legend>{t.embed.sfxRangeLegend}</legend>
-			<span class="seg">
-				{#each ranges as [value, label, enabled] (value)}
-					<label class:disabled={!enabled}>
-						<input type="radio" name="sfx-range-{event.id}" {value} bind:group={range} disabled={!enabled} />{label}
-					</label>
-				{/each}
-			</span>
-		</fieldset>
-	{/if}
 	{#if playing && playable?.lyrics}
 		<!-- 歌詞の行が変わるたびに読み上げると曲と重なるので、読み上げの対象にしない（カードの「歌詞つき」で伝える） -->
 		<p class="lyric" aria-hidden="true">{lyric || '\u00a0'}</p>
+	{/if}
+	{#if chain}
+		<!-- フォークのこと（原曲・鳴らす範囲）はカードの下の帯にまとめる（12-18 C案） -->
+		<div class="band">
+			<!-- 原曲：「〈原曲を作った人〉『原曲の題』から」 -->
+			<p class="origin">
+				<Icon name="layers" size="1.1em" />
+				<Avatar pubkey={chain[0].event.pubkey} seenIn={chain[0].event.id} size={18} link />
+				<UserName pubkey={chain[0].event.pubkey} seenIn={chain[0].event.id} />
+				<span class="from">{t.embed.sfxForkFrom(chain[0].song.title)}</span>
+			</p>
+			{#if ranges.length > 0}
+				<fieldset class="ranges">
+					<!-- 見出しは読み上げだけ（切り替えの3つで見て分かる） -->
+					<legend class="sr-only">{t.embed.sfxRangeLegend}</legend>
+					{#each ranges as [value, label, enabled] (value)}
+						<label class:disabled={!enabled}>
+							<input type="radio" name="sfx-range-{event.id}" {value} bind:group={range} disabled={!enabled} />{label}
+						</label>
+					{/each}
+				</fieldset>
+			{/if}
+		</div>
 	{/if}
 	{#if pack?.ok}
 		<div class="chips" role="group" aria-label={t.embed.sfxAuditionGroup(title)}>
@@ -358,91 +360,89 @@
 		color: var(--muted);
 		font-size: 0.85em;
 	}
-	/* 原曲・歌詞の行はカードの幅いっぱい。名前を省略せず、題が長ければ次の行へ */
+	/* 歌詞の行はカードの幅いっぱい */
 	.embed > .by {
 		margin-top: 0.2rem;
 		line-height: 1.6;
 	}
-	/* 名前のあとに題を続けて流し込む（長ければその場で折り返す） */
-	.embed > .origin {
-		display: block;
+	/* 下の帯：カードの端まで広げ、上の線と背景で曲そのものの情報と分ける */
+	.band {
+		margin: 0.5rem -0.65rem -0.5rem;
+		padding: 0.45rem 0.65rem 0.55rem;
+		border-top: 1px solid var(--border);
+		border-radius: 0 0 10px 10px;
+		background: var(--surface);
+	}
+	/* 名前のあとに題を続けて流し込む。題はまとまりで次の行へ送り、題の途中で切れないように */
+	.origin {
+		margin: 0 0 0.4rem;
+		color: var(--muted);
+		font-size: 0.85em;
+		line-height: 1.6;
 	}
 	.origin > :global(*) {
 		vertical-align: middle;
 	}
-	/* 題はまとまりで次の行へ送る（題の途中で切れないように）。1行に収まらない長い題だけ中で折り返す */
 	.from {
 		display: inline-block;
 		max-width: 100%;
 		overflow-wrap: anywhere;
 	}
-	.warn {
-		display: flex;
-		gap: 0.35em;
-		align-items: flex-start;
-		margin: 0.45rem 0 0;
-		padding: 0.3rem 0.5rem;
-		border-left: 3px solid var(--border-strong);
-		background: var(--surface);
-		font-size: 0.85em;
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
-	/* 鳴らす範囲：つながった細いバー。選んだものは塗り＋太字（色だけにしない） */
+	/* 鳴らす範囲：帯の幅いっぱいに3等分のつながったバー。選んだものは塗り＋太字（色だけにしない） */
 	.ranges {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.2rem 0.45rem;
-		margin: 0.4rem 0 0;
+		margin: 0;
 		padding: 0;
-		border: 0;
-		font-size: 0.82em;
-	}
-	.ranges legend {
-		float: left;
-		padding: 0;
-		color: var(--muted);
-	}
-	.seg {
-		display: inline-flex;
 		border: 1px solid var(--border-strong);
 		border-radius: 999px;
 		overflow: hidden;
+		font-size: 0.82em;
 	}
-	.seg label {
+	.ranges label {
+		position: relative;
+		flex: 1;
 		display: inline-flex;
 		align-items: center;
-		min-height: 28px;
-		padding: 0 0.8em;
+		justify-content: center;
+		min-height: 30px;
+		padding: 0 0.5em;
 		background: var(--surface);
-		position: relative;
 		cursor: pointer;
 		white-space: nowrap;
 	}
-	.seg label + label {
+	.ranges label + label {
 		border-left: 1px solid var(--border-strong);
 	}
 	/* 丸は見せず、ラベル全体を押せるようにする（キーボード・読み上げはふつうのラジオボタンのまま） */
-	.seg input {
+	.ranges input {
 		position: absolute;
 		opacity: 0;
 		width: 1px;
 		height: 1px;
 		margin: 0;
 	}
-	.seg label:has(:checked) {
+	.ranges label:has(:checked) {
 		background: var(--accent);
 		color: var(--surface);
 		font-weight: 700;
 	}
-	.seg label:has(:focus-visible) {
+	.ranges label:has(:focus-visible) {
 		outline: 2px solid var(--accent);
 		outline-offset: -4px;
 	}
-	.seg label:has(:checked:focus-visible) {
+	.ranges label:has(:checked:focus-visible) {
 		outline-color: var(--surface);
 	}
 	/* 選べないもの（歌詞だけのフォークの「追加トラック」など）は打ち消し線と薄い字 */
-	.seg label.disabled {
+	.ranges label.disabled {
 		color: var(--muted);
 		text-decoration: line-through;
 		cursor: not-allowed;
