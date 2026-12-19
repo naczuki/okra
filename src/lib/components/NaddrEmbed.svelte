@@ -13,6 +13,9 @@
 	import EmojiSetCard from './EmojiSetCard.svelte';
 	import ProfileCard from './ProfileCard.svelte';
 	import SfxCard from './SfxCard.svelte';
+	import CalendarCard from './CalendarCard.svelte';
+	import { parseCalendar } from '../nostr/calendar';
+	import { clock } from '../stores/ui.svelte';
 	import { sfxTypeOfEvent } from '../nostr/sfx';
 	import { summarizeKind } from '../nostr/kindSummary';
 	import { t } from '../i18n';
@@ -31,6 +34,7 @@
 	});
 	const event = $derived(addressCache.get(key));
 	const summary = $derived(event ? summarizeKind(event) : undefined);
+	const calendar = $derived(event ? parseCalendar(event, clock.now) : undefined);
 	const naddr = $derived(
 		nip19.naddrEncode({
 			kind: pointer.kind,
@@ -53,6 +57,9 @@
 {:else if event && event.kind === 30311}
 	<!-- ライブ配信（NIP-53）：題名・配信している人・状態。押すと njump -->
 	<LiveCard {event} relays={pointer.relays} />
+{:else if event && calendar}
+	<!-- カレンダーの予定（NIP-52 kind:31922・31923）：日めくりの札・題名・日時・場所。押すと njump -->
+	<CalendarCard {event} info={calendar} relays={pointer.relays} />
 {:else if event && sfxTypeOfEvent(event)}
 	<!-- nokakoi の曲・効果音パック（kind:30078 の sfx-song／sfx-pack）：その場で鳴らせるカード -->
 	<SfxCard {event} />
