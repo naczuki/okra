@@ -24,6 +24,8 @@
 	import { summarizeKind } from '../nostr/kindSummary';
 	import KindSummaryCard from './KindSummaryCard.svelte';
 	import SfxCard from './SfxCard.svelte';
+	import CalendarCard from './CalendarCard.svelte';
+	import { parseCalendar } from '../nostr/calendar';
 	import { sfxTypeOfEvent } from '../nostr/sfx';
 	import ProfileCard from './ProfileCard.svelte';
 	import EmbeddedNote from './EmbeddedNote.svelte';
@@ -79,6 +81,8 @@
 		event && [20, 21, 22].includes(event.kind) ? event.tags.find((t) => t[0] === 'title')?.[1]?.trim() : undefined
 	);
 	const summary = $derived(event ? summarizeKind(event) : undefined);
+	/** カレンダーの予定（NIP-52）なら日時などを読んだもの */
+	const calendar = $derived(event ? parseCalendar(event, clock.now) : undefined);
 	const reactionEmoji = $derived(event?.kind === 7 ? reactionEmojiOf(event) : undefined);
 	/** 中身（名前・本文）を出しているか。出していないとき（読み込み中・削除・ミュートなど）は、枠全体を1つのリンクにする */
 	/** リポスト・リアクションの対象を出すか。続いているときは段の数ではなく、続いた数で止める */
@@ -181,6 +185,9 @@
 {:else if event?.kind === 0 && shown}
 	<!-- プロフィール（kind:0）の引用：JSON ではなく、アイコン・名前・自己紹介のカード -->
 	<ProfileCard {event} />
+{:else if shown && event && calendar}
+	<!-- カレンダーの予定（NIP-52 kind:31922・31923）：説明文だけでなく、日めくりの札・題名・日時・場所のカード -->
+	<CalendarCard {event} info={calendar} {relays} />
 {:else if shown && event && sfxTypeOfEvent(event)}
 	<!-- nokakoi の曲・効果音パック：JSON ではなく鳴らせるカード -->
 	<SfxCard {event} />

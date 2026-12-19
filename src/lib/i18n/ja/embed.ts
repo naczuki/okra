@@ -93,5 +93,23 @@ export const embed = {
 		error: 'エラー'
 	} as Record<string, string>,
 
+	// カレンダーの予定（NIP-52 kind:31922・31923）。日めくりの札のカード
+	kindCalendar: '予定',
+	kindCalendarAllDay: '予定（終日）',
+	/** わかる人用モードで種類の名前に添える補足 */
+	calExpert: (kind: number) => `（kind:${kind}）`,
+	calWeekdays: ['日', '月', '火', '水', '木', '金', '土'],
+	calDay: (year: number | undefined, month: number, day: number, weekday: string) =>
+		`${year ? `${year}年` : ''}${month}月${day}日（${weekday}）`,
+	calRange: (from: string, to: string) => `${from}〜${to}`,
+	calAllDay: '終日',
+	calTileMonth: (month: number) => `${month}月`,
+	calTileTo: (month: number, day: number) => `〜${month}/${day}`,
+	calLocal: (zone: string, text: string) => `現地（${zone}）${text}`,
+	calPast: '終了',
+	calOngoing: '開催中',
+	calOpenLabel: (title: string, status: string, when: string, location: string, by: string) =>
+		`予定「${title}」${status ? `（${status}）` : ''}、${when}${location ? `、場所 ${location}` : ''}、${by}。njump で開く`,
+
 	profileOpenLabel: (name: string) => `${name} のプロフィールを開く`
 };
