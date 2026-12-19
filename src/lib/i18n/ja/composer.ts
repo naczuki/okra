@@ -70,6 +70,7 @@ export const composer = {
 	pollOff: '投票を外す',
 	pollDuration1h: '1時間',
 	pollDuration6h: '6時間',
+	pollDuration12h: '12時間',
 	pollDuration1d: '1日',
 	pollDuration3d: '3日',
 	pollDuration7d: '7日',

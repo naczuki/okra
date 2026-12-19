@@ -114,6 +114,7 @@ export function buildPollResponse(pollId: string, choices: string[], relayHint =
 export const POLL_DURATIONS: { seconds: number; label: string }[] = [
 	{ seconds: 60 * 60, label: t.composer.pollDuration1h },
 	{ seconds: 6 * 60 * 60, label: t.composer.pollDuration6h },
+	{ seconds: 12 * 60 * 60, label: t.composer.pollDuration12h },
 	{ seconds: 24 * 60 * 60, label: t.composer.pollDuration1d },
 	{ seconds: 3 * 24 * 60 * 60, label: t.composer.pollDuration3d },
 	{ seconds: 7 * 24 * 60 * 60, label: t.composer.pollDuration7d },
