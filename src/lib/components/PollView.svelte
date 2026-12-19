@@ -186,7 +186,7 @@
 			{#if voting || peekable}
 				<!-- 投票する前は、押すと途中経過を出す（もう一度押すと戻る） -->
 				<button type="button" class="link" aria-pressed={peek} onclick={togglePeek}
-					>{loading ? t.common.loading : t.poll.total(tally.total)}</button
+					>{loading && tally.total === 0 ? t.common.loading : t.poll.total(tally.total)}</button
 				>
 			{:else}
 				<span>{loading && tally.total === 0 ? t.common.loading : t.poll.total(tally.total)}</span>

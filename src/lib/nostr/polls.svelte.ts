@@ -2,8 +2,8 @@
  * 投票（NIP-88）の回答の取得・送信と、自分が作った投票の一覧（回答の通知に使う）
  */
 import { SvelteMap } from 'svelte/reactivity';
-import { fetchEvents, publish, relayHint, streamEvents, withClientTag } from './client';
-import { buildPollResponse, parsePoll, POLL_KIND, POLL_RESPONSE_KIND } from './poll';
+import { fetchEvents, publish, relayHint, streamEvents, subscribe, withClientTag, type Subscription } from './client';
+import { buildPollResponse, parsePoll, pollEnded, POLL_KIND, POLL_RESPONSE_KIND } from './poll';
 import type { NostrEvent } from './types';
 
 interface PollVotes {
@@ -27,15 +27,19 @@ function addResponses(pollId: string, events: NostrEvent[]) {
 
 /**
  * 回答を取ってくる。投票の relay タグのリレーと、ふだんの読み込みリレーに聞く。
- * force なら取ってあっても聞き直す（「〇〇ユーザーが投票」を押したとき）
+ * force なら取ってあっても聞き直す（「〇〇ユーザーが投票」を押したとき）。
+ * 締め切っていない投票は、そのあとの新しい回答も受け取り続ける
  */
 export function loadPollVotes(poll: NostrEvent, force = false): Promise<void> {
 	const id = poll.id;
 	const running = pending.get(id);
 	if (running) return running;
 	const cur = pollVotes.get(id);
-	if (cur?.loaded && !force) return Promise.resolve();
 	const info = parsePoll(poll);
+	// 新しい回答を受け取り続けているなら、取ってある分で足りる（外れていたあいだの分は取り直す）
+	const watching = watched.has(id);
+	watchPoll(id, info.relays, info.endsAt);
+	if (cur?.loaded && !force && (watching || pollEnded(info, Date.now() / 1000))) return Promise.resolve();
 	pollVotes.set(id, { responses: cur?.responses ?? [], loading: true, loaded: cur?.loaded ?? false });
 	const filter = {
 		kinds: [POLL_RESPONSE_KIND],
@@ -55,6 +59,51 @@ export function loadPollVotes(poll: NostrEvent, force = false): Promise<void> {
 		.finally(() => pending.delete(id));
 	pending.set(id, p);
 	return p;
+}
+
+// ---- 締め切っていない投票の新しい回答を受け取り続ける ----
+// 最初に取ったあとに入った票は、取り直すまで数に入らなかった（自分の投票を出した直後は 0 のまま。2026-12-19）
+
+/** 新しい回答を待つ投票の数の上限（最近表示したものから） */
+const LIVE_LIMIT = 50;
+/** 投票の ID → 回答を聞くリレー・締め切り（表示した順） */
+const watched = new Map<string, { relays: string[]; endsAt?: number }>();
+let live: Subscription | undefined;
+let liveRelays = '';
+
+function watchPoll(id: string, relays: string[], endsAt?: number) {
+	if (endsAt !== undefined && endsAt <= Date.now() / 1000) return;
+	watched.delete(id);
+	watched.set(id, { relays, endsAt });
+	while (watched.size > LIVE_LIMIT) watched.delete(watched.keys().next().value!);
+	updateLive();
+}
+
+function updateLive() {
+	const now = Math.floor(Date.now() / 1000);
+	for (const [id, w] of watched) if (w.endsAt !== undefined && w.endsAt <= now) watched.delete(id);
+	const ids = [...watched.keys()];
+	const relays = [...new Set([...watched.values()].flatMap((w) => w.relays))].sort();
+	const key = relays.join(' ');
+	if (live && key !== liveRelays) {
+		live.close();
+		live = undefined;
+	}
+	if (ids.length === 0) {
+		live?.close();
+		live = undefined;
+		return;
+	}
+	const filter = { kinds: [POLL_RESPONSE_KIND], '#e': ids, since: now };
+	const onEvent = (e: NostrEvent) => {
+		const target = e.tags.find((t) => t[0] === 'e' && watched.has(t[1]))?.[1];
+		if (target) addResponses(target, [e]);
+	};
+	if (live) live.update(filter);
+	else {
+		live = subscribe(filter, onEvent, { relays, withDefault: true });
+		liveRelays = key;
+	}
 }
 
 /** 回答を送る。投票の relay タグのリレーと、自分の書き込みリレーへ（NIP-88 の Responses） */
