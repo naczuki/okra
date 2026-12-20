@@ -75,6 +75,23 @@ describe('tokenize：URL', () => {
 		expect(t[1]).toEqual({ type: 'link', url: 'https://x.test/page' });
 		expect(t[2]).toEqual({ type: 'text', text: '。' });
 	});
+
+	it('URL の中で対になっている閉じかっこは URL に含める', () => {
+		const url = 'https://ja.wikipedia.org/wiki/Web_(%E3%82%A6%E3%82%A7%E3%83%96)';
+		expect(tokenize(ev(`見て ${url}`))[1]).toEqual({ type: 'link', url });
+		const t = tokenize(ev(`（${url}）。`));
+		expect(t[1]).toEqual({ type: 'link', url });
+		expect(t[2]).toEqual({ type: 'text', text: '）。' });
+	});
+
+	it('対になる開きかっこが無い閉じかっこは URL に含めない', () => {
+		const t = tokenize(ev('(https://x.test/page)'));
+		expect(t[1]).toEqual({ type: 'link', url: 'https://x.test/page' });
+		expect(t[2]).toEqual({ type: 'text', text: ')' });
+		const u = tokenize(ev('(https://x.test/a_(b)).'));
+		expect(u[1]).toEqual({ type: 'link', url: 'https://x.test/a_(b)' });
+		expect(u[2]).toEqual({ type: 'text', text: ').' });
+	});
 });
 
 describe('tokenize：nostr: と絵文字・ハッシュタグ', () => {
