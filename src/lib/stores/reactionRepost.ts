@@ -2,24 +2,16 @@
 import { repost } from '../nostr/actions';
 import { deleteEvents } from '../nostr/deletions.svelte';
 import { myLiveReposts, reactionKey } from '../nostr/reactions.svelte';
-import { displayName } from '../nostr/cache.svelte';
 import type { NostrEvent } from '../nostr/types';
 import { confirmAction } from './confirm.svelte';
 import { errorText, toast } from './ui.svelte';
 import { t } from '../i18n';
 
+/** メニューから選んだときに呼ぶので、確認は出さない（ふつうの投稿のリポストと同じ） */
 export async function repostReaction(target: NostrEvent) {
-	const isReaction = target.kind === 7;
-	const name = displayName(target.pubkey);
-	const ok = await confirmAction({
-		title: isReaction ? t.actions.confirmRepostReactionTitle(name) : t.actions.confirmRepostRepostTitle(name),
-		message: isReaction ? t.actions.confirmRepostReactionMessage : t.actions.confirmRepostRepostMessage(target.kind),
-		okLabel: t.actions.confirmRepostReactionOk
-	});
-	if (!ok) return;
 	try {
 		await repost(target);
-		toast(isReaction ? t.note.toastReactionReposted : t.note.toastRepostReposted);
+		toast(target.kind === 7 ? t.note.toastReactionReposted : t.note.toastRepostReposted);
 	} catch (e) {
 		toast(errorText(e), true);
 	}

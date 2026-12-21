@@ -72,6 +72,9 @@ export function quoteParts(e: NostrEvent): QuoteParts {
 		const about = info ? info.about : jsonField(e.content, 'about');
 		return tidy(e.kind === 41 ? t.channel.embedKindUpdate : t.channel.embedKind, name, about);
 	}
+	// リアクション・リポストそのものを引用・返信するとき：中身（絵文字・元の投稿の JSON）だけでは何か分からないので札を付ける
+	if (e.kind === 7) return tidy(t.note.whatReaction, e.content);
+	if (e.kind === 6 || e.kind === 16) return tidy(t.note.whatRepost, '');
 	if (e.kind === 0) return tidy(t.embed.kindProfile, jsonField(e.content, 'display_name', 'name'));
 	if (e.kind === 30000 || e.kind === 30003) {
 		const s = summarizeKind(e);

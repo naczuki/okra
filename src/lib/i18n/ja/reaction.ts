@@ -45,7 +45,6 @@ export const reaction = {
 	zapTotal: (sats: string) => `（合計 ${sats} sats）`,
 
 	// 一覧の行のボタン
-	repostThis: 'このリアクションをリポスト',
 	reactToThis: 'このリアクションにリアクション',
 	openQuote: 'この引用を開く',
 

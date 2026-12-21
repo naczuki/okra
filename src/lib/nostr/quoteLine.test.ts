@@ -26,6 +26,11 @@ describe('quoteParts（投稿欄の引用の1行：種類の札と説明）', ()
 			text: '新しい名前'
 		});
 	});
+	it('リアクション・リポストそのものには札を付ける（リポストの中身の JSON は出さない）', () => {
+		expect(quoteParts(ev(7, '🌱'))).toEqual({ kind: 'リアクション', text: '🌱' });
+		expect(quoteParts(ev(6, JSON.stringify({ kind: 1, content: 'x' })))).toEqual({ kind: 'リポスト', text: '' });
+		expect(quoteParts(ev(16, ''))).toEqual({ kind: 'リポスト', text: '' });
+	});
 	it('壊れた JSON でもそのまま出さない', () => {
 		expect(quoteParts(ev(40, '{broken'))).toEqual({ kind: 'チャンネル', text: '(名前なしチャンネル)' });
 	});

@@ -34,10 +34,12 @@ export const note = {
 	// リポスト・リアクションの行（「がリポスト」などは読み上げ用。画面には出ない）
 	repostedRead: 'がリポスト',
 	reactedRead: 'がリアクション',
-	repostThisReaction: 'このリアクションをリポスト',
-	repostThisReactionDone: 'このリアクションをリポスト（リポスト済み）',
-	repostThisRepost: 'このリポストをリポスト',
-	repostThisRepostDone: 'このリポストをリポスト（リポスト済み）',
+	// リアクション・リポストそのものの 🔁（読み上げ名とメニューの名前）と、メニューの見出し
+	repostQuoteThisReaction: 'このリアクションをリポスト・引用',
+	repostQuoteThisRepost: 'このリポストをリポスト・引用',
+	repostedLabel: (label: string) => `${label}（リポスト済み）`,
+	thisReactionHead: 'このリアクション',
+	thisRepostHead: 'このリポスト',
 	// リアクション・リポストの行の「その他」：そのリアクション・リポストへのリアクション・リポスト・引用・zap の一覧を開く
 	activityList: 'リアクション・リポスト一覧',
 	activityListClose: 'リアクション・リポスト一覧を閉じる',

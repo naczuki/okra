@@ -27,7 +27,7 @@
 	import { previewText } from '../nostr/content';
 	import { openView } from '../stores/nav.svelte';
 	import EmojiText from './EmojiText.svelte';
-	import { repostReaction } from '../stores/reactionRepost';
+	import ActivityRepostMenu from './ActivityRepostMenu.svelte';
 	import Icon from './Icon.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { onMount } from 'svelte';
@@ -294,14 +294,8 @@
 										</button>
 									{:else if me}
 										<span class="row-actions">
-											<!-- リアクション（kind:7）そのもののリポスト -->
-											<button
-												type="button"
-												class="small"
-												aria-label={t.reaction.repostThis}
-												title={t.reaction.repostThis}
-												onclick={() => repostReaction(r)}><Icon name="repost" size={15} /></button
-											>
+											<!-- リアクション（kind:7）そのもののリポスト・引用 -->
+											<ActivityRepostMenu event={r} />
 											<!-- リアクション（kind:7）そのものへのリアクション -->
 											<button
 												type="button"

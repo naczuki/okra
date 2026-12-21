@@ -34,15 +34,6 @@ export const actions = {
 	toastWordMuted: (word: string) => `「${word}」をミュートしました`,
 	toastWordUnmuted: (word: string) => `「${word}」のミュートを解除しました`,
 
-	// リアクションのリポスト
-	confirmRepostReactionTitle: (name: string) => `${name} のリアクションをリポストしますか？`,
-	get confirmRepostReactionMessage() {
-		return k('リアクション（kind:7）を、リポスト（NIP-18 の kind:16）としてフォロワーに表示します。');
-	},
-	confirmRepostReactionOk: 'リポストする',
-	// リポストのリポスト（OK は confirmRepostReactionOk と同じ）
-	confirmRepostRepostTitle: (name: string) => `${name} のリポストをリポストしますか？`,
-	confirmRepostRepostMessage: (kind: number) => k(`リポスト（kind:${kind}）を、リポスト（NIP-18 の kind:16）としてフォロワーに表示します。`),
 
 	// 秘密鍵（nsec）が入っていたとき
 	nsecTitle: '秘密鍵（nsec）が入力されました',
