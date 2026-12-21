@@ -8,6 +8,8 @@ export const composer = {
 	headingReply: (name: string) => `${name} へのリプライ`,
 	headingQuotes: (n: number) => `${n}件の投稿を引用`,
 	headingQuote: (name: string) => `${name} の投稿を引用`,
+	headingQuoteReaction: (name: string) => `${name} のリアクションを引用`,
+	headingQuoteRepost: (name: string) => `${name} のリポストを引用`,
 	headingQuoteNoName: '投稿を引用',
 
 	// 別ウィンドウ

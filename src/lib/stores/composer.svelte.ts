@@ -252,7 +252,12 @@ export function composerLabel(): string {
 	if (target.quotes.length > 1) return t.composer.headingQuotes(target.quotes.length);
 	const event = quoteEvent(target.quotes[0]);
 	const author = event?.pubkey ?? target.quotes[0].author;
-	return author ? t.composer.headingQuote(displayName(author)) : t.composer.headingQuoteNoName;
+	if (!author) return t.composer.headingQuoteNoName;
+	const name = displayName(author);
+	// リアクション・リポストそのものの引用は、何を引用しているか見出しでも分かるようにする
+	if (event?.kind === 7) return t.composer.headingQuoteReaction(name);
+	if (event?.kind === 6 || event?.kind === 16) return t.composer.headingQuoteRepost(name);
+	return t.composer.headingQuote(name);
 }
 
 /** 本文に貼った投稿の ID を引用欄の最後に足し、中身を取りに行く（もう引用欄にあるものは足さない） */
