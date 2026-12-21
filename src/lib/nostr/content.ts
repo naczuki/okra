@@ -69,9 +69,27 @@ function imetaFields(event: NostrEvent): Map<string, ImetaFields> {
 	return map;
 }
 
+const CLOSE_TO_OPEN: Record<string, string> = { ')': '(', ']': '[', '）': '（' };
+
+function count(s: string, ch: string): number {
+	return s.split(ch).length - 1;
+}
+
 function trimUrl(url: string): string {
-	// 文末の句読点や閉じかっこはURLに含めない
-	return url.replace(/[)\].,!?、。）」]+$/, '');
+	// 文末の句読点や閉じかっこはURLに含めない。
+	// ただし閉じかっこは、URL の中に対になる開きかっこがあれば URL の一部として残す
+	// （例: https://ja.wikipedia.org/wiki/Web_(曖昧さ回避)）
+	let end = url.length;
+	while (end > 0) {
+		const ch = url[end - 1];
+		const open = CLOSE_TO_OPEN[ch];
+		if (open) {
+			const body = url.slice(0, end);
+			if (count(body, open) >= count(body, ch)) break;
+		} else if (!/[.,!?、。」]/.test(ch)) break;
+		end--;
+	}
+	return url.slice(0, end);
 }
 
 function mediaType(url: string, imeta: Map<string, { m?: string }>): 'image' | 'video' | 'audio' | undefined {
