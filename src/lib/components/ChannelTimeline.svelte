@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tabHead } from './tabHead';
 	import type { Snippet } from 'svelte';
 	import FeedList from './FeedList.svelte';
 	import Note from './Note.svelte';
@@ -72,7 +73,7 @@
 		{@render actions?.()}
 	</div>
 {:else if info}
-	<div class="about" class:with-menu={!!menu}>
+	<div class="about tab-head" class:with-menu={!!menu} {@attach tabHead}>
 		<div class="text">
 			<strong>{info.name}</strong>
 			{#if info.about}<p>{info.about}</p>{/if}

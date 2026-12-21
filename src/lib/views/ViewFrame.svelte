@@ -336,6 +336,10 @@
 		overflow-x: clip;
 		overflow-wrap: anywhere;
 		overscroll-behavior-y: contain;
+		/* 中に固定した見出し（チャンネルの名前と説明など、tabHead.ts）は、この中の一番上に付ける。
+		   フォーカスを移したときは見出しの下に隠れないよう、その高さ分を空けてスクロールさせる */
+		--tabs-offset: 0px;
+		scroll-padding-top: var(--tab-head-h, 0px);
 	}
 	/* ↑ を押したあとにフォーカスを移す先。枠は出さない */
 	.body:focus {

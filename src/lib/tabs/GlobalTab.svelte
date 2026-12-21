@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { hasNsec } from '../nostr/links';
+	import { revealOpened, tabHead } from '../components/tabHead';
 	import Icon from '../components/Icon.svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import Note from '../components/Note.svelte';
@@ -107,7 +108,9 @@
 	}
 </script>
 
-<div class="head">
+<!-- 見出し（すべて｜日本語・ⓘ・リレーの選択の行）はスクロールしても上に固定する。
+	開いたときだけ出る説明・リレーの選択は大きいので、固定せず後ろに置く（開いたら見える所までスクロールする） -->
+<div class="tab-head" {@attach tabHead}>
 	<div class="views-row">
 		<div class="views" role="group" aria-label={t.peek.globalViewLabel}>
 			<button type="button" aria-pressed={!japanese} onclick={() => (settings.globalView = 'all')}>{t.peek.globalAll}</button>
@@ -126,64 +129,72 @@
 			onclick={() => (aboutOpen = !aboutOpen)}><Icon name="info" size="1.25em" /></button
 		>
 	</div>
-	{#if aboutOpen}
-		<div class="about" id="global-peek-about">
-			<h2>{t.peek.title}</h2>
-			<p>{t.peek.explain}</p>
-		</div>
+	{#if !japanese}
+		<button
+			type="button"
+			class="summary"
+			aria-expanded={open}
+			aria-controls="global-relays-pick"
+			onclick={() => (open = !open)}
+		>
+			<span class="label">{t.nav.globalLabel(label)}</span>
+			<Icon name={open ? 'chevron-up' : 'chevron-down'} size="1.1em" />
+		</button>
 	{/if}
 </div>
+{#if aboutOpen}
+	<div class="about" id="global-peek-about" {@attach revealOpened}>
+		<h2>{t.peek.title}</h2>
+		<p>{t.peek.explain}</p>
+	</div>
+{/if}
 
 {#if japanese}
 	<!-- のぞく TL と同じ中身。ログイン中に毎日見る場所なので画像はぼかさない（紹介前の確かめは /nozoku で、そちらはぼかす） -->
 	<PeekTimeline active={shown} blur={false} about={false} />
 {:else}
-<div class="relays">
-	<button type="button" class="summary" aria-expanded={open} onclick={() => (open = !open)}>
-		<span class="label">{t.nav.globalLabel(label)}</span>
-		<Icon name={open ? 'chevron-up' : 'chevron-down'} size="1.1em" />
-	</button>
-	{#if open}
-		<div class="chips" role="group" aria-label={t.nav.globalRelays}>
-			<button type="button" class="chip" aria-pressed={settings.globalRelays.length === 0} onclick={selectAll}>
-				{t.nav.globalAll}
-			</button>
-			{#each candidates as url (relayKey(url))}
-				{@const extra = !readingKeys.has(relayKey(url))}
-				<span class="chip-wrap">
+{#if open}
+<div class="relays" id="global-relays-pick" {@attach revealOpened}>
+	<div class="chips" role="group" aria-label={t.nav.globalRelays}>
+		<button type="button" class="chip" aria-pressed={settings.globalRelays.length === 0} onclick={selectAll}>
+			{t.nav.globalAll}
+		</button>
+		{#each candidates as url (relayKey(url))}
+			{@const extra = !readingKeys.has(relayKey(url))}
+			<span class="chip-wrap">
+				<button
+					type="button"
+					class="chip"
+					aria-pressed={selectedKeys.has(relayKey(url))}
+					onclick={() => toggle(url)}>{short(url)}</button
+				>
+				{#if extra}
 					<button
 						type="button"
-						class="chip"
-						aria-pressed={selectedKeys.has(relayKey(url))}
-						onclick={() => toggle(url)}>{short(url)}</button
+						class="remove"
+						aria-label={t.nav.globalRemove(short(url))}
+						title={t.nav.globalRemoveTip}
+						onclick={() => removeExtra(url)}><Icon name="close" size="0.95em" /></button
 					>
-					{#if extra}
-						<button
-							type="button"
-							class="remove"
-							aria-label={t.nav.globalRemove(short(url))}
-							title={t.nav.globalRemoveTip}
-							onclick={() => removeExtra(url)}><Icon name="close" size="0.95em" /></button
-						>
-					{/if}
-				</span>
-			{/each}
-		</div>
-		<form class="add" onsubmit={add}>
-			<input
-				type="text"
-				bind:value={input}
-				placeholder={t.nav.globalOtherPlaceholder}
-				aria-label={t.nav.globalOtherLabel}
-				autocapitalize="off"
-				autocomplete="off"
-				spellcheck="false"
-				enterkeyhint="done"
-			/>
-			<button type="submit">{t.nav.globalAdd}</button>
-		</form>
-	{/if}
+				{/if}
+			</span>
+		{/each}
+	</div>
+	<form class="add" onsubmit={add}>
+		<input
+			type="text"
+			bind:value={input}
+			placeholder={t.nav.globalOtherPlaceholder}
+			aria-label={t.nav.globalOtherLabel}
+			autocapitalize="off"
+			autocomplete="off"
+			spellcheck="false"
+			enterkeyhint="done"
+		/>
+		<button type="submit">{t.nav.globalAdd}</button>
+	</form>
 </div>
+{/if}
 
 <FeedList
 	feed={globalFeed}
@@ -200,7 +211,7 @@
 
 <style>
 	/* リレーTL｜日本語TL。選んでいる方は白く浮かせ、太字・枠でも分かるように（色だけに頼らない） */
-	.head {
+	.tab-head {
 		border-bottom: 1px solid var(--border);
 	}
 	.views-row {
@@ -258,7 +269,8 @@
 		outline-offset: -2px;
 	}
 	.about {
-		padding: 0 1rem 0.6rem;
+		padding: 0.6rem 1rem;
+		border-bottom: 1px solid var(--border);
 	}
 	.about h2 {
 		margin: 0;
@@ -275,12 +287,15 @@
 		outline-offset: 1px;
 	}
 	.relays {
+		padding-top: 0.5rem;
 		border-bottom: 1px solid var(--border);
 		font-size: 0.85rem;
 	}
 	.summary {
 		all: unset;
 		box-sizing: border-box;
+		border-top: 1px solid var(--border);
+		font-size: 0.85rem;
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;

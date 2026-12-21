@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tabHead } from '../components/tabHead';
 	import { untrack } from 'svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import FollowSetEditor from '../components/FollowSetEditor.svelte';
@@ -58,7 +59,7 @@
 <FollowSetEditor bind:open={editorOpen} {set} />
 
 <!-- ボタンの並びはリストのタブと同じ（ピン → 編集） -->
-<div class="bar">
+<div class="bar tab-head" {@attach tabHead}>
 	<p class="head">
 		<strong class="name" title={eventTitle(set)}>{eventTitle(set)}</strong>
 		<span class="count">{decrypted ? t.lists.optionCount(followSetMembers(set).length) : t.lists.optionLoading}</span>

@@ -246,6 +246,19 @@ html.composer-open iframe:not(.composer-sheet iframe) {
 	--spec-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4h11v11M20 4L8 16'/%3E%3C/svg%3E");
 }
 
+/*
+ * タブの中の見出し（通知の絞り込みの行・チャンネルの名前と説明など）。スクロールしても上のヘッダーのすぐ下に
+ * 固定する（2026-12-21 A案）。--tabs-offset は上のヘッダーの高さ（SwipeTabs）。重ねて開いた画面の中では 0。
+ * 高さは tabHead.ts が --tab-head-h として知らせる。開いたときだけ出る大きい部分（リレーの選択・説明・編集欄）は
+ * ここに入れず、後ろに置いて一緒にスクロールさせる（固定すると画面の半分以上が埋まるため）
+ */
+.tab-head {
+	position: sticky;
+	top: var(--tabs-offset, 0px);
+	z-index: 5;
+	background: var(--surface);
+}
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;

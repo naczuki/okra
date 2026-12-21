@@ -64,9 +64,11 @@
 			const rect = marker.getBoundingClientRect();
 			// 隠れているタブ（display: none）はそのまま（表示したときのスクロールで決め直す）
 			if (rect.width === 0) return;
-			const line = scroller
-				? scroller.getBoundingClientRect().top
-				: parseFloat(getComputedStyle(marker).getPropertyValue('--tabs-offset')) || 0;
+			// 上に固定したタブの中の見出し（tabHead.ts）があれば、その下端から見る
+			const style = getComputedStyle(marker);
+			const line =
+				(scroller ? scroller.getBoundingClientRect().top : parseFloat(style.getPropertyValue('--tabs-offset')) || 0) +
+				(parseFloat(style.getPropertyValue('--tab-head-h')) || 0);
 			const next = rect.top < line - 1;
 			if (next === holding) return;
 			holding = next;
