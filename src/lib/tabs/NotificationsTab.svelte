@@ -32,15 +32,26 @@
 	};
 	let filter = $state<NotificationFilter>('all');
 	// 設定の「通知を受け取る範囲」の外のユーザーからの通知は出さない
-	const items = $derived.by(() => {
+	const shows = $derived.by(() => {
 		const me = session.pubkey;
-		if (!me) return notificationFeed.items;
-		return notificationFeed.items.filter((e) => {
+		if (!me) return null;
+		const f = filter;
+		return (e: NostrEvent) => {
 			if (!notificationInScope(e, me)) return false;
-			if (filter === 'all') return true;
+			if (f === 'all') return true;
 			const type = classify(e, me)?.type;
-			return !!type && matchesFilter(type, filter);
-		});
+			return !!type && matchesFilter(type, f);
+		};
+	});
+	const items = $derived(shows ? notificationFeed.items.filter(shows) : notificationFeed.items);
+
+	// 読み込む件数の上限は、ここに出しているものだけで数える（絞り込むと数件しか出ないため。feed.svelte.ts の countOnly）
+	$effect(() => {
+		const f = shows;
+		notificationFeed.countOnly = f;
+		return () => {
+			if (notificationFeed.countOnly === f) notificationFeed.countOnly = null;
+		};
 	});
 </script>
 
