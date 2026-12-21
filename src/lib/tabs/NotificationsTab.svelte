@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tabHead } from '../components/tabHead';
 	import FeedList from '../components/FeedList.svelte';
 	import Icon, { type IconName } from '../components/Icon.svelte';
 	import NotificationItem from '../components/NotificationItem.svelte';
@@ -54,7 +55,7 @@
 	});
 </script>
 
-<div class="filters" role="group" aria-label={t.nav.notificationFilters}>
+<div class="filters tab-head" {@attach tabHead} role="group" aria-label={t.nav.notificationFilters}>
 	{#each NOTIFICATION_FILTERS as t (t)}
 		<button
 			type="button"

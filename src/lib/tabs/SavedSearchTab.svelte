@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+	import { tabHead } from '../components/tabHead';
 	import { onMount, untrack } from 'svelte';
 	import FeedList from '../components/FeedList.svelte';
 	import FromPicker from '../components/FromPicker.svelte';
@@ -274,7 +275,7 @@
 	}
 </script>
 
-<div class="bar">
+<div class="bar tab-head" {@attach tabHead}>
 	<p class="head">
 		<strong class="name" title={saved.name}>{saved.name}</strong>
 		<small class="summary" title={summary}>{summary}</small>

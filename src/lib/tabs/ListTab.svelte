@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tabHead } from '../components/tabHead';
 	import FeedList from '../components/FeedList.svelte';
 	import FollowSetEditor from '../components/FollowSetEditor.svelte';
 	import Icon from '../components/Icon.svelte';
@@ -74,7 +75,7 @@
 		<button type="button" class="create" onclick={() => openEditor(undefined)}><Icon name="plus" size="1em" />{t.lists.create}</button>
 	</div>
 {:else}
-	<div class="picker">
+	<div class="picker tab-head" {@attach tabHead}>
 		<div class="row">
 		<label>
 			{#if selected && selectedMode !== 'public'}

@@ -46,6 +46,13 @@
 		root.style.setProperty('--bottom-bar', `${wide ? 0 : bottomHeight}px`);
 		return () => root.style.removeProperty('--bottom-bar');
 	});
+	// Tab キーでフォーカスを移したとき、上のヘッダーとタブの中の見出し（tabHead.ts）の下に隠れないよう、
+	// その高さ分を空けてスクロールさせる（WCAG 2.4.11）
+	$effect(() => {
+		const root = document.documentElement;
+		root.style.scrollPaddingTop = `calc(${topHeight}px + var(--tab-head-h, 0px))`;
+		return () => root.style.removeProperty('scroll-padding-top');
+	});
 	/** 一度でも表示したタブ（表示したときに読み込みを始める） */
 	let visited = $state<Record<string, boolean>>({});
 
