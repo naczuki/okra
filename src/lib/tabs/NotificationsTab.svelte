@@ -2,7 +2,7 @@
 	import FeedList from '../components/FeedList.svelte';
 	import Icon, { type IconName } from '../components/Icon.svelte';
 	import NotificationItem from '../components/NotificationItem.svelte';
-	import { notificationFeed } from '../nostr/feeds.svelte';
+	import { notificationFeed, notificationFilterFeeds } from '../nostr/feeds.svelte';
 	import {
 		classify,
 		matchesFilter,
@@ -17,9 +17,6 @@
 
 	let { active }: { active: boolean } = $props();
 
-	$effect(() => {
-		if (active && session.ready) void notificationFeed.start();
-	});
 
 	// 「すべて」以外は種類のアイコンだけを出す（読み上げ用の名前は aria-label・title）。
 	// リプライとメンションは1つの絞り込みにまとめる（アイコンはリプライのもの）
@@ -31,27 +28,29 @@
 		zap: 'zap'
 	};
 	let filter = $state<NotificationFilter>('all');
-	// 設定の「通知を受け取る範囲」の外のユーザーからの通知は出さない
-	const shows = $derived.by(() => {
-		const me = session.pubkey;
-		if (!me) return null;
-		const f = filter;
-		return (e: NostrEvent) => {
-			if (!notificationInScope(e, me)) return false;
-			if (f === 'all') return true;
-			const type = classify(e, me)?.type;
-			return !!type && matchesFilter(type, f);
-		};
-	});
-	const items = $derived(shows ? notificationFeed.items.filter(shows) : notificationFeed.items);
+	// 絞り込んだときは、その種類だけを頼むタイムラインに切り替える（feeds.svelte.ts の notificationFilterFeeds）
+	const feed = $derived(filter === 'all' ? notificationFeed : notificationFilterFeeds[filter]);
 
-	// 読み込む件数の上限は、ここに出しているものだけで数える（絞り込むと数件しか出ないため。feed.svelte.ts の countOnly）
 	$effect(() => {
-		const f = shows;
-		notificationFeed.countOnly = f;
-		return () => {
-			if (notificationFeed.countOnly === f) notificationFeed.countOnly = null;
-		};
+		if (active && session.ready) void feed.start();
+	});
+	// 絞り込みを外したら、そのタイムラインは止める（もう一度選んだら読み直す）
+	$effect(() => {
+		const f = feed;
+		if (f === notificationFeed) return;
+		return () => f.stop();
+	});
+
+	// 設定の「通知を受け取る範囲」の外のユーザーからの通知は出さない
+	const items = $derived.by(() => {
+		const me = session.pubkey;
+		if (!me) return feed.items;
+		return feed.items.filter((e) => {
+			if (!notificationInScope(e, me)) return false;
+			if (filter === 'all') return true;
+			const type = classify(e, me)?.type;
+			return !!type && matchesFilter(type, filter);
+		});
 	});
 </script>
 
@@ -70,18 +69,20 @@
 	{/each}
 </div>
 
-<FeedList
-	feed={notificationFeed}
-	{items}
-	loading={notificationFeed.loading}
-	exhausted={notificationFeed.exhausted}
-	onmore={() => notificationFeed.loadMore()}
-	empty={t.nav.noNotifications}
->
-	{#snippet item(event: NostrEvent)}
-		<NotificationItem {event} me={session.pubkey ?? ''} />
-	{/snippet}
-</FeedList>
+{#key feed}
+	<FeedList
+		{feed}
+		{items}
+		loading={feed.loading}
+		exhausted={feed.exhausted}
+		onmore={() => feed.loadMore()}
+		empty={t.nav.noNotifications}
+	>
+		{#snippet item(event: NostrEvent)}
+			<NotificationItem {event} me={session.pubkey ?? ''} />
+		{/snippet}
+	</FeedList>
+{/key}
 
 <style>
 	.filters {

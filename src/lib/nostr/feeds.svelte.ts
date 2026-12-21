@@ -2,7 +2,7 @@ import { untrack } from 'svelte';
 import type { LazyFilter } from './client';
 import { chunkAuthors, Feed } from './feed.svelte';
 import { followSetMembers } from './followSets.svelte';
-import { classify, NOTIFICATION_KINDS } from './notifications';
+import { classify, matchesFilter, NOTIFICATION_KINDS, type NotificationFilter } from './notifications';
 import { session } from './session.svelte';
 import { dTag } from './tags';
 import type { NostrEvent } from './types';
@@ -129,6 +129,53 @@ onMyPollsChange(() => {
 	if (notificationFeed.started) notificationFeed.restartAtTop();
 });
 
+/**
+ * 通知タブで絞り込んだときに使う種類。絞り込み「リプライ」「引用」はどちらも投稿・チャンネル・コメント
+ * （どちらになるかは中身で決まる）
+ */
+const NOTIFICATION_FILTER_KINDS: Record<Exclude<NotificationFilter, 'all'>, number[]> = {
+	reaction: [7],
+	reply: [1, 42, 1111],
+	repost: [6, 16],
+	quote: [1, 42, 1111],
+	zap: [9735]
+};
+
+/**
+ * 通知タブで絞り込んだときのタイムライン。絞り込みの種類だけを頼む。
+ * 全部の通知を読んで手元でふるい分けると、ほとんどがリアクションで、遡っても絞り込んだものが数件しか出ず、
+ * 件数の上限で外れて最新に読み直しになっていた（2026-12-21）
+ */
+function notificationFilterFeed(filter: Exclude<NotificationFilter, 'all'>): Feed {
+	const kinds = NOTIFICATION_FILTER_KINDS[filter];
+	return new Feed(
+		() => {
+			const me = session.pubkey;
+			if (!me) return null;
+			return [
+				{ kinds, '#p': [me] },
+				...(kinds.includes(1111) ? [{ kinds: [1111], '#P': [me] }] : [])
+			];
+		},
+		{
+			accept: (e) => {
+				const me = session.pubkey;
+				const type = me ? classify(e, me)?.type : undefined;
+				return !!type && matchesFilter(type, filter);
+			},
+			pageSize: 60
+		}
+	);
+}
+
+export const notificationFilterFeeds: Record<Exclude<NotificationFilter, 'all'>, Feed> = {
+	reaction: notificationFilterFeed('reaction'),
+	reply: notificationFilterFeed('reply'),
+	repost: notificationFilterFeed('repost'),
+	quote: notificationFilterFeed('quote'),
+	zap: notificationFilterFeed('zap')
+};
+
 /** グローバル：選んだリレー（選んでいなければ読み込みリレー全部）に流れてくる全部 */
 export const globalFeed = new Feed(globalFilters, {
 	relays: () => (settings.globalRelays.length > 0 ? [...settings.globalRelays] : undefined)
@@ -160,7 +207,7 @@ export function selectList(d: string, version = '') {
 
 /** 読み込み中のタイムラインを読み直す（リレーリストを変えたときなど） */
 export function restartStartedFeeds() {
-	for (const feed of [homeFeed, notificationFeed, globalFeed, listFeed, peekFeed]) {
+	for (const feed of [homeFeed, notificationFeed, ...Object.values(notificationFilterFeeds), globalFeed, listFeed, peekFeed]) {
 		if (feed.started) void feed.restart();
 	}
 }
@@ -168,6 +215,7 @@ export function restartStartedFeeds() {
 export function stopAllFeeds() {
 	homeFeed.stop();
 	notificationFeed.stop();
+	for (const feed of Object.values(notificationFilterFeeds)) feed.stop();
 	globalFeed.stop();
 	listFeed.stop();
 	peekFeed.stop();

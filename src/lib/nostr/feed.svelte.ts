@@ -257,42 +257,6 @@ export class Feed {
 		return this.#opts.maxItems ?? 200;
 	}
 
-	/**
-	 * 画面で絞り込んで一部だけを出しているとき（通知タブの「リプライ」など）、上限に数えるもの。
-	 * 出している件数で数えないと、「もっと見る」で読んだぶん、出している数件が先頭から外れて
-	 * 画面が縮んで一番上に戻り、読み直しになっていた（2026-12-21）。
-	 * 絞り込みに合わないものも持ち続けるので、全体には別に上限（#max の10倍）を付ける
-	 */
-	countOnly: ((e: NostrEvent) => boolean) | null = null;
-
-	/** 上限に収めるための切れ目。older は items.slice(cut) を、newer は items.slice(0, cut) を残す */
-	#cut(items: NostrEvent[], direction: 'newer' | 'older'): number {
-		const max = this.#max;
-		const count = this.countOnly;
-		if (!count) return direction === 'older' ? Math.max(0, items.length - max) : Math.min(items.length, max);
-		const hard = max * 10;
-		let n = 0;
-		if (direction === 'older') {
-			// 後ろ（古い方）から数えて、数えるものが max 件になる所まで残す
-			let cut = 0;
-			for (let i = items.length - 1; i >= 0; i--) {
-				if (count(items[i]) && ++n > max) {
-					cut = i + 1;
-					break;
-				}
-			}
-			return Math.max(cut, items.length - hard);
-		}
-		let cut = items.length;
-		for (let i = 0; i < items.length; i++) {
-			if (count(items[i]) && ++n > max) {
-				cut = i;
-				break;
-			}
-		}
-		return Math.min(cut, hard);
-	}
-
 	/** 床を変える。床より古くなったものは隠し、床より新しくなった（届いていたが隠していた）ものを出す */
 	#setFloor(floor: number) {
 		if (this.#opts.noPaging || floor === this.#floor) return;
@@ -315,9 +279,9 @@ export class Feed {
 	/** 上限を超えた分を外す。older＝古い方を読んだので新しい方（先頭）を外す */
 	#trim(direction: 'newer' | 'older') {
 		const items = this.items;
-		const cut = this.#cut(items, direction);
-		if (direction === 'older' ? cut <= 0 : cut >= items.length) return;
-		const removed = direction === 'older' ? items.splice(0, cut) : items.splice(cut);
+		const over = items.length - this.#max;
+		if (over <= 0) return;
+		const removed = direction === 'older' ? items.splice(0, over) : items.splice(this.#max);
 		for (const e of removed) this.#ids.delete(feedKey(e));
 		if (direction === 'older') {
 			this.trimmedNewer = true;
