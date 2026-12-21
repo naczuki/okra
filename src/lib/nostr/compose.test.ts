@@ -43,8 +43,16 @@ describe('hashtagsOf / hashtagTags', () => {
 		expect(hashtagsOf('x#a https://x.test/#frag ##b')).toEqual([]);
 	});
 
-	it('# の次の空白・# までがタグ。日本語も使える', () => {
-		expect(hashtagsOf('今日の #ごはん、おいしい #foo#bar')).toEqual(['ごはん、おいしい', 'foo']);
+	it('# の次の空白・# ・句読点・記号までがタグ。日本語も使える', () => {
+		expect(hashtagsOf('今日の #ごはん、おいしい #foo#bar')).toEqual(['ごはん', 'foo']);
+	});
+
+	it('表示と同じ切り方（#nostr! は nostr、「#かっこ」もタグ）', () => {
+		expect(hashtagsOf('#nostr! 「#かっこ」 #C++ #テレビ実況・NHK')).toEqual(['nostr', 'かっこ', 'C', 'テレビ実況・NHK']);
+		expect(hashtagTags('#Nostr、#okra。')).toEqual([
+			['t', 'nostr'],
+			['t', 'okra']
+		]);
 	});
 
 	it('t タグは小文字。大文字小文字だけ違うものは1つ', () => {

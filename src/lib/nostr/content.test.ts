@@ -92,6 +92,45 @@ describe('tokenize：URL', () => {
 		expect(u[1]).toEqual({ type: 'link', url: 'https://x.test/a_(b)' });
 		expect(u[2]).toEqual({ type: 'text', text: ').' });
 	});
+
+	it('日本語の括弧・句読点で URL を終わりにする（後ろに字が続いても）', () => {
+		const t = tokenize(ev('「https://x.test/a」と言った'));
+		expect(t[1]).toEqual({ type: 'link', url: 'https://x.test/a' });
+		expect(t[2]).toEqual({ type: 'text', text: '」と言った' });
+		for (const tail of ['』', '】', '！', '？', '…', '、続き', '。続き']) {
+			expect(tokenize(ev(`https://x.test/a${tail}`))[0]).toEqual({ type: 'link', url: 'https://x.test/a' });
+		}
+	});
+
+	it('末尾に残すのは文字・数字・= _ / + - # & ~ と対のある閉じかっこだけ（twitter-text と同じ考え方）', () => {
+		for (const tail of [';', ':', '*', '!', '?', "'", '.', ',', '$', '@', '|', '%']) {
+			expect(tokenize(ev(`https://x.test/a${tail}`))[0]).toEqual({ type: 'link', url: 'https://x.test/a' });
+		}
+		for (const url of ['https://x.test/a/', 'https://x.test/?q=a&b=c', 'https://x.test/a#top', 'https://x.test/~me', 'https://x.test/a-', 'https://x.test/a=']) {
+			expect(tokenize(ev(url))[0]).toEqual({ type: 'link', url });
+		}
+	});
+
+	it('URL の中で対になっている括弧（{ }・《》【】「」など）は URL に含める', () => {
+		for (const url of [
+			'https://x.test/a{b}',
+			'https://zh.wikipedia.org/wiki/《BanG_Dream!》手游',
+			'https://x.test/【告知】お知らせ',
+			'https://x.test/「a」'
+		]) {
+			expect(tokenize(ev(`${url} を見て`))[0]).toEqual({ type: 'link', url });
+		}
+		const t = tokenize(ev('「https://x.test/a」と《https://x.test/b》'));
+		expect(t[1]).toEqual({ type: 'link', url: 'https://x.test/a' });
+		expect(t[3]).toEqual({ type: 'link', url: 'https://x.test/b' });
+		expect(tokenize(ev('https://x.test/a}'))[0]).toEqual({ type: 'link', url: 'https://x.test/a' });
+	});
+
+	it('日本語の字そのものは URL に含める', () => {
+		for (const url of ['https://ja.wikipedia.org/wiki/日本', 'https://ja.wikipedia.org/wiki/Web_(曖昧さ回避)']) {
+			expect(tokenize(ev(`${url} を見て`))[0]).toEqual({ type: 'link', url });
+		}
+	});
 });
 
 describe('tokenize：nostr: と絵文字・ハッシュタグ', () => {
@@ -142,6 +181,29 @@ describe('tokenize：nostr: と絵文字・ハッシュタグ', () => {
 		const t = tokenize(ev('#nostr と a#b'));
 		expect(t[0]).toEqual({ type: 'hashtag', tag: 'nostr' });
 		expect(types(t)).toEqual(['hashtag', 'text']);
+	});
+
+	it('ハッシュタグは句読点・記号の前で終わる（・〜ー と数字・絵文字は含める）', () => {
+		expect(tokenize(ev('#ポケモン。今日'))[0]).toEqual({ type: 'hashtag', tag: 'ポケモン' });
+		expect(types(tokenize(ev('#nostr、#okra')))).toEqual(['hashtag', 'text', 'hashtag']);
+		for (const [text, tag] of [
+			['#ポケモン！', 'ポケモン'],
+			['#ポケモン」', 'ポケモン'],
+			['#C++', 'C'],
+			['#テレビ実況・NHK', 'テレビ実況・NHK'],
+			['#あ〜ー', 'あ〜ー'],
+			['#123', '123'],
+			['#絵文字🍣', '絵文字🍣']
+		]) {
+			expect(tokenize(ev(text))[0]).toEqual({ type: 'hashtag', tag });
+		}
+	});
+
+	it('開きかっこ・句読点のすぐ後ろの # もハッシュタグにする（英数字・かなの後ろはしない）', () => {
+		expect(tokenize(ev('「#かっこ」'))[1]).toEqual({ type: 'hashtag', tag: 'かっこ' });
+		expect(tokenize(ev('(#paren)'))[1]).toEqual({ type: 'hashtag', tag: 'paren' });
+		expect(tokenize(ev('見た、#tag'))[1]).toEqual({ type: 'hashtag', tag: 'tag' });
+		expect(types(tokenize(ev('これ#タグ abc#tag')))).toEqual(['text']);
 	});
 });
 
