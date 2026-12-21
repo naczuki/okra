@@ -28,7 +28,7 @@
 		zap: 'zap'
 	};
 	let filter = $state<NotificationFilter>('all');
-	// 絞り込んだときは、その種類だけを頼むタイムラインに切り替える（feeds.svelte.ts の notificationFilterFeeds）
+	// 絞り込んだときは、その kind だけをリクエストするタイムラインに切り替える（feeds.svelte.ts の notificationFilterFeeds）
 	const feed = $derived(filter === 'all' ? notificationFeed : notificationFilterFeeds[filter]);
 
 	$effect(() => {
