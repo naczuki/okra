@@ -32,11 +32,15 @@ const AUDIO_EXT = /\.(?:mp3|m4a|wav|ogg|oga|opus|aac|flac)$/i;
 
 // URL とハッシュタグは、埋め込みの文字（U+E00F0〜U+E01EF。hiddenText.ts）の前で終わりにする。
 // URL は日本語の括弧・句読点（「」『』【】、。！？…など）の前でも終わりにする（`…/a」と言った` の 」と言った をリンクにしない）。
+// ただし URL の中で対になっている「」『』【】〈〉《》〔〕｢｣ は URL に含める（linkify-it の例と同じ。`wiki/《BanG_Dream!》` など。2026-12-21）。
 // 日本語の字そのものは URL に含める（https://ja.wikipedia.org/wiki/日本）。全角の（ ）は trimUrl で対を見る
 // ハッシュタグの切り方は hashtag.ts（投稿の t タグと同じ）
 const URL_STOP = String.raw`\s<>"'` + '`' + String.raw`「」『』【】〈〉《》〔〕｢｣、。，！？…‥\u{E00F0}-\u{E01EF}`;
+const URL_PAIRS = ['「」', '『』', '【】', '〈〉', '《》', '〔〕', '｢｣']
+	.map(([open, close]) => `${open}[^${URL_STOP}]{1,100}${close}`)
+	.join('|');
 const PATTERN = new RegExp(
-	String.raw`(https?:\/\/[^${URL_STOP}]+)|(nostr:(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)|(:[a-zA-Z0-9_-]+:)|((?<=^|[${HASHTAG_BEFORE}])#[^${HASHTAG_STOP}]+)`,
+	String.raw`(https?:\/\/(?:[^${URL_STOP}]|${URL_PAIRS})+)|(nostr:(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)|(:[a-zA-Z0-9_-]+:)|((?<=^|[${HASHTAG_BEFORE}])#[^${HASHTAG_STOP}]+)`,
 	'gu'
 );
 
@@ -76,7 +80,19 @@ function imetaFields(event: NostrEvent): Map<string, ImetaFields> {
 	return map;
 }
 
-const CLOSE_TO_OPEN: Record<string, string> = { ')': '(', ']': '[', '）': '（' };
+const CLOSE_TO_OPEN: Record<string, string> = {
+	')': '(',
+	']': '[',
+	'}': '{',
+	'）': '（',
+	'」': '「',
+	'』': '『',
+	'】': '【',
+	'〉': '〈',
+	'》': '《',
+	'〕': '〔',
+	'｣': '｢'
+};
 
 const URL_END = /[\p{L}\p{M}\p{N}=_\/+\-#&~]/u;
 

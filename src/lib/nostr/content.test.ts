@@ -111,6 +111,21 @@ describe('tokenize：URL', () => {
 		}
 	});
 
+	it('URL の中で対になっている括弧（{ }・《》【】「」など）は URL に含める', () => {
+		for (const url of [
+			'https://x.test/a{b}',
+			'https://zh.wikipedia.org/wiki/《BanG_Dream!》手游',
+			'https://x.test/【告知】お知らせ',
+			'https://x.test/「a」'
+		]) {
+			expect(tokenize(ev(`${url} を見て`))[0]).toEqual({ type: 'link', url });
+		}
+		const t = tokenize(ev('「https://x.test/a」と《https://x.test/b》'));
+		expect(t[1]).toEqual({ type: 'link', url: 'https://x.test/a' });
+		expect(t[3]).toEqual({ type: 'link', url: 'https://x.test/b' });
+		expect(tokenize(ev('https://x.test/a}'))[0]).toEqual({ type: 'link', url: 'https://x.test/a' });
+	});
+
 	it('日本語の字そのものは URL に含める', () => {
 		for (const url of ['https://ja.wikipedia.org/wiki/日本', 'https://ja.wikipedia.org/wiki/Web_(曖昧さ回避)']) {
 			expect(tokenize(ev(`${url} を見て`))[0]).toEqual({ type: 'link', url });
