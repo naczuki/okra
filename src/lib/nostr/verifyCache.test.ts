@@ -26,6 +26,16 @@ describe('cachedVerifier', () => {
 		expect(await v({ ...e, tags: [['p', 'x']] })).toBe(false);
 	});
 
+	it('初めて届いたものでも、ID が中身と合わなければ通さない（署名を確かめる前に落とす）', async () => {
+		const verify = vi.fn(async () => true);
+		const v = cachedVerifier(verify);
+		const real = make('本物');
+		const fake = make('偽物');
+		expect(await v({ ...fake, id: real.id })).toBe(false);
+		expect(verify).not.toHaveBeenCalled();
+		expect(await v(real)).toBe(true);
+	});
+
 	it('通らなかったものは覚えず、次も確かめる', async () => {
 		const verify = vi.fn(async () => false);
 		const v = cachedVerifier(verify);
