@@ -1,5 +1,6 @@
 import * as nip19 from 'nostr-tools/nip19';
 import type { ComposerOutput } from './post';
+import { HASHTAG_BEFORE, HASHTAG_RE } from './hashtag';
 
 /**
  * okra の投稿画面（eHagaki の代わり）で、入力から `ComposerOutput`（buildPost に渡すもの）を作る。
@@ -8,14 +9,11 @@ import type { ComposerOutput } from './post';
  * 返信・引用・チャンネルの e/p/q タグは、今までどおり buildPost が決める
  */
 
-/** ハッシュタグ：行頭か空白（全角スペースを含む）のあとの #…（eHagaki と同じ式） */
-const HASHTAG = /(?:^|[\s　])#([^\s　#]+)/g;
-
-/** 本文のハッシュタグ（出てきた順。同じものは1つ） */
+/** 本文のハッシュタグ（出てきた順。同じものは1つ）。切り方は表示と同じ（hashtag.ts） */
 export function hashtagsOf(text: string): string[] {
 	const out: string[] = [];
 	const seen = new Set<string>();
-	for (const m of text.matchAll(HASHTAG)) {
+	for (const m of text.matchAll(HASHTAG_RE)) {
 		const tag = m[1];
 		if (!tag || seen.has(tag)) continue;
 		seen.add(tag);
@@ -41,11 +39,13 @@ export function hashtagTags(text: string): string[][] {
 
 /**
  * カーソルの直前が #xx（入力中のハッシュタグ）なら、その位置（# の位置）と文字（# だけでもよい）。
- * 本文のハッシュタグと同じく、行頭か空白のあとの # だけ。全角の「＃」・英数字も半角と同じに扱う
+ * 本文のハッシュタグと同じく、行頭・空白・開き括弧などのあとの # だけ（hashtag.ts）。全角の「＃」・英数字も半角と同じに扱う
  */
+const QUERY_RE = new RegExp(String.raw`(?:^|[${HASHTAG_BEFORE}])#([^\s\u3000#]{0,64})$`, 'u');
+
 export function hashtagQueryAt(text: string, caret: number): { start: number; query: string } | null {
 	const before = toHalfWidth(text.slice(0, caret));
-	const m = /(?:^|[\s\u3000])#([^\s\u3000#]{0,64})$/u.exec(before);
+	const m = QUERY_RE.exec(before);
 	if (!m) return null;
 	return { start: before.length - m[1].length - 1, query: m[1] };
 }

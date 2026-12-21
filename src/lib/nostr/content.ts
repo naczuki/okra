@@ -5,6 +5,7 @@ import { emojiTags } from './tags';
 import type { NostrEvent } from './types';
 import { t } from '../i18n';
 import { splitSpecs, type SpecLink } from './specLinks';
+import { HASHTAG_BEFORE, HASHTAG_STOP } from './hashtag';
 
 export type Token =
 	| { type: 'text'; text: string }
@@ -29,9 +30,15 @@ const VIDEO_EXT = /\.(?:mp4|webm|mov|m4v|ogv)$/i;
 // 音声（nostter・lumilumi と同じ並び。.ogg は動画のこともあるが、たいてい音声なので音声にする）
 const AUDIO_EXT = /\.(?:mp3|m4a|wav|ogg|oga|opus|aac|flac)$/i;
 
-// URL とハッシュタグは、埋め込みの文字（U+E00F0〜U+E01EF。hiddenText.ts）の前で終わりにする
-const PATTERN =
-	/(https?:\/\/[^\s<>"'`\u{E00F0}-\u{E01EF}]+)|(nostr:(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)|(:[a-zA-Z0-9_-]+:)|((?<=^|\s)#[^\s#!"$%&'()*+,./:;<=>?@[\\\]^`{|}~\u{E00F0}-\u{E01EF}]+)/gu;
+// URL とハッシュタグは、埋め込みの文字（U+E00F0〜U+E01EF。hiddenText.ts）の前で終わりにする。
+// URL は日本語の括弧・句読点（「」『』【】、。！？…など）の前でも終わりにする（`…/a」と言った` の 」と言った をリンクにしない）。
+// 日本語の字そのものは URL に含める（https://ja.wikipedia.org/wiki/日本）。全角の（ ）は trimUrl で対を見る
+// ハッシュタグの切り方は hashtag.ts（投稿の t タグと同じ）
+const URL_STOP = String.raw`\s<>"'` + '`' + String.raw`「」『』【】〈〉《》〔〕｢｣、。，！？…‥\u{E00F0}-\u{E01EF}`;
+const PATTERN = new RegExp(
+	String.raw`(https?:\/\/[^${URL_STOP}]+)|(nostr:(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)|(:[a-zA-Z0-9_-]+:)|((?<=^|[${HASHTAG_BEFORE}])#[^${HASHTAG_STOP}]+)`,
+	'gu'
+);
 
 interface ImetaFields {
 	m?: string;
@@ -71,14 +78,18 @@ function imetaFields(event: NostrEvent): Map<string, ImetaFields> {
 
 const CLOSE_TO_OPEN: Record<string, string> = { ')': '(', ']': '[', '）': '（' };
 
+const URL_END = /[\p{L}\p{M}\p{N}=_\/+\-#&~]/u;
+
 function count(s: string, ch: string): number {
 	return s.split(ch).length - 1;
 }
 
+/**
+ * URL の末尾の記号を外す。twitter-text と同じく「最後に来てよい字」で決める（2026-12-21）：
+ * 文字・数字・= _ / + - # & ~ と、URL の中に対になる開き括弧がある閉じ括弧
+ * （例: https://ja.wikipedia.org/wiki/Web_(曖昧さ回避)）。それ以外（. , ; : ! ? * ' など）は文の記号として外す
+ */
 function trimUrl(url: string): string {
-	// 文末の句読点や閉じかっこはURLに含めない。
-	// ただし閉じかっこは、URL の中に対になる開きかっこがあれば URL の一部として残す
-	// （例: https://ja.wikipedia.org/wiki/Web_(曖昧さ回避)）
 	let end = url.length;
 	while (end > 0) {
 		const ch = url[end - 1];
@@ -86,7 +97,7 @@ function trimUrl(url: string): string {
 		if (open) {
 			const body = url.slice(0, end);
 			if (count(body, open) >= count(body, ch)) break;
-		} else if (!/[.,!?、。」]/.test(ch)) break;
+		} else if (URL_END.test(ch)) break;
 		end--;
 	}
 	return url.slice(0, end);
