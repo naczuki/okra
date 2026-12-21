@@ -3,6 +3,9 @@
 // 署名（schnorr）の確かめは重い（2026-11-25 にこの作業環境で 1 件約 1.5ms）ので、一度通ったものは覚えておく。
 // 2回目からは、ID が中身から計算した値と同じかだけ確かめる（軽い）。署名は ID と公開鍵に対するものなので、
 // 「同じ ID・公開鍵・署名」で一度通っていて、中身がその ID のものなら、署名も正しい
+// rx-nostr の verifier は中身から計算した ID で署名を確かめるだけで、書かれた ID と同じかは見ない。
+// そのままだと、他人の投稿の ID を名乗った（署名は自分の正しい）イベントが通り、同じ ID の本物を押しのけてしまう。
+// なので初めて届いたときも、ID が中身と合っているかを先に確かめる（ID の計算は署名の確かめの 1% 未満と軽い）
 import { getEventHash } from 'nostr-tools/pure';
 import { trimOldest } from './bounded';
 import type { NostrEvent } from './types';
@@ -30,6 +33,7 @@ export function cachedVerifier(
 		const key = `${event.id}${event.pubkey}${event.sig}`;
 		const known = results.get(key);
 		if (known) return known.then((ok) => ok && idMatches(event));
+		if (!idMatches(event)) return Promise.resolve(false);
 		const p = verify(event).catch(() => false);
 		results.set(key, p);
 		trimOldest(results, max);
