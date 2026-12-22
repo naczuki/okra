@@ -2,6 +2,7 @@
  * 投票（NIP-88）。投票そのものは kind:1068、回答は kind:1018。
  * https://github.com/nostr-protocol/nips/blob/master/88.md
  */
+import { capHints } from './relays';
 import type { EventParams, NostrEvent } from './types';
 import { t } from '../i18n';
 
@@ -11,6 +12,8 @@ export const POLL_RESPONSE_KIND = 1018;
 /** 作るときの選択肢の数 */
 export const POLL_MIN_OPTIONS = 2;
 export const POLL_MAX_OPTIONS = 10;
+/** 投票に書かれた relay タグのうち、使う数（書いた人が決めるので、いくつでも書ける） */
+export const POLL_MAX_RELAYS = 10;
 
 export interface PollOption {
 	id: string;
@@ -23,7 +26,7 @@ export interface PollInfo {
 	multiple: boolean;
 	/** 締め切り（unix 秒）。無ければ undefined */
 	endsAt?: number;
-	/** 回答を送ってほしいリレー（relay タグ。wss:// のもの） */
+	/** 回答を送ってほしいリレー（relay タグ。wss:// のもの。POLL_MAX_RELAYS 個まで） */
 	relays: string[];
 }
 
@@ -38,11 +41,10 @@ export function parsePoll(event: NostrEvent): PollInfo {
 	const type = event.tags.find((t) => t[0] === 'polltype')?.[1];
 	const endsRaw = event.tags.find((t) => t[0] === 'endsAt')?.[1];
 	const endsAt = endsRaw && /^\d+$/.test(endsRaw) ? Number(endsRaw) : undefined;
-	const relays = [
-		...new Set(
-			event.tags.filter((t) => t[0] === 'relay' && /^wss?:\/\//.test(t[1] ?? '')).map((t) => t[1])
-		)
-	];
+	const relays = capHints(
+		[event.tags.filter((t) => t[0] === 'relay' && /^wss?:\/\//.test(t[1] ?? '')).map((t) => t[1])],
+		POLL_MAX_RELAYS
+	);
 	return { options, multiple: type === 'multiplechoice', endsAt, relays };
 }
 

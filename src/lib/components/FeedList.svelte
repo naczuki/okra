@@ -5,6 +5,7 @@
 	import { isMuted } from '../nostr/mutes.svelte';
 	import { getTopHost } from '../stores/toTop.svelte';
 	import { t } from '../i18n';
+	import ItemBoundary from './ItemBoundary.svelte';
 
 	let {
 		items,
@@ -89,9 +90,15 @@
 	});
 
 	let sentinel = $state<HTMLElement>();
-	const PAGE = 60;
+	/**
+	 * 1回に画面に足す件数。前は60件で、開いたときと下へ読み進めるたびに、見えていない分まで一度に描いて固まっていた
+	 * （2026-12-22）。下端が見えそうになったら続けて足すので、読む側には今までと変わらない
+	 */
+	const PAGE = 20;
 	let shown = $state(PAGE);
 	const visible = $derived(shownItems.slice(0, shown));
+	/** 手元にまだ出していないものがある */
+	const more = $derived(shown < shownItems.length);
 
 	/**
 	 * 裏に回ったタブ（display: none）で一番上を見ていたものは、上から HIDDEN_KEEP 件だけ画面に残す。
@@ -133,15 +140,19 @@
 
 	$effect(() => {
 		if (!sentinel) return;
-		// 付け直すと、その時点で見えているかが改めて知らされる
+		// 付け直すと、その時点で見えているかが改めて知らされる（足しても下端がまだ見えていれば、続けて足す）
 		void rearm;
+		void shown;
+		void more;
 		const io = new IntersectionObserver(
 			(entries) => {
 				if (!entries.some((e) => e.isIntersecting)) return;
-				if (shown < shownItems.length) shown += PAGE;
+				if (more) shown += PAGE;
 				else onmore();
 			},
-			{ rootMargin: '600px 0px' }
+			// 重ねた画面は中身だけがスクロールするので、root にその要素を渡す（渡さないと、手前から読み込む rootMargin が
+			// 効かず、下端が見えてから足すことになる）
+			{ root: host?.scroller() ?? null, rootMargin: '1000px 0px' }
 		);
 		io.observe(sentinel);
 		return () => io.disconnect();
@@ -151,7 +162,7 @@
 <div class="top" bind:this={top}></div>
 
 {#each visible as event (event.id)}
-	{@render item(event)}
+	<ItemBoundary>{@render item(event)}</ItemBoundary>
 {/each}
 
 <div class="foot" bind:this={sentinel}>

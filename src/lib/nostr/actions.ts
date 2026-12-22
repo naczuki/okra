@@ -44,6 +44,18 @@ async function repostRelayHint(target: NostrEvent): Promise<string> {
 
 /** kind:6 / 16 の中身（content の JSON）を取り出す */
 export function repostedEvent(event: NostrEvent): NostrEvent | undefined {
+	let inner = reposted.get(event);
+	if (inner === undefined) {
+		inner = readReposted(event) ?? null;
+		reposted.set(event, inner);
+	}
+	return inner ?? undefined;
+}
+
+/** 確かめ終えたリポストの中身（中身が無い・正しくないものは null）。署名の確かめは重いので、イベントごとに1回だけにする */
+const reposted = new WeakMap<NostrEvent, NostrEvent | null>();
+
+function readReposted(event: NostrEvent): NostrEvent | undefined {
 	if (!event.content) return undefined;
 	try {
 		const inner = JSON.parse(event.content) as NostrEvent;

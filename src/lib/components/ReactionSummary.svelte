@@ -262,10 +262,10 @@
 			<!-- 見出しは種類のアイコンと件数（読み上げ用に「リアクション」などを残す）。
 			     届いた分から出す。取っている間の件数は途中のもので、同じ行に「読み込み中…」を出す（0件なら取り終えてから「0」） -->
 			<div class="section-head">
-				<h4>
+				<h3>
 					<Icon name="okra" size="1.1em" /><span class="visually-hidden">{t.reaction.headReaction}</span>
 					{loaded || shownList.length > 0 ? shownList.length : ''}
-				</h4>
+				</h3>
 				{#if !loaded}
 					<p class="muted">{t.common.loading}</p>
 				{/if}
@@ -315,10 +315,10 @@
 		</section>
 		<section>
 			<div class="section-head">
-				<h4>
+				<h3>
 					<Icon name="repost" size="1.1em" /><span class="visually-hidden">{t.reaction.headRepost}</span>
 					{reposts.has(key) ? repostList.length : ''}
-				</h4>
+				</h3>
 				{#if !repostsLoaded.has(key)}
 					<p class="muted">{t.common.loading}</p>
 				{/if}
@@ -383,10 +383,10 @@
 		</section>
 		<section>
 			<div class="section-head">
-				<h4>
+				<h3>
 					<Icon name="quote" size="1.1em" /><span class="visually-hidden">{t.reaction.headQuote}</span>
 					{quotes.has(key) ? quoteList.length : ''}
-				</h4>
+				</h3>
 				{#if !quotesLoaded.has(key)}
 					<p class="muted">{t.common.loading}</p>
 				{/if}
@@ -414,11 +414,11 @@
 		</section>
 		<section>
 			<div class="section-head">
-				<h4>
+				<h3>
 					<Icon name="zap" size="1.1em" /><span class="visually-hidden">zap</span>
 					{validZaps.length > 0 || (zapsLoaded.has(key) && zapPending === 0) ? validZaps.length : ''}
 					{#if validZaps.length > 0}<span class="total">{t.reaction.zapTotal(zapTotal.toLocaleString())}</span>{/if}
-				</h4>
+				</h3>
 				{#if !zapsLoaded.has(key) || zapPending > 0}
 					<p class="muted">{t.common.loading}</p>
 				{/if}
@@ -548,7 +548,7 @@
 		background: var(--band-bg, var(--surface-2));
 		border-color: var(--band-line, var(--border));
 	}
-	h4 {
+	h3 {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;

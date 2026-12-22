@@ -1,5 +1,6 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { fetchEvents, publish, writeRelays } from './client';
+import { capHints } from './relays';
 import type { NostrEvent } from './types';
 import { settings } from '../stores/settings.svelte';
 import { t } from '../i18n';
@@ -28,6 +29,8 @@ export const channels = new SvelteMap<string, ChannelInfo>();
 const loading = new Map<string, Promise<ChannelInfo | undefined>>();
 
 const HEX64_RE = /^[0-9a-f]{64}$/;
+/** チャンネルに書かれたリレーのうち、つなぐ数（作った人が決めるので、いくつでも書ける） */
+const CHANNEL_MAX_RELAYS = 10;
 
 function parseMeta(content: string) {
 	try {
@@ -37,7 +40,7 @@ function parseMeta(content: string) {
 			about: typeof json.about === 'string' ? json.about : undefined,
 			picture: typeof json.picture === 'string' ? json.picture : undefined,
 			relays: Array.isArray(json.relays)
-				? json.relays.filter((r): r is string => typeof r === 'string' && r.startsWith('ws'))
+				? capHints([json.relays.filter((r): r is string => typeof r === 'string' && r.startsWith('ws'))], CHANNEL_MAX_RELAYS)
 				: undefined
 		};
 	} catch {

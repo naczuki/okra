@@ -56,7 +56,12 @@ const MAX_ROUNDS = 4;
 
 /** タイムライン1本分。過去分の取得と新着の購読を持つ */
 export class Feed {
-	items = $state<NostrEvent[]>([]);
+	/**
+	 * 出すもの（新しい順）。変えるときはいつも新しい配列を入れる（$state.raw）。
+	 * $state だとイベントの中のタグまで1つずつ見張りが付いて重いうえ、#ids に入れた元のイベントと同じものに
+	 * ならず、書き直された記事の古い版が外れずに2つ並んでいた（2026-12-22）
+	 */
+	items = $state.raw<NostrEvent[]>([]);
 	loading = $state(false);
 	exhausted = $state(false);
 	started = $state(false);
@@ -278,10 +283,11 @@ export class Feed {
 
 	/** 上限を超えた分を外す。older＝古い方を読んだので新しい方（先頭）を外す */
 	#trim(direction: 'newer' | 'older') {
-		const items = this.items;
-		const over = items.length - this.#max;
+		const over = this.items.length - this.#max;
 		if (over <= 0) return;
+		const items = [...this.items];
 		const removed = direction === 'older' ? items.splice(0, over) : items.splice(this.#max);
+		this.items = items;
 		for (const e of removed) this.#ids.delete(feedKey(e));
 		if (direction === 'older') {
 			this.trimmedNewer = true;
@@ -390,7 +396,7 @@ export class Feed {
 		}
 		// 床より古いもの（つなぎ直したときに送り直されたものなど）は、遡ったときに読む
 		if (!this.#visible(event)) return;
-		const items = this.items;
+		const items = [...this.items];
 		if (existing) {
 			// 記事が書き直された：古い版を外す
 			const at = items.indexOf(existing);
@@ -402,6 +408,7 @@ export class Feed {
 		let i = 0;
 		while (i < items.length && items[i].created_at > event.created_at) i++;
 		items.splice(i, 0, event);
+		this.items = items;
 		this.#trim('newer');
 	}
 

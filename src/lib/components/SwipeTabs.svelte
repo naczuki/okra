@@ -190,6 +190,9 @@
 	<main class="panels" inert={covered}>
 		{#each tabs as tab, i (tab.key)}
 			<section class="panel" aria-label={tabSpokenName(tab)} hidden={i !== index} bind:this={panelEls[i]}>
+				<!-- 読み上げで見出しから見出しへ移れるように、タブの名前を見出しにもする（h1 のアプリ名のすぐ下の段。
+				     無いと、中の h3 が h1 の次に来て段が飛ぶ）。広い画面で列の上に見えているタブの名前は、これと同じなので読み上げない -->
+				<h2 class="visually-hidden">{tabSpokenName(tab)}</h2>
 				{@render panel(tab, !!visited[tab.key], i === index)}
 			</section>
 		{/each}

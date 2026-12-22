@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '../components/Icon.svelte';
+	import ItemBoundary from '../components/ItemBoundary.svelte';
 	import Note from '../components/Note.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { eventCache, missingEvents, putEvent, requestEvent, retryEvents } from '../nostr/cache.svelte';
@@ -197,13 +198,13 @@
 		{/if}
 		{#each ancestors as a (a.id)}
 			{#if a.event}
-				<Note event={a.event} />
+				<ItemBoundary><Note event={a.event} /></ItemBoundary>
 			{:else}
 				<p class="msg">{t.views.threadParentsLoading}</p>
 			{/if}
 		{/each}
 		{#if event}
-			<Note {event} highlight full />
+			<ItemBoundary><Note {event} highlight full /></ItemBoundary>
 		{:else if missingEvents.has(id)}
 			<p class="msg">{t.note.notFound}</p>
 		{:else}
@@ -219,7 +220,7 @@
 		{/if}
 		{#each descendants as d (d.event.id)}
 			<div class="reply" class:nested={d.depth > 0} style:--indent={Math.min(d.depth, MAX_INDENT)}>
-				<Note event={d.event} />
+				<ItemBoundary><Note event={d.event} /></ItemBoundary>
 			</div>
 		{/each}
 		<div class="pad"></div>

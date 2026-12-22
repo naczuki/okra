@@ -3,7 +3,8 @@
  */
 import { SvelteMap } from 'svelte/reactivity';
 import { fetchEvents, publish, relayHint, streamEvents, subscribe, withClientTag, type Subscription } from './client';
-import { buildPollResponse, parsePoll, pollEnded, POLL_KIND, POLL_RESPONSE_KIND } from './poll';
+import { buildPollResponse, parsePoll, pollEnded, POLL_KIND, POLL_MAX_RELAYS, POLL_RESPONSE_KIND } from './poll';
+import { capHints } from './relays';
 import type { NostrEvent } from './types';
 
 interface PollVotes {
@@ -83,7 +84,8 @@ function updateLive() {
 	const now = Math.floor(Date.now() / 1000);
 	for (const [id, w] of watched) if (w.endsAt !== undefined && w.endsAt <= now) watched.delete(id);
 	const ids = [...watched.keys()];
-	const relays = [...new Set([...watched.values()].flatMap((w) => w.relays))].sort();
+	// 最近表示した投票のリレーを先に（全部で HINTS_PER_BATCH まで）
+	const relays = capHints([...watched.values()].reverse().map((w) => w.relays), POLL_MAX_RELAYS).sort();
 	const key = relays.join(' ');
 	if (live && key !== liveRelays) {
 		live.close();

@@ -202,8 +202,20 @@ function splitParagraph(token: Token): (Token | { ref: string })[] | undefined {
 	return out;
 }
 
-/** Markdown を、HTML のかたまりと引用カードの列にする */
+/**
+ * Markdown を、HTML のかたまりと引用カードの列にする。
+ * 「>」を何千も重ねた本文などは marked が例外（Maximum call stack size exceeded）を投げるので、
+ * そのときは整形せずに文字のまま出す（2026-12-22）
+ */
 export function markdownToBlocks(content: string, opts: MarkdownOptions): MdBlock[] {
+	try {
+		return parseBlocks(content, opts);
+	} catch {
+		return [{ type: 'html', html: `<p>${escapeHtml(content).replace(/\r?\n/g, '<br>')}</p>` }];
+	}
+}
+
+function parseBlocks(content: string, opts: MarkdownOptions): MdBlock[] {
 	const md = createMarked(opts);
 	const tokens = md.lexer(content);
 	const blocks: MdBlock[] = [];
@@ -235,10 +247,15 @@ export function markdownToBlocks(content: string, opts: MarkdownOptions): MdBloc
 	return blocks;
 }
 
+/** 要約を作るのに読む長さ。記号を落とす正規表現は、細工した長い本文だと長さの2乗の時間がかかるので、先頭だけ読む */
+const EXCERPT_SOURCE = 4000;
+
 /** カードに出す要約用に、Markdown の記号を落とした先頭の文章 */
 export function plainExcerpt(content: string, max = 120): string {
-	const text = content
-		.replace(/```[\s\S]*?```/g, ' ')
+	let head = content.slice(0, EXCERPT_SOURCE).replace(/```[\s\S]*?```/g, ' ');
+	// 切ったところがコードの途中なら、そのコードも落とす
+	if (content.length > EXCERPT_SOURCE) head = head.replace(/```[\s\S]*$/, ' ');
+	const text = head
 		.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
 		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
 		.replace(/nostr:[a-z0-9]+/g, ' ')

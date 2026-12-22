@@ -1,6 +1,7 @@
 // NIP-51 のミュートリスト（kind:10000）の中身を扱う、状態を持たない関数。
 // 公開の項目はタグ、非公開の項目はタグと同じ形の配列を JSON にして暗号化し content に入れる。
 // このアプリが使うのはユーザー（p）・スレッド（e）・ハッシュタグ（t）・単語（word）。ほかの項目は触らずに残す。
+import { repostContent } from './embedded';
 import { commentInfo, reactionTarget, replyInfo } from './tags';
 import type { NostrEvent } from './types';
 import { t } from '../i18n';
@@ -225,17 +226,6 @@ export function hasMutedText(event: NostrEvent, m: Pick<MuteSets, 'hashtags' | '
 	return false;
 }
 
-/** リポストの中身（content の JSON）。読めなければ undefined */
-function repostedEvent(event: NostrEvent): NostrEvent | undefined {
-	if (!event.content) return undefined;
-	try {
-		const inner = JSON.parse(event.content) as NostrEvent;
-		return inner && typeof inner.pubkey === 'string' && Array.isArray(inner.tags) ? inner : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
 /**
  * ミュートしているものか。
  * - 作者（ザップは送り主）がミュートしているユーザー
@@ -261,11 +251,11 @@ export function isMutedBy(event: NostrEvent, m: MuteSets, except?: string): bool
 		if (id && m.threads.has(id)) return true;
 		// 中身（content の JSON）があれば、その作者・スレッド・ハッシュタグ・単語も見る（隠すだけなので署名は確かめない）
 		// 読めなければタグだけで判断する
-		const inner = repostedEvent(event);
-		if (inner) {
+		const inner = repostContent(event);
+		if (inner && typeof inner.pubkey === 'string') {
 			if (mutedUser(inner.pubkey)) return true;
 			if (threadIdsOf(inner).some((x) => m.threads.has(x))) return true;
-			if (typeof inner.content === 'string' && typeof inner.kind === 'number' && hasMutedText(inner, m)) return true;
+			if (typeof inner.kind === 'number' && hasMutedText(inner, m)) return true;
 		}
 	}
 	return false;

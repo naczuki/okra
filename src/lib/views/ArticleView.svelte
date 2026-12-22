@@ -11,6 +11,7 @@
 	import { openView } from '../stores/nav.svelte';
 	import { fullTime } from '../stores/ui.svelte';
 	import ViewFrame from './ViewFrame.svelte';
+	import ItemBoundary from '../components/ItemBoundary.svelte';
 	import Note from '../components/Note.svelte';
 	import { Feed } from '../nostr/feed.svelte';
 	import { isDeleted } from '../nostr/deletions.svelte';
@@ -100,7 +101,7 @@
 			<section class="comments" aria-label={t.views.comments}>
 				<h2>{t.views.comments} {commentList.length > 0 ? commentList.length : ''}</h2>
 				{#each commentList as c (c.id)}
-					<Note event={c} />
+					<ItemBoundary><Note event={c} /></ItemBoundary>
 				{:else}
 					<p class="note">{comments.loading ? t.common.loading : t.views.noComments}</p>
 				{/each}

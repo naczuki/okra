@@ -1,5 +1,6 @@
 // NIP-57 ザップ：LNURL-pay の問い合わせ、ザップリクエストの送信、受領書の取得と検証
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { trimOldest } from './bounded';
 import { missingProfiles, profiles, putProfileEvent, requestProfile } from './cache.svelte';
 import { fetchEvents, fetchLatest, readRelays, signEvent, streamEventsWithStats, subscribe } from './client';
 import { mergeEvents, reactionKey, SUMMARY_TIMEOUT } from './reactions.svelte';
@@ -34,9 +35,12 @@ const payPromises = new Map<string, Promise<PayInfo>>();
 async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
 	const ctrl = new AbortController();
 	const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+	// 本文を読み終わるまで時間切れを効かせる（ヘッダーだけ返して本文が止まるサーバーを、いつまでも待たないように）
 	let res: Response;
+	let text: string;
 	try {
 		res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+		text = await res.text();
 	} catch {
 		throw new Error(
 			ctrl.signal.aborted
@@ -48,7 +52,7 @@ async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
 	}
 	let json: unknown;
 	try {
-		json = await res.json();
+		json = JSON.parse(text);
 	} catch {
 		throw new Error(t.errors.walletBadResponse(res.status));
 	}
@@ -80,12 +84,15 @@ export function fetchPayInfo(url: string, opts: { retry?: boolean } = {}): Promi
 // ---- 受領書（kind:9735）の検証（NIP-57 Appendix F） ----
 
 const receiptCache = new Map<string, ZapReceiptInfo>();
+/** 覚えておく受領書の数（超えたら古く入れたものから忘れる。忘れても読み直すだけ） */
+const RECEIPTS_MAX = 5_000;
 
 export function receiptInfo(event: NostrEvent): ZapReceiptInfo {
 	let info = receiptCache.get(event.id);
 	if (!info) {
 		info = parseZapReceipt(event);
 		receiptCache.set(event.id, info);
+		trimOldest(receiptCache, RECEIPTS_MAX);
 	}
 	return info;
 }

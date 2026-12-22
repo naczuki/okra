@@ -1,4 +1,5 @@
 import { awardAddress } from './badges';
+import { parseEmbedded } from './embedded';
 import { decodePointer } from './nip19';
 import { commentInfo, reactionTarget, replyInfo, tagValues } from './tags';
 import type { NostrEvent } from './types';
@@ -63,17 +64,11 @@ export function bolt11Sats(invoice: string): number | undefined {
 }
 
 function parseZap(event: NostrEvent): NotificationInfo {
-	const desc = event.tags.find((t) => t[0] === 'description')?.[1];
-	let request: NostrEvent | undefined;
-	try {
-		request = desc ? (JSON.parse(desc) as NostrEvent) : undefined;
-	} catch {
-		request = undefined;
-	}
-	const amountTag = request?.tags?.find((t) => t[0] === 'amount')?.[1];
+	const request = parseEmbedded(event.tags.find((t) => t[0] === 'description')?.[1]);
+	const amountTag = request?.tags.find((t) => t[0] === 'amount')?.[1];
 	const bolt11 = event.tags.find((t) => t[0] === 'bolt11')?.[1];
 	const sats = amountTag ? Math.floor(Number(amountTag) / 1000) : bolt11 ? bolt11Sats(bolt11) : undefined;
-	const sender = event.tags.find((t) => t[0] === 'P')?.[1] ?? request?.pubkey ?? event.pubkey;
+	const sender = event.tags.find((t) => t[0] === 'P')?.[1] ?? (typeof request?.pubkey === 'string' ? request.pubkey : event.pubkey);
 	return {
 		type: 'zap',
 		actor: sender,

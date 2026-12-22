@@ -16,6 +16,7 @@
 //   あとから届いた通報でも消す
 // リプライ・リポストは出す。同じユーザーの連投も絞らない（エアリプの連投も日本語 TL の味なので）。
 // 作者のミュートは当てない（ミュートしている相手が分かってしまうため）
+import { repostContent } from './embedded';
 import type { NostrEvent } from './types';
 
 /** 覗く TL を読むリレー（nostter・streets の「のぞく」TL と同じ日本語リレー） */
@@ -40,13 +41,7 @@ export function isBotValue(value: unknown): boolean {
 
 /** リポスト（kind:6）なら中の投稿（content の JSON）。読めなければ undefined */
 export function repostInner(event: NostrEvent): NostrEvent | undefined {
-	if (event.kind !== 6 || !event.content) return undefined;
-	try {
-		const inner = JSON.parse(event.content) as NostrEvent;
-		return inner && typeof inner === 'object' && Array.isArray(inner.tags) ? inner : undefined;
-	} catch {
-		return undefined;
-	}
+	return event.kind === 6 ? repostContent(event) : undefined;
 }
 
 /** ハッシュタグがこの数以上ある投稿は出さない */

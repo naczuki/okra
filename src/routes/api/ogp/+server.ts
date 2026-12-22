@@ -1,6 +1,7 @@
 // リンクプレビュー用に OGP を取ってくる（GET /api/ogp?url=...）。Cloudflare Workers 上で動く。
 // ブラウザからは CORS で他サイトの HTML を読めないため、ここで代わりに取得して必要な項目だけ返す。
 import type { RequestHandler } from './$types';
+import { parseOgp, readHead } from './parse';
 import { isAllowedTarget } from './safeUrl';
 import { isSameOrigin } from '../sameOrigin';
 import { limiterOf, overLimit, tooManyRequests } from '../rateLimit';
@@ -11,59 +12,6 @@ export const prerender = false;
 const MAX_BYTES = 512 * 1024;
 /** リダイレクトを追う最大回数（1回ごとに行き先を確かめ直す） */
 const MAX_REDIRECTS = 5;
-
-interface Ogp {
-	title?: string;
-	description?: string;
-	image?: string;
-	siteName?: string;
-}
-
-/** 数値の文字参照の文字。Unicode の範囲外（&#99999999; など）は捨てる（そのままだと例外で 500 になる） */
-function codePoint(n: number): string {
-	return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
-}
-
-function decodeEntities(s: string): string {
-	return s
-		.replace(/&#(\d+);/g, (_, n: string) => codePoint(Number(n)))
-		.replace(/&#x([0-9a-f]+);/gi, (_, n: string) => codePoint(parseInt(n, 16)))
-		.replace(/&quot;/g, '"')
-		.replace(/&#39;|&apos;/g, "'")
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&amp;/g, '&');
-}
-
-function parseOgp(html: string, base: string): Ogp {
-	const meta: Record<string, string> = {};
-	for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
-		const tag = m[0];
-		const key = /\b(?:property|name)\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.toLowerCase();
-		const content = /\bcontent\s*=\s*"([^"]*)"|\bcontent\s*=\s*'([^']*)'/i.exec(tag);
-		if (!key || !content) continue;
-		if (!(key in meta)) meta[key] = decodeEntities(content[1] ?? content[2] ?? '').trim();
-	}
-	const title =
-		meta['og:title'] ||
-		meta['twitter:title'] ||
-		decodeEntities(/<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1] ?? '').trim();
-	const description =
-		meta['og:description'] || meta['twitter:description'] || meta['description'] || '';
-	let image = meta['og:image'] || meta['twitter:image'] || '';
-	try {
-		image = image ? new URL(image, base).href : '';
-		if (!/^https?:/.test(image)) image = '';
-	} catch {
-		image = '';
-	}
-	return {
-		title: title.slice(0, 200) || undefined,
-		description: description.slice(0, 300) || undefined,
-		image: image || undefined,
-		siteName: meta['og:site_name']?.slice(0, 100) || undefined
-	};
-}
 
 function json(body: unknown, status = 200, maxAge = 86400): Response {
 	return new Response(JSON.stringify(body), {
@@ -133,23 +81,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 	}
 
 	// 先頭（</head> まで、最大 MAX_BYTES）だけ読む
-	const reader = res.body.getReader();
-	const chunks: Uint8Array[] = [];
-	let size = 0;
-	while (size < MAX_BYTES) {
-		const { done, value } = await reader.read();
-		if (done || !value) break;
-		chunks.push(value);
-		size += value.byteLength;
-		if (/<\/head>/i.test(new TextDecoder().decode(value))) break;
-	}
-	await reader.cancel().catch(() => {});
-	const buf = new Uint8Array(size);
-	let offset = 0;
-	for (const c of chunks) {
-		buf.set(c, offset);
-		offset += c.byteLength;
-	}
+	const buf = await readHead(res.body, MAX_BYTES);
 
 	// 文字コード：ヘッダーになければ <meta charset> を見る（Shift_JIS のサイト向け）
 	const sniff = new TextDecoder().decode(buf.subarray(0, 4096));
