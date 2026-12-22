@@ -5,6 +5,7 @@ import {
 	fetchByRelay,
 	readRelays,
 	relayReachable,
+	RESUME_MARGIN_SEC,
 	subscribe,
 	type LazyFilter,
 	type Subscription
@@ -85,6 +86,12 @@ export class Feed {
 	/** 一番上に戻ったら読み直す（restartAtTop を呼んだとき、一番上を見ていなかった） */
 	#restartPending = false;
 	#sub?: Subscription;
+	/** 新着の購読を休んでいる（pause） */
+	#paused = false;
+	/** 今読んでいる条件（新着の購読を再開するときに使う） */
+	#base?: LazyFilter[];
+	/** 休み始めた時刻（秒）。再開したら、ここからの分を聞く */
+	#pausedAt?: number;
 	/** 引用・通知などで ID 指定で出すとき、このタイムラインが持っているものを使えるようにしている間の、外す関数 */
 	#unregister?: () => void;
 	#makeFilters: () => LazyFilter[] | null;
@@ -159,12 +166,9 @@ export class Feed {
 		this.#paging = paging;
 		if (!this.#opts.noLive) {
 			const since = Math.floor(Date.now() / 1000);
-			const live = base.map((f) => ({ ...f, since }));
-			this.#sub = use ? this.#subscribeSplit(live, use) : subscribe(
-				live,
-				(e) => this.add(e),
-				{ relays: this.#opts.relays?.(), withDefault: this.#opts.withDefault }
-			);
+			this.#base = base;
+			if (this.#paused) this.#pausedAt = since;
+			else this.#listen(since);
 		}
 		this.loading = true;
 		// 届いた分から順に出す（全部のリレーの返事を待たない）
@@ -176,6 +180,36 @@ export class Feed {
 		}
 		this.loading = false;
 		this.#trim('newer');
+	}
+
+	/** since より新しいものを受け取り続ける */
+	#listen(since: number) {
+		if (!this.#base) return;
+		const live = this.#base.map((f) => ({ ...f, since }));
+		const use = this.#opts.filterRelay;
+		this.#sub = use
+			? this.#subscribeSplit(live, use)
+			: subscribe(live, (e) => this.add(e), { relays: this.#opts.relays?.(), withDefault: this.#opts.withDefault });
+	}
+
+	/**
+	 * 新着の購読を休む・再開する（ほかの画面の下に隠れている間。covered.svelte.ts）。出しているものはそのまま残す。
+	 * 再開するときは休み始めた少し前から聞くので、休んでいる間の投稿も届く
+	 */
+	pause(on: boolean) {
+		untrack(() => {
+			if (on === this.#paused) return;
+			this.#paused = on;
+			if (!this.#base) return;
+			if (on) {
+				this.#sub?.close();
+				this.#sub = undefined;
+				this.#pausedAt = Math.floor(Date.now() / 1000);
+			} else if (this.#pausedAt !== undefined) {
+				this.#listen(this.#pausedAt - RESUME_MARGIN_SEC);
+				this.#pausedAt = undefined;
+			}
+		});
 	}
 
 	/**
@@ -314,6 +348,8 @@ export class Feed {
 		this.#restartPending = false;
 		this.#sub?.close();
 		this.#sub = undefined;
+		this.#base = undefined;
+		this.#pausedAt = undefined;
 		this.#unregister?.();
 		this.#unregister = undefined;
 		this.#ids.clear();

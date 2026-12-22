@@ -65,6 +65,42 @@ export function loadPollVotes(poll: NostrEvent, force = false): Promise<void> {
 // ---- 締め切っていない投票の新しい回答を受け取り続ける ----
 // 最初に取ったあとに入った票は、取り直すまで数に入らなかった（自分の投票を出した直後は 0 のまま。2026-12-19）
 
+// 待つのは、画面に出ている投票だけ。前は一度出した投票を締め切りまで（締め切りが無ければずっと）待っていて、
+// 投票に書かれたリレーにつないだままになっていた（2026-12-22）
+
+/** 画面から外れたあとも、これだけは待つ（少しスクロールして戻るたびに聞き直さないように） */
+export const POLL_LINGER_MS = 30_000;
+/** 投票の ID → 画面に出ている数（同じ投票が、タイムラインと重ねた画面の両方に出ることがある） */
+const onScreen = new Map<string, number>();
+const lingering = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** 投票が画面に出た：回答を取り、新しい回答を待つ。画面から外れたら、返した関数を呼ぶ */
+export function showPoll(poll: NostrEvent): () => void {
+	const id = poll.id;
+	clearTimeout(lingering.get(id));
+	lingering.delete(id);
+	onScreen.set(id, (onScreen.get(id) ?? 0) + 1);
+	void loadPollVotes(poll);
+	let shown = true;
+	return () => {
+		if (!shown) return;
+		shown = false;
+		const rest = (onScreen.get(id) ?? 1) - 1;
+		if (rest > 0) {
+			onScreen.set(id, rest);
+			return;
+		}
+		onScreen.delete(id);
+		lingering.set(
+			id,
+			setTimeout(() => {
+				lingering.delete(id);
+				if (watched.delete(id)) updateLive();
+			}, POLL_LINGER_MS)
+		);
+	};
+}
+
 /** 新しい回答を待つ投票の数の上限（最近表示したものから） */
 const LIVE_LIMIT = 50;
 /** 投票の ID → 回答を聞くリレー・締め切り（表示した順） */

@@ -29,6 +29,7 @@
 	import { Feed } from '../nostr/feed.svelte';
 	import { cachedRelayList, rememberRelayList } from '../nostr/relayListCache';
 	import { releaseBackground } from '../stores/background.svelte';
+	import { pauseWhenCovered } from '../stores/covered.svelte';
 	import {
 		profilePostFilters,
 		profileMediaFilters,
@@ -197,6 +198,7 @@
 	const userTl = new Feed(() => (contactsReady ? userHomeFilters(pubkey, theirFollows) : null), {
 		relays: () => (theirReadRelays.length ? theirReadRelays : undefined)
 	});
+	pauseWhenCovered(feed, media, articles, reactions, userTl);
 
 	/** bookmarks は自分のページだけ（Feed ではなく、自分のブックマークのリストを出す） */
 	type Tab = 'notes' | 'media' | 'articles' | 'reactions' | 'tl' | 'bookmarks';

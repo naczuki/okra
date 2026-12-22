@@ -9,6 +9,7 @@
 	import { articleContent, articleMeta, matometrUrl, parseAddress } from '../nostr/article';
 	import { addressCache, missingAddresses, refreshAddress, requestAddress } from '../nostr/cache.svelte';
 	import { openView } from '../stores/nav.svelte';
+	import { pauseWhenCovered } from '../stores/covered.svelte';
 	import { fullTime } from '../stores/ui.svelte';
 	import ViewFrame from './ViewFrame.svelte';
 	import ItemBoundary from '../components/ItemBoundary.svelte';
@@ -42,6 +43,7 @@
 		void comments.start();
 		return () => comments.stop();
 	});
+	pauseWhenCovered(comments);
 	// 読み直す前に出ていたコメント（読み直している間も消さずに出しておく）
 	const kept = new SvelteMap<string, NostrEvent>();
 	const commentList = $derived.by(() => {

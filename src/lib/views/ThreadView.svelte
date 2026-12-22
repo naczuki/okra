@@ -8,6 +8,7 @@
 	import { Feed } from '../nostr/feed.svelte';
 	import { addressOf, commentInfo, replyInfo } from '../nostr/tags';
 	import { replaceView, viewOfAddress } from '../stores/nav.svelte';
+	import { pauseWhenCovered } from '../stores/covered.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import ViewFrame from './ViewFrame.svelte';
 	import { isTextMuted, mutedPubkeys, mutedThreads, muteState } from '../nostr/mutes.svelte';
@@ -76,6 +77,7 @@
 		void replies.start();
 		return () => replies.stop();
 	});
+	pauseWhenCovered(replies);
 	// ---- 下の方（返信の返信…）も全部拾う ----
 	// 直接の返信は上の Feed（新着も購読）。それより下は、届いた返信の ID で続けて問い合わせる。
 	// スレッドの最初の投稿（NIP-10 の root）が分かれば、それを指すものもまとめて取る（深い返信を一度に拾える）
