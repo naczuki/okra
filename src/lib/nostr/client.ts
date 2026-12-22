@@ -41,6 +41,34 @@ export function splitSearchFilters(filters: LazyFilter | LazyFilter[]): LazyFilt
 	return groups;
 }
 
+const HEX64 = /^[0-9a-f]{64}$/;
+/** 値が 16進64桁でなければならない条件（NIP-01 の ID・公開鍵と、NIP-22 の E・P） */
+const HEX_FIELDS = ['ids', 'authors', '#e', '#p', '#E', '#P'] as const;
+
+/**
+ * 条件から、ID・公開鍵として正しくない値を除く。値が1つも残らない条件は、その条件ごと除く。
+ * ID・公開鍵には、ほかの人の投稿のタグに書かれた値がそのまま入る。strfry など多くのリレーは、
+ * 1つでも正しくない値があると REQ 全体を断るので、まとめて聞いたほかの人の名前・投稿まで取れなくなっていた
+ * （2026-12-22、宛先が壊れた返信が1件あるだけで、ホームの名前がほとんど出なかった）
+ */
+export function validFilters(filters: LazyFilter | LazyFilter[]): LazyFilter[] {
+	const out: LazyFilter[] = [];
+	for (const f of Array.isArray(filters) ? filters : [filters]) {
+		let next = f;
+		let none = false;
+		for (const key of HEX_FIELDS) {
+			const values = f[key];
+			if (!values?.length) continue;
+			const ok = values.filter((v) => HEX64.test(v));
+			if (ok.length === values.length) continue;
+			if (ok.length === 0) none = true;
+			next = { ...next, [key]: ok };
+		}
+		if (!none) out.push(next);
+	}
+	return out;
+}
+
 export const rxNostr = createRxNostr({
 	// 同じイベントを何度も確かめない（読み込みリレーの数だけ届くため。verifyCache.ts）
 	verifier: cachedVerifier(verifier as (event: NostrEvent) => Promise<boolean>) as typeof verifier,
@@ -252,7 +280,10 @@ export function fetchEventsWithStats(
 	options: FetchOptions & { onEvent?: (event: NostrEvent) => void } = {}
 ): Promise<FetchResult> {
 	const opts = safeQuery(options);
-	if (!opts) return Promise.resolve({ events: [], stats: new Map(), timedOut: false, unanswered: [] });
+	const valid = validFilters(filters);
+	if (!opts || valid.length === 0) {
+		return Promise.resolve({ events: [], stats: new Map(), timedOut: false, unanswered: [] });
+	}
 	return new Promise((resolve) => {
 		const id = `okra-fetch-${++fetchSeq}`;
 		const req = createRxBackwardReq(id);
@@ -308,7 +339,7 @@ export function fetchEventsWithStats(
 		if (opts.signal?.aborted) return finish();
 		opts.signal?.addEventListener('abort', onAbort);
 		// 検索フィルタが多いときは REQ を分ける（backward の req は emit ごとに別の REQ になる）
-		for (const group of splitSearchFilters(filters)) req.emit(group);
+		for (const group of splitSearchFilters(valid)) req.emit(group);
 		req.over();
 		ready = true;
 		if (settled()) finish();
@@ -361,7 +392,15 @@ export function fetchByRelay(
 ): Promise<Map<string, RelayReply>> {
 	const replies = new Map<string, RelayReply>();
 	// ほかの人が書いた、つながないリレーには問い合わせない（canConnectRelay）
-	queries = queries.filter((q) => canConnectRelay(q.relay));
+	queries = queries
+		.filter((q) => canConnectRelay(q.relay))
+		.map((q) => ({ ...q, filters: validFilters(q.filters) }))
+		.filter((q) => {
+			if (q.filters.length > 0) return true;
+			// 聞けることが何も無い（正しい ID・公開鍵が1つも無い）：何も無かったのと同じ
+			replies.set(relayKey(q.relay), { finished: true, events: [] });
+			return false;
+		});
 	if (queries.length === 0) return Promise.resolve(replies);
 	return new Promise((resolve) => {
 		const id = `okra-page-${++relayQuerySeq}`;
@@ -680,7 +719,8 @@ export function subscribe(
 		return { req, sub };
 	};
 	const emit = (f: LazyFilter | LazyFilter[]) => {
-		const groups = splitSearchFilters(f);
+		const valid = validFilters(f);
+		const groups = valid.length > 0 ? splitSearchFilters(valid) : [];
 		while (subs.length > groups.length) subs.pop()!.sub.unsubscribe();
 		while (subs.length < groups.length) subs.push(open());
 		groups.forEach((g, i) => subs[i].req.emit(resumableSince(g, () => resume.base())));

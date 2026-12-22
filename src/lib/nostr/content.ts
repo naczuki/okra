@@ -6,6 +6,8 @@ import type { NostrEvent } from './types';
 import { t } from '../i18n';
 import { splitSpecs, type SpecLink } from './specLinks';
 import { HASHTAG_BEFORE, HASHTAG_STOP } from './hashtag';
+import { own } from '../own';
+import { capHints } from './relays';
 
 export type Token =
 	| { type: 'text'; text: string }
@@ -94,26 +96,30 @@ const CLOSE_TO_OPEN: Record<string, string> = {
 	'｣': '｢'
 };
 
-const URL_END = /[\p{L}\p{M}\p{N}=_\/+\-#&~]/u;
+const BRACKETS = new Set(Object.entries(CLOSE_TO_OPEN).flat());
 
-function count(s: string, ch: string): number {
-	return s.split(ch).length - 1;
-}
+const URL_END = /[\p{L}\p{M}\p{N}=_\/+\-#&~]/u;
 
 /**
  * URL の末尾の記号を外す。twitter-text と同じく「最後に来てよい字」で決める（2026-12-21）：
  * 文字・数字・= _ / + - # & ~ と、URL の中に対になる開き括弧がある閉じ括弧
- * （例: https://ja.wikipedia.org/wiki/Web_(曖昧さ回避)）。それ以外（. , ; : ! ? * ' など）は文の記号として外す
+ * （例: https://ja.wikipedia.org/wiki/Web_(曖昧さ回避)）。それ以外（. , ; : ! ? * ' など）は文の記号として外す。
+ * 括弧の数は最初に1回だけ数え、外すたびに減らす。1字外すたびに数え直すと、「)」を何万字も並べた投稿1件で
+ * 画面全体が10秒以上固まっていた（2026-12-22）
  */
 function trimUrl(url: string): string {
+	const counts = new Map<string, number>();
+	for (const ch of url) if (BRACKETS.has(ch)) counts.set(ch, (counts.get(ch) ?? 0) + 1);
 	let end = url.length;
 	while (end > 0) {
 		const ch = url[end - 1];
 		const open = CLOSE_TO_OPEN[ch];
 		if (open) {
-			const body = url.slice(0, end);
-			if (count(body, open) >= count(body, ch)) break;
+			const closes = counts.get(ch) ?? 0;
+			if ((counts.get(open) ?? 0) >= closes) break;
+			counts.set(ch, closes - 1);
 		} else if (URL_END.test(ch)) break;
+		else if (counts.has(ch)) counts.set(ch, counts.get(ch)! - 1);
 		end--;
 	}
 	return url.slice(0, end);
@@ -176,7 +182,7 @@ function withQuoteHints(pointer: Pointer, tags: string[][]): Pointer {
 		if (t[2] && RELAY_URL_RE.test(t[2]) && !relays.includes(t[2])) relays.push(t[2]);
 		if (!author && t[3] && /^[0-9a-f]{64}$/.test(t[3])) author = t[3];
 	}
-	return { ...pointer, relays, author };
+	return { ...pointer, relays: capHints([relays]), author };
 }
 
 export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> = {}): Token[] {
@@ -235,9 +241,10 @@ export function tokenize(event: NostrEvent, extraEmojis: Record<string, string> 
 			} else pushText(m[2]);
 		} else if (m[3]) {
 			const code = m[3].slice(1, -1);
-			if (emojis[code]) {
+			const emojiUrl = own(emojis, code);
+			if (emojiUrl) {
 				flushText();
-				tokens.push({ type: 'emoji', shortcode: code, url: emojis[code], address: sets[code] });
+				tokens.push({ type: 'emoji', shortcode: code, url: emojiUrl, address: own(sets, code) });
 			} else pushText(m[3]);
 		} else if (m[4]) {
 			flushText();
@@ -341,11 +348,11 @@ export function emojify(
 	const tokens: Token[] = [];
 	let last = 0;
 	for (const m of text.matchAll(/:([a-zA-Z0-9_-]+):/g)) {
-		const url = emojis[m[1]];
+		const url = own(emojis, m[1]);
 		if (!url) continue;
 		const index = m.index ?? 0;
 		if (index > last) tokens.push({ type: 'text', text: text.slice(last, index) });
-		tokens.push({ type: 'emoji', shortcode: m[1], url, address: sets[m[1]] });
+		tokens.push({ type: 'emoji', shortcode: m[1], url, address: own(sets, m[1]) });
 		last = index + m[0].length;
 	}
 	if (last < text.length) tokens.push({ type: 'text', text: text.slice(last) });

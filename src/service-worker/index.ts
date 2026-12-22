@@ -26,6 +26,9 @@ const FILES = [
 	...prerendered.map((f) => f.path)
 ];
 
+/** 先に取っておいたもののパス（読み込みのたびに見るので、1回だけ作る） */
+const cachedPaths = new Set(FILES.map((p) => new URL(p, self.location.origin).pathname));
+
 self.addEventListener('install', (event) => {
 	event.waitUntil(
 		caches
@@ -98,8 +101,6 @@ self.addEventListener('fetch', (event) => {
 		return;
 	}
 	if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-
-	const cachedPaths = new Set(FILES.map((p) => new URL(p, self.location.origin).pathname));
 
 	if (request.mode === 'navigate') {
 		// 画面はネット優先、つながらなければキャッシュ（投稿欄の窓の入れ物 /compose.html はそれ自身、ほかは /）

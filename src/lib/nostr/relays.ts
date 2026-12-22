@@ -42,6 +42,35 @@ export function relayKey(url: string): string {
 	return url.trim().toLowerCase().replace(/\/+$/, '');
 }
 
+/** 1つの参照（引用・返信先・投票など）に書かれたリレーヒントのうち、使う数 */
+export const HINTS_PER_REF = 4;
+/** 1回の問い合わせに足す、リレーヒントのリレー全部の数 */
+export const HINTS_PER_BATCH = 30;
+
+/**
+ * ほかの人が書いたリレーヒントを、数を絞ってまとめる（同じリレーは1つに）。
+ * ヒントの数には決まりが無いので、全部につなぐと、投稿1件で見ている人の端末から何百ものリレーにつながせることができた
+ * （2026-12-22、60個ずつ書いた引用12個で 9 → 729 本）。
+ * どの参照も1つ目から順に取る（たくさん書いた参照が、ほかの参照のヒントを押し出さないように）
+ */
+export function capHints(
+	refs: readonly (readonly string[])[],
+	perRef = HINTS_PER_REF,
+	max = HINTS_PER_BATCH
+): string[] {
+	const out = new Map<string, string>();
+	for (let i = 0; i < perRef; i++) {
+		for (const relays of refs) {
+			const url = relays[i];
+			if (url === undefined) continue;
+			const key = relayKey(url);
+			if (!out.has(key)) out.set(key, url);
+			if (out.size >= max) return [...out.values()];
+		}
+	}
+	return [...out.values()];
+}
+
 /** kind:10002 の r タグを読む。マーカーがなければ読み書き両方（NIP-65） */
 export function parseRelayList(event: NostrEvent | undefined): RelayConfig[] {
 	if (!event) return [];

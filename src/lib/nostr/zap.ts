@@ -1,5 +1,6 @@
 // NIP-57 ザップと LNURL-pay（LUD-06・LUD-16）のうち、通信しない部分
 import * as nip19 from 'nostr-tools/nip19';
+import { parseEmbedded } from './embedded';
 import { addressOf, isAddressable } from './tags';
 import type { EventParams, NostrEvent } from './types';
 import { t } from '../i18n';
@@ -261,19 +262,9 @@ export interface ZapReceiptInfo {
 	request?: NostrEvent;
 }
 
-function parseRequest(desc: string | undefined): NostrEvent | undefined {
-	if (!desc) return undefined;
-	try {
-		const req = JSON.parse(desc) as NostrEvent;
-		return req && typeof req === 'object' && Array.isArray(req.tags) ? req : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
 export function parseZapReceipt(event: NostrEvent): ZapReceiptInfo {
 	const tag = (name: string) => event.tags.find((t) => t[0] === name)?.[1];
-	const request = parseRequest(tag('description'));
+	const request = parseEmbedded(tag('description'));
 	const bolt11 = tag('bolt11');
 	const amountTag = request?.tags.find((t) => t[0] === 'amount')?.[1];
 	const fromInvoice = bolt11 ? bolt11Msats(bolt11) : undefined;
@@ -282,7 +273,7 @@ export function parseZapReceipt(event: NostrEvent): ZapReceiptInfo {
 		sender: tag('P') ?? (typeof request?.pubkey === 'string' ? request.pubkey : event.pubkey),
 		recipient: tag('p'),
 		msats: fromInvoice ?? fromRequest,
-		comment: typeof request?.content === 'string' ? request.content : '',
+		comment: request?.content ?? '',
 		eventId: tag('e'),
 		address: tag('a'),
 		bolt11,

@@ -14,7 +14,7 @@ import { settings } from '../stores/settings.svelte';
 import { auth } from '../stores/auth.svelte';
 import { addressOf, isAddressableKind, emojiSetsOf, emojiTags, isSafeUrl, pictureSrc } from './tags';
 import { shortNpub } from './links';
-import { parseRelayList, relayKey } from './relays';
+import { capHints, parseRelayList, relayKey } from './relays';
 import { trimOldest } from './bounded';
 
 // ---- 手元に置く件数の上限 ----
@@ -476,7 +476,7 @@ export async function retryEvents(items: { id: string; relays?: string[]; author
 async function loadEvents(queue: { id: string; relays: string[]; author?: string }[]) {
 	const me = auth.pubkey;
 	const ownWrite = ownWriteRelaysFor(me, queue.map((q) => q.author));
-	const hints = [...new Set(wsOnly([...queue.flatMap((q) => q.relays), ...ownWrite]))];
+	const hints = [...new Set([...wsOnly(ownWrite), ...capHints(queue.map((q) => wsOnly(q.relays)))])];
 	// 届いた分から入れる（引用などの表示は eventCache を見ているので、入ったところで出る）
 	for (let i = 0; i < queue.length; i += 100) {
 		const ids = queue.slice(i, i + 100).map((q) => q.id);
@@ -674,7 +674,7 @@ export async function refreshAddress(
 async function loadAddresses(queue: typeof addressQueue) {
 	const me = auth.pubkey;
 	const ownWrite = ownWriteRelaysFor(me, queue.map((q) => q.pubkey));
-	const hints = [...new Set(wsOnly([...queue.flatMap((q) => q.relays), ...ownWrite]))];
+	const hints = [...new Set([...wsOnly(ownWrite), ...capHints(queue.map((q) => wsOnly(q.relays)))])];
 	// 普通の置き換え型（kind:0・3・10000〜19999）は d タグを持たないので、kind と作った人だけで探す
 	// （NIP-19 では d を空にした naddr、NIP-01 では `0:pubkey:` の a タグで指される）
 	const filterOf = (q: (typeof queue)[number]) =>

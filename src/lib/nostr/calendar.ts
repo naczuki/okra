@@ -68,6 +68,16 @@ function validZone(tz: string | undefined): string | undefined {
 	}
 }
 
+/** Date で表せるいちばん先の時刻（秒）。これを超える値を渡すと Intl が例外を投げる */
+const MAX_SEC = 8.64e12;
+
+/** start・end（秒）。数字だけで、Date で表せるもの。だめなら undefined */
+function parseSec(raw: string | undefined): number | undefined {
+	const s = raw?.trim() ?? '';
+	const n = /^\d+$/.test(s) ? Number(s) : NaN;
+	return n <= MAX_SEC ? n : undefined;
+}
+
 /** ある時刻（秒）の、その時間帯での日と「19:00」 */
 function at(sec: number, timeZone: string | undefined): { day: CalendarDay; time: string } {
 	const parts = new Intl.DateTimeFormat('en-US', {
@@ -130,9 +140,10 @@ export function parseCalendar(event: NostrEvent, now: number, timeZone?: string)
 		};
 	}
 
-	if (!/^\d+$/.test(startRaw?.trim() ?? '')) return undefined;
-	const startSec = Number(startRaw);
-	const endSec = /^\d+$/.test(endRaw?.trim() ?? '') && Number(endRaw) > startSec ? Number(endRaw) : undefined;
+	const startSec = parseSec(startRaw);
+	if (startSec === undefined) return undefined;
+	const endRead = parseSec(endRaw);
+	const endSec = endRead !== undefined && endRead > startSec ? endRead : undefined;
 	const s = at(startSec, timeZone);
 	const e = endSec !== undefined ? at(endSec, timeZone) : undefined;
 	let status: CalendarInfo['status'];

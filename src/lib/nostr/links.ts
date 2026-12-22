@@ -18,6 +18,10 @@ const NSEC_IN_TEXT = new RegExp(`nsec1${BECH32_CHARS}{6,}`);
 /** パス全体が ID のとき（/nevent1… の nevent1… の部分） */
 export const ENTITY_SEGMENT = new RegExp(`^(?:npub|nprofile|note|nevent|naddr)1${BECH32_CHARS}{6,}$`);
 
+/** ID に書かれたリレーのうち、読む数（いくつでも書けるので。引用などで足すときは、さらに relays.ts の capHints で絞る） */
+const POINTER_RELAYS = 10;
+const hintsOf = (relays: string[] | undefined) => (relays ?? []).slice(0, POINTER_RELAYS);
+
 /** npub / nprofile / note / nevent / naddr（nostr: 付きも可）を読む。読めなければ undefined */
 export function decodePointer(input: string): Pointer | undefined {
 	const s = input.trim().replace(/^nostr:/, '');
@@ -27,14 +31,14 @@ export function decodePointer(input: string): Pointer | undefined {
 			case 'npub':
 				return { type: 'profile', pubkey: d.data, relays: [] };
 			case 'nprofile':
-				return { type: 'profile', pubkey: d.data.pubkey, relays: d.data.relays ?? [] };
+				return { type: 'profile', pubkey: d.data.pubkey, relays: hintsOf(d.data.relays) };
 			case 'note':
 				return { type: 'event', id: d.data, relays: [] };
 			case 'nevent':
 				return {
 					type: 'event',
 					id: d.data.id,
-					relays: d.data.relays ?? [],
+					relays: hintsOf(d.data.relays),
 					author: d.data.author,
 					kind: d.data.kind
 				};
@@ -44,7 +48,7 @@ export function decodePointer(input: string): Pointer | undefined {
 					kind: d.data.kind,
 					pubkey: d.data.pubkey,
 					identifier: d.data.identifier,
-					relays: d.data.relays ?? []
+					relays: hintsOf(d.data.relays)
 				};
 		}
 	} catch {

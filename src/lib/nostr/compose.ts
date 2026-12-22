@@ -1,6 +1,7 @@
 import * as nip19 from 'nostr-tools/nip19';
 import type { ComposerOutput } from './post';
 import { HASHTAG_BEFORE, HASHTAG_RE } from './hashtag';
+import { own } from '../own';
 
 /**
  * okra の投稿画面（eHagaki の代わり）で、入力から `ComposerOutput`（buildPost に渡すもの）を作る。
@@ -323,7 +324,7 @@ function usedInText(text: string, name: string): boolean {
  */
 export function emojiAlias(emoji: ComposerEmoji, chosen: Readonly<Record<string, ComposerEmoji>>, text: string): string {
 	const free = (name: string) => {
-		const other = chosen[name];
+		const other = own(chosen, name);
 		return !other || sameEmoji(other, emoji) || !usedInText(text, name);
 	};
 	if (free(emoji.shortcode)) return emoji.shortcode;
@@ -348,7 +349,7 @@ export function resolveEmojis(
 	for (const m of text.matchAll(EMOJI_IN_TEXT)) {
 		const name = m[1];
 		if (out.has(name)) continue;
-		const emoji = chosen[name] ?? catalog.find((e) => e.shortcode === name);
+		const emoji = own(chosen, name) ?? catalog.find((e) => e.shortcode === name);
 		if (emoji) out.set(name, emoji);
 	}
 	return out;
@@ -489,7 +490,10 @@ function mentionUsedInText(text: string, label: string): boolean {
 
 /** メンションを入れるときの名前。同じ名前の別の人がもう本文にいれば _2・_3… を付ける */
 export function mentionAlias(label: string, pubkey: string, chosen: Readonly<Record<string, string>>, text: string): string {
-	const free = (name: string) => !chosen[name] || chosen[name] === pubkey || !mentionUsedInText(text, name);
+	const free = (name: string) => {
+		const other = own(chosen, name);
+		return !other || other === pubkey || !mentionUsedInText(text, name);
+	};
 	if (free(label)) return label;
 	for (let n = 2; ; n++) if (free(`${label}_${n}`)) return `${label}_${n}`;
 }
