@@ -187,8 +187,9 @@
 	}
 </script>
 
-<!-- 重ねて開く画面。名前付きの区画にして、見出しの行がページ全体のヘッダー（banner）と重ならないようにする -->
-<section class="frame" class:wide aria-label={title} bind:this={frame}>
+<!-- 重ねて開く画面。開いている間は下のタイムラインの main が inert（無いのと同じ）なので、この画面を main にする
+     （読み上げの「本文へ移動」がここに来るように。2026-12-22）。見出しの行がページ全体のヘッダー（banner）と重なることもない -->
+<main class="frame" class:wide aria-label={title} bind:this={frame}>
 	<header>
 		<button type="button" aria-label={t.views.back} onclick={() => (onback ? onback() : closeView())}><Icon name="arrow-left" size={22} /></button>
 		<h2 tabindex="-1" bind:this={heading}>{title}</h2>
@@ -227,7 +228,7 @@
 	{#if showTop}
 		<ToTopButton onclick={toTop} />
 	{/if}
-</section>
+</main>
 
 <style>
 	/* アプリのヘッダー（上）とタブの見出し（下）は出したままにして、その間に重ねる。
@@ -279,13 +280,19 @@
 		border-top: 1px solid var(--border);
 		border-bottom: 1px solid var(--border);
 		flex: none;
+		/* 幅が狭く文字が大きいと、右のボタン（プロフィールを編集など）が画面の外に切れるので、次の行に送る */
+		flex-wrap: wrap;
 	}
 	header:has(.actions) {
 		padding-right: 0.6rem;
 	}
 	.actions {
-		flex: none;
+		flex: 0 1 auto;
+		max-width: 100%;
+		margin-left: auto;
 		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		align-items: center;
 		gap: 0.4rem;
 	}
@@ -311,7 +318,8 @@
 		outline: none;
 	}
 	h2 {
-		flex: 1;
+		/* 題名が 4em より狭くなるときは、右のボタンを次の行に送る */
+		flex: 1 1 4em;
 		min-width: 0;
 		margin: 0;
 		font-size: 1rem;

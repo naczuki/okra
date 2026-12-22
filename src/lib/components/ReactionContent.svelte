@@ -5,6 +5,7 @@
 	import AnimatedImage from './AnimatedImage.svelte';
 	import HiddenText from './HiddenText.svelte';
 	import { EMPTY_MARK, hasHiddenText, hiddenSummary, splitHidden } from '../nostr/hiddenText';
+	import { onResize } from './resize';
 	import { t } from '../i18n';
 
 	let {
@@ -37,13 +38,9 @@
 	$effect(() => {
 		const el = textEl;
 		if (!el || !tappable) return;
-		const check = () => {
+		return onResize(el, () => {
 			if (!open) truncated = el.scrollWidth > el.clientWidth + 1;
-		};
-		check();
-		const ro = new ResizeObserver(check);
-		ro.observe(el);
-		return () => ro.disconnect();
+		});
 	});
 	const expandable = $derived(tappable && (truncated || open));
 	function toggle(e: Event) {

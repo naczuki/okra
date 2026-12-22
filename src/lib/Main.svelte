@@ -194,12 +194,13 @@
 	{#if !auth.pubkey && !auth.restoring && guest.peeking}
 		<!-- ログインせずにのぞく：タブは出さず、「いまの日本語 Nostr」の TL 1本だけ -->
 		<Header />
-		<main class="peek">
+		<!-- 画面を重ねて開いている間は、隠れた中身に読み上げ・Tab で入れないようにする（ログイン中の SwipeTabs と同じ） -->
+		<main class="peek" inert={covered}>
 			<PeekTimeline />
 		</main>
 	{:else if !auth.pubkey && !auth.restoring}
 		<Header />
-		<main class="welcome">
+		<main class="welcome" inert={covered}>
 			<!-- 右にはみ出す大きな星の線画（飾り）。文字より後ろに置く -->
 			<span class="mark" aria-hidden="true"><OkraStar size="100%" ring ridges /></span>
 			<h2><span class="logo-word">okra</span></h2>
@@ -223,8 +224,8 @@
 		<SwipeTabs bind:this={swipe} {tabs} bind:active {covered} wide={layout.wide}>
 			{#snippet header()}
 				{#if layout.wide}
-					<!-- 広い画面：列の上には今のタブの名前だけを出す -->
-					<div class="col-title"><h2>{current?.label}</h2></div>
+					<!-- 広い画面：列の上には今のタブの名前だけを出す。見出し（h2）は中身の先頭にある（SwipeTabs）ので、読み上げは二重にしない -->
+					<div class="col-title" aria-hidden="true"><span>{current?.label}</span></div>
 				{:else}
 					<Header onhome={goHome} />
 				{/if}
@@ -288,9 +289,9 @@
 		padding: 0.4rem 1rem;
 		font-feature-settings: 'palt';
 	}
-	.col-title h2 {
-		margin: 0;
+	.col-title span {
 		font-size: var(--fs-l);
+		font-weight: 700;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

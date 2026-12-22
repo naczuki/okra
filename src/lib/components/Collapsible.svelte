@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
 	import Icon from './Icon.svelte';
+	import { onResize } from './resize';
 	import { t } from '../i18n';
 
 	// 投稿の本文（引用カードやリンクのカード、画像も含む）が長いときは途中まで出して「続きを見る」で開く。
@@ -22,14 +23,10 @@
 	$effect(() => {
 		if (full || expanded || !inner) return;
 		const el = inner;
-		const check = () => {
+		return onResize(el, (entry) => {
 			const em = parseFloat(getComputedStyle(el).fontSize) || 16;
-			long = el.offsetHeight > em * COLLAPSE_EM;
-		};
-		const ro = new ResizeObserver(check);
-		ro.observe(el);
-		check();
-		return () => ro.disconnect();
+			long = entry.contentRect.height > em * COLLAPSE_EM;
+		});
 	});
 
 	const collapsed = $derived(!full && !expanded && long);

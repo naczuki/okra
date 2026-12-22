@@ -1138,6 +1138,7 @@
 							<button
 								type="button"
 								class="poll-remove"
+								aria-label={t.composer.pollRemoveOptionLabel(i + 1)}
 								disabled={draft.poll!.options.length <= POLL_MIN_OPTIONS}
 								onclick={() => draft.poll!.options.splice(i, 1)}>{t.composer.pollRemoveOption}</button
 							>

@@ -6,6 +6,7 @@
 	import Avatar from '../components/Avatar.svelte';
 	import EmojiText from '../components/EmojiText.svelte';
 	import FeedList from '../components/FeedList.svelte';
+	import ItemBoundary from '../components/ItemBoundary.svelte';
 	import Note from '../components/Note.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import {
@@ -208,6 +209,48 @@
 	];
 	let tab = $state<Tab>('notes');
 	const current = $derived(TABS.find((t) => t.id === tab) ?? TABS[0]);
+
+	// タブの列。1行のまま横にスクロールする（幅が狭いと「ブックマーク」が画面の外に切れて押せなかった。2026-12-22）。
+	// 選んだタブが見えるように、列だけを横にずらす。列の中は ←→・Home・End で移り、Enter かスペースで開く
+	// （開くと読み込みが始まるので、移っただけでは開かない）
+	const tabList = $derived<{ id: Tab; label: string }[]>([
+		...TABS,
+		...(isMe ? [{ id: 'bookmarks' as const, label: t.profile.tabBookmarks }] : [])
+	]);
+	let tabRow = $state<HTMLElement>();
+	/** タブの列だけを、btn が見えるところまで横にずらす（scrollIntoView だと画面の縦の位置まで動くことがある） */
+	function revealTab(btn: HTMLElement | null | undefined) {
+		const row = tabRow;
+		if (!row || !btn) return;
+		// 端の薄くしてあるところ（.tabs の --fade）に隠れない分を空ける
+		const pad = 24;
+		const left = btn.offsetLeft - row.offsetLeft;
+		if (left - pad < row.scrollLeft) row.scrollLeft = left - pad;
+		else if (left + btn.offsetWidth + pad > row.scrollLeft + row.clientWidth) row.scrollLeft = left + btn.offsetWidth + pad - row.clientWidth;
+	}
+	$effect(() => {
+		revealTab(tabRow?.children[tabList.findIndex((x) => x.id === tab)] as HTMLElement | undefined);
+	});
+	function onTabKey(e: KeyboardEvent) {
+		if (!tabRow || e.altKey || e.ctrlKey || e.metaKey) return;
+		const all = [...tabRow.querySelectorAll<HTMLElement>('[role="tab"]')];
+		const at = all.indexOf(e.target as HTMLElement);
+		if (at < 0) return;
+		const to =
+			e.key === 'ArrowRight'
+				? (at + 1) % all.length
+				: e.key === 'ArrowLeft'
+					? (at - 1 + all.length) % all.length
+					: e.key === 'Home'
+						? 0
+						: e.key === 'End'
+							? all.length - 1
+							: -1;
+		if (to < 0) return;
+		e.preventDefault();
+		all[to].focus({ preventScroll: true });
+		revealTab(all[to]);
+	}
 	let relaysReady = $state(false);
 	// 「投稿」以外のタブは、開いたときに読み込む（書き込みリレーが分かってから。「TL」はフォロー一覧も読んでから）。
 	// 再読み込みで止めたタブも、次に開いたときにここで読み込む（「投稿」も含む）
@@ -503,7 +546,7 @@
 
 	// 個人ページ内検索（NIP-50、authors にこの人だけ）
 	let query = $state('');
-	let results = $state<NostrEvent[] | null>(null);
+	let results = $state.raw<NostrEvent[] | null>(null);
 	let searching = $state(false);
 	// 前の検索の結果が遅れて届いても、新しい検索・クリアのあとには出さない
 	let searchRun = 0;
@@ -756,21 +799,18 @@
 			{/if}
 		</form>
 
-		<div class="tabs" role="tablist" aria-label={t.profile.tabs}>
-			{#each TABS as t (t.id)}
-				<button type="button" role="tab" aria-selected={!results && tab === t.id} onclick={() => (clearSearch(), (tab = t.id))}
-					>{t.label}</button
-				>
-			{/each}
-			{#if isMe}
+		<!-- svelte-ignore a11y_interactive_supports_focus -->
+		<div class="tabs" role="tablist" aria-label={t.profile.tabs} bind:this={tabRow} onkeydown={onTabKey}>
+			{#each tabList as item (item.id)}
 				<button
 					type="button"
 					role="tab"
-					aria-selected={!results && tab === 'bookmarks'}
-					onclick={() => (clearSearch(), (tab = 'bookmarks'))}
-					>{t.profile.tabBookmarks}</button
+					id="{uid}-tab-{item.id}"
+					aria-selected={!results && tab === item.id}
+					tabindex={tab === item.id ? 0 : -1}
+					onclick={() => (clearSearch(), (tab = item.id))}>{item.label}</button
 				>
-			{/if}
+			{/each}
 		</div>
 
 		{#if results}
@@ -780,69 +820,73 @@
 				<p class="msg">{t.common.notFound}</p>
 			{/if}
 			{#each results as event (event.id)}
-				<Note {event} />
+				<ItemBoundary><Note {event} /></ItemBoundary>
 			{/each}
-		{:else if tab === 'bookmarks' && isMe}
-			<BookmarkList />
 		{:else}
-			{@const shown = current.feed}
-			{#if tab === 'notes' && pinnedShown.length > 0}
-				<section class="pinned" aria-label={t.profile.pinned}>
-					<h3 class="pin-head"><Icon name="pin" size="1em" /> {t.profile.pinned}</h3>
-					{#each pinnedShown as p, i (p.id)}
-						<!-- 2つ目からは、文字なしでピンのマークだけ出す（どこまでがピン留めか分かるように） -->
-						{#if i > 0}
-							<div class="pin-head" aria-hidden="true"><Icon name="pin" size="1em" /></div>
-						{/if}
-						{#if p.event}
-							<Note event={p.event} />
-						{:else}
-							<p class="msg">{t.profile.pinnedLoading}</p>
-						{/if}
-					{/each}
-				</section>
-			{/if}
-			{#if tab === 'tl' && contactsReady}
-				<p class="tl-note">
-					{t.profile.tlNote(
-						contacts ? t.profile.tlFollows(theirFollows.length) : t.profile.tlNoFollows,
-						theirReadRelays.length ? t.profile.tlTheirRelays : t.profile.tlMyRelays
-					)}
-				</p>
-			{/if}
-			{#if tab === 'articles' && isMe}
-				<ArticleWriteBar />
-			{/if}
-			<!-- 読み込みを始める前（書き込みリレーを調べている間）も「読み込み中」にする -->
-			<FeedList
-				feed={shown}
-				items={shown.items}
-				loading={shown.loading || !shown.started}
-				exhausted={shown.exhausted}
-				onmore={() => shown.loadMore()}
-				empty={current.empty}
-				muteExcept={pubkey}
-			>
-				{#snippet item(event: NostrEvent)}
-					<Note {event} />
-				{/snippet}
-			</FeedList>
-			{#if tab !== 'tl' && shown.started && !shown.loading && shown.items.length === 0 && searchedText}
-				<!-- 何も出なかったとき、どこを探したか（リレーリストが見つからない人などで、理由を確かめられるように）。
-				     ふだんは右下の ⓘ だけにして、押したときだけ出す（2026-12-05 にユーザーと決めた案A） -->
-				<div class="searched">
-					<p id="searched-note" class="searched-note" hidden={!searchedOpen}>{searchedText}</p>
-					<button
-						type="button"
-						class="searched-toggle"
-						aria-expanded={searchedOpen}
-						aria-controls="searched-note"
-						aria-label={t.profile.searchedToggle}
-						title={t.profile.searchedToggle}
-						onclick={() => (searchedOpen = !searchedOpen)}><Icon name="info" size="1.15em" /></button
+			<div role="tabpanel" aria-labelledby="{uid}-tab-{tab}">
+				{#if tab === 'bookmarks' && isMe}
+					<BookmarkList />
+				{:else}
+					{@const shown = current.feed}
+					{#if tab === 'notes' && pinnedShown.length > 0}
+						<section class="pinned" aria-label={t.profile.pinned}>
+							<h3 class="pin-head"><Icon name="pin" size="1em" /> {t.profile.pinned}</h3>
+							{#each pinnedShown as p, i (p.id)}
+								<!-- 2つ目からは、文字なしでピンのマークだけ出す（どこまでがピン留めか分かるように） -->
+								{#if i > 0}
+									<div class="pin-head" aria-hidden="true"><Icon name="pin" size="1em" /></div>
+								{/if}
+								{#if p.event}
+									<ItemBoundary><Note event={p.event} /></ItemBoundary>
+								{:else}
+									<p class="msg">{t.profile.pinnedLoading}</p>
+								{/if}
+							{/each}
+						</section>
+					{/if}
+					{#if tab === 'tl' && contactsReady}
+						<p class="tl-note">
+							{t.profile.tlNote(
+								contacts ? t.profile.tlFollows(theirFollows.length) : t.profile.tlNoFollows,
+								theirReadRelays.length ? t.profile.tlTheirRelays : t.profile.tlMyRelays
+							)}
+						</p>
+					{/if}
+					{#if tab === 'articles' && isMe}
+						<ArticleWriteBar />
+					{/if}
+					<!-- 読み込みを始める前（書き込みリレーを調べている間）も「読み込み中」にする -->
+					<FeedList
+						feed={shown}
+						items={shown.items}
+						loading={shown.loading || !shown.started}
+						exhausted={shown.exhausted}
+						onmore={() => shown.loadMore()}
+						empty={current.empty}
+						muteExcept={pubkey}
 					>
-				</div>
-			{/if}
+						{#snippet item(event: NostrEvent)}
+							<Note {event} />
+						{/snippet}
+					</FeedList>
+					{#if tab !== 'tl' && shown.started && !shown.loading && shown.items.length === 0 && searchedText}
+						<!-- 何も出なかったとき、どこを探したか（リレーリストが見つからない人などで、理由を確かめられるように）。
+						     ふだんは右下の ⓘ だけにして、押したときだけ出す（2026-12-05 にユーザーと決めた案A） -->
+						<div class="searched">
+							<p id="searched-note" class="searched-note" hidden={!searchedOpen}>{searchedText}</p>
+							<button
+								type="button"
+								class="searched-toggle"
+								aria-expanded={searchedOpen}
+								aria-controls="searched-note"
+								aria-label={t.profile.searchedToggle}
+								title={t.profile.searchedToggle}
+								onclick={() => (searchedOpen = !searchedOpen)}><Icon name="info" size="1.15em" /></button
+							>
+						</div>
+					{/if}
+				{/if}
+			</div>
 		{/if}
 	</div>
 </ViewFrame>
@@ -1355,13 +1399,72 @@
 		color: var(--text);
 		border: 1px solid var(--border-strong);
 	}
+	/* 1行のまま横にスクロールする。続きがある側の端を薄くして、まだあることが分かるようにする
+	   （スクロールに合わせたアニメーションで、端に着いたら薄くしない。全部入っていれば何も出ない） */
 	.tabs {
 		display: flex;
+		overflow-x: auto;
+		scroll-padding-inline: 24px;
+		scrollbar-width: none;
 		border-bottom: 1px solid var(--border);
 	}
+	.tabs::-webkit-scrollbar {
+		display: none;
+	}
+	@supports (animation-timeline: scroll()) {
+		.tabs {
+			mask:
+				linear-gradient(#000, #000) no-clip subtract,
+				linear-gradient(to right, #000, transparent) 0 0 / var(--tab-fade-start) 100% no-repeat no-clip,
+				linear-gradient(to right, transparent, #000) 100% 0 / var(--tab-fade-end) 100% no-repeat no-clip;
+			/* 長さは書いておく（スクロールの幅に合わせて伸び縮みするので値は何でもよい）。省くと、ビルドのときの圧縮で
+			   0s と書き出され、一番左にいるときも左の端が薄くなる */
+			animation:
+				tab-fade-start 1s linear both,
+				tab-fade-end 1s linear both;
+			animation-timeline: scroll(self inline);
+			animation-range:
+				0 24px,
+				calc(100% - 24px) 100%;
+		}
+	}
+	/* 上のアニメーションが使えないブラウザでは、背景の影で続きがあることを示す（端に着くと、文字と一緒に動く面が影を隠す） */
+	@supports not (animation-timeline: scroll()) {
+		.tabs {
+			background:
+				linear-gradient(to right, var(--surface) 30%, transparent) left / 2.5rem 100% no-repeat local,
+				linear-gradient(to left, var(--surface) 30%, transparent) right / 2.5rem 100% no-repeat local,
+				radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.3), transparent) left / 0.75rem 100% no-repeat scroll,
+				radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.3), transparent) right / 0.75rem 100% no-repeat scroll,
+				var(--surface);
+		}
+	}
+	@property --tab-fade-start {
+		syntax: '<length>';
+		inherits: false;
+		initial-value: 0px;
+	}
+	@property --tab-fade-end {
+		syntax: '<length>';
+		inherits: false;
+		initial-value: 0px;
+	}
+	@keyframes tab-fade-start {
+		to {
+			--tab-fade-start: 24px;
+		}
+	}
+	@keyframes tab-fade-end {
+		from {
+			--tab-fade-end: 24px;
+		}
+	}
+	.tabs button:focus-visible {
+		outline-offset: -2px;
+	}
 	.tabs button {
-		/* 4つ並ぶので、文字数の違う見出しが狭い画面でも1行に収まるよう、文字の幅に合わせて分ける */
-		flex: 1 1 auto;
+		/* 余りがあれば文字の幅に合わせて分け、足りなければ縮めずに横へはみ出させる（列がスクロールする） */
+		flex: 1 0 auto;
 		white-space: nowrap;
 		font: inherit;
 		padding: 0.55rem 0.4rem;

@@ -171,7 +171,7 @@ export class AroundTimeline {
 	/** 古い方（at を含む）。ふつうのタイムラインと同じく遡る */
 	readonly older: Feed;
 	/** 新しい方（at より後）。新しい順 */
-	newer = $state<NostrEvent[]>([]);
+	newer = $state.raw<NostrEvent[]>([]);
 	newerLoading = $state(false);
 	/** 今まで読み切った（これより新しいものは、読んだ時点では無かった） */
 	newerDone = $state(false);

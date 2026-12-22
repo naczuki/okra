@@ -184,9 +184,9 @@ async function flushMine() {
 				if (minePubkey !== me) return;
 				for (const e of events) {
 					if (e.pubkey !== me) continue;
-					if (e.kind === 7) addReaction(e);
-					else addMyRepost(e);
+					if (e.kind !== 7) addMyRepost(e);
 				}
+				addReactions(events.filter((e) => e.pubkey === me));
 			},
 			{ timeout: 6000 }
 		);
@@ -202,18 +202,29 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let live: Subscription | undefined;
 
 export function addReaction(event: NostrEvent) {
-	if (event.kind !== 7 || seen.has(event.id)) return;
-	const keys = new Set<string>();
-	const target = reactionTarget(event);
-	if (target) keys.add(target);
-	// NIP-25：アドレス指定のイベントへのリアクションは a タグも付く（最後の a が対象）
-	const address = event.tags.filter((t) => t[0] === 'a' && t[1]).at(-1)?.[1];
-	if (address) keys.add(address);
-	if (keys.size === 0) return;
-	seen.add(event.id);
-	for (const key of keys) {
-		reactions.set(key, [...(reactions.get(key) ?? []), event]);
+	addReactions([event]);
+}
+
+/** まとめて足す。1件ずつ足すと、そのたびに一覧を作り直して画面も更新するので、リアクションの多い投稿で重い */
+export function addReactions(events: readonly NostrEvent[]) {
+	const added = new Map<string, NostrEvent[]>();
+	for (const event of events) {
+		if (event.kind !== 7 || seen.has(event.id)) continue;
+		const keys = new Set<string>();
+		const target = reactionTarget(event);
+		if (target) keys.add(target);
+		// NIP-25：アドレス指定のイベントへのリアクションは a タグも付く（最後の a が対象）
+		const address = event.tags.filter((t) => t[0] === 'a' && t[1]).at(-1)?.[1];
+		if (address) keys.add(address);
+		if (keys.size === 0) continue;
+		seen.add(event.id);
+		for (const key of keys) {
+			const list = added.get(key);
+			if (list) list.push(event);
+			else added.set(key, [event]);
+		}
 	}
+	for (const [key, list] of added) reactions.set(key, [...(reactions.get(key) ?? []), ...list]);
 }
 
 /** 表示中のイベントのリアクションを数え始める（キーは reactionKey。まとめて問い合わせる） */
@@ -279,7 +290,7 @@ async function fetchAllReactions(target: { '#e': string[] } | { '#a': string[] }
 			{
 				timeout: SUMMARY_TIMEOUT,
 				onBatch: (batch) => {
-					for (const { event } of batch) addReaction(event);
+					addReactions(batch.map((b) => b.event));
 				}
 			}
 		);

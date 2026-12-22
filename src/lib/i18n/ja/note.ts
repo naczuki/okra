@@ -158,6 +158,8 @@ export const note = {
 	// タイムライン
 	feedEmpty: '投稿がありません',
 	feedRangeEmpty: 'この範囲には投稿がありません',
+	// 描画で例外が起きた1件の代わりに出す（ItemBoundary.svelte）
+	renderFailed: 'この投稿は表示できませんでした',
 	channelNotFound: 'チャンネル（kind:40）が見つかりませんでした。',
 	channelEmpty: 'まだ書き込みがありません',
 

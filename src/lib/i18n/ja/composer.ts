@@ -66,6 +66,8 @@ export const composer = {
 	// 投票
 	pollOption: (n: number) => `選択肢 ${n}`,
 	pollRemoveOption: '外す',
+	// 「外す」が選択肢の数だけ並ぶので、読み上げではどれを外すかも言う
+	pollRemoveOptionLabel: (n: number) => `選択肢 ${n} を外す`,
 	pollAddOption: '＋ 選択肢を追加',
 	pollMultiple: '複数選択できる',
 	pollDuration: '期限',

@@ -7,7 +7,8 @@ export const profile = {
 	followsYou: 'フォローされています',
 	// 名前の段の「248 フォロー」（押すとフォロー一覧。数は太字で、そのあとに followCountLabel）
 	followCountLabel: 'フォロー',
-	followCountAria: (n: number) => `フォロー ${n}人。フォロー一覧を開く`,
+	// 読み上げ名は、見えている「248 フォロー」をそのまま含める（音声で「248 フォローを押す」と言って押せるように。WCAG 2.5.3）
+	followCountAria: (n: number) => `${n} フォロー。フォロー一覧を開く`,
 
 	// フォロー一覧（kind:3）の画面
 	followsTitle: (name: string) => `${name} のフォロー`,

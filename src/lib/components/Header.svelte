@@ -293,6 +293,9 @@
 	/* 狭い画面で大きく拡大したとき：切り替えはアイコンだけにして、ボタンとすき間を詰める */
 	.header.tight {
 		gap: 0.2rem;
+		/* のぞいているときの「ログイン」「はじめる」は縮められないので、入りきらなければ次の行に送る */
+		flex-wrap: wrap;
+		justify-content: flex-end;
 	}
 	.tight .saver {
 		padding-inline: 0.45rem;
