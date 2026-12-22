@@ -275,11 +275,21 @@
 	}
 </script>
 
+<!-- ボタンの並びはリストのタブと同じ（ピン → 編集） -->
 <div class="bar tab-head" {@attach tabHead}>
 	<p class="head">
 		<strong class="name" title={saved.name}>{saved.name}</strong>
 		<small class="summary" title={summary}>{summary}</small>
 	</p>
+	<!-- 保存中：塗りつぶし（読み上げでは「タブから外す」の名前で分かる） -->
+	<button
+		type="button"
+		class="icon pinned"
+		aria-label={t.search.tabRemove}
+		title={t.search.tabRemove}
+		disabled={busy}
+		onclick={remove}><Icon name="pin" size="1.05em" /></button
+	>
 	<button
 		type="button"
 		class="icon"
@@ -290,15 +300,6 @@
 		aria-expanded={editing}
 		aria-controls="saved-search-edit-{saved.id}"
 		onclick={() => (editing ? endEdit() : startEdit())}><Icon name="pencil" size="1.05em" /></button
-	>
-	<!-- 保存中：塗りつぶし（読み上げでは「タブから外す」の名前で分かる） -->
-	<button
-		type="button"
-		class="icon pinned"
-		aria-label={t.search.tabRemove}
-		title={t.search.tabRemove}
-		disabled={busy}
-		onclick={remove}><Icon name="pin" size="1.05em" /></button
 	>
 </div>
 {#if editing}
