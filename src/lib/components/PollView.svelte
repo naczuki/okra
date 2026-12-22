@@ -6,10 +6,12 @@
 	 */
 	import { untrack } from 'svelte';
 	import { parsePoll, pollEnded, remainingText, responseChoices, tallyPoll } from '../nostr/poll';
-	import { loadPollVotes, pollVotes, sendPollResponse } from '../nostr/polls.svelte';
+	import { loadPollVotes, pollVotes, sendPollResponse, showPoll } from '../nostr/polls.svelte';
 	import { emojiSetsOf, emojiTags } from '../nostr/tags';
 	import type { NostrEvent } from '../nostr/types';
 	import { auth } from '../stores/auth.svelte';
+	import { getCovered } from '../stores/covered.svelte';
+	import { getTopHost } from '../stores/toTop.svelte';
 	import { absoluteTime, clock, errorText, fullTime, toast } from '../stores/ui.svelte';
 	import Avatar from './Avatar.svelte';
 	import EmojiText from './EmojiText.svelte';
@@ -23,9 +25,32 @@
 	const emojis = $derived(Object.fromEntries(emojiTags(event).map((e) => [e.shortcode, e.url])));
 	const emojiSets = $derived(emojiSetsOf(event));
 
+	// 画面に出ている間だけ、回答を取って新しい回答を待つ（少し手前から）。外れたらやめる（投票のリレーにつないだままにしない）
+	let root = $state<HTMLElement>();
+	const covered = getCovered();
+	const host = getTopHost();
 	$effect(() => {
+		const el = root;
 		const e = event;
-		untrack(() => void loadPollVotes(e));
+		if (!el || covered()) return;
+		if (typeof IntersectionObserver === 'undefined') return untrack(() => showPoll(e));
+		let leave: (() => void) | undefined;
+		const io = new IntersectionObserver(
+			(entries) => {
+				if (entries.at(-1)?.isIntersecting) leave ??= untrack(() => showPoll(e));
+				else {
+					leave?.();
+					leave = undefined;
+				}
+			},
+			// 重ねた画面は中身だけがスクロールするので、root にその要素を渡す（渡さないと rootMargin が効かない）
+			{ root: host?.scroller() ?? null, rootMargin: '600px 0px' }
+		);
+		io.observe(el);
+		return () => {
+			io.disconnect();
+			leave?.();
+		};
 	});
 
 	const votes = $derived(pollVotes.get(event.id));
@@ -96,7 +121,7 @@
 	}
 </script>
 
-<div class="poll" role="group" aria-label={t.poll.label}>
+<div class="poll" role="group" aria-label={t.poll.label} bind:this={root}>
 	<p class="kind">{poll.multiple ? t.poll.multiple : t.poll.single}</p>
 	{#if poll.options.length === 0}
 		<p class="muted">{t.poll.noOptions}</p>

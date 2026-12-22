@@ -9,6 +9,7 @@
 	import { canConnectRelay } from '../nostr/client';
 	import { markOf } from '../nostr/relayStatus.svelte';
 	import { displayName, requestProfile } from '../nostr/cache.svelte';
+	import { pauseWhenCovered } from '../stores/covered.svelte';
 	import { openView } from '../stores/nav.svelte';
 	import { settings } from '../stores/settings.svelte';
 	import { toast } from '../stores/ui.svelte';
@@ -33,6 +34,7 @@
 		void feed.start();
 		return () => feed.stop();
 	});
+	pauseWhenCovered(feed);
 
 	// リレーの名前と説明（NIP-11）。取れなければ出さない。わかる人用モードでは、ほかの項目も折りたたみで出す
 	let info = $state<{ name?: string; description?: string } | undefined>();

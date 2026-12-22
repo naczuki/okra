@@ -33,6 +33,7 @@
 	import ArticleEditView from '#lib/views/ArticleEditView.svelte';
 	import ChannelEditView from '#lib/views/ChannelEditView.svelte';
 	import ThreadView from '#lib/views/ThreadView.svelte';
+	import ViewLayer from '#lib/views/ViewLayer.svelte';
 	import PeekView from '#lib/views/PeekView.svelte';
 	import { settings } from '#lib/stores/settings.svelte.js';
 	import { setFontLink } from '#lib/fonts/appFont.js';
@@ -112,7 +113,7 @@
 
 <!-- 重ねた画面は下のものも残しておき（見えなくするだけ）、上を閉じたときに開いていたタブ・スクロール位置・読み込んだ中身のまま戻る -->
 {#each stack as view, i (`${i}:${viewKey(view)}`)}
-	<div class="view-layer" class:below={i < stack.length - 1} inert={i < stack.length - 1}>
+	<ViewLayer covered={i < stack.length - 1}>
 		{#if view.type === 'profile'}
 			<ProfileView pubkey={view.pubkey} relays={view.relays} />
 		{:else if view.type === 'thread'}
@@ -142,7 +143,7 @@
 		{:else if view.type === 'peek'}
 			<PeekView />
 		{/if}
-	</div>
+	</ViewLayer>
 {/each}
 
 <Composer />
@@ -154,13 +155,3 @@
 <ConfirmDialog />
 <GuestDialog />
 <Toasts />
-
-<style>
-	.view-layer {
-		display: contents;
-	}
-	/* 下に残した画面は描かない（visibility なので、スクロール位置はそのまま残る） */
-	.view-layer.below {
-		visibility: hidden;
-	}
-</style>

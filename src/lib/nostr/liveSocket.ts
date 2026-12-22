@@ -14,6 +14,8 @@
 export const ANSWER_TIMEOUT_MS = 4_000;
 /** 画面に戻ったとき・回線が戻ったときは、これより長く何も届いていない接続を確かめる */
 export const RESUME_QUIET_MS = 2_000;
+/** rx-nostr が、使い終わった接続を切るときの番号（rx-nostr の WebSocketCloseCode.RX_NOSTR_IDLE） */
+export const IDLE_CLOSE_CODE = 4537;
 /** 確かめる問い合わせの購読 ID の頭（この ID への返事は rx-nostr に渡さない） */
 const PROBE_PREFIX = 'okra-alive-';
 /** 無いイベントの ID（問い合わせると、すぐ EOSE が返る） */
@@ -27,6 +29,12 @@ export interface LiveSocketOptions {
 	 * 遅いだけのリレーを切ってつなぎ直し、同じ REQ をまた送る、を繰り返さないため
 	 */
 	probeBeforeKill?: boolean;
+	/**
+	 * rx-nostr が使い終わった接続を切った（IDLE_CLOSE_CODE）とき、相手の返事を待たずに「その番号で閉じた」と知らせる。
+	 * 同じ番号で閉じ返さないリレー（番号なし・別の番号・返事をせずに回線を切る）だと、rx-nostr は「急に切れた」と
+	 * みなしてつなぎ直し、使わない接続がそのまま残り続けていた（2026-12-22）
+	 */
+	settleIdleClose?: boolean;
 }
 
 type SocketCtor = new (url: string | URL, protocols?: string | string[]) => WebSocket;
@@ -100,6 +108,12 @@ export function createLiveWebSocket(
 			if (typeof data === 'string' && !data.startsWith('["CLOSE"')) this.#waitForAnswer();
 		}
 
+		close(code?: number, reason?: string): void {
+			// 引数なしの close() と、close(undefined) は同じ（番号なしで閉じる）
+			super.close(code, reason);
+			if (opts.settleIdleClose && code === IDLE_CLOSE_CODE) this.#finish(code, 'idle');
+		}
+
 		/** 何も届かないまま quietMs より長くたっていれば、生きているか確かめる */
 		checkIfQuiet(quietMs: number): void {
 			if (now() - this.#heardAt > quietMs) this.check();
@@ -161,15 +175,21 @@ export function createLiveWebSocket(
 		#kill(): void {
 			this.#answerTimer = undefined;
 			if (this.#dead) return;
-			this.#dead = true;
-			sockets.delete(this);
 			try {
 				super.close();
 			} catch {
 				// 閉じられなくても、rx-nostr には閉じたと知らせる
 			}
 			// 本物の close はいつ来るか分からない（相手に届かないので、閉じるやりとりも終わらない）
-			this.dispatchEvent(closeEvent(1006, 'no answer from relay'));
+			this.#finish(1006, 'no answer from relay');
+		}
+
+		/** 本物の close を待たずに、閉じたと知らせる。このあとに届くもの（本物の close も）は rx-nostr に渡さない */
+		#finish(code: number, reason: string): void {
+			if (this.#dead || this.#closeReported) return;
+			this.#dead = true;
+			sockets.delete(this);
+			this.dispatchEvent(closeEvent(code, reason));
 			this.#closeReported = true;
 		}
 	}

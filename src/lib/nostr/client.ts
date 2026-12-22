@@ -83,7 +83,18 @@ export const rxNostr = createRxNostr({
 	// 検索など返事に時間のかかる問い合わせもあるので、すぐには切らず、確かめる問い合わせにも返事が無いときだけ切る
 	...(typeof WebSocket === 'undefined'
 		? {}
-		: { websocketCtor: createLiveWebSocket(WebSocket, undefined, { probeBeforeKill: true }) })
+		: { websocketCtor: createLiveWebSocket(WebSocket, undefined, { probeBeforeKill: true, settleIdleClose: true }) })
+});
+
+/**
+ * 使い終わったリレーを切る。rx-nostr は、既定でないリレー（引用のヒント・ほかの人の書き込みリレーなど）を、使い終わって
+ * 10秒たつと切るが、その時につながっていなければ何もしない。つながるのに10秒より長くかかった・使い終わったあとに
+ * 落ちて10秒より後につなぎ直せた接続は、もう使わないのにそのまま残り続けていた（2026-12-22）。
+ * そこで、つながるたびに「使っていなければ10秒後に切る」をかけ直す（使っているもの・既定のリレーは切られない。
+ * rx-nostr の中の resetConnection。無くなっていたら何もしない）
+ */
+rxNostr.createConnectionStateObservable().subscribe(({ from, state }) => {
+	if (state === 'connected') connectionOf(from)?.resetConnection?.();
 });
 
 /**
@@ -506,11 +517,16 @@ export function wakeRelays(urls: Iterable<string>) {
 	}
 }
 
+interface InnerConnection {
+	connectManually?: () => void;
+	resetConnection?: () => void;
+}
+
 /** rx-nostr の中の、リレーごとの接続（公開されていないので、無ければ undefined） */
-function connectionOf(url: string): { connectManually?: () => void } | undefined {
+function connectionOf(url: string): InnerConnection | undefined {
 	const connections = (rxNostr as unknown as { connections?: { get(url: string): unknown } }).connections;
 	const conn = connections?.get?.(url);
-	return conn && typeof conn === 'object' ? (conn as { connectManually?: () => void }) : undefined;
+	return conn && typeof conn === 'object' ? (conn as InnerConnection) : undefined;
 }
 
 /** 問い合わせてすぐ返事が来うる状態か（つなぎ直しを待っている・あきらめたリレーは false） */

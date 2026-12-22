@@ -8,6 +8,7 @@
 	import { channelFilters, isChannelPost } from '../nostr/feeds.svelte';
 	import { session } from '../nostr/session.svelte';
 	import { auth } from '../stores/auth.svelte';
+	import { pauseWhenCovered } from '../stores/covered.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { provideTimelineSource } from '../stores/timelineSource';
 	import { t } from '../i18n';
@@ -57,6 +58,7 @@
 		if (active && (session.ready || (auth.initialized && !auth.pubkey)) && info) void feed.start();
 	});
 	$effect(() => () => feed.stop());
+	pauseWhenCovered(feed);
 
 	/** 読み直す（チャンネルの画面の引っ張って更新）。チャンネルの名前・説明と書き込みを取り直す */
 	export async function refresh() {
