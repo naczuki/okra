@@ -9,8 +9,26 @@ const net = vi.hoisted(() => ({
 	loads: [] as string[],
 	referrer: [] as string[],
 	/** 打ち切られた（src を外された）画像 */
-	aborted: [] as string[]
+	aborted: [] as string[],
+	/** キャッシュに壊れたまま残っている画像（キャッシュを使わずに取り直すと直る） */
+	badCache: new Set<string>(),
+	/** キャッシュを使わない取り直し（fetch）の URL と指定 */
+	refetched: [] as { url: string; init: RequestInit }[],
+	/** 取り直しの返事が来ない画像 */
+	refetchHang: new Set<string>()
 }));
+/** fetch の代わり：つながるもの（ok・badCache）には返事をし、キャッシュを新しくする */
+const fakeFetch = (url: string, init: RequestInit) =>
+	new Promise<Response>((resolve, reject) => {
+		net.refetched.push({ url, init });
+		init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+		if (net.refetchHang.has(url)) return;
+		queueMicrotask(() => {
+			if (!net.ok.has(url) && !net.badCache.has(url)) return reject(new TypeError('Failed to fetch'));
+			if (init.cache === 'reload' && net.badCache.delete(url)) net.ok.add(url);
+			resolve({ type: 'opaque' } as Response);
+		});
+	});
 class FakeImage {
 	onload: (() => void) | null = null;
 	onerror: (() => void) | null = null;
@@ -64,6 +82,10 @@ beforeEach(async () => {
 	net.loads = [];
 	net.referrer = [];
 	net.aborted = [];
+	net.badCache.clear();
+	net.refetched = [];
+	net.refetchHang.clear();
+	vi.stubGlobal('fetch', fakeFetch);
 	io.observed.clear();
 	io.callback = undefined;
 	vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
@@ -308,5 +330,81 @@ describe('止まった画像の読み直しは、目印を付けた別の URL �
 	it('もとからクエリのある URL には & でつなぐ。http(s) でないものはそのまま', () => {
 		expect(mod.withRetryParam('https://x.example/a?sig=1', 3)).toBe('https://x.example/a?sig=1&okra-retry=3');
 		expect(mod.withRetryParam('data:image/png;base64,AAAA', 1)).toBe('data:image/png;base64,AAAA');
+	});
+});
+
+describe('壊れた画像がブラウザのキャッシュに残っているとき', () => {
+	it('読み直しても読めなければ、キャッシュを使わずに取り直して出す', async () => {
+		net.badCache.add(A);
+		mod.markBroken(A);
+		await vi.advanceTimersByTimeAsync(mod.RETRY_DELAYS[0]);
+		expect(net.refetched.map((f) => f.url)).toEqual([A]);
+		// Referer と Cookie は img と同じ。よそのサーバーなので中身は読まない
+		expect(net.refetched[0].init).toMatchObject({
+			cache: 'reload',
+			mode: 'no-cors',
+			credentials: 'include',
+			referrerPolicy: 'no-referrer'
+		});
+		expect(loadsOf(A)).toBe(2);
+		expect(mod.isBroken(A)).toBe(false);
+		// 読み終わったら、取り直しの通信も残さない
+		expect(net.refetched[0].init.signal?.aborted).toBe(true);
+	});
+
+	it('ふつうに読めた画像は取り直さない（遅いだけの画像を2回待たない）', async () => {
+		net.ok.add(A);
+		mod.markBroken(A);
+		await vi.advanceTimersByTimeAsync(mod.RETRY_DELAYS[0]);
+		expect(mod.isBroken(A)).toBe(false);
+		expect(net.refetched).toEqual([]);
+	});
+
+	it('取り直しもつながらなければ、もう一度は読まずに次を待つ', async () => {
+		mod.markBroken(A);
+		await vi.advanceTimersByTimeAsync(mod.RETRY_DELAYS[0]);
+		expect(net.refetched.length).toBe(1);
+		expect(loadsOf(A)).toBe(1);
+		expect(mod.isBroken(A)).toBe(true);
+	});
+
+	it('取り直しの返事が来なければ、読み直しと合わせて1分で打ち切り、次を待つ', async () => {
+		net.badCache.add(A);
+		net.refetchHang.add(A);
+		mod.markBroken(A);
+		await vi.advanceTimersByTimeAsync(mod.RETRY_DELAYS[0] + mod.PROBE_TIMEOUT);
+		expect(net.refetched[0].init.signal?.aborted).toBe(true);
+		net.refetchHang.delete(A);
+		await vi.advanceTimersByTimeAsync(mod.RETRY_DELAYS[1]);
+		expect(net.refetched.length).toBe(2);
+		expect(mod.isBroken(A)).toBe(false);
+	});
+
+	it('押して読み直すときも、先に取り直してから出す（同じ画像がいくつあっても1回）', async () => {
+		net.badCache.add(A);
+		mod.markBroken(A);
+		mod.unmarkBroken(A);
+		mod.unmarkBroken(A);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(net.refetched.length).toBe(1);
+		expect(net.ok.has(A)).toBe(true);
+		expect(mod.isBroken(A)).toBe(false);
+	});
+
+	it('押したあとの取り直しの返事が遅ければ、3秒で待つのをやめて出してみる', async () => {
+		net.refetchHang.add(A);
+		mod.markBroken(A);
+		mod.unmarkBroken(A);
+		await vi.advanceTimersByTimeAsync(mod.REFETCH_WAIT - 100);
+		expect(mod.isBroken(A)).toBe(true);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(mod.isBroken(A)).toBe(false);
+	});
+
+	it('data: の画像は取り直さない', async () => {
+		const data = 'data:image/png;base64,AAAA';
+		mod.markBroken(data);
+		await vi.advanceTimersByTimeAsync(mod.RETRY_DELAYS[0]);
+		expect(net.refetched).toEqual([]);
 	});
 });

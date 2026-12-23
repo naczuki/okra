@@ -16,6 +16,8 @@ const BROKEN_MAX = 1000;
 export const STALL_MS = 20_000;
 /** 読み直し（画面に出さない Image）を打ち切るまでの時間。大きい画像でも遅い回線で読み終わるよう、長めにする */
 export const PROBE_TIMEOUT = 60_000;
+/** 押して読み直すとき、キャッシュの取り直しを待つ時間。過ぎたら待たずに出してみる（遅い置き場所で待たせすぎないように） */
+export const REFETCH_WAIT = 3_000;
 
 interface Retry {
 	/** 読み直した回数（読み込めたあとも残し、また読み込めなくなったら続きから間を延ばす） */
@@ -91,19 +93,43 @@ export function markBroken(url: string, stalled = false): void {
 	schedule(url, r);
 }
 
+/** 押して読み直すために、キャッシュを取り直している最中の画像（同じ人のアイコンがいくつ並んでいても1回にする） */
+const refetching = new Set<string>();
+
 /**
  * 出していない画像を、今すぐ使っている所でもう一度読み込んでみる（投稿の画像の「読み込めませんでした」を押したとき）。
- * 読み直しの回数はそのまま（また読み込めなければ markBroken で続きから間をおく）
+ * 読み直しの回数はそのまま（また読み込めなければ markBroken で続きから間をおく）。
+ * キャッシュに残った壊れた画像をまた読まないよう、先に取り直す（refetch）
  */
 export function unmarkBroken(url: string): void {
-	// 止まったものは、読み直しの Image が止まったままつながっているかもしれないので、目印を変えて別の読み込みにする
-	if (stalls.has(url)) bumpStall(url);
+	if (refetching.has(url)) return;
 	const r = retries.get(url);
 	if (r) {
 		clearTimeout(r.timer);
 		r.timer = undefined;
 	}
-	broken.delete(url);
+	// 止まったものは、読み直しの Image が止まったままつながっているかもしれないので、目印を変えて別の読み込みにする
+	if (stalls.has(url)) {
+		bumpStall(url);
+		broken.delete(url);
+		return;
+	}
+	refetching.add(url);
+	const stop = new AbortController();
+	let shown = false;
+	const show = () => {
+		if (shown) return;
+		shown = true;
+		clearTimeout(timer);
+		refetching.delete(url);
+		broken.delete(url);
+	};
+	const timer = setTimeout(show, REFETCH_WAIT);
+	void refetch(url, stop.signal).then(() => {
+		// 返事が来た時点で、キャッシュの古い分は捨てられている。残りは、このあと出す img が読む
+		stop.abort();
+		show();
+	});
 }
 
 function schedule(url: string, r: Retry) {
@@ -130,15 +156,47 @@ function tryAgain(url: string) {
 }
 
 /**
- * 画面に出さずに読み込んでみる。img と同じく Referer を付けない（付けると断るサーバーがある）。
- * 読み込み中のまま止まったら、PROBE_TIMEOUT で打ち切って読み込めなかったことにする
+ * ブラウザのキャッシュを使わずに取り直し、キャッシュに残っている分を捨てさせる。返事が来たら true。
+ * 壊れた画像が一度キャッシュに残ると、読み直してもリロードしても、ブラウザを立ち上げ直してもそれをまた読むだけで、
+ * 期限が切れるまで出なかった。キャッシュはサイトごとに分かれているので、ほかのクライアントでは出る（2026-12-23）。
+ * 止まった画像の目印（?okra-retry）は、別の場所へ転送する置き場所（blossom.band など）では転送先の URL に付かず、
+ * これの代わりにならない。中身は読めなくてよいので no-cors。Cookie と Referer は img と同じにする
  */
-function probe(url: string): Promise<boolean> {
+async function refetch(url: string, signal: AbortSignal): Promise<boolean> {
+	if (!/^https?:/i.test(url)) return false;
+	try {
+		await fetch(url, { mode: 'no-cors', cache: 'reload', credentials: 'include', referrerPolicy: 'no-referrer', signal });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * 画面に出さずに読み込んでみる。読めなければ、キャッシュを使わずに取り直してもう一度読む
+ * （先に取り直すと、置き場所が遅いだけの画像を2回待つことになるので、読めなかったときだけにする）。
+ * 読み込み中のまま止まったら、合わせて PROBE_TIMEOUT で打ち切って読み込めなかったことにする
+ */
+async function probe(url: string): Promise<boolean> {
+	const stop = new AbortController();
+	const timer = setTimeout(() => stop.abort(), PROBE_TIMEOUT);
+	try {
+		if (await tryLoad(url, stop.signal)) return true;
+		if (stop.signal.aborted) return false;
+		return (await refetch(url, stop.signal)) && (await tryLoad(url, stop.signal));
+	} finally {
+		clearTimeout(timer);
+		stop.abort();
+	}
+}
+
+/** 画面に出さない Image で1回読む。img と同じく Referer を付けない（付けると断るサーバーがある） */
+function tryLoad(url: string, signal: AbortSignal): Promise<boolean> {
 	return new Promise((resolve) => {
+		if (signal.aborted) return resolve(false);
 		let img: HTMLImageElement | undefined;
-		let timer: ReturnType<typeof setTimeout> | undefined;
 		const settle = (ok: boolean) => {
-			clearTimeout(timer);
+			signal.removeEventListener('abort', giveUp);
 			if (img) {
 				img.onload = img.onerror = null;
 				// 打ち切ったときは通信もやめる
@@ -146,12 +204,13 @@ function probe(url: string): Promise<boolean> {
 			}
 			resolve(ok);
 		};
+		const giveUp = () => settle(false);
+		signal.addEventListener('abort', giveUp);
 		try {
 			img = new Image();
 			img.referrerPolicy = 'no-referrer';
 			img.onload = () => settle(true);
 			img.onerror = () => settle(false);
-			timer = setTimeout(() => settle(false), PROBE_TIMEOUT);
 			img.src = url;
 		} catch {
 			settle(false);
