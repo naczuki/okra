@@ -43,9 +43,20 @@
 	// 背景の無い白い枠になっていた（2026-12-03）。近いものだけ読めば待ちが減る
 	let near = $state(false);
 	const posterSrc = $derived(poster);
-	// サムネイルが無い動画は、URL の後ろに #t=0.001（時間の指定。サーバーには送られない）を付けて、
-	// 読み込んだ1コマ目を描かせる（付けないと、ブラウザによっては再生するまで何も描かない）
-	const videoSrc = $derived(posterSrc || url.includes('#') ? url : `${url}#t=0.001`);
+	// サムネイルが無い動画は、URL の後ろに #t=0.2（時間の指定。サーバーには送られない）を付けて、その位置の絵を描かせる
+	// （付けないと、ブラウザによっては再生するまで何も描かない）。
+	// 前は 0.001 だったが、映像が少し遅れて（0.07〜0.11 秒から）始まる動画では、その位置にまだ絵が無く黒いままになり得る（2026-12-23）
+	const PREVIEW_AT = 0.2;
+	const previewed = $derived(!posterSrc && !url.includes('#'));
+	const videoSrc = $derived(previewed ? `${url}#t=${PREVIEW_AT}` : url);
+	// 絵のために進めた分は、最初に再生したときに頭へ戻す（冒頭の音が欠けないように）
+	let rewoundFor = '';
+	function rewind(e: Event) {
+		if (!previewed || rewoundFor === url) return;
+		rewoundFor = url;
+		const v = e.currentTarget as HTMLVideoElement;
+		if (v.currentTime <= PREVIEW_AT + 0.01) v.currentTime = 0;
+	}
 	function watchNear(el: HTMLVideoElement) {
 		if (typeof IntersectionObserver === 'undefined') {
 			near = true;
@@ -213,6 +224,7 @@
 				controls
 				playsinline
 				preload={near ? 'metadata' : 'none'}
+				onplay={rewind}
 				aria-label={name}
 				width="640"
 				height="360"

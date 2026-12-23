@@ -294,6 +294,7 @@ src/
 
 - 2026-12-22 の修正（描画の件数・横にスクロールするタブ・重ねた画面の `main`・壊れたイベントへの備え）は、開発環境の Chromium と偽のリレーで確かめた。実機（Android の Chrome・iPad の Safari）と、実際の読み上げソフトでは未確認
 - 使い終わったリレーを切ること（2026-12-22）は、開発環境の Chromium と偽のリレーで確かめた。実機（Android の Chrome・iPad の Safari）では未確認。実際のリレーでは、yabu.me・nos.lol・relay.primal.net・directory.yabu.me・purplepag.es・search.nos.today・nostr.wine は 4537 で閉じ返すことを見た。r.kojira.io・cagliostr.compile-error.net は、この作業環境からつながらず未確認
+- 動画の再生前の絵を 0.2 秒の位置から取ること（2026-12-23。映像が 0.07〜0.11 秒遅れて始まる動画で黒いままになる件）は、開発環境の Chromium で確かめた。Chromium では直す前も黒くならず、症状は再現できていない。実機（Android の Chrome・iPad の Safari）では未確認
 - 読み込めなかった画像をキャッシュを使わずに取り直すこと（2026-12-23）は、開発環境の Chromium と、最初だけ壊れた画像を返す偽のサーバーで確かめた（アイコン・約5MBの画像・別の場所へ転送する置き場所・札を押したとき。直す前はリロードしてもブラウザを立ち上げ直しても出ないことも見た）。実機（Android の Chrome・iPad の Safari）では未確認。きっかけになった「1人だけアイコンが出ない」の原因がこれだったかは、直ったあとで確かめられていない
 - ブランチのプレビューで `/api/*` の回数制限が効くかは未確認（`wrangler.jsonc` の `previews` にも書いてある）。この作業環境からは IP が毎回変わるので確かめられず、`wrangler preview` のログにはバインディングの一覧が出ない。確かめるときは、プレビューを開いたブラウザのコンソールで `/api/fonts` を続けて呼ぶ（本番は 2026-12-10 にこのやり方で確かめた）
 - CSP（`csp.vite.ts`）は、実機（Android の Chrome・iPad の Safari・Windows の Chrome）と Cloudflare に置いたものでは未確認。この作業環境の `wrangler dev` と Chromium で、最初の画面・`/nozoku`・`/npub1…` の画面（実際のリレーからの読み込みと画像）・ログイン画面・使い捨ての鍵での nsec ログイン・署名・NIP-44 の暗号化と復号で、CSP に止められるものが無いこと、ほかのサイトの iframe に入れると読み込まれないことまで確かめた（2026-12-10）。動画・画像の圧縮、ザップ、書体の見本、YouTube などの埋め込み、NIP-46 の実際の接続（nsec.app はこの作業環境からつながらなかった）は未確認
