@@ -54,6 +54,8 @@ export interface FeedOptions {
 export const PAGE_SIZE = 40;
 /** 「もっと見る」1回で、新しく出せた件数が目安に届くまで続けて問い合わせる回数の上限 */
 const MAX_ROUNDS = 4;
+/** 「もっと見る」で新しい方を外すとき、読む前に出ていたものの下から何件を残すか（読んでいるあたり） */
+const KEEP_READING = 40;
 
 /** タイムライン1本分。過去分の取得と新着の購読を持つ */
 export class Feed {
@@ -269,10 +271,13 @@ export class Feed {
 		const paging = this.#paging;
 		if (!paging) return;
 		const gen = this.#generation;
+		const had = this.items.length;
 		this.loading = true;
 		if (!(await this.#fill(gen, paging, 0, MAX_ROUNDS))) return;
 		this.loading = false;
-		this.#trim('older');
+		// 一度に上限より多く読むこともある（遅いリレーを待っていた分がまとめて出るなど）。そのまま上限まで外すと、
+		// 読んでいる投稿（読む前の下の端のあたり）まで無くなって現在地を見失うので、そこは残す（次に読んだときに外す）
+		this.#trim('older', Math.max(0, had - Math.min(KEEP_READING, Math.floor(this.#max / 5))));
 	}
 
 	/**
@@ -315,9 +320,9 @@ export class Feed {
 		this.items = [...keep, ...show].sort((a, b) => b.created_at - a.created_at);
 	}
 
-	/** 上限を超えた分を外す。older＝古い方を読んだので新しい方（先頭）を外す */
-	#trim(direction: 'newer' | 'older') {
-		const over = this.items.length - this.#max;
+	/** 上限を超えた分を外す。older＝古い方を読んだので新しい方（先頭）を外す（most 件まで） */
+	#trim(direction: 'newer' | 'older', most = Infinity) {
+		const over = Math.min(this.items.length - this.#max, most);
 		if (over <= 0) return;
 		const items = [...this.items];
 		const removed = direction === 'older' ? items.splice(0, over) : items.splice(this.#max);
