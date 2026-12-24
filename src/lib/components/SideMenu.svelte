@@ -310,7 +310,7 @@
 		width: 100%;
 		min-height: 44px;
 		padding: 0.45rem 0.8rem;
-		border-radius: var(--r-m);
+		border-radius: var(--r-s);
 		text-align: left;
 	}
 	.item:hover {
