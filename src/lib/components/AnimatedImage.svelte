@@ -127,14 +127,14 @@
 	{alt}
 	{title}
 	aria-label={ariaLabel}
-	class={cls}
+	class={[cls, loaded && 'loaded']}
 	style={style}
 	style:visibility={still && !drawn && !failed ? 'hidden' : undefined}
 	style:display={hideImg ? 'none' : undefined}
 	onload={() => (loaded = true)}
 />{#if still}<canvas
 		bind:this={canvas}
-		class={cls}
+		class={[cls, loaded && 'loaded']}
 		{style}
 		{title}
 		role={label ? 'img' : undefined}

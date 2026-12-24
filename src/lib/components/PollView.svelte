@@ -286,7 +286,7 @@
 		border-radius: 50%;
 	}
 	.opt.multi .mark {
-		border-radius: var(--media-radius);
+		border-radius: 4px;
 	}
 	.opt.sel .mark {
 		border-color: var(--accent);
