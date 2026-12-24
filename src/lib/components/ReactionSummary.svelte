@@ -532,7 +532,7 @@
 		margin-top: 0.4rem;
 		padding: 0.5rem 0.6rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 		display: grid;
 		gap: 0.6rem;

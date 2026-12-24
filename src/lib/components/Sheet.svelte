@@ -61,7 +61,7 @@
 		max-height: 88dvh;
 		padding: 0;
 		border: 1px solid var(--border);
-		border-radius: 14px;
+		border-radius: var(--r-l);
 		background: var(--surface);
 		color: var(--text);
 		overscroll-behavior: contain;

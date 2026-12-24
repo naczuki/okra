@@ -1471,7 +1471,7 @@
 			font: inherit;
 			font-size: 0.9rem;
 			padding: 0.4rem 0.6rem;
-			border-radius: 8px;
+			border-radius: var(--r-s);
 			border: 1px solid var(--border-strong);
 			background: var(--surface);
 			color: var(--text);
@@ -1498,7 +1498,7 @@
 			gap: 0.25rem;
 			font: inherit;
 			padding: 0.35rem 0.8rem;
-			border-radius: 8px;
+			border-radius: var(--r-s);
 			border: 1px solid var(--border-strong);
 			background: var(--surface);
 			color: var(--text);
@@ -1530,7 +1530,7 @@
 		.tabs li {
 			padding: 0.15rem 0.3rem 0.15rem 0.1rem;
 			border: 1px solid var(--border);
-			border-radius: 10px;
+			border-radius: var(--r-s);
 			background: var(--surface);
 		}
 		.tabs li.shifting {
@@ -1556,7 +1556,7 @@
 			flex: none;
 			padding: 0;
 			border: none;
-			border-radius: 8px;
+			border-radius: var(--r-s);
 			background: none;
 			color: var(--muted);
 			cursor: grab;
@@ -1596,7 +1596,7 @@
 			font: inherit;
 			font-size: 0.9rem;
 			padding: 0.35rem 0.5rem;
-			border-radius: 8px;
+			border-radius: var(--r-s);
 			border: 1px solid var(--border-strong);
 			background: var(--surface);
 			color: var(--text);
@@ -1613,7 +1613,7 @@
 			font: inherit;
 			font-size: 0.9rem;
 			padding: 0.4rem 0.5rem;
-			border-radius: 8px;
+			border-radius: var(--r-s);
 			border: 1px solid var(--border-strong);
 			background: var(--surface);
 			color: var(--text);
@@ -1743,7 +1743,7 @@
 			text-align: left;
 			background: none;
 			border: 0;
-			border-radius: 8px;
+			border-radius: var(--r-s);
 			cursor: pointer;
 		}
 		.emoji-list .open-set:hover {

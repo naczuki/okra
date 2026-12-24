@@ -172,7 +172,7 @@
 		min-width: 0;
 		font: inherit;
 		padding: 0.45rem 0.7rem;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -180,7 +180,7 @@
 	.search button {
 		font: inherit;
 		padding: 0.45rem 1rem;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		border: none;
 		background: var(--accent);
 		color: var(--on-accent);

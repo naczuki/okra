@@ -214,7 +214,7 @@
 		font: inherit;
 		font-size: 0.92rem;
 		padding: 0.45rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -263,7 +263,7 @@
 		flex: none;
 		font-size: 0.82rem;
 		padding: 0.4rem 0.7rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);

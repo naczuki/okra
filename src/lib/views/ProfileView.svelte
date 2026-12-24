@@ -1152,7 +1152,7 @@
 		gap: 0.4rem;
 		margin: 0 1rem 0.5rem;
 		padding: 0.3rem 0.4rem 0.3rem 0.7rem;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 		color: var(--muted);
 		font-size: 0.85rem;
@@ -1319,7 +1319,7 @@
 		font-size: 0.88rem;
 		text-align: left;
 		padding: 0.4rem 0.65rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border);
 		background: var(--surface);
 		color: var(--text);
@@ -1382,7 +1382,7 @@
 		min-width: 0;
 		font: inherit;
 		padding: 0.4rem 0.7rem;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -1390,7 +1390,7 @@
 	.search button {
 		font: inherit;
 		padding: 0.4rem 0.9rem;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		border: none;
 		background: var(--accent);
 		color: var(--on-accent);

@@ -474,7 +474,7 @@
 		font: inherit;
 		font-size: 0.95rem;
 		padding: 0.45rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -565,7 +565,7 @@
 		min-width: 36px;
 		min-height: 32px;
 		padding: 0 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface-2);
 		color: var(--text);
@@ -581,7 +581,7 @@
 	}
 	.preview {
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		padding: 0.4rem 1rem 1rem;
 		background: var(--bg);
 		min-height: 22rem;
@@ -601,7 +601,7 @@
 	}
 	.details {
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		padding: 0.4rem 0.8rem;
 	}
 	.details summary {
@@ -654,7 +654,7 @@
 		flex: none;
 		font-size: 0.82rem;
 		padding: 0.4rem 0.7rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);

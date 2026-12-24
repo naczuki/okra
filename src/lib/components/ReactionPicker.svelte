@@ -216,7 +216,7 @@
 		max-height: min(560px, 85dvh);
 		padding: 0;
 		border: 1px solid var(--border);
-		border-radius: 14px;
+		border-radius: var(--r-l);
 		background: var(--surface);
 		color: var(--text);
 		overscroll-behavior: contain;
@@ -259,7 +259,7 @@
 		min-width: 0;
 		font: inherit;
 		padding: 0.4rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -267,7 +267,7 @@
 	button {
 		font: inherit;
 		padding: 0.35rem 0.75rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);

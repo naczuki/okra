@@ -335,7 +335,7 @@
 		font: inherit;
 		font-size: 0.95rem;
 		padding: 0.45rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -345,7 +345,7 @@
 		display: inline-flex;
 		width: fit-content;
 		border: 1px solid var(--border-strong);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		overflow: hidden;
 	}
 	.seg button {
@@ -394,7 +394,7 @@
 		gap: 0.5rem;
 		padding: 0.3rem 0.45rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		font-size: 0.88rem;
 	}
 	.members li.gone .who b {
@@ -412,7 +412,7 @@
 	.cands {
 		padding: 0.3rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 	}
 	.cands li {
@@ -502,7 +502,7 @@
 		gap: 0.3rem;
 		padding: 0.6rem 0.7rem;
 		border: 1px solid var(--danger);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		font-size: 0.85rem;
 		margin-bottom: 0.75rem;
 	}

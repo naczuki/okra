@@ -181,7 +181,7 @@
 		place-items: center;
 		width: 60px;
 		height: 42px;
-		border-radius: 12px;
+		border-radius: var(--r-s);
 		background: rgb(0 0 0 / 0.65);
 		color: #fff;
 	}

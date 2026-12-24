@@ -158,7 +158,7 @@
 		overflow-x: auto;
 		padding: 14px 16px;
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--bg);
 		font-size: 0.8125rem;
 		line-height: 1.5;

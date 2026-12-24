@@ -185,7 +185,7 @@
 		margin: 0.6rem 1rem;
 		padding: 0.3rem 0.8rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		font-size: 0.85rem;
 	}
 	.info summary {

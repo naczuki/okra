@@ -283,7 +283,7 @@
 		gap: 0.25rem;
 		font: inherit;
 		padding: 0.35rem 0.8rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -354,7 +354,7 @@
 		font: inherit;
 		font-size: 0.9rem;
 		padding: 0.4rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -370,7 +370,7 @@
 		max-height: 14rem;
 		overflow-y: auto;
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 	}
 	.font {
 		width: 100%;
@@ -408,7 +408,7 @@
 		margin-top: 0.3rem;
 		padding: 0.6rem 0.8rem;
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--surface);
 		line-height: 1.5;
 	}

@@ -225,7 +225,7 @@
 		display: flex;
 		gap: 2px;
 		padding: 3px;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		background: var(--bg);
 		border: 1px solid var(--border);
 	}
@@ -235,7 +235,7 @@
 		font-size: 0.85rem;
 		min-height: 32px;
 		padding: 0.2rem 0.6rem;
-		border-radius: 7px;
+		border-radius: 4px;
 		border: 1px solid transparent;
 		background: none;
 		color: var(--muted);
@@ -366,7 +366,7 @@
 		font: inherit;
 		font-size: 16px;
 		padding: 0.3rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -374,7 +374,7 @@
 	.add button {
 		font: inherit;
 		padding: 0.3rem 0.8rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);

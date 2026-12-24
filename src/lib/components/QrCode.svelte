@@ -34,6 +34,6 @@
 		display: block;
 		max-width: 100%;
 		height: auto;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 	}
 </style>

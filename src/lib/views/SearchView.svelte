@@ -843,7 +843,7 @@
 	input[type='time'] {
 		font: inherit;
 		padding: 0.5rem 0.75rem;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -857,12 +857,12 @@
 	input[type='time'] {
 		font-size: 0.9rem;
 		padding: 0.35rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 	}
 	button {
 		font: inherit;
 		padding: 0.5rem 1rem;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		border: none;
 		background: var(--accent);
 		color: var(--on-accent);
@@ -910,7 +910,7 @@
 		margin: 0.3rem 0 0.6rem;
 		padding: 0.5rem 0.75rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		min-width: 0;
 	}
 	legend {
@@ -967,7 +967,7 @@
 		border: 1px solid var(--border-strong);
 		font-size: 0.9rem;
 		padding: 0.5rem 0.75rem;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 	}
 	.scope.off label {
 		color: var(--muted);
@@ -992,7 +992,7 @@
 		min-width: 0;
 		max-width: 100%;
 		padding: 0.35rem 0.5rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -1115,7 +1115,7 @@
 		gap: 0.3rem;
 		min-height: 36px;
 		border: 1px solid var(--border-strong);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 	}
 	.or-hint {
 		margin: 0.1rem 1rem 0;
@@ -1127,7 +1127,7 @@
 	.save-form {
 		padding: 0.6rem 0.75rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		display: grid;
 		gap: 0.4rem;
 	}

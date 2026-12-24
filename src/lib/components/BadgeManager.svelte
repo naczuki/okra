@@ -142,7 +142,7 @@
 		gap: 0.5rem;
 		padding: 0.4rem 0.55rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		background: var(--surface);
 	}
 	.text {
@@ -168,7 +168,7 @@
 		height: 32px;
 		font: inherit;
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: none;
 		color: var(--text);
 		cursor: pointer;

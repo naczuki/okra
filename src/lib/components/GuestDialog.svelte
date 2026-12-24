@@ -38,7 +38,7 @@
 		width: min(400px, calc(100vw - 32px));
 		padding: 1.1rem 1.1rem 0.9rem;
 		border: 1px solid var(--border);
-		border-radius: 14px;
+		border-radius: var(--r-l);
 		background: var(--surface);
 		color: var(--text);
 	}

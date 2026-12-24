@@ -155,7 +155,7 @@
 		font: inherit;
 		font-size: 1rem;
 		padding: 0.35rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -179,7 +179,7 @@
 		font-size: 0.85rem;
 		min-height: 36px;
 		padding: 0.3rem 0.7rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);

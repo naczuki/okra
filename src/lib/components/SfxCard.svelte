@@ -450,7 +450,7 @@
 	.lyric {
 		margin: 0.45rem 0 0;
 		padding: 0.4rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--surface);
 		font-weight: 700;
 		font-size: 1.05em;

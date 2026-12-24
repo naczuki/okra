@@ -164,7 +164,7 @@
 		width: 100%;
 		font: inherit;
 		padding: 0.4rem 0.5rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -180,7 +180,7 @@
 		flex: none;
 		width: 36px;
 		height: 36px;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);

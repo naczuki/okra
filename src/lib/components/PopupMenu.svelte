@@ -214,7 +214,7 @@
 		max-height: calc(100dvh - 16px);
 		overflow-y: auto;
 		border: 1px solid var(--border);
-		border-radius: 14px;
+		border-radius: var(--r-l);
 		background: var(--surface);
 		color: var(--text);
 		box-shadow:

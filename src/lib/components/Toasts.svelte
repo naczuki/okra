@@ -26,7 +26,7 @@
 	}
 	.toast {
 		padding: 0.6rem 0.9rem;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		background: var(--text);
 		color: var(--bg);
 		font-size: 0.9rem;

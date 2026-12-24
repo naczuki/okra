@@ -247,7 +247,7 @@
 		font: inherit;
 		padding: 0.3rem 0.1rem;
 		border: none;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		background: none;
 		color: var(--text);
 		cursor: pointer;

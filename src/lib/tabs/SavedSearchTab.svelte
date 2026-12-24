@@ -463,7 +463,7 @@
 		font: inherit;
 		font-size: 1rem;
 		padding: 0.35rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -521,7 +521,7 @@
 		font-size: 0.85rem;
 		padding: 0.4rem 0.75rem;
 		min-height: 36px;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--accent);
 		background: var(--accent);
 		color: var(--on-accent);
@@ -540,7 +540,7 @@
 		flex: none;
 		width: 36px;
 		height: 36px;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
