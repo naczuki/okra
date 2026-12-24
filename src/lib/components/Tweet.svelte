@@ -12,6 +12,8 @@
 	let tapped = $state(false);
 	const loaded = $derived(tapped || !settings.dataSaver);
 	let height = $state(300);
+	/** 埋め込みの中身が出た（高さが届いた）。X 側の枠が出るので、待っている間の枠は消す */
+	let shown = $state(false);
 
 	// 埋め込み側が postMessage で送ってくる高さ通知と対応付ける ID
 	const uid = $props.id();
@@ -35,9 +37,13 @@
 	let near = $state(true);
 	$effect(() => {
 		if (!loaded || !box || typeof IntersectionObserver === 'undefined') return;
-		const io = new IntersectionObserver((entries) => (near = entries.some((e) => e.isIntersecting)), {
-			rootMargin: '200% 0px'
-		});
+		const io = new IntersectionObserver(
+			(entries) => {
+				near = entries.some((e) => e.isIntersecting);
+				if (!near) shown = false;
+			},
+			{ rootMargin: '200% 0px' }
+		);
 		io.observe(box);
 		return () => io.disconnect();
 	});
@@ -53,7 +59,10 @@
 				| undefined;
 			if (embed?.method !== 'twttr.private.resize' || embed.id !== embedId) return;
 			const h = embed.params?.[0]?.height;
-			if (typeof h === 'number' && h > 0) height = h;
+			if (typeof h === 'number' && h > 0) {
+				height = h;
+				shown = true;
+			}
 		}
 		window.addEventListener('message', onMessage);
 		return () => window.removeEventListener('message', onMessage);
@@ -61,7 +70,7 @@
 </script>
 
 {#if loaded}
-	<div class="tweet" style:height={`${height}px`} bind:this={box}>
+	<div class="tweet" class:shown style:height={`${height}px`} bind:this={box}>
 		{#if near}
 			<iframe
 				src={src}
@@ -87,15 +96,23 @@
 		max-width: 550px;
 		margin-top: 0.4rem;
 		border: 1px solid var(--border);
-		border-radius: var(--media-radius);
+		/* X の埋め込みが中で描く枠と同じ丸み。違う丸みにすると、角に線や下地がはみ出す */
+		border-radius: 12px;
 		background: var(--surface);
 		overflow: hidden;
+	}
+	/* 中身が出たら X 側の枠だけにする（okra の枠と二重にしない） */
+	.tweet.shown {
+		border: 0;
+		background: none;
 	}
 	.tweet iframe {
 		display: block;
 		width: 100%;
 		height: 100%;
 		border: 0;
+		/* ダークテーマのとき、ブラウザが iframe の下地を白く塗って角に白がにじむのを防ぐ（X のページは light 扱い） */
+		color-scheme: light;
 	}
 	.placeholder {
 		display: flex;
