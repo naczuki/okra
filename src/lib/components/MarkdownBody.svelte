@@ -139,7 +139,7 @@
 		max-width: 100%;
 		height: auto;
 		margin: 8px 0;
-		border-radius: 8px;
+		border-radius: var(--media-radius);
 	}
 	.markdown :global(blockquote) {
 		margin: 12px 0;
@@ -224,7 +224,7 @@
 		margin: 0.8em 0;
 		padding: 0.5rem 0.75rem;
 		border: 1px dashed var(--border-strong);
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 		color: var(--text);
 		font: inherit;

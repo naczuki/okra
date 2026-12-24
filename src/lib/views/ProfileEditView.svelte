@@ -230,7 +230,7 @@
 		width: 100%;
 		height: 88px;
 		object-fit: cover;
-		border-radius: 8px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 	}
 	.icon-row {

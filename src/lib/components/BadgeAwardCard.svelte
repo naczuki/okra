@@ -68,7 +68,7 @@
 		margin-top: 0.4rem;
 		padding: 0.45rem 0.6rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		background: var(--surface);
 	}
 	.text {

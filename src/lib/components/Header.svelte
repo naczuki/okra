@@ -264,9 +264,9 @@
 		border-radius: 2px;
 		background: currentColor;
 	}
-	/* 自分のアバターのボタン：アバターが角丸の四角なので、押したときの面も同じ形にする */
+	/* 自分のアバターのボタン：アバターが四角なので、押したときの面も同じ形にする */
 	.icon.me {
-		border-radius: var(--r-m);
+		border-radius: var(--media-radius);
 	}
 	/* 通信量モードの切り替え。FULL は輪郭だけ、モバイル用は色を付けて「いま絞っている」と分かるようにする */
 	.saver {

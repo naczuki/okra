@@ -204,7 +204,7 @@
 		width: 48px;
 		height: 48px;
 		object-fit: cover;
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 	}
 	.img-row {

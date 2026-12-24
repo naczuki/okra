@@ -229,7 +229,7 @@
 		flex: none;
 		width: 40px;
 		height: 40px;
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 		color: var(--muted);
 		display: grid;

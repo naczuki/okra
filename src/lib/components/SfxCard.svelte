@@ -281,7 +281,7 @@
 		margin: 0.4rem 0;
 		padding: 0.5rem 0.65rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 		color: var(--text);
 		white-space: normal;
@@ -370,7 +370,7 @@
 		margin: 0.5rem -0.65rem -0.5rem;
 		padding: 0.45rem 0.65rem 0.55rem;
 		border-top: 1px solid var(--border);
-		border-radius: 0 0 10px 10px;
+		border-radius: 0 0 var(--media-radius) var(--media-radius);
 		background: var(--surface);
 	}
 	/* 名前のあとに題を続けて流し込む。題はまとまりで次の行へ送り、題の途中で切れないように */

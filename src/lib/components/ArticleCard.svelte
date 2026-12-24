@@ -154,7 +154,7 @@
 		margin: 0.4rem 0;
 		padding: 0.5rem 0.65rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 		font-size: 0.92em;
 		/* 引用は投稿の本文（pre-wrap）の中に置くので、タグの間の改行を空白として出さない */
@@ -183,7 +183,7 @@
 		min-height: 64px;
 		object-fit: cover;
 		flex: none;
-		border-radius: 8px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 	}
 	.text {
@@ -306,7 +306,7 @@
 		height: 76px;
 		margin-top: 0.2rem;
 		object-fit: cover;
-		border-radius: 8px;
+		border-radius: var(--media-radius);
 		border: 1px solid var(--border);
 		background: var(--surface-2);
 	}

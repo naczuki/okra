@@ -103,7 +103,7 @@
 		width: 44px;
 		height: 44px;
 		flex: none;
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		object-fit: cover;
 		background: var(--surface-2);
 	}

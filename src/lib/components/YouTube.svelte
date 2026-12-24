@@ -112,7 +112,7 @@
 		max-width: 560px;
 		margin-top: 0.4rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		overflow: hidden;
 		background: var(--surface-2);
 		color: var(--text);
@@ -200,7 +200,7 @@
 		margin-top: 0.4rem;
 		padding: 0.5rem 0.75rem;
 		border: 1px dashed var(--border-strong);
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 		color: var(--text);
 		font: inherit;
