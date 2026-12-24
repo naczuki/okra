@@ -1781,7 +1781,7 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		border-radius: 4px;
+		border-radius: var(--media-radius);
 		display: block;
 	}
 	.mark .count {
@@ -1869,7 +1869,7 @@
 		flex: none;
 		width: 60px;
 		height: 60px;
-		border-radius: 8px;
+		border-radius: var(--media-radius);
 		overflow: hidden;
 		border: 1px solid var(--border);
 	}

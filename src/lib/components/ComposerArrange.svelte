@@ -338,7 +338,7 @@
 		flex: none;
 		width: 40px;
 		height: 40px;
-		border-radius: 6px;
+		border-radius: var(--media-radius);
 		overflow: hidden;
 		border: 1px solid var(--border);
 		display: grid;

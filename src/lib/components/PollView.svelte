@@ -260,7 +260,7 @@
 		min-height: 2.5rem;
 		padding: 0.45rem 0.7rem;
 		border: 1px solid var(--border-strong);
-		border-radius: var(--r-s);
+		border-radius: var(--media-radius);
 		background: var(--surface);
 		color: var(--text);
 		font: inherit;
@@ -286,7 +286,7 @@
 		border-radius: 50%;
 	}
 	.opt.multi .mark {
-		border-radius: 4px;
+		border-radius: var(--media-radius);
 	}
 	.opt.sel .mark {
 		border-color: var(--accent);

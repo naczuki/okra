@@ -35,8 +35,9 @@
 	--r-s: 8px;
 	--r-m: 12px;
 	--r-l: 18px;
-	/* アバター：丸ではなく角丸の四角（オクラの断面の丸みに合わせる） */
-	--avatar-radius: 28%;
+	/* アバター・投稿の画像・引用やリンクのカード・投票の選択肢・CW の枠：角をほんの少しだけ落とした四角（2026-12-24 にユーザーとモックで決定） */
+	--avatar-radius: 4%;
+	--media-radius: 2px;
 	/* 文字の設定（src/lib/fonts/appFont.ts と +layout.svelte で変える）。標準は端末の書体・15px */
 	--font-system: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
 	--app-font: var(--font-system);

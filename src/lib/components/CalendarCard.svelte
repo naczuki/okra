@@ -76,7 +76,7 @@
 		margin: 0.4rem 0;
 		padding: 0.5rem 0.65rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 		color: var(--text);
 		text-decoration: none;
@@ -97,7 +97,7 @@
 		display: flex;
 		flex-direction: column;
 		border: 1px solid var(--border-strong);
-		border-radius: 8px;
+		border-radius: var(--media-radius);
 		overflow: hidden;
 		text-align: center;
 		background: var(--surface);

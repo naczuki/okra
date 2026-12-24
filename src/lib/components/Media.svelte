@@ -249,14 +249,14 @@
 		margin-top: 0.4rem;
 		max-width: 100%;
 		overflow: hidden;
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		border: 1px solid var(--border);
 		background: var(--surface-2);
 		vertical-align: top;
 	}
 	.veil-wrap.thumb {
 		margin-top: 0;
-		border-radius: 8px;
+		border-radius: var(--media-radius);
 	}
 	.veil {
 		grid-area: 1 / 1;
@@ -323,7 +323,7 @@
 		display: block;
 		max-width: 100%;
 		max-height: 360px;
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		border: 1px solid var(--border);
 		background: var(--surface-2);
 	}
@@ -340,7 +340,7 @@
 		min-height: 48px;
 		max-height: 180px;
 		object-fit: scale-down;
-		border-radius: 8px;
+		border-radius: var(--media-radius);
 	}
 	/* 大きさが分かっている画像は、読み込む前から同じ形の枠を取る（大きい画像は縮める。小さい画像は引き伸ばさない） */
 	.media :global(img.sized),
@@ -451,7 +451,7 @@
 		margin-top: 0.4rem;
 		padding: 0.5rem 0.75rem;
 		border: 1px dashed var(--border-strong);
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 		color: var(--text);
 		font: inherit;

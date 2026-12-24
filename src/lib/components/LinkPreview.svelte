@@ -73,7 +73,7 @@
 		gap: 0.6rem;
 		margin-top: 0.4rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--media-radius);
 		overflow: hidden;
 		color: inherit;
 		text-decoration: none;

@@ -647,7 +647,7 @@
 		width: 48px;
 		height: 32px;
 		object-fit: cover;
-		border-radius: 6px;
+		border-radius: var(--media-radius);
 		flex: none;
 	}
 	.btn {
