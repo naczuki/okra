@@ -104,7 +104,7 @@
 	{@const src = picture ? imageSrc(picture) : gazeAvatar(pubkey)}
 	{#if src}
 		<AnimatedImage
-			class="avatar"
+			class={picture ? 'avatar photo' : 'avatar'}
 			{src}
 			alt=""
 			width={size}
@@ -156,6 +156,10 @@
 		border-radius: var(--avatar-radius);
 		object-fit: cover;
 		background: var(--surface-2);
+	}
+	/* 後ろの色は読み込むまでの場所取り。背景が透過の画像では、出たあとも残ると四隅に見えてしまうので消す（代わりの絵の背景には使う） */
+	:global(.avatar.photo.loaded) {
+		background: none;
 	}
 	.avatar-wrap {
 		position: relative;
