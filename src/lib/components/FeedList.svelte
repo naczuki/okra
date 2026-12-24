@@ -6,6 +6,7 @@
 	import { getTopHost } from '../stores/toTop.svelte';
 	import { t } from '../i18n';
 	import ItemBoundary from './ItemBoundary.svelte';
+	import { keepPlace } from './keepPlace';
 
 	let {
 		items,
@@ -99,6 +100,33 @@
 	const visible = $derived(shownItems.slice(0, shown));
 	/** 手元にまだ出していないものがある */
 	const more = $derived(shown < shownItems.length);
+
+	/**
+	 * 新しい方（上）が外されたら、画面に出す件数も同じだけ減らす。減らさないと、外した分だけ下に一度に足されて
+	 * 固まる（PAGE 件ずつ足す意味がなくなる）
+	 */
+	let before: NostrEvent[] = [];
+	$effect.pre(() => {
+		const now = shownItems;
+		untrack(() => {
+			const first = now[0]?.id;
+			const removed = feed?.trimmedNewer ? before.findIndex((e) => e.id === first) : 0;
+			if (removed > 0) shown = Math.max(PAGE, shown - removed);
+			before = now;
+		});
+	});
+
+	// 下を読んでいる間に一覧が変わったら（上を外した・途中に遅れて届いた）、読んでいる投稿を同じ位置に保つ
+	let restorePlace: (() => void) | undefined;
+	$effect.pre(() => {
+		void visible;
+		restorePlace = holding && top && sentinel ? keepPlace(top, sentinel, host?.scroller() ?? null) : undefined;
+	});
+	$effect(() => {
+		void visible;
+		restorePlace?.();
+		restorePlace = undefined;
+	});
 
 	/**
 	 * 裏に回ったタブ（display: none）で一番上を見ていたものは、上から HIDDEN_KEEP 件だけ画面に残す。

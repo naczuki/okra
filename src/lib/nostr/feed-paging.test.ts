@@ -228,6 +228,23 @@ describe('Feed：古い方へ読み進めても途中が抜けない', () => {
 		expect(feed.trimmedNewer).toBe(true);
 	});
 
+	it('一度に上限より多く読んでも、読んでいたあたりの投稿は外さない', async () => {
+		setup([['wss://r1', 1]]);
+		const r1 = world.get('wss://r1')!;
+		for (let t = 1; t <= 1000; t++) r1.push(note(t, pk(1)));
+		const feed = new Feed(() => [{ kinds: [1] }], { pageSize: 150, maxItems: 100 });
+		await feed.start();
+		const reading = feed.items.at(-1)!;
+		await feed.loadMore();
+		// 上限は超えるが、読んでいた投稿とその手前は残る
+		expect(feed.trimmedNewer).toBe(true);
+		expect(feed.items.indexOf(reading)).toBe(19);
+		// 次に読んだときに、その分も外す（増え続けない）
+		const count = feed.items.length;
+		await feed.loadMore();
+		expect(feed.items.length).toBeLessThanOrEqual(count);
+	});
+
 	it('新しい方を外している間は新着を差し込まず、読み直すと最新から出す', async () => {
 		setup([['wss://r1', 1]]);
 		const r1 = world.get('wss://r1')!;
