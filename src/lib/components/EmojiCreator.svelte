@@ -635,7 +635,7 @@
 	}
 	fieldset {
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		padding: 0.5rem 0.65rem 0.65rem;
 		display: flex;
 		flex-direction: column;
@@ -654,7 +654,7 @@
 		font: inherit;
 		color: var(--text);
 		padding: 0.4rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 	}
@@ -683,7 +683,7 @@
 	button {
 		font: inherit;
 		padding: 0.4rem 0.8rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -732,7 +732,7 @@
 	.tile {
 		height: 72px;
 		padding: 6px;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border);
 		display: flex;
 		align-items: center;

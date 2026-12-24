@@ -218,7 +218,7 @@
 		max-height: 90dvh;
 		padding: 1rem;
 		border: 1px solid var(--border);
-		border-radius: 14px;
+		border-radius: var(--r-l);
 		background: var(--surface);
 		color: var(--text);
 		overscroll-behavior: contain;
@@ -261,7 +261,7 @@
 		min-width: 0;
 		font: inherit;
 		padding: 0.45rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -283,7 +283,7 @@
 	.ghost {
 		display: inline-grid;
 		place-items: center;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		padding: 0.3rem 0.7rem;
 	}
 	.ok {
@@ -307,7 +307,7 @@
 	.preview {
 		margin: 0;
 		padding: 0.4rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 		font-size: 0.85rem;
 		color: var(--muted);
@@ -341,7 +341,7 @@
 		width: 100%;
 		min-height: 40px;
 		padding: 0.2rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border-color: var(--border);
 		display: grid;
 		place-items: center;

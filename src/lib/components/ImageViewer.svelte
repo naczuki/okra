@@ -277,7 +277,7 @@
 		margin: 0;
 		padding: 0.5rem 0.75rem;
 		border: 1px solid rgb(255 255 255 / 0.3);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: rgb(0 0 0 / 0.75);
 		color: #fff;
 		font-size: 0.9rem;

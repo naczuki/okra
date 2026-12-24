@@ -299,7 +299,7 @@
 		max-height: 90dvh;
 		padding: 0;
 		border: 1px solid var(--border);
-		border-radius: 14px;
+		border-radius: var(--r-l);
 		background: var(--surface);
 		color: var(--text);
 		overscroll-behavior: contain;
@@ -386,7 +386,7 @@
 	input {
 		font: inherit;
 		padding: 0.45rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -426,7 +426,7 @@
 		display: block;
 		font-size: 0.72rem;
 		padding: 0.4rem 0.5rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 		color: var(--muted);
 		overflow: hidden;
@@ -453,7 +453,7 @@
 	.warn {
 		margin: 0;
 		padding: 0.5rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--warn-soft);
 		color: var(--warn-text);
 		font-size: 0.85rem;

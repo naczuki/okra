@@ -65,7 +65,7 @@
 		margin: 0.75rem;
 		padding: 0.8rem 0.9rem;
 		border: 1px solid var(--border);
-		border-radius: var(--r-m);
+		border-radius: var(--r-s);
 		background: var(--surface);
 	}
 	h2 {

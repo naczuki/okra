@@ -298,7 +298,7 @@
 		padding: 0.4rem;
 		list-style: none;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 	}
 	.line {
 		padding: 0.1rem 0.4rem;
@@ -313,7 +313,7 @@
 		min-width: 0;
 		padding: 0.2rem 0.25rem 0.2rem 0;
 		border: 1px solid var(--border-strong);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 	}
 	.item.dragging {
@@ -327,7 +327,7 @@
 		height: 44px;
 		padding: 0;
 		border: 0;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: none;
 		color: var(--muted);
 		cursor: grab;

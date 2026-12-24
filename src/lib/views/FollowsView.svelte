@@ -245,7 +245,7 @@
 		font: inherit;
 		font-size: 1rem;
 		padding: 0.4rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -296,7 +296,7 @@
 		padding: 0.2rem;
 		margin: -0.2rem;
 		border: none;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: none;
 		color: inherit;
 		font: inherit;

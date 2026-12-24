@@ -338,7 +338,7 @@
 		min-height: 0;
 		pointer-events: auto;
 		background: var(--surface);
-		border-radius: 16px;
+		border-radius: var(--r-l);
 		box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
 		/* シートの上のスワイプは下の画面に伝えない。中身が溢れていなくても効くように、シート自体をスクロールの入れ物にする
 		  （overflow: hidden＋overscroll-behavior。溢れていない入れ物で効くのは Chrome 144 から。Safari では効かず、下の画面が動くことがある） */

@@ -219,7 +219,7 @@
 		font: inherit;
 		font-size: 16px;
 		padding: 0.35rem 0.5rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -283,7 +283,7 @@
 		place-items: center;
 		aspect-ratio: 1;
 		padding: 0.2rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid transparent;
 		background: none;
 		cursor: pointer;

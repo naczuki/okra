@@ -234,7 +234,7 @@
 		font-size: 0.9rem;
 		text-align: left;
 		padding: 0.45rem 0.7rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border);
 		background: var(--surface);
 		color: var(--text);
@@ -292,7 +292,7 @@
 		font-size: 16px;
 		padding: 0.35rem 0.55rem;
 		border: 1px solid var(--border-strong);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--surface);
 		color: var(--text);
 		min-height: 40px;

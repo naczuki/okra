@@ -16,7 +16,7 @@ const NOSTR_LOGIN_CSS = `
   .nl-bg {
     margin-left: auto !important;
     margin-right: auto !important;
-    border-radius: 14px !important;
+    border-radius: var(--r-l) !important;
     max-height: 90dvh !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
@@ -122,7 +122,7 @@ const NOSTR_LOGIN_CSS = `
   }
   .nl-input {
     border: 1.5px solid var(--border-strong) !important;
-    border-radius: 10px !important;
+    border-radius: var(--r-s) !important;
     background-color: var(--surface) !important;
     color: var(--text) !important;
     box-shadow: none !important;

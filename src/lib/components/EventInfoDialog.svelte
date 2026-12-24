@@ -197,7 +197,7 @@
 		font-size: 0.85rem;
 		text-align: left;
 		padding: 0.35rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border);
 		background: var(--surface);
 		color: var(--text);
@@ -339,7 +339,7 @@
 	.json {
 		margin: 0.4rem 0 0;
 		padding: 0.6rem 0.7rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 		font-family: ui-monospace, monospace;
 		font-size: 0.75rem;

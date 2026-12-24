@@ -1630,7 +1630,7 @@
 		min-width: 0;
 		padding: 0.3rem 0.5rem;
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		color: var(--muted);
 		font-size: 0.85rem;
 		flex: none;
@@ -1707,7 +1707,7 @@
 		color: var(--text);
 		background: var(--surface);
 		border: 1px solid var(--border-strong);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		padding: 0.45rem 0.6rem;
 		width: 100%;
 		box-sizing: border-box;
@@ -1758,7 +1758,7 @@
 		position: relative;
 		flex: none;
 		width: 30px;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 	}
 	.mark {
@@ -1963,7 +1963,7 @@
 		width: 84px;
 		height: 84px;
 		object-fit: cover;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border);
 		flex: none;
 	}
@@ -1981,7 +1981,7 @@
 		color: var(--text);
 		background: var(--bg);
 		border: 1px solid var(--border-strong);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		padding: 0.4rem 0.5rem;
 		resize: vertical;
 	}
@@ -2075,7 +2075,7 @@
 		font-size: 0.85rem;
 		font-weight: 600;
 		border: 1px solid transparent;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: none;
 		color: var(--muted);
 		cursor: pointer;
@@ -2105,7 +2105,7 @@
 		overscroll-behavior: contain;
 		padding: 0.3rem 0.6rem;
 		border: 1px dashed var(--border-strong);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		font-size: 0.9rem;
 		line-height: 1.5;
 		white-space: pre-wrap;
@@ -2189,7 +2189,7 @@
 		max-width: none;
 		width: 100%;
 		border-color: transparent;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		font-size: 0.9rem;
 		text-align: start;
 	}
@@ -2282,7 +2282,7 @@
 	.preview-json {
 		margin: 0.4rem 0 0;
 		padding: 0.6rem 0.7rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 		font-family: ui-monospace, monospace;
 		font-size: 0.75rem;

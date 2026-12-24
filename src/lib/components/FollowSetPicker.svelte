@@ -168,7 +168,7 @@
 		text-align: left;
 		padding: 0.4rem 0.65rem;
 		border: 1px solid var(--border);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		background: var(--surface);
 		color: var(--text);
 		cursor: pointer;
@@ -213,13 +213,13 @@
 		gap: 0.5rem;
 		padding: 0.6rem 0.65rem;
 		border: 1px solid var(--accent);
-		border-radius: 10px;
+		border-radius: var(--r-s);
 	}
 	.create input {
 		font: inherit;
 		font-size: 0.95rem;
 		padding: 0.45rem 0.6rem;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid var(--border-strong);
 		background: var(--surface);
 		color: var(--text);
@@ -229,7 +229,7 @@
 		display: inline-flex;
 		width: fit-content;
 		border: 1px solid var(--border-strong);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		overflow: hidden;
 	}
 	.seg button {
