@@ -152,7 +152,7 @@
 		margin: 0.2rem 0;
 		padding: 0.45rem 0.65rem;
 		border: 1px dashed var(--border-strong);
-		border-radius: 8px;
+		border-radius: var(--media-radius);
 		background: var(--surface-2);
 		cursor: pointer;
 		white-space: normal;
