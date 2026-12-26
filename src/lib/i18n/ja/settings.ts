@@ -61,9 +61,9 @@ export const settings = {
 		zap: 'zap',
 		other: 'バッジ・投票の回答'
 	},
-	channelInHome: 'ホームTLにチャンネルの書き込みを流す',
+	channelInHome: 'ホームTLにチャンネルの作成・書き込みを流す',
 	get channelInHomeHint() {
-		return k('フォローしているユーザーのチャンネルへの投稿（kind:42）をホームTLに表示します。');
+		return k('フォローしているユーザーが作ったチャンネル（kind:40）と、チャンネルへの投稿（kind:42）をホームTLに表示します。');
 	},
 	keepSearch: '直近の検索結果を保持',
 	expertMode: 'わかる人用モード',

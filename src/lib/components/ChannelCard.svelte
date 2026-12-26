@@ -11,7 +11,16 @@
 	import Icon from './Icon.svelte';
 	import { t } from '../i18n';
 
-	let { event, relays = [] }: { event: NostrEvent; relays?: string[] } = $props();
+	let {
+		event,
+		relays = [],
+		post = false
+	}: {
+		event: NostrEvent;
+		relays?: string[];
+		/** 引用ではなく投稿そのものとして出すとき（タイムラインの kind:40）。印を「チャンネルを作成」にする */
+		post?: boolean;
+	} = $props();
 
 	const id = $derived(event.kind === 40 ? event.id : updateTarget(event));
 	const info = $derived(id ? channels.get(id) : undefined);
@@ -77,7 +86,7 @@
 	<span class="main">
 		<span class="kind"
 			><Icon name="chat" size="1.1em" />
-			{event.kind === 41 ? t.channel.embedKindUpdate : t.channel.embedKind}</span
+			{event.kind === 41 ? t.channel.embedKindUpdate : post ? t.channel.embedKindCreate : t.channel.embedKind}</span
 		>
 		{#if info}
 			<span class="ch-name">{info.name}</span>

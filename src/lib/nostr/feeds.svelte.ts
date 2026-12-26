@@ -14,8 +14,11 @@ import { acceptPeekEvent, PEEK_KINDS, PEEK_RELAYS } from './peek';
 /** タイムラインに出す種類：投稿・リポスト・NIP-22 コメント・長文記事（NIP-23）・投票（NIP-88） */
 export const FEED_KINDS = [1, 6, 16, 1111, 30023, POLL_KIND];
 
-/** ホームに出す種類：タイムラインの種類に加えて、チャンネル（NIP-28）への書き込み kind:42 */
-export const HOME_KINDS = [...FEED_KINDS, 42];
+/**
+ * ホームに出す種類：タイムラインの種類に加えて、チャンネル（NIP-28）の作成 kind:40 と書き込み kind:42。
+ * 情報の更新 kind:41 は、直すたびに出てしまうので入れない（2026-12-26 にユーザーと決めた）
+ */
+export const HOME_KINDS = [...FEED_KINDS, 40, 42];
 
 /** プロフィール画面の「前後のタイムライン」に出す種類：投稿・リポスト・NIP-22 コメント・長文記事・投票（ホームと同じ） */
 export const PROFILE_KINDS = [1, 6, 16, 1111, 30023, POLL_KIND];
@@ -89,10 +92,10 @@ export function isChannelPost(event: NostrEvent, id: string): boolean {
 	return event.tags.some((t) => t[0] === 'e' && t[1] === id && (t[3] === 'root' || !t[3]));
 }
 
-/** ホーム（フォローTL）：フォローしている人＋自分。フォローしている人のチャンネルの書き込みも出す */
+/** ホーム（フォローTL）：フォローしている人＋自分。フォローしている人のチャンネルの作成・書き込みも出す */
 export const homeFeed = new Feed(homeFilters);
 
-// 設定で「ホームTLにチャンネルの書き込みを流す」を変えたら、ホームを読み直す
+// 設定で「ホームTLにチャンネルの作成・書き込みを流す」を変えたら、ホームを読み直す
 let channelInHome = settings.channelInHome;
 $effect.root(() => {
 	$effect(() => {
