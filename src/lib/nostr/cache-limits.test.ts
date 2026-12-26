@@ -17,6 +17,7 @@ vi.mock('./client', () => ({
 		fetched.filters.push(filter);
 		return { events: [], stats: new Map(), timedOut: false, unanswered: [] };
 	},
+	onRelayConnected: () => {},
 	readRelays: () => [],
 	writeRelays: () => [],
 	subscribe: () => ({ update() {}, close() {} })
@@ -56,13 +57,13 @@ describe('キャッシュの上限', () => {
 
 	it('上限で消えたイベントは、もう一度問い合わせる', async () => {
 		cache.requestEvent(id(1));
-		await vi.runAllTimersAsync();
+		await vi.advanceTimersByTimeAsync(1000);
 		expect(fetched.filters).toHaveLength(1);
 		cache.putEvent(note(1));
 		for (let i = 2; i <= 5001; i++) cache.putEvent(note(i));
 		expect(cache.eventCache.has(id(1))).toBe(false);
 		cache.requestEvent(id(1));
-		await vi.runAllTimersAsync();
+		await vi.advanceTimersByTimeAsync(1000);
 		expect(fetched.filters).toHaveLength(2);
 	});
 

@@ -2,6 +2,7 @@ import { isBotValue } from './peek';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import {
 	fetchEvents,
+	onRelayConnected,
 	readRelays,
 	streamEvents,
 	streamEventsWithStats,
@@ -388,10 +389,91 @@ export function putEvent(event: NostrEvent) {
 		trimOldest(eventCache, EVENT_MAX, (id) => requestedEvents.delete(id));
 	}
 	missingEvents.delete(event.id);
+	const r = eventRetries.get(event.id);
+	if (r) {
+		clearTimeout(r.timer);
+		eventRetries.delete(event.id);
+	}
 }
 
 function putEvents(events: NostrEvent[]) {
 	for (const e of events) putEvent(e);
+}
+
+/**
+ * 見つからなかったイベントを探し直すまでの間（1回目、2回目…）。
+ * 前は一度取り損ねると、読み込みリレーに有っても「見つかりませんでした」のままリロードするまで探し直さなかった。
+ * 聞いた瞬間にリレーが再接続待ちだった・返事が遅かったときのほか、リポストが先に届いて元の投稿があとからリレーに
+ * 届いたときもそうなるので（2026-12-26）、全部のリレーが「無い」と答えたものも、間をおいて探し直す（プロフィールとは違う）
+ */
+export const EVENT_RETRY_DELAYS = [10_000, 60_000, 5 * 60_000];
+/** 返事の無かったリレーが再びつながったときに探し直す回数の上限（つながってはすぐ切れるリレーで、聞き直し続けないように） */
+const EVENT_RECONNECT_MAX = 5;
+
+interface EventRetry {
+	relays: string[];
+	author?: string;
+	/** EVENT_RETRY_DELAYS を何回使ったか */
+	tries: number;
+	timer?: ReturnType<typeof setTimeout>;
+	/** 最後に聞いたときに返事の無かったリレー（relayKey） */
+	unanswered: Set<string>;
+	/** リレーが再びつながって探し直した回数 */
+	reconnects: number;
+}
+const eventRetries = new Map<string, EventRetry>();
+/** リレーに最後につながった順番（relayKey -> connectSeq）。探している途中でつながったかを見る */
+const connectedAt = new Map<string, number>();
+let connectSeq = 0;
+let listeningEventRetries = false;
+
+/** 見つからなかったものを、手元に無ければもう一度まとめて探す */
+function queueEventRetry(id: string, r: EventRetry) {
+	clearTimeout(r.timer);
+	r.timer = undefined;
+	if (eventCache.has(id)) {
+		eventRetries.delete(id);
+		return;
+	}
+	queueEvent({ id, relays: r.relays, author: r.author });
+}
+
+/** 返事の無かったリレーが再びつながったので探し直す（上限まで） */
+function retryOnReconnect(id: string, r: EventRetry): boolean {
+	if (r.reconnects >= EVENT_RECONNECT_MAX) return false;
+	r.reconnects++;
+	r.unanswered = new Set();
+	queueEventRetry(id, r);
+	return true;
+}
+
+function listenEventRetries() {
+	if (listeningEventRetries) return;
+	listeningEventRetries = true;
+	onRelayConnected((url) => {
+		const key = relayKey(url);
+		connectedAt.set(key, ++connectSeq);
+		trimOldest(connectedAt, 500);
+		for (const [id, r] of eventRetries) if (r.unanswered.has(key)) retryOnReconnect(id, r);
+	});
+}
+
+/** 見つからなかったものを、間をおいて・返事の無かったリレーが再びつながったときに探し直す。since は探し始めたときの connectSeq */
+function retryEventLater(q: { id: string; relays: string[]; author?: string }, unanswered: Set<string>, since: number) {
+	const r: EventRetry = eventRetries.get(q.id) ?? { relays: q.relays, author: q.author, tries: 0, unanswered, reconnects: 0 };
+	r.unanswered = unanswered;
+	eventRetries.set(q.id, r);
+	trimOldest(eventRetries, MISSING_MAX);
+	clearTimeout(r.timer);
+	r.timer = undefined;
+	// 探している間に、返事の無かったリレーがもうつながっていた
+	if ([...unanswered].some((key) => (connectedAt.get(key) ?? 0) > since) && retryOnReconnect(q.id, r)) return;
+	if (r.tries < EVENT_RETRY_DELAYS.length) {
+		r.timer = setTimeout(() => {
+			// 上限で忘れたものは探し直さない
+			if (eventRetries.get(q.id) === r) queueEventRetry(q.id, r);
+		}, EVENT_RETRY_DELAYS[r.tries++]);
+	} else if (unanswered.size === 0) eventRetries.delete(q.id);
 }
 
 /**
@@ -422,6 +504,7 @@ function findLocalEvent(id: string): NostrEvent | undefined {
  * タイムラインなどが持っていればそれを使う。無ければ既定リレー＋リレーヒントに聞き、
  * 自分の投稿は自分の書き込みリレーにも最初から一緒に聞く。
  * 見つからなければ、作者が分かっているものは作者の書き込みリレー（NIP-65）にも探しに行く。（まとめたーの探し方と同じ）
+ * それでも無ければ、間をおいて探し直す（retryEventLater）
  */
 export function requestEvent(id: string, relays: string[] = [], author?: string) {
 	if (eventCache.has(id) || requestedEvents.has(id)) return;
@@ -432,7 +515,12 @@ export function requestEvent(id: string, relays: string[] = [], author?: string)
 	}
 	requestedEvents.add(id);
 	trimOldest(requestedEvents, REQUESTED_MAX);
-	eventQueue.push({ id, relays, author });
+	queueEvent({ id, relays, author });
+}
+
+/** まとめて問い合わせる列に入れる（少し待って、そのあいだに入ったものと一緒に問い合わせる） */
+function queueEvent(item: { id: string; relays: string[]; author?: string }) {
+	eventQueue.push(item);
 	clearTimeout(eventTimer);
 	eventTimer = setTimeout(flushEvents, 100);
 }
@@ -474,18 +562,21 @@ export async function retryEvents(items: { id: string; relays?: string[]; author
 }
 
 async function loadEvents(queue: { id: string; relays: string[]; author?: string }[]) {
+	listenEventRetries();
+	const since = connectSeq;
+	/** 返事の無かったリレー（ID -> relayKey） */
+	const unanswered = new Map(queue.map((q) => [q.id, new Set<string>()]));
+	const ask = async (ids: string[], opts: { relays: string[]; withDefault?: boolean }) => {
+		const res = await streamEventsWithStats({ ids }, putEvents, { ...opts, timeout: 8000, done: hasAll(ids) });
+		for (const id of ids) for (const r of res.unanswered) unanswered.get(id)?.add(relayKey(r));
+	};
 	const me = auth.pubkey;
 	const ownWrite = ownWriteRelaysFor(me, queue.map((q) => q.author));
 	const hints = [...new Set([...wsOnly(ownWrite), ...capHints(queue.map((q) => wsOnly(q.relays)))])];
 	// 届いた分から入れる（引用などの表示は eventCache を見ているので、入ったところで出る）
 	for (let i = 0; i < queue.length; i += 100) {
 		const ids = queue.slice(i, i + 100).map((q) => q.id);
-		await streamEvents({ ids }, putEvents, {
-			relays: hints,
-			withDefault: true,
-			timeout: 8000,
-			done: hasAll(ids)
-		});
+		await ask(ids, { relays: hints, withDefault: true });
 	}
 
 	// 見つからなかったもの：作者の書き込みリレーを探す（同時に。もう聞いたリレーには聞き直さない）
@@ -504,13 +595,14 @@ async function loadEvents(queue: { id: string; relays: string[]; author?: string
 			const relays = unaskedRelays(writeRelaysOf.get(author), asked);
 			if (relays.length === 0) return;
 			const ids = notFound.filter((q) => q.author === author).map((q) => q.id);
-			return streamEvents({ ids }, putEvents, { relays, timeout: 8000, done: hasAll(ids) });
+			return ask(ids, { relays });
 		})
 	);
 	for (const q of notFound) {
 		if (eventCache.has(q.id)) continue;
 		missingEvents.add(q.id);
 		trimOldest(missingEvents, MISSING_MAX, (id) => requestedEvents.delete(id));
+		retryEventLater(q, unanswered.get(q.id) ?? new Set(), since);
 	}
 }
 
