@@ -576,6 +576,13 @@ function reviveRelays(urgent: boolean) {
 	}
 }
 
+/** リレーにつながるたびに（つなぎ直したときも）呼ぶ */
+export function onRelayConnected(listener: (url: string) => void): void {
+	rxNostr.createConnectionStateObservable().subscribe(({ from, state }) => {
+		if (state === 'connected') listener(from);
+	});
+}
+
 /** つながらなくなったリレーの見張りを始める。止める関数を返す */
 export function watchRelayConnections(): () => void {
 	const states = rxNostr.createConnectionStateObservable().subscribe(({ from, state }) => {
