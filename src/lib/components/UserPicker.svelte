@@ -1,5 +1,5 @@
 <script lang="ts">
-	// 絞り込みの from を選ぶ欄（保存した検索の編集で使う。探し方・見た目は検索画面の from と同じ）。
+	// 絞り込みの from・to のユーザーを選ぶ欄（検索画面と、保存した検索の編集で使う）。
 	// 名前・npub を打つと候補が出て、選ぶと「名前＋外す」に替わる
 	import { untrack } from 'svelte';
 	import Avatar from './Avatar.svelte';
@@ -11,7 +11,7 @@
 	import { requestFollowProfiles } from '../stores/composer.svelte';
 	import { t } from '../i18n';
 
-	let { value = $bindable('') }: { value: string } = $props();
+	let { value = $bindable(''), label }: { value: string; /** 入力欄の読み上げ名 */ label: string } = $props();
 
 	let text = $state('');
 	let open = $state(false);
@@ -106,9 +106,9 @@
 </script>
 
 {#if value}
-	<div class="from-user">
+	<div class="user">
 		<Avatar pubkey={value} size={24} />
-		<span class="from-name">{displayName(value)}</span>
+		<span class="name">{displayName(value)}</span>
 		<button type="button" class="remove" bind:this={removeButton} aria-label={t.search.removeFrom(displayName(value))} onclick={remove}
 			>{t.search.remove}</button
 		>
@@ -119,7 +119,7 @@
 		bind:this={input}
 		bind:value={text}
 		placeholder={t.search.fromPlaceholder}
-		aria-label={t.search.fromLabel}
+		aria-label={label}
 		autocomplete="off"
 		autocapitalize="off"
 		spellcheck="false"
@@ -160,13 +160,13 @@
 		background: var(--surface);
 		color: var(--text);
 	}
-	.from-user {
+	.user {
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
 		min-width: 0;
 	}
-	.from-name {
+	.name {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
