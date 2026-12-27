@@ -4,8 +4,9 @@
 	import Note from '../components/Note.svelte';
 	import ProfileResult from '../components/ProfileResult.svelte';
 	import FeedList from '../components/FeedList.svelte';
+	import UserPicker from '../components/UserPicker.svelte';
 	import ProfileCard from '../components/ProfileCard.svelte';
-	import { dateToUnix, kindOnlyFilters, parseKinds, quotedWord, SEARCH_KINDS, searchNotes, todayInput, userPostFilters } from '../nostr/search';
+	import { dateToUnix, isAddressedTo, kindOnlyFilters, parseKinds, quotedWord, SEARCH_KINDS, searchNotes, todayInput, userPostFilters } from '../nostr/search';
 	import { Feed } from '../nostr/feed.svelte';
 	import type { NostrEvent } from '../nostr/types';
 	import { ownDataRelays, session } from '../nostr/session.svelte';
@@ -15,7 +16,7 @@
 	import { parseInput } from '../nostr/links';
 	import { openInput } from '../stores/openTarget';
 	import { confirmNsec } from '../stores/nsecGuard';
-	import { authorWriteRelays, displayName, profiles, requestProfile } from '../nostr/cache.svelte';
+	import { authorWriteRelays, displayName, inboxRelays, profiles, requestProfile } from '../nostr/cache.svelte';
 	import {
 		extractMentions,
 		insertMentionText,
@@ -80,7 +81,7 @@
 			shown = next;
 			const back = s.restore(next);
 			if (!back) return;
-			fromText = '';
+			pickers++;
 			setSuggest(null);
 			requestAnimationFrame(() => {
 				const el = scroller();
@@ -92,6 +93,8 @@
 
 	// ---- 絞り込み（from・kind・期間） ----
 	const today = todayInput();
+	/** from・to の欄を作り直す合図（「クリア」・「戻る」で、打ちかけの文字を消すため） */
+	let pickers = $state(0);
 
 	const otherKinds = $derived(parseKinds(s.otherKindsText));
 	const allKinds = $derived([...new Set([...s.kinds, ...otherKinds])]);
@@ -137,9 +140,10 @@
 					: untilText
 						? t.search.summaryUntil(untilText)
 						: t.search.summaryNoDate;
-		const fromText = s.from ? `from ${displayName(s.from)}／` : '';
+		const fromText = s.from ? `${t.search.summaryFrom(displayName(s.from))}／` : '';
+		const toText = s.to ? `${t.search.summaryTo(displayName(s.to))}／` : '';
 		const listText = useList && selectedList ? t.search.summaryList(eventTitle(selectedList)) : '';
-		return `${fromText}${listText}${kindText}／${dateText}`;
+		return `${fromText}${listText}${toText}${kindText}／${dateText}`;
 	});
 
 	/** 条件の行に出す期間の端（時刻だけなら今日の日付を付ける） */
@@ -155,7 +159,7 @@
 		s.untilTime = '';
 	}
 
-	// ---- ユーザーの候補（検索欄の @ と、絞り込みの from。リプライのメンション・リストへの追加と同じ探し方） ----
+	// ---- ユーザーの候補（検索欄の @。絞り込みの from・to は UserPicker。リプライのメンション・リストへの追加と同じ探し方） ----
 
 	/** 自分を先に、次にフォロー中のユーザー、ほかに手元にプロフィールがあるユーザー。ミュート中は除く */
 	function userCandidates(): MentionCandidate[] {
@@ -173,38 +177,20 @@
 		return out;
 	}
 
-	/** 候補を出している欄と、検索欄なら入力中の @xx の範囲 */
-	type Suggest = { where: 'bar' | 'from'; start: number; end: number; query: string };
+	/** 入力中の @xx の範囲 */
+	type Suggest = { start: number; end: number; query: string };
 	let suggest = $state<Suggest | null>(null);
 	let active = $state(0);
 	/** 候補。届いたプロフィールで並びが変わり続けると押しにくいので、打ったときと 0.3 秒ごとにまとめて作る */
 	let candidates = $state<MentionCandidate[]>([]);
 	let queryInput = $state<HTMLInputElement>();
-	let fromInput = $state<HTMLInputElement>();
-	/** 絞り込みの from の欄に打っている文字 */
-	let fromText = $state('');
 
 	function refreshCandidates() {
 		if (!suggest) {
 			candidates = [];
 			return;
 		}
-		const q = suggest.query.trim();
-		if (suggest.where === 'from') {
-			// npub・nprofile・16 進 64 桁なら、そのユーザー
-			const target = parseInput(q);
-			const pk = target?.type === 'profile' ? target.pubkey : target?.type === 'hex' ? target.hex : undefined;
-			if (pk) {
-				requestProfile(pk);
-				candidates = [{ pubkey: pk, displayName: '', name: '', nip05: '', rank: 0 }];
-				return;
-			}
-			if (!q) {
-				candidates = [];
-				return;
-			}
-		}
-		candidates = searchMentions(userCandidates(), q.replace(/^[@＠]+/, ''), 8);
+		candidates = searchMentions(userCandidates(), suggest.query.trim().replace(/^[@＠]+/, ''), 8);
 	}
 
 	$effect(() => {
@@ -215,7 +201,7 @@
 	});
 
 	function setSuggest(next: Suggest | null) {
-		const changed = !next || !suggest || next.where !== suggest.where || next.query !== suggest.query || next.start !== suggest.start;
+		const changed = !next || !suggest || next.query !== suggest.query || next.start !== suggest.start;
 		suggest = next;
 		if (changed) {
 			active = 0;
@@ -229,56 +215,31 @@
 		const el = queryInput;
 		if (!el || el.selectionStart === null || el.selectionStart !== el.selectionEnd) return setSuggest(null);
 		const m = mentionQueryAt(el.value, el.selectionStart);
-		setSuggest(m ? { where: 'bar', start: m.start, end: el.selectionStart, query: m.query } : null);
+		setSuggest(m ? { start: m.start, end: el.selectionStart, query: m.query } : null);
 	}
 
-	function updateFromSuggest() {
-		setSuggest(fromText.trim() ? { where: 'from', start: 0, end: 0, query: fromText } : null);
-	}
-
-	async function pick(pubkey: string) {
-		const where = suggest?.where;
-		if (where === 'bar' && suggest) {
-			const label = mentionAlias(mentionLabel(displayName(pubkey), displayName(pubkey)), pubkey, s.mentions, s.query);
-			const r = insertMentionText(s.query, suggest.start, suggest.end, label);
-			s.mentions[label] = pubkey;
-			s.query = r.text;
-			setSuggest(null);
-			queryInput?.focus({ preventScroll: true });
-			requestAnimationFrame(() => queryInput?.setSelectionRange(r.caret, r.caret));
-		} else if (where === 'from') {
-			s.from = pubkey;
-			requestProfile(pubkey);
-			fromText = '';
-			setSuggest(null);
-			// 入力欄は「外す」に替わるので、そちらへ
-			requestAnimationFrame(() => fromRemove?.focus());
-		}
-	}
-	let fromRemove = $state<HTMLButtonElement>();
-
-	function removeFrom() {
-		s.from = '';
-		requestAnimationFrame(() => fromInput?.focus());
+	function pick(pubkey: string) {
+		if (!suggest) return;
+		const label = mentionAlias(mentionLabel(displayName(pubkey), displayName(pubkey)), pubkey, s.mentions, s.query);
+		const r = insertMentionText(s.query, suggest.start, suggest.end, label);
+		s.mentions[label] = pubkey;
+		s.query = r.text;
+		setSuggest(null);
+		queryInput?.focus({ preventScroll: true });
+		requestAnimationFrame(() => queryInput?.setSelectionRange(r.caret, r.caret));
 	}
 
 	/** 候補を出しているとき：↑↓で選び、Enter・Tab で入れる、Esc で候補だけ閉じる（変換中のキーは使わない） */
 	function onSuggestKey(e: KeyboardEvent) {
 		if (e.isComposing || e.keyCode === 229) return;
-		if (!suggest) {
-			// 絞り込みの欄の Enter で検索しない（候補が無いときは何もしない）
-			if (e.key === 'Enter' && e.currentTarget === fromInput) e.preventDefault();
-			return;
-		}
+		if (!suggest) return;
 		const n = candidates.length;
 		if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && n > 0) {
 			e.preventDefault();
 			active = (active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
 		} else if ((e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) && n > 0) {
 			e.preventDefault();
-			void pick(candidates[active].pubkey);
-		} else if (e.key === 'Enter' && suggest.where === 'from') {
-			e.preventDefault();
+			pick(candidates[active].pubkey);
 		} else if (e.key === 'Escape') {
 			e.preventDefault();
 			e.stopPropagation();
@@ -289,7 +250,7 @@
 	/** 欄から離れたら候補を消す（候補を押したときは欄から離れないようにしてある） */
 	function onBlur() {
 		setTimeout(() => {
-			if (document.activeElement !== queryInput && document.activeElement !== fromInput) setSuggest(null);
+			if (document.activeElement !== queryInput) setSuggest(null);
 		}, 200);
 	}
 
@@ -300,6 +261,7 @@
 		JSON.stringify([
 			s.query.trim(),
 			fromUsers,
+			s.to,
 			fromUsers.length ? '' : useList && selectedList ? `list:${dTag(selectedList)}` : s.scope,
 			[...allKinds].sort((a, b) => a - b),
 			s.sinceDate,
@@ -406,13 +368,16 @@
 					? [...new Set([...session.follows, session.pubkey])]
 					: undefined;
 			if (kindOnly) {
-				await loadKindOnly(authors, since, until);
+				await loadKindOnly(id, authors, since, until);
 				return;
 			}
+			const to = s.to;
 			const found = await searchNotes(keyword, authors, {
 				kinds: allKinds,
 				since,
 				until,
+				to: to || undefined,
+				toRelays: () => inboxRelays([to]),
 				signal,
 				onUpdate: (events) => {
 					if (id === s.runId) s.results = events;
@@ -434,11 +399,14 @@
 	 * 種類・期間の絞り込みはそのまま使う。下まで見たら続きを読む
 	 */
 	async function loadUserPosts(id: number, users: string[], hints: string[], since?: number, until?: number) {
-		const writes = await authorWriteRelays(users);
-		if (id !== s.runId) return;
-		const relays = [...new Set([...hints, ...users.flatMap((pk) => writes.get(pk) ?? [])])];
 		const kinds = allKinds;
-		const feed = new Feed(() => userPostFilters(users, kinds, since, until), {
+		const to = s.to || undefined;
+		// to があれば、そのユーザーの受信箱リレーにも聞く（宛てた投稿はそこにも送られる）
+		const [writes, inbox] = await Promise.all([authorWriteRelays(users), inboxRelays(to ? [to] : [])]);
+		if (id !== s.runId) return;
+		const relays = [...new Set([...hints, ...users.flatMap((pk) => writes.get(pk) ?? []), ...inbox])];
+		const feed = new Feed(() => userPostFilters(users, kinds, since, until, to), {
+			accept: (e) => isAddressedTo(e, to),
 			relays: () => relays,
 			withDefault: true,
 			noLive: true
@@ -450,13 +418,19 @@
 
 	/**
 	 * 検索ワードもユーザーも無く、種類だけを選んだとき：検索リレーはキーワード無しを断るので、
-	 * ふだんの読み込みリレーから、範囲（フォロー内・リスト・全体）の中の選んだ種類を新しい順に読む。下まで見たら続きを読む
+	 * ふだんの読み込みリレーから、範囲（フォロー内・リスト・全体）の中の選んだ種類を新しい順に読む。下まで見たら続きを読む。
+	 * to があれば、そのユーザー宛てのものだけ（受信箱リレーにも聞く）
 	 */
-	async function loadKindOnly(authors: string[] | undefined, since?: number, until?: number) {
+	async function loadKindOnly(id: number, authors: string[] | undefined, since?: number, until?: number) {
 		const kinds = allKinds;
+		const to = s.to || undefined;
+		const inbox = await inboxRelays(to ? [to] : []);
+		if (id !== s.runId) return;
 		const allowed = authors ? new Set(authors) : undefined;
-		const feed = new Feed(() => kindOnlyFilters(kinds, authors, since, until), {
-			accept: (e) => kinds.includes(e.kind) && (!allowed || allowed.has(e.pubkey)),
+		const feed = new Feed(() => kindOnlyFilters(kinds, authors, since, until, to), {
+			relays: () => inbox,
+			withDefault: true,
+			accept: (e) => kinds.includes(e.kind) && (!allowed || allowed.has(e.pubkey)) && isAddressedTo(e, to),
 			noLive: true
 		});
 		s.feed = feed;
@@ -478,9 +452,16 @@
 	/** 結果の上にプロフィールを出しているユーザーの名前（読み上げで知らせる） */
 	const userNames = $derived(s.users.map((pk) => displayName(pk)).join('、'));
 
+	/** 検索ワード無しで to を選んで読んでいるときの見出し（to が無ければ空） */
+	const toHeading = $derived.by(() => {
+		const to = s.ran?.to;
+		if (!to || !s.feed) return '';
+		return s.users.length ? t.search.showingFromTo(userNames, displayName(to)) : t.search.showingTo(displayName(to));
+	});
+
 	function clearAll() {
 		s.reset();
-		fromText = '';
+		pickers++;
 		setSuggest(null);
 		queryInput?.focus();
 	}
@@ -488,6 +469,7 @@
 	// 選んだユーザーのプロフィール（名前を出すため）
 	$effect(() => {
 		for (const pk of fromUsers) requestProfile(pk);
+		if (s.to) requestProfile(s.to);
 	});
 
 	onMount(() => {
@@ -510,13 +492,18 @@
 		const name = plan.keyword
 			? ran.query.trim()
 			: plan.users.length
-				? plan.users.map((pk) => displayName(pk)).join('、')
-				: feedKinds;
+				? ran.to
+					? t.search.saveTabNameFromTo(plan.users.map((pk) => displayName(pk)).join('、'), displayName(ran.to))
+					: plan.users.map((pk) => displayName(pk)).join('、')
+				: ran.to
+					? t.search.saveTabNameTo(displayName(ran.to))
+					: feedKinds;
 		return {
 			name,
 			query: ran.query,
 			mentions: { ...ran.mentions },
 			from: ran.from,
+			to: ran.to || undefined,
 			scope,
 			list: scope === 'list' && list ? dTag(list) : '',
 			kinds
@@ -570,8 +557,8 @@
 	const title = $derived(s.lastQuery ? t.search.titleWithQuery(s.lastQuery) : t.search.title);
 </script>
 
-{#snippet userSuggest(where: 'bar' | 'from')}
-	{#if suggest?.where === where && candidates.length > 0}
+{#snippet userSuggest()}
+	{#if suggest && candidates.length > 0}
 		<!-- 押しても欄からフォーカスを外さない（キーボードを閉じない）。並びはリプライのメンションの候補と同じ -->
 		<div class="suggest" role="group" aria-label={t.search.userSuggest}>
 			{#each candidates as c, i (c.pubkey)}
@@ -581,7 +568,7 @@
 					title={c.nip05 || c.name || displayName(c.pubkey)}
 					onpointerdown={(ev) => ev.preventDefault()}
 					onmousedown={(ev) => ev.preventDefault()}
-					onclick={() => void pick(c.pubkey)}
+					onclick={() => pick(c.pubkey)}
 					><Avatar pubkey={c.pubkey} size={24} /><span>{displayName(c.pubkey)}</span>{#if c.name && c.name !== c.displayName}<small
 							>@{c.name}</small
 						>{/if}</button
@@ -620,7 +607,7 @@
 					<button type="button" class="ghost clear" onclick={clearAll}>{t.common.clear}</button>
 				{/if}
 			</div>
-			{@render userSuggest('bar')}
+			{@render userSuggest()}
 			<p class="hint or-hint">{t.search.orHint}</p>
 			<div class="scope" class:off={scopeOff} role="radiogroup" aria-label={t.search.scope}>
 				<label><input type="radio" bind:group={s.scope} value="follows" disabled={scopeOff} /> {t.search.scopeFollows}</label>
@@ -645,35 +632,18 @@
 			{/if}
 			<details class="disclosure filters" bind:open={s.filtersOpen}>
 				<summary><span class="filters-title">{t.search.filters}</span><span class="filters-summary">{filterSummary}</span></summary>
-				<fieldset>
-					<legend>from</legend>
-					{#if s.from}
-						<div class="from-user">
-							<Avatar pubkey={s.from} size={24} />
-							<span class="from-name">{displayName(s.from)}</span>
-							<button type="button" class="ghost" bind:this={fromRemove} aria-label={t.search.removeFrom(displayName(s.from))} onclick={removeFrom}>{t.search.remove}</button>
-						</div>
-					{:else}
-						<input
-							type="text"
-							class="from-input"
-							bind:this={fromInput}
-							bind:value={fromText}
-							placeholder={t.search.fromPlaceholder}
-							aria-label={t.search.fromLabel}
-							autocomplete="off"
-							autocapitalize="off"
-							spellcheck="false"
-							enterkeyhint="done"
-							oninput={updateFromSuggest}
-							onfocus={() => (requestFollowProfiles(), updateFromSuggest())}
-							onkeydown={onSuggestKey}
-							onblur={onBlur}
-						/>
-						{@render userSuggest('from')}
-					{/if}
-					<p class="hint">{t.search.fromHint}</p>
-				</fieldset>
+				{#key pickers}
+					<fieldset>
+						<legend>from</legend>
+						<UserPicker bind:value={s.from} label={t.search.fromLabel} />
+						<p class="hint">{t.search.fromHint}</p>
+					</fieldset>
+					<fieldset>
+						<legend>to</legend>
+						<UserPicker bind:value={s.to} label={t.search.toLabel} />
+						<p class="hint">{t.search.toHint}</p>
+					</fieldset>
+				{/key}
 				<fieldset>
 					<legend>{t.search.kinds}</legend>
 					<div class="kinds">
@@ -768,10 +738,26 @@
 
 		<!-- 読み上げ用：検索を始めた・前の検索を中止して検索し直した、を知らせる -->
 		<p class="visually-hidden" role="status">
-			{s.searching ? (s.restarted ? t.search.restarting : t.common.searching) : s.feed ? (s.users.length ? t.search.showingUserPosts(userNames) : t.search.showingKinds(feedKinds)) : ''}
+			{s.searching ? (s.restarted ? t.search.restarting : t.common.searching) : s.feed ? toHeading || (s.users.length ? t.search.showingUserPosts(userNames) : t.search.showingKinds(feedKinds)) : ''}
 		</p>
 		{#if s.error}<p class="msg error">{s.error}</p>{/if}
-		{#if s.users.length}
+		{#if toHeading && s.feed}
+			<!-- キーワード無しで to を選んだとき：そのユーザー宛ての投稿（from もあれば、その人からのものだけ） -->
+			{@const feed = s.feed}
+			<p class="kind-head">{toHeading}</p>
+			<FeedList
+				{feed}
+				items={feed.items}
+				loading={feed.loading || !feed.started}
+				exhausted={feed.exhausted}
+				onmore={() => feed.loadMore()}
+				muteExcept={s.users.length === 1 ? s.users[0] : undefined}
+			>
+				{#snippet item(event: NostrEvent)}
+					<Note {event} />
+				{/snippet}
+			</FeedList>
+		{:else if s.users.length && !s.ran?.to}
 			<!-- キーワード無しでユーザーだけを指定したとき：上にその人のプロフィール（押すとプロフィールを開く）、下に投稿 -->
 			<div class="users">
 				{#each s.users as pk (pk)}
@@ -1000,35 +986,12 @@
 	.list-pick select:disabled {
 		opacity: 0.45;
 	}
-	.from-input {
-		width: 100%;
-	}
-	.from-user {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		min-width: 0;
-	}
-	.from-name {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-weight: 600;
-	}
-	.from-user button {
-		flex: none;
-		border: 1px solid var(--border-strong);
-	}
 	.suggest {
 		display: flex;
 		gap: 0.3rem;
 		padding: 0.3rem 1rem;
 		overflow-x: auto;
 		overscroll-behavior: contain;
-	}
-	fieldset .suggest {
-		padding: 0.4rem 0 0;
 	}
 	.suggest button {
 		display: inline-flex;

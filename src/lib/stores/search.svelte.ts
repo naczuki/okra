@@ -6,6 +6,7 @@ export type Inputs = {
 	query: string;
 	mentions: Record<string, string>;
 	from: string;
+	to: string;
 	scope: 'follows' | 'list' | 'all';
 	list: string;
 	kinds: number[];
@@ -47,6 +48,8 @@ class SearchState {
 	mentions = $state<Record<string, string>>({});
 	/** 絞り込みの from で選んだユーザー（公開鍵） */
 	from = $state('');
+	/** 絞り込みの to で選んだユーザー（公開鍵）。そのユーザー宛ての投稿だけにする */
+	to = $state('');
 	scope = $state<'follows' | 'list' | 'all'>('follows');
 	/** 範囲が「リスト」のときに選んでいるリスト（フォローセットの d） */
 	list = $state('');
@@ -95,6 +98,7 @@ class SearchState {
 			query: this.query,
 			mentions: { ...this.mentions },
 			from: this.from,
+			to: this.to,
 			scope: this.scope,
 			list: this.list,
 			kinds: [...this.kinds],
@@ -158,6 +162,7 @@ class SearchState {
 		this.query = snap.query;
 		this.mentions = { ...snap.mentions };
 		this.from = snap.from;
+		this.to = snap.to;
 		this.scope = snap.scope;
 		this.list = snap.list;
 		this.kinds = [...snap.kinds];
@@ -199,6 +204,7 @@ class SearchState {
 		return (
 			!!this.query ||
 			!!this.from ||
+			!!this.to ||
 			this.scope !== 'follows' ||
 			this.kinds.length !== 1 ||
 			this.kinds[0] !== 1 ||
@@ -218,6 +224,7 @@ class SearchState {
 		this.query = '';
 		this.mentions = {};
 		this.from = '';
+		this.to = '';
 		this.scope = 'follows';
 		this.list = '';
 		this.kinds = [1];

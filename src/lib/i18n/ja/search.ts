@@ -20,12 +20,16 @@ export const search = {
 	summarySince: (date: string) => `${date}から`,
 	summaryUntil: (date: string) => `${date}まで`,
 	summaryNoDate: '期間指定なし',
+	summaryFrom: (name: string) => `from ${name}`,
+	summaryTo: (name: string) => `to ${name}`,
 	summaryList: (name: string) => `リスト ${name}／`,
 	removeFrom: (name: string) => `${name} を外す`,
 	remove: '外す',
 	fromPlaceholder: '名前・npub で探す',
 	fromLabel: 'from（名前・npub で探す）',
+	toLabel: 'to（名前・npub で探す）',
 	fromHint: 'このユーザーの投稿から検索します。検索ワードが空白の場合は、そのユーザーの投稿を新着順に表示します。', // 2026-12-09 ユーザー指定
+	toHint: 'このユーザー宛ての投稿（返信・メンションなど）から検索します。検索ワードが空白の場合は、そのユーザー宛ての投稿を新着順に表示します。', // 2026-12-27 モックで決めた
 	kinds: '種類（kind）',
 	kindNote: '投稿',
 	kindChannel: 'チャンネルの書き込み',
@@ -49,11 +53,17 @@ export const search = {
 	showingUserPosts: (names: string) => `${names} の投稿を表示しています`,
 	showingKinds: (kinds: string) => `${kinds} を新着順に表示しています`,
 
+	showingTo: (to: string) => `${to} 宛ての投稿を表示しています`,
+	showingFromTo: (from: string, to: string) => `${from} から ${to} 宛ての投稿を表示しています`,
+
 	// 検索をタブとして保存（2026-12-04 文言はユーザー指定）
 	saveTab: 'タブとして保存',
 	saveTabName: 'タブの名前',
 	toastUpdatedTab: 'タブを更新しました',
 	toastTabGone: '元のタブが見つかりません',
+	/** 検索ワードが無いときのタブの名前（to を選んでいるとき） */
+	saveTabNameTo: (to: string) => `${to} 宛て`,
+	saveTabNameFromTo: (from: string, to: string) => `${from} から ${to} 宛て`,
 	saveTabConditions: (summary: string) => `条件：${summary}`,
 	saveTabNoDate: '期間は保存されません',
 	saveTabLocal: 'この端末だけに保存されます（署名方法が暗号化に対応していないため）',

@@ -34,10 +34,19 @@ export interface SearchOptions {
 	since?: number;
 	/** この時刻（UNIX 秒）以前 */
 	until?: number;
+	/** このユーザー（公開鍵）宛て（p タグに入っているもの）だけ */
+	to?: string;
+	/** to のユーザーの受信箱リレー（ふつうの読み込みリレーに足して聞く。調べ終わるのを待たずに検索リレーへは聞き始める） */
+	toRelays?: () => Promise<string[]>;
 	/** 届いた分から順に知らせる（全リレーの返事を待たずに表示するため） */
 	onUpdate?: (events: NostrEvent[]) => void;
 	/** 中止したら、リレーへの購読を閉じて終える（条件を変えて検索し直すとき） */
 	signal?: AbortSignal;
+}
+
+/** ユーザー to 宛て（返信・メンションなど、p タグに入っている）か。to が無ければ何でも通す */
+export function isAddressedTo(e: NostrEvent, to: string | undefined): boolean {
+	return !to || e.tags.some((x) => x[0] === 'p' && x[1] === to);
 }
 
 /**
@@ -50,13 +59,15 @@ export function userPostFilters(
 	authors: string[],
 	kinds: number[],
 	since?: number,
-	until?: number
+	until?: number,
+	to?: string
 ): LazyFilter[] {
 	if (authors.length === 0) return [];
 	return [...new Set(kinds)]
 		.filter((k) => k !== 0)
 		.map((kind) => {
 			const f: LazyFilter = { kinds: [kind], authors: [...authors] };
+			if (to) f['#p'] = [to];
 			if (since !== undefined) f.since = since;
 			if (until !== undefined) f.until = until;
 			return f;
@@ -66,13 +77,20 @@ export function userPostFilters(
 /**
  * 検索ワードもユーザーも無く、種類だけを選んだときに、その種類を新しい順に読むフィルタ（2026-12-09 にユーザーと決めた）。
  * 検索リレーはキーワード無しを断る（search.nos.today は「search filter is required」）ので、ふつうの読み込みリレーに聞く。
- * authors が undefined なら全体。kind ごとにフィルタを分ける（多い kind だけで上限に達しないように）
+ * authors が undefined なら全体。to があれば、そのユーザー宛てのものだけ。kind ごとにフィルタを分ける（多い kind だけで上限に達しないように）
  */
-export function kindOnlyFilters(kinds: number[], authors: string[] | undefined, since?: number, until?: number): LazyFilter[] {
+export function kindOnlyFilters(
+	kinds: number[],
+	authors: string[] | undefined,
+	since?: number,
+	until?: number,
+	to?: string
+): LazyFilter[] {
 	if (authors && authors.length === 0) return [];
 	return [...new Set(kinds)].map((kind) => {
 		const f: LazyFilter = { kinds: [kind] };
 		if (authors) f.authors = [...authors];
+		if (to) f['#p'] = [to];
 		if (since !== undefined) f.since = since;
 		if (until !== undefined) f.until = until;
 		return f;
@@ -225,7 +243,7 @@ export function todayInput(now = new Date()): string {
 /** 検索結果を条件で絞り直し、記事・プロフィールなどは最新版だけ残して新しい順に並べる */
 export function refineResults(
 	events: NostrEvent[],
-	cond: { kinds: number[]; authors?: string[]; since?: number; until?: number }
+	cond: { kinds: number[]; authors?: string[]; since?: number; until?: number; to?: string }
 ): NostrEvent[] {
 	const kinds = new Set(cond.kinds);
 	const allowed = cond.authors ? new Set(cond.authors) : null;
@@ -233,6 +251,7 @@ export function refineResults(
 	for (const e of events) {
 		if (!kinds.has(e.kind)) continue;
 		if (allowed && !allowed.has(e.pubkey)) continue;
+		if (!isAddressedTo(e, cond.to)) continue;
 		if (cond.since !== undefined && e.created_at < cond.since) continue;
 		if (cond.until !== undefined && e.created_at > cond.until) continue;
 		const key = resultKey(e);
@@ -278,9 +297,11 @@ export function matchesTerm(e: NostrEvent, term: { tags: string[]; words: string
  * 検索の結果として出してよいか（2026-12-04 にユーザーと決めたタグ検索）。
  * タグを含む言葉は、ふつうのリレーにタグ（#t）だけで聞いて手元で絞るので、ここで確かめる。
  * タグの無い言葉の結果は、文字の一致を検索リレーに任せる（タグで聞いた分の取りこぼしだけ外す）
+ * to（そのユーザー宛て）があるときは、ふつうのリレーに #p だけでも聞く（searchFilters）ので、どの言葉も手元で確かめる
  */
-export function searchAcceptor(terms: string[]): (e: NostrEvent) => boolean {
+export function searchAcceptor(terms: string[], to?: string): (e: NostrEvent) => boolean {
 	const parsed = terms.map(parseTerm);
+	if (to) return (e) => isAddressedTo(e, to) && (parsed.length === 0 || parsed.some((p) => matchesTerm(e, p)));
 	const tagged = parsed.filter((p) => p.tags.length > 0);
 	const plain = parsed.filter((p) => p.tags.length === 0);
 	if (tagged.length === 0) return () => true;
@@ -292,6 +313,9 @@ export function searchAcceptor(terms: string[]): (e: NostrEvent) => boolean {
 		return !fromTag || plain.some((p) => matchesTerm(e, p));
 	};
 }
+
+/** to で検索するとき、ふつうのリレーに #p だけで聞く件数（言葉は手元で絞るので、多めに取る） */
+const TO_LIMIT = 300;
 
 /** 言葉にタグを含むものがあるか */
 export function hasTagTerm(terms: string[]): boolean {
@@ -314,12 +338,15 @@ export function searchRelayRouter(searchRelays: string[]): (relay: string, f: La
  * nostr.wine は1つの REQ に検索フィルタ6つまで）。件数（limit）も言葉の数で割って、全体を元の1語のときと同じくらいにする。
  * タグ（#…）を含む言葉は、最初のタグで聞く search 無しのフィルタ（ふつうのリレー用）にし、ほかの言葉もあれば
  * その言葉とタグで聞く検索リレー用のフィルタも足す（残りのタグ・言葉は searchAcceptor で手元で絞る）
+ * to（そのユーザー宛て）があれば全部に #p を付け、ふつうのリレーに #p だけで聞くフィルタも足す（言葉は searchAcceptor で手元で絞る）。
+ * nostr.wine は search と #p を一緒に送ると #p を無視するため（search.nos.today は両方で絞る。2026-12-27 に試した）
  */
 export function searchFilters(
 	terms: string[],
 	kinds: number[],
-	opts: { limit: number; authors?: string[]; extra?: Partial<LazyFilter> }
+	opts: { limit: number; authors?: string[]; to?: string; /** #p だけで聞くフィルタの件数（既定は limit） */ toLimit?: number; extra?: Partial<LazyFilter> }
 ): LazyFilter[] {
+	const extra: Partial<LazyFilter> = opts.to ? { ...opts.extra, '#p': [opts.to] } : { ...opts.extra };
 	const perKind = terms.length * kinds.length <= MAX_SEARCH_FILTERS_PER_REQ;
 	const limit = terms.length > 1 ? Math.max(Math.floor(opts.limit / 4), Math.floor(opts.limit / terms.length)) : opts.limit;
 	const out: LazyFilter[] = [];
@@ -328,13 +355,17 @@ export function searchFilters(
 		const { tags, words } = parseTerm(q);
 		for (const k of perKind ? kinds.map((k) => [k]) : [kinds]) {
 			if (tags.length === 0) {
-				push({ ...opts.extra, kinds: k, search: q, limit });
+				push({ ...extra, kinds: k, search: q, limit });
 				continue;
 			}
 			const t = tagValues(tags[0]);
-			push({ ...opts.extra, kinds: k, '#t': t, limit });
-			if (words.length) push({ ...opts.extra, kinds: k, '#t': t, search: words.join(' '), limit });
+			push({ ...extra, kinds: k, '#t': t, limit });
+			if (words.length) push({ ...extra, kinds: k, '#t': t, search: words.join(' '), limit });
 		}
+	}
+	// タグだけの言葉なら上の #t のフィルタで足りる
+	if (opts.to && terms.some((q) => parseTerm(q).tags.length === 0)) {
+		for (const k of kinds) push({ ...extra, kinds: [k], limit: opts.toLimit ?? opts.limit });
 	}
 	return out;
 }
@@ -354,14 +385,14 @@ export async function searchNotes(
 	if (!terms) throw new Error(t.search.errorTooManyOr(MAX_OR_TERMS));
 	if (terms.length === 0) return [];
 	const kinds = opts.kinds?.length ? [...new Set(opts.kinds)] : [1];
-	const cond = { kinds, authors, since: opts.since, until: opts.until };
+	const cond = { kinds, authors, since: opts.since, until: opts.until, to: opts.to };
 	const extra: Partial<LazyFilter> = {};
 	if (opts.since !== undefined) extra.since = opts.since;
 	if (opts.until !== undefined) extra.until = opts.until;
-	const filters = searchFilters(terms, kinds, { limit: 100, authors, extra });
+	const filters = searchFilters(terms, kinds, { limit: 100, authors, to: opts.to, toLimit: TO_LIMIT, extra });
 	if (filters.length === 0) return [];
 	if (opts.signal?.aborted) return [];
-	const accept = searchAcceptor(terms);
+	const accept = searchAcceptor(terms, opts.to);
 	const refine = (list: NostrEvent[]) => refineResults(list.filter(accept), cond);
 	const received: NostrEvent[] = [];
 	const onBatch = (batch: NostrEvent[]) => {
@@ -371,12 +402,18 @@ export async function searchNotes(
 	};
 	const bySearch = filters.filter((f) => f.search !== undefined);
 	const byTag = filters.filter((f) => f.search === undefined);
+	const askReadRelays = async () => {
+		const extraRelays = opts.to && opts.toRelays ? await opts.toRelays() : [];
+		if (opts.signal?.aborted) return [];
+		const where = extraRelays.length ? { relays: extraRelays, withDefault: true } : {};
+		return streamEvents(byTag, onBatch, { ...where, timeout: 12_000, signal: opts.signal });
+	};
 	const results = await Promise.all([
 		bySearch.length
 			? streamEvents(bySearch, onBatch, { relays: settings.searchRelays, timeout: 12_000, signal: opts.signal })
 			: [],
-		// タグだけ：ふつうの読み込みリレーに聞く
-		byTag.length ? streamEvents(byTag, onBatch, { timeout: 12_000, signal: opts.signal }) : []
+		// タグだけ・to だけ：ふつうの読み込みリレーに聞く
+		byTag.length ? askReadRelays() : []
 	]);
 	return refine(results.flat());
 }

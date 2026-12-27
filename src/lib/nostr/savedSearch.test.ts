@@ -45,6 +45,18 @@ describe('conditionKey', () => {
 	});
 });
 
+describe('to', () => {
+	it('to が違えば別の条件。範囲は見る', () => {
+		expect(conditionKey(saved({ to: PK }))).not.toBe(conditionKey(saved()));
+		expect(conditionKey(saved({ to: PK }))).not.toBe(conditionKey(saved({ to: PK2 })));
+		expect(conditionKey(saved({ to: PK }))).not.toBe(conditionKey(saved({ to: PK, scope: 'all' })));
+	});
+	it('保存して読み戻せる。形の合わない to は捨てる', () => {
+		expect(parseSavedSearches(stringifySavedSearches([saved({ to: PK })]))[0].to).toBe(PK);
+		expect(parseSavedSearches(JSON.stringify({ searches: [{ id: '1', query: 'a', to: 'bad' }] }))[0].to).toBeUndefined();
+	});
+});
+
 describe('parseSavedSearches', () => {
 	it('書いたものを読み戻せる', () => {
 		const list = [saved({ id: '1' }), saved({ id: '2', scope: 'list', list: 'd', kinds: [1, 42] })];

@@ -7,11 +7,11 @@
 	import { tabHead } from '../components/tabHead';
 	import { onMount, untrack } from 'svelte';
 	import FeedList from '../components/FeedList.svelte';
-	import FromPicker from '../components/FromPicker.svelte';
+	import UserPicker from '../components/UserPicker.svelte';
 	import Icon from '../components/Icon.svelte';
 	import Note from '../components/Note.svelte';
 	import ProfileResult from '../components/ProfileResult.svelte';
-	import { authorWriteRelays } from '../nostr/cache.svelte';
+	import { authorWriteRelays, inboxRelays } from '../nostr/cache.svelte';
 	import { Feed, PAGE_SIZE } from '../nostr/feed.svelte';
 	import { displayName } from '../nostr/cache.svelte';
 	import {
@@ -27,6 +27,7 @@
 	import { savedSearches } from '../nostr/savedSearches.svelte';
 	import {
 		hasTagTerm,
+		isAddressedTo,
 		MAX_OR_TERMS,
 		parseKinds,
 		SEARCH_KINDS,
@@ -77,6 +78,8 @@
 
 	/** 取り込むユーザー（リレーが authors で絞らなかったときに手元で絞る） */
 	let allowed: Set<string> | undefined;
+	/** to のユーザーの受信箱リレー */
+	let inbox: string[] = [];
 	/** ユーザーだけを指定したときに読むリレー（その人たちの書き込みリレー） */
 	let userRelays: string[] = [];
 
@@ -84,14 +87,14 @@
 		if (!plan) return null;
 		if (plan.users.length) {
 			allowed = new Set(plan.users);
-			return userPostFilters(plan.users, kinds);
+			return userPostFilters(plan.users, kinds, undefined, undefined, saved.to);
 		}
 		const authors = searchAuthors();
 		if (authors && authors.length === 0) return null;
 		allowed = authors ? new Set(authors) : undefined;
-		if (kindOnly) return kindOnlyFilters(kinds, authors);
+		if (kindOnly) return kindOnlyFilters(kinds, authors, undefined, undefined, saved.to);
 		// OR でつないだ言葉は、言葉ごとに聞く（検索リレーは OR に対応していない）。件数は言葉の数で割る
-		return searchFilters(splitOr(plan.keyword) ?? [], kinds, { limit: PAGE_SIZE, authors });
+		return searchFilters(splitOr(plan.keyword) ?? [], kinds, { limit: PAGE_SIZE, authors, to: saved.to });
 	}
 
 	// タグ（#…）を含む言葉は、ふつうの読み込みリレーにタグで聞いて手元で絞る（検索リレーはタグだけでは聞けない）
@@ -99,17 +102,19 @@
 		const p = planOf(saved);
 		return p && p.keyword && !p.users.length ? (splitOr(p.keyword) ?? []) : [];
 	});
-	const tagged = hasTagTerm(terms);
-	const acceptTerm = searchAcceptor(terms);
+	// to（そのユーザー宛て）も同じく、ふつうの読み込みリレーに #p で聞いて手元で絞る
+	const to = untrack(() => saved.to);
+	const tagged = hasTagTerm(terms) || (terms.length > 0 && !!to);
+	const acceptTerm = searchAcceptor(terms, to);
 
 	const feed = new Feed(makeFilters, {
 		// キーワードは検索リレー（NIP-50）に、ユーザーだけならその人たちのリレー＋ふだんの読み込みリレーに聞く
 		// 種類だけなら、ふだんの読み込みリレーだけに聞く
-		relays: () => (kindOnly ? [] : plan?.users.length ? userRelays : settings.searchRelays),
+		relays: () => [...(kindOnly ? [] : plan?.users.length ? userRelays : settings.searchRelays), ...inbox],
 		withDefault: untrack(() => !!planOf(saved)?.users.length) || tagged || kindOnly,
 		filterRelay: tagged ? (relay, f) => searchRelayRouter(settings.searchRelays)(relay, f) : undefined,
 		sparse: tagged,
-		accept: (e) => kinds.includes(e.kind) && (!allowed || allowed.has(e.pubkey)) && acceptTerm(e)
+		accept: (e) => kinds.includes(e.kind) && (!allowed || allowed.has(e.pubkey)) && isAddressedTo(e, to) && acceptTerm(e)
 	});
 
 	/** 読み直す合図（フォロー・リストの中身が変わったら読み直す） */
@@ -117,6 +122,7 @@
 		[
 			saved.query,
 			saved.from,
+			saved.to ?? '',
 			saved.scope,
 			saved.list,
 			kinds.join(','),
@@ -138,6 +144,7 @@
 	$effect(() => () => feed.stop());
 
 	async function restart() {
+		if (to) inbox = await inboxRelays([to]);
 		if (plan?.users.length) {
 			const writes = await authorWriteRelays(plan.users);
 			userRelays = [...new Set([...plan.hints, ...plan.users.flatMap((pk) => writes.get(pk) ?? [])])];
@@ -152,6 +159,7 @@
 	let nameInput = $state('');
 	let queryInput = $state('');
 	let fromInput = $state('');
+	let toInput = $state('');
 	let scopeInput = $state<SavedSearch['scope']>('follows');
 	let listInput = $state('');
 	let kindsInput = $state<number[]>([]);
@@ -171,6 +179,7 @@
 		nameInput = saved.name;
 		queryInput = saved.query;
 		fromInput = saved.from;
+		toInput = saved.to ?? '';
 		scopeInput = saved.scope === 'list' && lists.length === 0 ? 'follows' : saved.scope;
 		listInput = saved.list || (lists[0] ? dTag(lists[0]) : '');
 		kindsInput = saved.kinds.filter((k) => SEARCH_KINDS.some((x) => x.kind === k));
@@ -195,6 +204,7 @@
 			query: queryInput,
 			mentions: saved.mentions,
 			from: fromInput,
+			to: toInput || undefined,
 			scope,
 			list: scope === 'list' ? listInput : '',
 			kinds: [...new Set([...kindsInput, ...parseKinds(otherKindsInput)])]
@@ -203,7 +213,8 @@
 	/** 畳んだ「絞り込み」の見出しに出す今の中身 */
 	const filterSummary = $derived(
 		[
-			...(fromInput ? [`from ${displayName(fromInput)}`] : []),
+			...(fromInput ? [t.search.summaryFrom(displayName(fromInput))] : []),
+			...(toInput ? [t.search.summaryTo(displayName(toInput))] : []),
 			[
 				...SEARCH_KINDS.filter((k) => kindsInput.includes(k.kind)).map((k) => k.label),
 				...parseKinds(otherKindsInput)
@@ -342,12 +353,16 @@
 				</select>
 			{/if}
 		</fieldset>
-		<!-- 検索画面と同じく、from・種類は「絞り込み」に畳む（初めは閉じる） -->
+		<!-- 検索画面と同じく、from・to・種類は「絞り込み」に畳む（初めは閉じる） -->
 		<details class="disclosure filters">
 			<summary><span>{t.search.filters}</span><span class="filters-summary">{filterSummary}</span></summary>
 			<div class="field">
 				<span>from</span>
-				<FromPicker bind:value={fromInput} />
+				<UserPicker bind:value={fromInput} label={t.search.fromLabel} />
+			</div>
+			<div class="field">
+				<span>to</span>
+				<UserPicker bind:value={toInput} label={t.search.toLabel} />
 			</div>
 			<fieldset class="field">
 				<legend>{t.search.kinds}</legend>
@@ -487,6 +502,10 @@
 		display: grid;
 		gap: 0.7rem;
 		font-size: 0.85rem;
+	}
+	/* details の中身には gap が効かないので、欄の間はここで空ける */
+	.filters > .field + .field {
+		margin-top: 0.7rem;
 	}
 	.filters > summary {
 		min-height: 32px;

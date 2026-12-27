@@ -270,6 +270,37 @@ describe('searchFilters', () => {
 	});
 });
 
+describe('to（そのユーザー宛て）', () => {
+	const toB = (id: string, content: string, tags = [['p', B]]) => ({ ...ev(id, 1, 100, A, tags), content });
+
+	it('検索リレーには言葉と #p、ふつうのリレーには #p だけで聞くものを足す（OR でも1つ）', () => {
+		expect(searchFilters(['a', 'b'], [1], { limit: 100, to: B, toLimit: 300 })).toEqual([
+			{ kinds: [1], '#p': [B], search: 'a', limit: 50 },
+			{ kinds: [1], '#p': [B], search: 'b', limit: 50 },
+			{ kinds: [1], '#p': [B], limit: 300 }
+		]);
+	});
+	it('タグだけの言葉なら、#t と #p で聞く', () => {
+		expect(searchFilters(['#okra'], [1], { limit: 40, to: B })).toEqual([{ '#p': [B], kinds: [1], '#t': ['okra'], limit: 40 }]);
+	});
+	it('searchNotes：宛てていないもの・言葉の無いものは手元で外し、受信箱リレーにも聞く', async () => {
+		relay.events = [toB('1', 'カレー'), toB('2', 'うどん'), toB('3', 'カレー', []), toB('4', 'カレー', [['p', A]])];
+		const out = await searchNotes('カレー', [A], { to: B, toRelays: async () => ['wss://inbox.example'] });
+		expect(out.map((e) => e.id[0])).toEqual(['1']);
+		expect(relay.calls.map((c) => c.relays)).toEqual([['wss://search.example'], ['wss://inbox.example']]);
+		expect(relay.calls[1].filters).toEqual([{ '#p': [B], kinds: [1], limit: 300, authors: [A] }]);
+	});
+	it('検索ワードが無ければ、宛てているかだけを確かめる（保存したタブ）', () => {
+		const ok = searchAcceptor([], B);
+		expect(ok(toB('1', 'うどん'))).toBe(true);
+		expect(ok(toB('2', 'うどん', []))).toBe(false);
+	});
+	it('検索ワード無しのフィルタにも #p が付く', () => {
+		expect(userPostFilters([A], [1], undefined, undefined, B)).toEqual([{ kinds: [1], authors: [A], '#p': [B] }]);
+		expect(kindOnlyFilters([1], undefined, undefined, undefined, B)).toEqual([{ kinds: [1], '#p': [B] }]);
+	});
+});
+
 describe('タグ検索', () => {
 	const tagged = (id: string, tags: string[], content = '', extra: string[][] = []) =>
 		ev(id, 30023, 100, A, [...tags.map((x) => ['t', x]), ...extra]);

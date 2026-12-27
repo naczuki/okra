@@ -15,6 +15,8 @@ export interface SavedSearch {
 	mentions: Record<string, string>;
 	/** 絞り込みの from（公開鍵） */
 	from: string;
+	/** 絞り込みの to（公開鍵）。選んでいなければ無し */
+	to?: string;
 	scope: 'follows' | 'list' | 'all';
 	/** 範囲が「リスト」のときのリスト（フォローセットの d） */
 	list: string;
@@ -57,7 +59,9 @@ export function conditionKey(s: SavedSearch): string {
 	const plan = planOf(s);
 	const users = plan ? [...plan.users, ...plan.authors].sort() : [];
 	const scope = users.length ? '' : s.scope === 'list' ? `list:${s.list}` : s.scope;
-	return JSON.stringify([plan?.keyword ?? s.query.trim(), users, scope, [...s.kinds].sort((a, b) => a - b)]);
+	const key: unknown[] = [plan?.keyword ?? s.query.trim(), users, scope, [...s.kinds].sort((a, b) => a - b)];
+	if (s.to) key.push(s.to);
+	return JSON.stringify(key);
 }
 
 /** 保存の中身（JSON）を読む。形の合わないものは捨てる */
@@ -105,6 +109,7 @@ function toSaved(raw: unknown): SavedSearch | undefined {
 		query: r.query,
 		mentions,
 		from: typeof r.from === 'string' && /^[0-9a-f]{64}$/.test(r.from) ? r.from : '',
+		...(typeof r.to === 'string' && /^[0-9a-f]{64}$/.test(r.to) ? { to: r.to } : {}),
 		scope,
 		list: typeof r.list === 'string' ? r.list : '',
 		kinds: kinds.length ? kinds : [1]
