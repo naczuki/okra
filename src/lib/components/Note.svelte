@@ -45,6 +45,7 @@
 	import { isPinnedByMe, myPins, setPinned } from '../nostr/pins.svelte';
 	import BookmarkMenuItems from './BookmarkMenuItems.svelte';
 	import PollView from './PollView.svelte';
+	import ChannelCard from './ChannelCard.svelte';
 	import SfxCard from './SfxCard.svelte';
 	import { sfxTypeOfEvent } from '../nostr/sfx';
 	import { t } from '../i18n';
@@ -412,6 +413,9 @@
 			{#if sfxTypeOfEvent(event)}
 				<!-- nokakoi の曲・効果音パックを直接開いたとき：JSON ではなく鳴らせるカード -->
 				<SfxCard {event} />
+			{:else if event.kind === 40 || event.kind === 41}
+				<!-- チャンネル（NIP-28）の作成・情報の更新：本文の JSON ではなくチャンネルのカード -->
+				<ChannelCard {event} post />
 			{:else}
 				<Collapsible {full}><NoteContent {event} /></Collapsible>
 			{/if}

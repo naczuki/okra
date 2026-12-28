@@ -86,7 +86,7 @@ export interface Settings {
   notificationScope: NotificationScope;
   /** 範囲の外からでも zap の通知は出す */
   notificationZapAlways: boolean;
-  /** ホームTLにフォローしている人のチャンネル（NIP-28）の書き込み kind:42 を出す */
+  /** ホームTLにフォローしている人のチャンネル（NIP-28）の作成 kind:40 と書き込み kind:42 を出す */
   channelInHome: boolean;
   /** リストタブで選んでいるフォローセット（kind:30000 の d タグ） */
   selectedList: string;
