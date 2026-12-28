@@ -6,7 +6,7 @@
 	import { getTopHost } from '../stores/toTop.svelte';
 	import { t } from '../i18n';
 	import ItemBoundary from './ItemBoundary.svelte';
-	import { keepPlace } from './keepPlace';
+	import { PlaceKeeper } from './keepPlace';
 
 	let {
 		items,
@@ -45,6 +45,9 @@
 	let top = $state<HTMLElement>();
 	/** 一番上を見ていない（下を読んでいる）。リアクティブにはしない（見るのは裏に回ったときだけ） */
 	let holding = false;
+	let sentinel = $state<HTMLElement>();
+	/** 読んでいる投稿を同じ位置に保つ（ブラウザが自分で保つなら undefined） */
+	let keeper: PlaceKeeper | undefined;
 
 	// ↑（一番上に戻る）を置く所（タブ・重ねた画面）に、このタイムラインを知らせる
 	const host = getTopHost();
@@ -62,16 +65,22 @@
 		const scroller = host?.scroller() ?? null;
 		const holder = {};
 		holding = false;
+		// 上に固定したタブの中の見出し（tabHead.ts）があれば、その下端から見る
+		const line = () => {
+			const style = getComputedStyle(marker);
+			return (
+				(scroller ? scroller.getBoundingClientRect().top : parseFloat(style.getPropertyValue('--tabs-offset')) || 0) +
+				(parseFloat(style.getPropertyValue('--tab-head-h')) || 0)
+			);
+		};
+		const place = PlaceKeeper.create({ top: marker, foot: () => sentinel, scroller, line });
+		keeper = place;
 		const update = () => {
 			const rect = marker.getBoundingClientRect();
 			// 隠れているタブ（display: none）はそのまま（表示したときのスクロールで決め直す）
 			if (rect.width === 0) return;
-			// 上に固定したタブの中の見出し（tabHead.ts）があれば、その下端から見る
-			const style = getComputedStyle(marker);
-			const line =
-				(scroller ? scroller.getBoundingClientRect().top : parseFloat(style.getPropertyValue('--tabs-offset')) || 0) +
-				(parseFloat(style.getPropertyValue('--tab-head-h')) || 0);
-			const next = rect.top < line - 1;
+			const next = rect.top - (place?.hidden ?? 0) < line() - 1;
+			place?.scrolled(next);
 			if (next === holding) return;
 			holding = next;
 			cutoff = next ? (shownItems[0]?.created_at ?? Infinity) : Infinity;
@@ -85,12 +94,13 @@
 		target.addEventListener('scroll', update, { passive: true });
 		return () => {
 			target.removeEventListener('scroll', update);
+			place?.destroy();
+			keeper = undefined;
 			f?.hold(holder, false);
 			cutoff = Infinity;
 		};
 	});
 
-	let sentinel = $state<HTMLElement>();
 	/**
 	 * 1回に画面に足す件数。前は60件で、開いたときと下へ読み進めるたびに、見えていない分まで一度に描いて固まっていた
 	 * （2026-12-22）。下端が見えそうになったら続けて足すので、読む側には今までと変わらない
@@ -117,15 +127,13 @@
 	});
 
 	// 下を読んでいる間に一覧が変わったら（上を外した・途中に遅れて届いた）、読んでいる投稿を同じ位置に保つ
-	let restorePlace: (() => void) | undefined;
 	$effect.pre(() => {
 		void visible;
-		restorePlace = holding && top && sentinel ? keepPlace(top, sentinel, host?.scroller() ?? null) : undefined;
+		keeper?.changing();
 	});
 	$effect(() => {
 		void visible;
-		restorePlace?.();
-		restorePlace = undefined;
+		keeper?.changed();
 	});
 
 	/**
@@ -210,11 +218,21 @@
 </div>
 
 <style>
+	/* 位置を保つための余白（keepPlace.ts）が、まわりの余白と重なって消えないようにする */
+	.top {
+		display: flow-root;
+	}
 	.foot {
 		padding: 1.25rem 1rem 6rem;
 		text-align: center;
 		color: var(--muted);
 		font-size: 0.9rem;
+	}
+	/* ボタンと同じ高さにする（一番下で読み込みが始まった・終わったときに、差の分だけ画面が動かないように） */
+	.foot > span {
+		display: inline-block;
+		padding: 0.4rem 0;
+		border: 1px solid transparent;
 	}
 	.none {
 		margin: 0 0 0.75rem;
