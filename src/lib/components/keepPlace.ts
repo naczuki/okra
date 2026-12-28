@@ -1,7 +1,9 @@
 // タイムラインの上の方が変わっても、読んでいる投稿を画面の同じ位置に保つ。
 // 下へ読み進めると、上限を超えた新しい方（画面のずっと上）を外す。画面の上に出ていった投稿の画像・引用・
 // リンクのプレビューが後から読み込まれて、高さが変わることもある。ブラウザのスクロールの固定（scroll anchoring）が
-// あれば位置は保たれるが、Safari には 27 まで無いので、無いブラウザでだけ自分で合わせる（2026-12-24）。
+// あれば位置は保たれるが、Safari には 27 まで無いので、自分で合わせる（2026-12-24）。
+// Safari 27 からはあるが、続きを読み込んだときなどに逆に飛ぶことがある（iPadOS 27 で報告。ほかのサイトでも
+// overflow-anchor: none で止まっている）ので、Safari（WebKit）ではいつも切って自分で合わせる（2026-12-28）。
 //
 // iOS・iPadOS では、指で動かしている間にスクロール位置を書き換えても次の動きで元に戻され（WebKit の bug 310358）、
 // 指を離したあとの惰性の間に書き換えると惰性が止まる。前はすぐ書き換えていたので、スクロール中に読み込むと
@@ -10,6 +12,12 @@
 
 /** 最後のスクロールからこの時間（ミリ秒）たち、指も離れていたら、止まったとみなす */
 const IDLE_MS = 200;
+
+/** ブラウザに任せてよいか。Safari と、iOS・iPadOS のほかのブラウザ（どれも WebKit）には任せない */
+function browserKeepsPlace(): boolean {
+	const webkit = CSS.supports('font', '-apple-system-body');
+	return !webkit && CSS.supports('overflow-anchor', 'auto');
+}
 
 export interface PlaceOptions {
 	/** 一覧の先頭の印（高さ 0）。ずれを打ち消す余白をここに付ける */
@@ -37,12 +45,15 @@ export class PlaceKeeper {
 
 	/** ブラウザが自分で位置を保つなら undefined（二重にずらさないよう、何もしない） */
 	static create(options: PlaceOptions): PlaceKeeper | undefined {
-		if (CSS.supports('overflow-anchor', 'auto')) return undefined;
+		if (browserKeepsPlace()) return undefined;
 		return new PlaceKeeper(options);
 	}
 
 	private constructor(options: PlaceOptions) {
 		this.#o = options;
+		// 自分で合わせる間は、ブラウザの固定を切る（二重にずれないように）。同じ所にほかのタイムラインもあるので戻さない
+		const root = options.scroller ?? document.documentElement;
+		if (root instanceof HTMLElement) root.style.overflowAnchor = 'none';
 		// 投稿の高さが変わると、一覧を入れている要素の高さも変わる。画面に出る前に呼ばれる
 		this.#ro = new ResizeObserver(() => this.#fix());
 		if (options.top.parentElement) this.#ro.observe(options.top.parentElement);
