@@ -162,10 +162,21 @@ export async function resolveNip96ApiUrl(configured: string, signal?: AbortSigna
 	return configured;
 }
 
+/**
+ * NIP-98 の認証イベントを1回ごとに違う ID にするための値。
+ * u・method・時刻（秒）だけだと、複数枚を同時に送ったとき全部同じ ID になり、使い回しを断るサーバー
+ * （share.yabu.me・nostrcheck.me）では1枚以外が 401「Auth event already used」になる（2026-12-28 に確認）。
+ * ファイルのハッシュの payload は、NIP-96（base64）と NIP-98（hex）で書き方が違い、同じファイルを2枚送ると
+ * また同じ ID になるので使わない
+ */
+function randomNonce(): string {
+	return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 async function uploadNip96(file: File, configuredUrl: string, signal?: AbortSignal): Promise<UploadResult> {
 	const apiUrl = await resolveNip96ApiUrl(configuredUrl, signal);
 	// NIP-98 の u タグは、実際に送る URL と同じにする
-	const auth = await getToken(apiUrl, 'POST', (t) => signEvent(t) as never, true);
+	const auth = await getToken(apiUrl, 'POST', (t) => signEvent({ ...t, tags: [...t.tags, ['nonce', randomNonce()]] }) as never, true);
 	const form = new FormData();
 	form.append('file', file);
 	form.append('size', String(file.size));

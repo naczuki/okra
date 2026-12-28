@@ -146,4 +146,28 @@ describe('NIP-96 でアップロードするときの送り方', () => {
 		expect(sent?.get('content_type')).toBe('video/mp4');
 		expect(sent?.get('size')).toBe('10');
 	});
+
+	it('同じ秒に何枚送っても、認証イベントは1枚ごとに違う（使い回しを断るサーバーで1枚以外が失敗しないように）', async () => {
+		const auths: NostrEvent[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string, init?: RequestInit) => {
+				if (url.endsWith('/.well-known/nostr/nip96.json')) return new Response('', { status: 404 });
+				const header = (init?.headers as Record<string, string>).Authorization;
+				auths.push(JSON.parse(atob(header.replace(/^Nostr /, ''))) as NostrEvent);
+				return new Response(JSON.stringify({ status: 'success', nip94_event: { tags: [['url', 'https://up.test/a.png']] } }));
+			})
+		);
+		const file = new File([new Uint8Array(10)], 'a.png', { type: 'image/png' });
+		const server = { protocol: 'nip96', url: 'https://up.test/api/v2/media' } as const;
+		await Promise.all([1, 2, 3].map(() => uploadFile(file, server)));
+		expect(auths).toHaveLength(3);
+		// ID は時刻とタグから決まるので、タグが違えば時刻が同じでも ID が違う
+		expect(new Set(auths.map((a) => JSON.stringify(a.tags))).size).toBe(3);
+		for (const a of auths) {
+			expect(a.kind).toBe(27235);
+			expect(a.tags).toContainEqual(['u', server.url]);
+			expect(a.tags).toContainEqual(['method', 'POST']);
+		}
+	});
 });
