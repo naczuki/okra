@@ -79,6 +79,8 @@ export async function initAuth() {
 			darkMode: isDarkTheme(),
 			// 1.16.1 は methods に関係なく nsec のボタンを出す。readOnly は npub（か NIP-05）で見るだけ（readOnly.ts）
 			methods: ['connect', 'extension', 'readOnly', 'nsec'],
+			// 署名アプリ（NIP-46）の接続の一覧に出る名前（nostr-login のパッチ。アイコンは /icon-192.png）
+			appName: 'okra',
 			title: 'okra',
 			description: t.login.description,
 			// okra が署名する kind と暗号化・復号の許可（signerPerms.ts）。nokandro などは並べていない kind を断る
