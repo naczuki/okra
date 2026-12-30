@@ -283,7 +283,7 @@ src/
 
 ### まとめたーから取り入れたこと
 
-- `patches/`：nostr-login のパッチ（QR 接続を取り消したあとに Amber などのボタンから接続できなくなる問題の修正）。`npm install` のときに patch-package が当てる。2026-12-10 に、脆弱性診断の結果から2つ足した：署名アプリ・署名サービスから届いた URL（NIP-46 の `auth_url`、nostr.json の `iframe_url`）を開く前・iframe に入れる前にスキームを確かめる（`javascript:` などを開かない。開くのは https・http・nostrconnect・nostrsigner、iframe は https だけ。確かめずに開くと、悪意のある署名サービスにつないだとき okra のページでスクリプトが動き、この端末に保存した秘密鍵を読まれる）。中に入っている tseep（イベントの受け渡し）が `eval` で関数を作らないようにする（CSP で eval を許さないため）。どちらも `src/lib/stores/nostrLoginPatch.test.ts` で確かめている
+- `patches/`：nostr-login のパッチ（QR 接続を取り消したあとに Amber などのボタンから接続できなくなる問題の修正）。`npm install` のときに patch-package が当てる。2026-12-10 に、脆弱性診断の結果から2つ足した：署名アプリ・署名サービスから届いた URL（NIP-46 の `auth_url`、nostr.json の `iframe_url`）を開く前・iframe に入れる前にスキームを確かめる（`javascript:` などを開かない。開くのは https・http・nostrconnect・nostrsigner、iframe は https だけ。確かめずに開くと、悪意のある署名サービスにつないだとき okra のページでスクリプトが動き、この端末に保存した秘密鍵を読まれる）。中に入っている tseep（イベントの受け渡し）が `eval` で関数を作らないようにする（CSP で eval を許さないため）。どちらも `src/lib/stores/nostrLoginPatch.test.ts` で確かめている。2026-12-30 に、署名アプリへ okra の名前・URL・アイコンを渡すようにした（NIP-46 の `connect` の4番目の値。前は渡しておらず、nokandro の接続の一覧に公開鍵だけが出た。`nostrconnect://` の名前もドメインから `appName` の「okra」に、アイコンは無い `/favicon.ico` から `/icon-192.png` に）。`appName` は本家 1.18.0 にも同じ名前のオプションがあるので、版を上げるときはこの部分のパッチはアイコンだけでよい
 - nostr-login の画面の日本語化と見た目合わせ（`src/lib/stores/nostrLoginUi.ts`）。秘密鍵（nsec）のボタンは目立たない色にし、入力欄はブラウザのパスワード保存の対象外にする
 - 検索リレーで見つけた投稿は、リレーヒントに検索リレーを使わない（ID 指定の取得に応じないことがあるため）
 - 置き換え可能イベント（kind:30078・10030・30030）は、取得した最新版より新しい created_at で保存し、自分の書き込みリレーからも最新版を探す

@@ -1,6 +1,6 @@
 // nostr-login に当てたパッチ（patches/）のうち、セキュリティのためのものが効いているか。
 // nostr-login の版を上げてパッチを作り直したときに、抜け落ちていないかを確かめる
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
@@ -30,6 +30,23 @@ describe('nostr-login のパッチ', () => {
 		// window.open と iframe はこれで全部（増えたら確かめる所を足す）
 		expect(dist.match(/window\.open\(/g)).toHaveLength(2);
 		expect(dist.match(/h\$1\("iframe",\{(?!key:"6d73b2b1)/g)).toHaveLength(3);
+	});
+
+	it('署名アプリに、アプリの名前・URL・アイコンを渡している（接続したとき・開き直したとき・QR などの接続用リンク）', () => {
+		for (const part of [
+			'getAppName(){return this.params.optionsModal.appName||document.location.host}',
+			'JSON.stringify({name:this.getAppName(),url:document.location.origin,image:await getIcon()})',
+			'getIcon=async()=>document.location.origin+"/icon-192.png"',
+			'i=[e,t||"",n||"",...(m?[m]:[])];this.sendRequest(e,"connect",i',
+			'await this.rpc.connect(this.bunkerPubkey,e,t,n)',
+			'n=encodeURIComponent(this.getAppName()),r='
+		]) {
+			expect(dist).toContain(part);
+		}
+		// bunker:// でつなぐとき・保存した接続で開き直したときの connect
+		expect(dist.match(/this\.signer\.connect\(e\.token,[^()]*,await this\.buildClientMetadata\(\)\)/g)).toHaveLength(2);
+		// このアイコンが実際にあること（無いと署名アプリで画像が壊れる）
+		expect(existsSync('static/icon-192.png')).toBe(true);
 	});
 
 	it('eval を使っていない（CSP で eval を許していないため）', () => {
