@@ -10,6 +10,7 @@ import {
 	emojiQueryAt,
 	emojiTags,
 	extractQuoteRefs,
+	pasteQuoteRefs,
 	takeTypedQuoteRefs,
 	hashtagsOf,
 	hashtagTags,
@@ -323,6 +324,48 @@ describe('メンション', () => {
 	});
 });
 
+describe('pasteQuoteRefs（貼り付けた文の中での引用の場所）', () => {
+	const q1 = `nostr:${nip19.neventEncode({ id: ID1 })}`;
+	const q2 = `nostr:${nip19.noteEncode('2'.repeat(64))}`;
+	/** 貼り付けて、そのまま送ったときの本文 */
+	const sent = (text: string, start: number, end: number, pasted: string) => {
+		const r = pasteQuoteRefs(text, start, end, pasted)!;
+		const uri = new Map([
+			[ID1, 'Q1'],
+			['2'.repeat(64), 'Q2']
+		]);
+		return arrangeContent(
+			r.text,
+			r.refs.map((ref, i) => ({ after: r.lines[i], ord: i, uri: uri.get(ref.id)! })),
+			[]
+		);
+	};
+
+	it('行のあいだの引用は元の場所に残る', () => {
+		expect(sent('', 0, 0, `見出し\n\n3位\n選評\n${q1}\n\n2位\n選評\n${q2}\n\n総評\n#タグ`)).toBe(
+			'見出し\n\n3位\n選評\nQ1\n\n2位\n選評\nQ2\n\n総評\n#タグ'
+		);
+		expect(sent('', 0, 0, `${q1}\n${q2}\nおわり`)).toBe('Q1\nQ2\nおわり');
+	});
+
+	it('書きかけの本文の途中に貼っても、前後の行とつながらず場所も合う', () => {
+		expect(sent('前\nあと', 2, 2, `文\n${q1}\n`)).toBe('前\n文\nQ1\nあと');
+		expect(sent('前', 1, 1, `\n${q1}\n文`)).toBe('前\nQ1\n文');
+		// 行の途中に貼ったとき
+		expect(sent('前', 1, 1, `の続き\n${q1}\n文`)).toBe('前の続き\nQ1\n文');
+	});
+
+	it('打って入った ID（takeTypedQuoteRefs）も、元の行のあいだの場所を返す', () => {
+		const r = takeTypedQuoteRefs(`選評\n${q1}\n\n次\n${q2}\n`, 0);
+		expect(r).toMatchObject({ text: '選評\n\n次\n', lines: [1, 2] });
+	});
+
+	it('ID が無ければ null。ID だけなら本文は変わらない', () => {
+		expect(pasteQuoteRefs('a', 1, 1, 'b')).toBeNull();
+		expect(pasteQuoteRefs('a\nb', 2, 2, q1)).toMatchObject({ text: 'a\nb', caret: 2, lines: [1] });
+	});
+});
+
 describe('extractQuoteRefs（貼り付けた投稿の ID を引用欄へ）', () => {
 	const ID2 = '2'.repeat(64);
 	const nevent = nip19.neventEncode({ id: ID1, relays: ['wss://r.example', 'ws://insecure'], author: A });
@@ -389,7 +432,7 @@ describe('takeTypedQuoteRefs（本文に打った投稿の ID を引用欄へ）
 
 	it('nostr: が無いもの・打ちかけ・URL の中はそのまま', () => {
 		for (const text of [naddr, 'nostr:naddr1qqqq', `https://njump.me/nostr:${naddr}`]) {
-			expect(takeTypedQuoteRefs(text, 0)).toEqual({ text, caret: 0, refs: [] });
+			expect(takeTypedQuoteRefs(text, 0)).toEqual({ text, caret: 0, refs: [], lines: [] });
 		}
 	});
 });

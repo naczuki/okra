@@ -11,7 +11,7 @@
 	import {
 		emojiAlias,
 		emojiQueryAt,
-		extractQuoteRefs,
+		pasteQuoteRefs,
 		takeTypedQuoteRefs,
 		hasMentions,
 		insertEmojiText,
@@ -42,7 +42,7 @@
 	import { loadChannels } from '../nostr/channels.svelte';
 	import {
 		addFiles,
-		addQuoteRefs,
+		addQuoteRefsAt,
 		composerEmojis,
 		draft,
 		mentionCandidates,
@@ -718,7 +718,7 @@
 
 	/**
 	 * クリップボードの画像・動画を貼り付けたら添付する（文字も入っているときは、ふつうに文字を貼る）。
-	 * 文に投稿の ID（nostr:nevent1… / nostr:note1…）があれば、本文からは除いて引用欄に足す
+	 * 文に投稿の ID（nostr:nevent1… / nostr:note1…）があれば、本文からは除いて引用にし、元の行のあいだに置く
 	 */
 	function onPaste(e: ClipboardEvent) {
 		const files = pastedMedia(e.clipboardData);
@@ -733,16 +733,15 @@
 			return;
 		}
 		const pasted = e.clipboardData?.getData('text/plain') ?? '';
-		const { text, refs } = extractQuoteRefs(pasted);
-		if (refs.length === 0 || !textarea) return;
+		if (!textarea) return;
+		const r = pasteQuoteRefs(draft.text, textarea.selectionStart, textarea.selectionEnd, pasted);
+		if (!r) return;
 		e.preventDefault();
-		const start = textarea.selectionStart;
-		const end = textarea.selectionEnd;
-		draft.text = draft.text.slice(0, start) + text + draft.text.slice(end);
-		addQuoteRefs(refs);
-		const pos = start + text.length;
+		draft.text = r.text;
+		// 貼り付けた文の中での場所に置く（あとに文が無いものは、今までどおり引用欄にまとめる）
+		addQuoteRefsAt(r.refs, r.lines);
 		void tick().then(() => {
-			textarea?.setSelectionRange(pos, pos);
+			textarea?.setSelectionRange(r.caret, r.caret);
 			updateSuggest();
 		});
 	}
@@ -763,7 +762,7 @@
 			const r = takeTypedQuoteRefs(text, caret);
 			if (r.refs.length === 0) return;
 			draft.text = r.text;
-			addQuoteRefs(r.refs);
+			addQuoteRefsAt(r.refs, r.lines);
 			if (focused) void tick().then(() => textarea?.setSelectionRange(r.caret, r.caret));
 		}, 800);
 		let timer2: ReturnType<typeof setTimeout> | undefined;
