@@ -689,6 +689,20 @@ function cutQuoteRefs(pasted: string): { rest: string; refs: QuoteRef[]; lines: 
 	return { rest: rest + pasted.slice(last), refs, lines };
 }
 
+/**
+ * before から after への書き換えで、投稿の ID とほかの文がまとめて入ったか。
+ * スマホのキーボードのクリップボードから貼ると paste が起きず、打ったのと同じに見えるので、これで見分ける
+ */
+export function pastedWithQuoteRefs(before: string, after: string): boolean {
+	const grown = after.length - before.length;
+	if (grown <= 0) return false;
+	let prefix = 0;
+	while (prefix < before.length && before[prefix] === after[prefix]) prefix++;
+	const inserted = after.slice(prefix, prefix + grown);
+	const { text, refs } = extractQuoteRefs(inserted);
+	return refs.length > 0 && text !== '';
+}
+
 /** ID のあった所の印。ID だけの行を行ごと消すのに使う */
 const CUT = '\0';
 

@@ -11,6 +11,7 @@ import {
 	emojiTags,
 	extractQuoteRefs,
 	pasteQuoteRefs,
+	pastedWithQuoteRefs,
 	takeTypedQuoteRefs,
 	hashtagsOf,
 	hashtagTags,
@@ -363,6 +364,19 @@ describe('pasteQuoteRefs（貼り付けた文の中での引用の場所）', ()
 	it('ID が無ければ null。ID だけなら本文は変わらない', () => {
 		expect(pasteQuoteRefs('a', 1, 1, 'b')).toBeNull();
 		expect(pasteQuoteRefs('a\nb', 2, 2, q1)).toMatchObject({ text: 'a\nb', caret: 2, lines: [1] });
+	});
+});
+
+describe('pastedWithQuoteRefs（paste が起きない貼り付けの見分け）', () => {
+	const id = `nostr:${nip19.neventEncode({ id: ID1 })}`;
+	it('ID と文がまとめて入ったときだけ true', () => {
+		expect(pastedWithQuoteRefs('', `選評\n${id}\n次`)).toBe(true);
+		expect(pastedWithQuoteRefs('前\nあと', `前\n選評\n${id}\n次\nあと`)).toBe(true);
+		// ID だけ・1文字ずつ・ID の前に nostr: と打った・消した
+		expect(pastedWithQuoteRefs('前', `前\n${id}\n`)).toBe(false);
+		expect(pastedWithQuoteRefs(`前\n${id.slice(0, -1)}`, `前\n${id}`)).toBe(false);
+		expect(pastedWithQuoteRefs(`前\n${id.slice(6)}`, `前\n${id}`)).toBe(false);
+		expect(pastedWithQuoteRefs(`前\n${id}`, `${id}`)).toBe(false);
 	});
 });
 
