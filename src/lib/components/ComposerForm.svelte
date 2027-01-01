@@ -11,7 +11,8 @@
 	import {
 		emojiAlias,
 		emojiQueryAt,
-		extractQuoteRefs,
+		pasteQuoteRefs,
+		pastedWithQuoteRefs,
 		takeTypedQuoteRefs,
 		hasMentions,
 		insertEmojiText,
@@ -42,7 +43,7 @@
 	import { loadChannels } from '../nostr/channels.svelte';
 	import {
 		addFiles,
-		addQuoteRefs,
+		addQuoteRefsAt,
 		composerEmojis,
 		draft,
 		mentionCandidates,
@@ -718,7 +719,7 @@
 
 	/**
 	 * クリップボードの画像・動画を貼り付けたら添付する（文字も入っているときは、ふつうに文字を貼る）。
-	 * 文に投稿の ID（nostr:nevent1… / nostr:note1…）があれば、本文からは除いて引用欄に足す
+	 * 文に投稿の ID（nostr:nevent1… / nostr:note1…）があれば、本文からは除いて引用にし、元の行のあいだに置く
 	 */
 	function onPaste(e: ClipboardEvent) {
 		const files = pastedMedia(e.clipboardData);
@@ -733,24 +734,36 @@
 			return;
 		}
 		const pasted = e.clipboardData?.getData('text/plain') ?? '';
-		const { text, refs } = extractQuoteRefs(pasted);
-		if (refs.length === 0 || !textarea) return;
+		if (!textarea) return;
+		const before = draft.text;
+		const r = pasteQuoteRefs(before, textarea.selectionStart, textarea.selectionEnd, pasted);
+		if (!r) return;
 		e.preventDefault();
-		const start = textarea.selectionStart;
-		const end = textarea.selectionEnd;
-		draft.text = draft.text.slice(0, start) + text + draft.text.slice(end);
-		addQuoteRefs(refs);
-		const pos = start + text.length;
+		draft.text = r.text;
+		// 貼り付けた文の中での場所に置く（あとに文が無いものは、今までどおり引用欄にまとめる）
+		const placed = addQuoteRefsAt(r.refs, r.lines);
+		// 文のあいだに引用があれば、位置をすぐ確かめられるように並べる画面を開く（ID だけを貼ったときは開かない。
+		// 2027-01-01 ユーザーとモックで決定）
+		if (placed && r.text !== before) {
+			openArrange(placed, r.caret);
+			return;
+		}
 		void tick().then(() => {
-			textarea?.setSelectionRange(pos, pos);
+			textarea?.setSelectionRange(r.caret, r.caret);
 			updateSuggest();
 		});
 	}
 
 	// 本文に打って入った投稿の ID（スマホで ID を貼ってから前に nostr: と打ったときなど）も、手を止めて少ししたら
-	// 貼り付けと同じく引用欄へ移す（2026-12-14 ユーザーと決定）。日本語の変換中は待つ
+	// 貼り付けと同じく引用欄へ移す（2026-12-14 ユーザーと決定）。日本語の変換中は待つ。
+	// キーボードのクリップボードから文ごと貼ったとき（paste が起きない）は、貼り付けと同じく並べる画面も開く
+	let lastText = untrack(() => draft.text);
+	let bulk = false;
 	$effect(() => {
 		const text = draft.text;
+		if (pastedWithQuoteRefs(lastText, text)) bulk = true;
+		lastText = text;
+		if (!/nostr:/i.test(text)) bulk = false;
 		if (draft.poll || !/nostr:(?:nevent1|note1|naddr1)/i.test(text)) return;
 		const timer = setTimeout(function take() {
 			if (draft.text !== text || draft.poll) return;
@@ -763,8 +776,9 @@
 			const r = takeTypedQuoteRefs(text, caret);
 			if (r.refs.length === 0) return;
 			draft.text = r.text;
-			addQuoteRefs(r.refs);
-			if (focused) void tick().then(() => textarea?.setSelectionRange(r.caret, r.caret));
+			const placed = addQuoteRefsAt(r.refs, r.lines);
+			if (placed && bulk) openArrange(placed, r.caret);
+			else if (focused) void tick().then(() => textarea?.setSelectionRange(r.caret, r.caret));
 		}, 800);
 		let timer2: ReturnType<typeof setTimeout> | undefined;
 		return () => {
@@ -904,8 +918,12 @@
 		return t.composer.arrangeAfter(text.length > 12 ? `${text.slice(0, 12)}…` : text);
 	}
 
-	function openArrange(focus: string | null = null) {
+	/** 貼り付けで開いたとき、書く画面に戻ったらカーソルを置く場所 */
+	let returnCaret: number | null = null;
+
+	function openArrange(focus: string | null = null, caret: number | null = null) {
 		suggest = null;
+		returnCaret = caret;
 		arrangeFocus = focus;
 		arranging = true;
 	}
@@ -915,6 +933,8 @@
 		arrangeFocus = null;
 		await tick();
 		textarea?.focus({ preventScroll: true });
+		if (returnCaret !== null) textarea?.setSelectionRange(returnCaret, returnCaret);
+		returnCaret = null;
 	}
 
 	// 並べるものが無くなったら書く画面に戻す

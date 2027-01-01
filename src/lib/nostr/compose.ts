@@ -642,10 +642,6 @@ const PASTED_REF = /(?<![/:.]|(?<!\\)\w)(?:nostr:)?((?:nevent1|note1|naddr1)[a-z
 /** 本文に打った投稿の ID。nostr: が付いたものだけ（本文に ID をそのまま書きたいときもあるので）。URL の一部は除く */
 const TYPED_REF = /(?<![/\w])nostr:((?:nevent1|note1|naddr1)[a-z0-9]+)/gi;
 
-/**
- * 貼り付けた文から投稿の ID を取り出す。取り出した ID は文から消し、残りの文と、ID（出てきた順・同じものは1つ）を返す。
- * ID が無いときは refs が空で text はそのまま
- */
 /** 投稿の ID（nevent1… / note1… / naddr1…）を引用欄に入れる形に。読めなければ undefined */
 function quoteRefOf(bech: string): QuoteRef | undefined {
 	try {
@@ -673,35 +669,110 @@ function quoteRefOf(bech: string): QuoteRef | undefined {
 	return undefined;
 }
 
-export function extractQuoteRefs(pasted: string): { text: string; refs: QuoteRef[] } {
+/** 文から投稿の ID を抜き、そこに印（CUT）を残す。lines は、それぞれの ID が「残りの文の、空でない行を何行書いたあと」にあったか（Placement の after） */
+function cutQuoteRefs(pasted: string): { rest: string; refs: QuoteRef[]; lines: number[] } {
 	const refs: QuoteRef[] = [];
-	const text = pasted.replace(PASTED_REF, (all, bech: string) => {
-		const ref = quoteRefOf(bech);
-		if (!ref) return all;
-		if (!refs.some((r) => r.id === ref.id)) refs.push(ref);
-		return '';
-	});
-	if (refs.length === 0) return { text: pasted, refs };
-	// ID を消したあとの行末の空白と、続く空行を詰める
-	const tidy = text
+	const lines: number[] = [];
+	let rest = '';
+	let last = 0;
+	for (const m of pasted.matchAll(PASTED_REF)) {
+		const ref = quoteRefOf(m[1]);
+		if (!ref) continue;
+		rest += pasted.slice(last, m.index);
+		const line = countLines(rest.replaceAll(CUT, ''));
+		rest += CUT;
+		last = m.index + m[0].length;
+		if (refs.some((r) => r.id === ref.id)) continue;
+		refs.push(ref);
+		lines.push(line);
+	}
+	return { rest: rest + pasted.slice(last), refs, lines };
+}
+
+/**
+ * before から after への書き換えで、投稿の ID とほかの文がまとめて入ったか。
+ * スマホのキーボードのクリップボードから貼ると paste が起きず、打ったのと同じに見えるので、これで見分ける
+ */
+export function pastedWithQuoteRefs(before: string, after: string): boolean {
+	const grown = after.length - before.length;
+	if (grown <= 0) return false;
+	let prefix = 0;
+	while (prefix < before.length && before[prefix] === after[prefix]) prefix++;
+	const inserted = after.slice(prefix, prefix + grown);
+	const { text, refs } = extractQuoteRefs(inserted);
+	return refs.length > 0 && text !== '';
+}
+
+/** ID のあった所の印。ID だけの行を行ごと消すのに使う */
+const CUT = '\0';
+
+/** 印を消し、行末の空白と続く空行を詰める。ID だけだった行は行ごと消す（空行が増えないように） */
+function tidyRest(rest: string): string {
+	return rest
+		.replace(/^[ \t　]*(?:\0[ \t　]*)+\n/gm, '')
+		.replaceAll(CUT, '')
 		.replace(/[ \t　]+$/gm, '')
 		.replace(/\n{3,}/g, '\n\n')
 		.trim();
-	return { text: tidy, refs };
+}
+
+/**
+ * 貼り付けた文から投稿の ID を取り出す。取り出した ID は文から消し、残りの文と、ID（出てきた順・同じものは1つ）を返す。
+ * ID が無いときは refs が空で text はそのまま
+ */
+export function extractQuoteRefs(pasted: string): { text: string; refs: QuoteRef[] } {
+	const { rest, refs } = cutQuoteRefs(pasted);
+	return { text: refs.length === 0 ? pasted : tidyRest(rest), refs };
+}
+
+/**
+ * 投稿の ID が入った文を、本文の start〜end に貼り付ける。ID は本文に入れずに refs で返し、
+ * lines に、貼り付けたあとの本文の空でない行を何行書いたあとに置くか（Placement の after）を入れる。ID が無ければ null
+ */
+export function pasteQuoteRefs(
+	text: string,
+	start: number,
+	end: number,
+	pasted: string
+): { text: string; caret: number; refs: QuoteRef[]; lines: number[] } | null {
+	const { rest, refs, lines } = cutQuoteRefs(pasted);
+	if (refs.length === 0) return null;
+	const before = text.slice(0, start);
+	const after = text.slice(end);
+	let body = tidyRest(rest);
+	if (body) {
+		// 前後の文とのあいだにあった改行は残す（行がつながると、置く場所もずれる）
+		if (/^[\s\0]*\n/.test(rest) && before && !before.endsWith('\n')) body = `\n${body}`;
+		if (/\n[\s\0]*$/.test(rest) && after && !after.startsWith('\n')) body += '\n';
+	}
+	const above = countLines(before);
+	// 行の途中に貼ったときは、貼った文の1行目が前の行の続きになる
+	const joined = !!body && !body.startsWith('\n') && /\S[^\n]*$/.test(before);
+	return {
+		text: before + body + after,
+		caret: start + body.length,
+		refs,
+		lines: lines.map((n) => above + (joined && n > 0 ? n - 1 : n))
+	};
 }
 
 /**
  * 本文に打った（貼り付け以外で入った）nostr:nevent1… / nostr:note1… / nostr:naddr1… を取り出す（2026-12-14）。
  * スマホで ID を貼ってから前に nostr: と打ったときなど。打ちかけの ID は読めないのでそのまま。
- * 貼り付けと違って文全体は詰めず、ID とそのあとの空白だけを消す。ID だけの行は行ごと消す。カーソルの位置もずらす
+ * 貼り付けと違って文全体は詰めず、ID とそのあとの空白だけを消す。ID だけの行は行ごと消す。カーソルの位置もずらす。
+ * lines は、それぞれの ID が残りの本文の空でない行を何行書いたあとにあったか
  */
-export function takeTypedQuoteRefs(text: string, caret: number): { text: string; caret: number; refs: QuoteRef[] } {
+export function takeTypedQuoteRefs(text: string, caret: number): { text: string; caret: number; refs: QuoteRef[]; lines: number[] } {
 	const refs: QuoteRef[] = [];
+	const firstCuts: number[] = [];
 	const cuts: [number, number][] = [];
 	for (const m of text.matchAll(TYPED_REF)) {
 		const ref = quoteRefOf(m[1]);
 		if (!ref) continue;
-		if (!refs.some((r) => r.id === ref.id)) refs.push(ref);
+		if (!refs.some((r) => r.id === ref.id)) {
+			refs.push(ref);
+			firstCuts.push(cuts.length);
+		}
 		let start = m.index;
 		let end = start + m[0].length;
 		while (end < text.length && /[ \t　]/.test(text[end])) end++;
@@ -713,16 +784,18 @@ export function takeTypedQuoteRefs(text: string, caret: number): { text: string;
 		}
 		cuts.push([start, end]);
 	}
-	if (refs.length === 0) return { text, caret, refs };
+	if (refs.length === 0) return { text, caret, refs, lines: [] };
+	const cutLines: number[] = [];
 	let out = '';
 	let last = 0;
 	let next = caret;
 	for (const [start, end] of cuts) {
 		out += text.slice(last, start);
+		cutLines.push(countLines(out));
 		last = end;
 		if (caret >= end) next -= end - start;
 		else if (caret > start) next -= caret - start;
 	}
 	out += text.slice(last);
-	return { text: out, caret: Math.max(0, Math.min(next, out.length)), refs };
+	return { text: out, caret: Math.max(0, Math.min(next, out.length)), refs, lines: firstCuts.map((i) => cutLines[i]) };
 }

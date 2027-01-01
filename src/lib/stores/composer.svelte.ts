@@ -275,6 +275,29 @@ export function addQuoteRefs(refs: readonly QuoteRef[]) {
 	target.quotes = next;
 }
 
+/**
+ * 本文に貼った・打った投稿の ID を引用にして、元の場所（行のあいだ）に置く。本文から ID を消したあとに呼ぶ。
+ * lines は、それぞれが本文の空でない行を何行書いたあとにあったか。後ろに文が無いもの・もう引用欄にあったものは置かない。
+ * 行のあいだに置いた最初のもののキーを返す（置かなければ null）
+ */
+export function addQuoteRefsAt(refs: readonly QuoteRef[], lines: readonly number[]): string | null {
+	syncPlacements();
+	const known = new Set(target.quotes.map((q) => q.id));
+	addQuoteRefs(refs);
+	const total = countLines(draft.text);
+	const next = { ...draft.placements };
+	let ord = Math.max(-1, ...Object.values(next).map((p) => p.ord)) + 1;
+	let first: string | null = null;
+	refs.forEach((ref, i) => {
+		if (known.has(ref.id) || lines[i] >= total) return;
+		const key = quoteKey(ref.id);
+		next[key] = { after: lines[i], ord: ord++ };
+		first ??= key;
+	});
+	setPlacements(next);
+	return first;
+}
+
 /** 引用欄の from 番目を to 番目に動かす */
 export function moveQuote(from: number, to: number) {
 	const list = [...target.quotes];
